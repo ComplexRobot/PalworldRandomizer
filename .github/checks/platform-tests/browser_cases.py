@@ -6,10 +6,13 @@
 # session that linux_session.sh starts with xfwm4. Exits 0 when at least one case ran and every case and check passed,
 # else 1.
 import sys
+from collections.abc import Callable
 from pathlib import Path
 
 from browsers.browser_target import BrowserTarget, browser_target
+from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.page_loads import PageLoads
+from browsers.reporting_handler import ReportingHandler
 from browsers.start_checks import WORKER_SECONDS, StartChecks
 from browsers.this_browser_system import this_browser_system
 from cases.browser import Browser
@@ -34,10 +37,12 @@ def main(browser: Browser, pictures: Path) -> int:
     print(f"{profile.browser_text}, from {executable}", flush=True)
     clock = Clock()
 
-    # The target of the browser, whose test server holds the script of the service worker back for the seconds.
-    def target_of(blocks_storage: bool = False, worker_seconds: float = 0) -> BrowserTarget:
+    # The target of the browser, whose test server holds the script of the service worker back for the seconds and
+    # answers through the handler.
+    def target_of(blocks_storage: bool = False, worker_seconds: float = 0,
+        handler: Callable[..., ReportingHandler] = ReportingHandler) -> BrowserTarget:
         return browser_target(system.driver(browser, blocks_storage, clock, PillowCamera(pictures)), clock,
-            worker_seconds=worker_seconds)
+            worker_seconds=worker_seconds, handler=handler)
 
     case_target = target_of()
     loads = PageLoads(case_target.reports, clock)
@@ -48,7 +53,8 @@ def main(browser: Browser, pictures: Path) -> int:
     runner = CaseRunner(profile, case_target.target, clock, sys.stdout, supplies)
     passed = [runner.run() == 0,
         StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),
-        StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage()]
+        StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage(),
+        DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run()]
     return 0 if all(passed) else 1
 
 

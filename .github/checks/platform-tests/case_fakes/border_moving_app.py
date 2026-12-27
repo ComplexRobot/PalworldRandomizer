@@ -1,9 +1,10 @@
 from dataclasses import dataclass, replace
 
 from case_fakes.fault import Fault
+from case_fakes.page_border_app import BORDER_WIDTH, PageBorderApp
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
-from case_fakes.simulated_app import BOUNDS, SimulatedApp
+from case_fakes.simulated_app import BOUNDS
 from case_fakes.simulated_layout import PANEL_TOP
 from case_fakes.simulated_tab import SimulatedTab
 from cases.border_cases import PANEL
@@ -14,9 +15,6 @@ from driver.mouse_button import MouseButton
 from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.role import Role
-
-# The width of the border.
-BORDER_WIDTH = 8
 
 
 # The panel at the left of the Settings page, by its width up to the end of the border beside it, and the drag of this
@@ -40,8 +38,8 @@ class BorderedPanel:
 
 
 # The simulated app with the Settings page, which the settings button shows until a tab is selected, and with the drag
-# of the border between the panel and the main part of this page.
-class BorderMovingApp(SimulatedApp):
+# of the border between the panel and the main part of this page. The border between two pages is that of PageBorderApp.
+class BorderMovingApp(PageBorderApp):
     # Starts without the Settings page.
     def _reset(self) -> None:
         super()._reset()

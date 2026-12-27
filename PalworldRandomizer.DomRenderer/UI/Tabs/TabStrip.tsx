@@ -1,5 +1,5 @@
 import {
-    type MouseEventHandler, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useMemo, useRef,
+    type MouseEventHandler, type ReactNode, type Ref, useCallback, useEffect, useLayoutEffect, useRef,
 } from "react";
 import { useStore } from "zustand";
 import { useShallow } from "zustand/react/shallow";
@@ -16,7 +16,7 @@ import { PlusButton } from "./PlusButton.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { LeaveFocusInPage } from "./StripFocus.ts";
-import { TabDrag } from "./TabDrag.ts";
+import type { TabDrag } from "./TabDrag.ts";
 import { CloseElementId, PlusElementId, TabElementId, UndoElementId } from "./TabElementId.ts";
 import { OpenTabs, TabNear } from "./TabRules.ts";
 
@@ -27,6 +27,9 @@ interface ITabStripProperties {
 
     /** The game files of the window, which can highlight the plus, or null when the host offers none. */
     readonly GameFiles: IGameFilesCommands | null;
+
+    /** The drag of a tab. */
+    readonly Drag: TabDrag;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -80,16 +83,15 @@ function UndoItem(properties: IUndoItemProperties): ReactNode {
 
 /**
  * The tab strip: the app icon, each open tab, an Undo item in the place of each closed tab that can still come back,
- * the plus and the empty space around them. The user drags a tab to another place. A press of the mouse leaves the
- * keyboard focus in the page, and the focus of an entry that leaves goes to a tab near its place. ARIA allows a tab
- * list nothing but tabs, so an empty group beside the list owns the buttons for assistive technology.
+ * the plus and the empty space around them. The user drags a tab to another place or onto the pages. A press of the
+ * mouse leaves the keyboard focus in the page, and the focus of an entry that leaves goes to a tab near its place. ARIA
+ * allows a tab list nothing but tabs, so an empty group beside the list owns the buttons for assistive technology.
  */
 export function TabStrip(properties: ITabStripProperties): ReactNode {
-    const { Tabs: tabs, Texts: texts, ref: strip } = properties;
+    const { Tabs: tabs, Drag: drag, Texts: texts, ref: strip } = properties;
     const ids = useStore(tabs.State, useShallow(state => state.Tabs.map(tab => tab.Id)));
     const openIds = useStore(tabs.State, useShallow(state => OpenTabs(state).map(tab => tab.Id)));
     const buttonIds = ids.map(id => openIds.includes(id) ? CloseElementId(id) : UndoElementId(id));
-    const drag = useMemo(() => new TabDrag(tabs), [tabs]);
     const list = useRef<HTMLDivElement>(null);
     const leftPlace = useRef<number | null>(null);
     const noteLeftPlace = useCallback((entry: Element) => {

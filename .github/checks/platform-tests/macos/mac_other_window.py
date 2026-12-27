@@ -5,11 +5,14 @@ from cases.other_window import OtherWindow
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.rectangle import Rectangle
+from driver.synchronizer import wait_until
 from macos.accessibility import Accessibility
 from macos.accessibility_attributes import FRONTMOST
 from macos.core_foundation import CoreFoundation
 
 START_SECONDS = 30
+# The seconds after which macOS is asked again to bring the app of the window to the front.
+FRONT_REPEAT_SECONDS = 0.5
 READY = "ready"
 
 # Shows a window without a title bar above all others and says so. Its arguments are the window's left, top, width and
@@ -45,8 +48,11 @@ class MacOtherWindow(OtherWindow):
     def __init__(self) -> None:
         self._process: subprocess.Popen[str] | None = None
 
-    # OtherWindow: fails with DriverError when the window does not show within START_SECONDS.
+    # OtherWindow: fails with DriverError when the window does not show within START_SECONDS, and fails the step when
+    # its app is not in front by then.
     def open_over(self, area: Rectangle) -> None:
+        clock = Clock()
+        started = clock.now()
         place = [str(round(number)) for number in (area.left, area.top, area.width, area.height)]
         self._process = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", PROGRAM, *place], text=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
@@ -59,10 +65,7 @@ class MacOtherWindow(OtherWindow):
             self.close()
             raise DriverError(f"the other window did not show: {written}")
 
-        accessibility = Accessibility(CoreFoundation(), Clock())
-
-        with accessibility.application(self._process.pid) as application:
-            accessibility.set_boolean(application, FRONTMOST, True)
+        _bring_to_front(self._process.pid, clock, round(START_SECONDS - (clock.now() - started), 1))
 
     # OtherWindow: ends the program with its window.
     def close(self) -> None:
@@ -72,3 +75,23 @@ class MacOtherWindow(OtherWindow):
         if process is not None:
             process.kill()
             process.communicate()
+
+
+# Asks macOS to bring the app of the process to the front, and again while it is not there, because an app that has just
+# started may give no answer yet. Fails the step when it is not in front after limit_seconds.
+def _bring_to_front(process_id: int, clock: Clock, limit_seconds: float) -> None:
+    accessibility = Accessibility(CoreFoundation(), clock)
+
+    # Whether the app is in front. Asks for that when it is not.
+    def is_in_front() -> bool:
+        with accessibility.application(process_id) as application:
+            with accessibility.attributes(application, (FRONTMOST,)) as values:
+                in_front = (values or {}).get(FRONTMOST) is True
+
+            if not in_front:
+                accessibility.set_boolean(application, FRONTMOST, True)
+
+        return in_front
+
+    wait_until(clock, "bring the other window to the foreground", "its app in front", is_in_front, bool, limit_seconds,
+        pause_seconds=FRONT_REPEAT_SECONDS)

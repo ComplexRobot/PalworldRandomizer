@@ -10,7 +10,7 @@ from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from driver.app_data import settings_path
+from driver.app_data import CLOSE_MESSAGE, settings_path
 from driver.phases import UI_SHOWN
 from driver.session import Session
 from driver.systems import LINUX
@@ -23,9 +23,8 @@ LANGUAGE_CODE = '"de"'
 # The name that the file gives the order of dates that the tests choose.
 ORDER_NAME = '"DayMonthYear"'
 
-# A text that holds no settings, and the name of the button that closes the message about it.
+# A text that holds no settings.
 DAMAGED_SETTINGS = "{"
-CLOSE_MESSAGE = "Close notification"
 
 # The number of the messages of an app with damaged settings: the one about them and one about each game file.
 MESSAGES = 3

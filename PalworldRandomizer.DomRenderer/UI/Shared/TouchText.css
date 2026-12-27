@@ -1,0 +1,8 @@
+/* Safari on an iPhone zooms in on a text box or a dropdown whose text is smaller than 16 pixels. */
+@media (pointer: coarse) {
+    .search-box,
+    .select-box,
+    .wrapped-text {
+        font-size: max(16px, 1em);
+    }
+}

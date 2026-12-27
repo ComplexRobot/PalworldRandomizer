@@ -33,7 +33,10 @@ interface ITypedText {
     readonly Text: string;
 }
 
-/** The text box of a game file. Another file in the box takes the place of a typed text that does not count yet. */
+/**
+ * The text box of a game file. Another file in the box takes the place of a typed text that does not count yet. A typed
+ * text ends once it counts, so that it cannot come back when another tab empties the box.
+ */
 export function FileTextBox(properties: IFileTextBoxProperties): ReactNode {
     const { File: file, Hint: hint, OnType: onType } = properties;
     const [typed, setTyped] = useState<ITypedText | null>(null);
@@ -41,6 +44,7 @@ export function FileTextBox(properties: IFileTextBoxProperties): ReactNode {
     const text = newText ?? file?.Text ?? "";
     const handlers = useCountedText(() => {
         if (newText !== null) {
+            setTyped(null);
             onType?.(newText);
         }
     });

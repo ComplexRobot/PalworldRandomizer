@@ -25,15 +25,3 @@
 .no-matching-pages:empty {
     position: absolute;
 }
-
-.search-box::placeholder {
-    color: var(--color-text-faint);
-    opacity: 1;
-}
-
-/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
-@media (pointer: coarse) {
-    .search-box {
-        font-size: max(16px, 1em);
-    }
-}

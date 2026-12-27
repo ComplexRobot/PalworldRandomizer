@@ -35,6 +35,9 @@ FINGER_REACH = 15
 # still past the middle.
 A_LITTLE_BACK = 0.7
 
+# How far below the strip a drag moves the pointer while it still reorders the tabs, in CSS pixels.
+A_LITTLE_BELOW = 8
+
 # The seconds that a state must stay.
 SETTLE_SECONDS = 0.5
 
@@ -247,12 +250,12 @@ def check_lost_capture(page, results):
 
 
 # Checks that a dragged tab lies at the pointer beside its place and in the next row, and in the lower right corner of
-# the strip while the pointer is below that. After the release it lies in its place, which is the last one.
+# the strip while the pointer is a little below that. After the release it lies in its place, which is the last one.
 def check_dragged_place(page, results):
     layout = layout_of(page)
     tab, step = layout.entries[1], layout.entries[1].height
     start = halfway_down(tab, BEFORE_THE_MIDDLE)
-    end = Point(right(layout.page) - 1, bottom(layout.page) - 1)
+    end = Point(right(layout.page) - 1, bottom(layout.strip) + A_LITTLE_BELOW)
     places = ((Point(start.left + step, start.top), tab.left + step, tab.top),
         (Point(start.left + step, start.top + step), tab.left + step, tab.top + step),
         (end, right(layout.strip) - tab.width, bottom(layout.entries[-1]) - step))

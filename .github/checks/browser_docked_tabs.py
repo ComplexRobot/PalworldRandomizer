@@ -58,17 +58,25 @@ LINE_CONTRAST = 3
 PAGE_OF = "(tab => document.querySelector(`[role=\"tabpanel\"][aria-labelledby=\"${tab.id}\"]`))"
 BOX_OF = f"(tab => {PAGE_OF}(tab).querySelector('.search-box'))"
 
+# The list of the borders between the pages, without those between the parts of a page.
+PAGE_BORDERS = "[...document.querySelectorAll('.page-area > .docked-borders > .docked-border')]"
+
 # For each tab the edge that its mark tells or null, the left, the top, the width and the height of its page in percent
 # of the page area or null while the page does not show, whether the tab is the selected one, and whether the focus is
-# in its page.
+# in its page. A page that ends before a border counts up to the end of this border.
 DOCKS = f"""(() => {{
     const area = document.querySelector('.page-area').getBoundingClientRect();
+    const borders = {PAGE_BORDERS}.map(border => border.getBoundingClientRect());
+    const endOf = (place, start, end) =>
+        borders.find(border => Math.abs(border[start] - place[end]) < {TOLERANCE})?.[end] ?? place[end];
     return [...document.querySelectorAll('.tab')].map(tab => {{
         const page = {PAGE_OF}(tab);
-        const {{ left, top, width, height }} = page.parentElement.getBoundingClientRect();
-        const percents = [(left - area.left) / area.width, (top - area.top) / area.height, width / area.width,
-            height / area.height].map(share => Math.round(100 * share));
-        return [tab.querySelector('.docked-mark')?.dataset.edge ?? null, width > 0 ? percents : null,
+        const place = page.parentElement.getBoundingClientRect();
+        const {{ left, top }} = place;
+        const percents = [(left - area.left) / area.width, (top - area.top) / area.height,
+            (endOf(place, 'left', 'right') - left) / area.width, (endOf(place, 'top', 'bottom') - top) / area.height]
+            .map(share => Math.round(100 * share));
+        return [tab.querySelector('.docked-mark')?.dataset.edge ?? null, place.width > 0 ? percents : null,
             tab.ariaSelected === 'true', page.contains(document.activeElement)];
     }});
 }})()"""

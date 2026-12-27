@@ -5,6 +5,7 @@
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
 @import "./Shared/SelectBox.css";
+@import "./Shared/TouchText.css";
 @import "./Shared/DrawingGuard.css";
 @import "./PopUps/PopUpList.css";
 @import "./PopUps/WarningMark.css";
@@ -17,6 +18,7 @@
 @import "./Dates/DatesSection.css";
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
+@import "./Tabs/TabDropArea.css";
 @import "./History/HistoryButtons.css";
 @import "./Docking/PanelMove.css";
 @import "./Docking/DockedParts.css";

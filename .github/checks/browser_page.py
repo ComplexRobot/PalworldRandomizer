@@ -254,19 +254,29 @@ class Page:
             self._send_touch("touchStart", point)
             self._send_touch("touchEnd")
 
-    # Puts a finger on the start, moves it to the end in FINGER_MOVES steps, rests it there and lifts it.
+    # Puts a finger on the start, moves it to the end, rests it there and lifts it.
     def drag_by_finger(self, start, end):
         with self.touch_screen():
-            self._send_touch("touchStart", start)
+            self.put_finger(start)
+            self.move_finger(start, end)
+            self.lift_finger()
 
-            for step in range(1, FINGER_MOVES + 1):
-                self._clock.sleep(MOVE_SECONDS)
-                share = step / FINGER_MOVES
-                self._send_touch("touchMove", Point(start.left + (end.left - start.left) * share,
-                    start.top + (end.top - start.top) * share))
+    # Puts a finger on the point of a touch screen.
+    def put_finger(self, point):
+        self._send_touch("touchStart", point)
 
-            self._clock.sleep(REST_SECONDS)
-            self._send_touch("touchEnd")
+    # Moves the finger from the start, where it is, to the end in FINGER_MOVES steps.
+    def move_finger(self, start, end):
+        for step in range(1, FINGER_MOVES + 1):
+            self._clock.sleep(MOVE_SECONDS)
+            share = step / FINGER_MOVES
+            self._send_touch("touchMove", Point(start.left + (end.left - start.left) * share,
+                start.top + (end.top - start.top) * share))
+
+    # Lets the finger rest where it is and lifts it.
+    def lift_finger(self):
+        self._clock.sleep(REST_SECONDS)
+        self._send_touch("touchEnd")
 
     # Sends the event of a touch screen with the finger at each of the points, none once it lifts.
     def _send_touch(self, kind, *points):

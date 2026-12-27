@@ -34,6 +34,26 @@ interface IDockedPartsProperties {
 }
 
 /**
+ * The panel that covers the main part of a small area, null while none does, and what changes it. The main part comes
+ * back once the area is no longer small or the main part shows another object.
+ */
+function useCovering(isSmall: boolean, mainSubject?: object): readonly [string | null, (panel: string | null) => void] {
+    const [covering, setCovering] = useState<string | null>(null);
+    const [subject, setSubject] = useState(mainSubject);
+
+    if (!isSmall && covering !== null) {
+        setCovering(null);
+    }
+
+    if (subject !== mainSubject) {
+        setSubject(mainSubject);
+        setCovering(null);
+    }
+
+    return [covering, setCovering];
+}
+
+/**
  * Parts that fill the element around them as their arrangement says. All parts lie side by side in the document, in an
  * order that no change of the arrangement touches, because a part whose element moves in the document loses its scroll
  * position. While the area is too small for all parts, it shows the panels as strips and leaves the arrangement as it
@@ -46,9 +66,8 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     const { OnChange: onChange } = properties;
     const area = useRef<HTMLDivElement>(null);
     const size = useAreaSize(area);
-    const [covering, setCovering] = useState<string | null>(null);
-    const [subject, setSubject] = useState(mainSubject);
     const isSmall = size !== null && IsTooSmall(size, arrangement);
+    const [covering, setCovering] = useCovering(isSmall, mainSubject);
     const panels = parts.filter(part => part.Title !== null).map(part => part.Name);
     const closed = FittedTo(size, arrangement, panels);
     const shown = covering === null ? closed : InPlaceOfMain(closed, panels, covering);
@@ -57,15 +76,6 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
         Arrangement: arrangement, Parts: parts, Panels: panels, Size: size, Texts: texts, OnChange: onChange,
         OnCover: setCovering,
     });
-
-    if (!isSmall && covering !== null) {
-        setCovering(null);
-    }
-
-    if (subject !== mainSubject) {
-        setSubject(mainSubject);
-        setCovering(null);
-    }
 
     /** The place of the panel once it is open. */
     function OpenPlaceOf(panel: string): IPlace {

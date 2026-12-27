@@ -1,0 +1,10 @@
+/*
+    The layer over the pages in which a drag of a tab shows the place that the page of the tab gets. It keeps the layers
+    in it to itself, so that the toasts and the window buttons stay above it, and it leaves the pointer to the pages.
+*/
+.tab-drop-layer {
+    position: absolute;
+    inset: 0;
+    isolation: isolate;
+    pointer-events: none;
+}

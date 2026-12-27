@@ -53,11 +53,11 @@ function RefusedFiles(refusal: Refusal): IToastContent {
     };
 }
 
-/** The toast for files that passed. */
-function PassedFiles(): IToastContent {
+/** The toast for files that passed. New ones lead the user to a new tab. */
+function PassedFiles(areNew: boolean): IToastContent {
     return {
         Title: texts => TextOf(texts, "FilesPassedTitle"),
-        Text: texts => TextOf(texts, "FilesPassedText"),
+        Text: texts => TextOf(texts, areNew ? "NewFilesPassedText" : "FilesPassedText"),
         Important: false,
     };
 }
@@ -71,11 +71,11 @@ function FailedLoading(): IToastContent {
     };
 }
 
-/** The toast for a new version of the game. */
-function NewVersion(version: string): IToastContent {
+/** The toast for a new version of the game. Until both files have passed, the mapping file can be too old for it. */
+function NewVersion(version: string, hasPassed: boolean): IToastContent {
     return {
         Title: texts => TextOf(texts, "NewGameVersionTitle"),
-        Text: texts => TextWith(texts, "NewGameVersionText", version),
+        Text: texts => TextWith(texts, hasPassed ? "TestedGameVersionText" : "NewGameVersionText", version),
         Important: true,
     };
 }
@@ -96,20 +96,32 @@ function FollowBox(toasts: FileToasts, name: GameFileName, box: IFileBox, before
     }
 }
 
-/** Tells the user when the test found another version than the last loading. */
-function TellVersion(toasts: FileToasts, test: IFileTest, version: string | null): void {
-    if (version !== null && test.LastVersion !== "" && version !== test.LastVersion) {
-        toasts.Show("Version", NewVersion(version));
+/**
+ * Tells the user of a version that differs from that of the last loading, unless the told versions hold it, and adds it
+ * to them. Once both files have passed, the toast that shows from an earlier test advises nothing more.
+ */
+function TellVersion(toasts: FileToasts, toldVersions: Set<string>, test: IFileTest, version: string | null,
+    hasPassed: boolean): void {
+    if (version === null) {
+        return;
+    }
+
+    const content = NewVersion(version, hasPassed);
+
+    if (test.LastVersion !== "" && version !== test.LastVersion && !toldVersions.has(version)) {
+        toldVersions.add(version);
+        toasts.Show("Version", content);
+    } else if (hasPassed) {
+        toasts.Replace("Version", content);
     }
 }
 
 /** Tells the user what came out of a test that the user caused, and what is new after another one. */
-function FollowTest(toasts: FileToasts, test: IFileTest | null): void {
+function FollowTest(toasts: FileToasts, toldVersions: Set<string>, test: IFileTest | null): void {
     const progress = test?.State ?? null;
 
     if (test === null || progress === null) {
         toasts.Close("Test");
-        toasts.Close("Version");
         return;
     }
 
@@ -119,14 +131,14 @@ function FollowTest(toasts: FileToasts, test: IFileTest | null): void {
                 toasts.Show("Test", RefusedFiles(progress));
             }
 
-            TellVersion(toasts, test, progress.GameVersion);
+            TellVersion(toasts, toldVersions, test, progress.GameVersion, false);
             break;
         case "Loading":
             if (test.IsAsked) {
-                toasts.Show("Test", PassedFiles());
+                toasts.Show("Test", PassedFiles(test.HasNewFile));
             }
 
-            TellVersion(toasts, test, progress.GameVersion);
+            TellVersion(toasts, toldVersions, test, progress.GameVersion, true);
             break;
         case "LoadingFailed":
             toasts.Show("Test", FailedLoading());
@@ -143,10 +155,11 @@ function FollowTest(toasts: FileToasts, test: IFileTest | null): void {
 
 /**
  * Shows the toasts about the game files from now on: one for each file that the app needs, one for the permission of
- * the browser, and those about the tests.
+ * the browser, and those about the tests. They tell of each new version of the game once.
  */
 export function ShowGameFileToasts(files: IGameFilesCommands, toasts: IToastCommands): void {
     const shown: FileToasts = new NamedToasts(toasts);
+    const toldVersions = new Set<string>();
     files.State.subscribe((state, before) => {
         GameFileNames.filter(name => state.Boxes[name] !== before.Boxes[name]).forEach(name => {
             FollowBox(shown, name, state.Boxes[name], before.Boxes[name]);
@@ -160,7 +173,7 @@ export function ShowGameFileToasts(files: IGameFilesCommands, toasts: IToastComm
         }
 
         if (state.Test?.State !== before.Test?.State) {
-            FollowTest(shown, state.Test);
+            FollowTest(shown, toldVersions, state.Test);
         }
     });
 }

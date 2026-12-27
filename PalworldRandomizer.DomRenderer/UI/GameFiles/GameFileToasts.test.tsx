@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { GameDataState } from "../Host/GameDataState.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { Marked, Status, TabTitles, ToastText, ToastTitles, TypePath, Warning } from "./TestBoxes.ts";
+import { CloseToast, Marked, Status, TabTitles, ToastText, ToastTitles, TypePath, Warning } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
 
@@ -31,6 +31,12 @@ function StartWithKept(gameVersion: string): Promise<StartedApp> {
     return StartApp({ GameVersion: gameVersion, Files: { ReadKept: name => Promise.resolve({ Text: name }) } });
 }
 
+/** Clicks the button that tests the files in the boxes again. */
+async function TestAgain(): Promise<void> {
+    await userEvent.click(screen.getByRole("button", { name: "Test again" }));
+    await Settle();
+}
+
 /** The New tab button. */
 function Plus(): HTMLElement {
     return screen.getByRole("button", { name: "New tab" });
@@ -51,6 +57,7 @@ await test("files that the user chose pass with a toast and highlight the New ta
     Assert.deepEqual([IsPlusNext(), ...ToastTitles()], [false]);
     tell(_loading);
     Assert.deepEqual([IsPlusNext(), ...ToastTitles()], [true, "The game files work"]);
+    Assert.equal(ToastText("The game files work"), "Both files passed the test. Open a new tab to go on.");
     tell({ Kind: "Ready", GameVersion: "1.1" });
     Assert.match(Status() ?? "", /the game data is loaded\. The game has the version 1\.1\./);
     Assert.equal(settings.State.getState().GameVersion, "1.1");
@@ -62,8 +69,7 @@ await test("files that the user chose pass with a toast and highlight the New ta
 await test("another test of files that passed highlights nothing, and a failure ends the highlight", async () => {
     const { Tell: tell, Requests: requests, Tabs: tabs } = await StartTest();
     tell(_loading);
-    await userEvent.click(screen.getByRole("button", { name: "Test again" }));
-    await Settle();
+    await TestAgain();
     Assert.deepEqual(requests.map(request => request.IsEnded), [true, false]);
     tell({ Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null });
     Assert.equal(IsPlusNext(), false);
@@ -73,10 +79,10 @@ await test("another test of files that passed highlights nothing, and a failure 
     act(() => {
         tabs.SelectAt(0);
     });
-    await userEvent.click(screen.getByRole("button", { name: "Test again" }));
-    await Settle();
+    await TestAgain();
     tell(_loading);
     Assert.deepEqual([IsPlusNext(), ...ToastTitles()], [false, "The game files work"]);
+    Assert.equal(ToastText("The game files work"), "Both files passed the test.");
 });
 
 await test("the toast of a failed test and Setup say which file passed, which failed and what to do", async () => {
@@ -137,15 +143,25 @@ await test("Setup no longer waits for .NET once .NET failed, and goes on when it
     Assert.deepEqual(ToastTitles(), []);
 });
 
-await test("a state of an old request changes nothing", async () => {
-    const { Tell: tell, Requests: requests } = await StartTest();
-    await TypePath("Mappings", "/new.usmap");
-    const [old] = requests;
-    Assert.ok(old);
-    Assert.equal(old.IsEnded, true);
-    old.Tell(_outOfDate);
-    await Settle();
-    Assert.deepEqual([Status(), ...ToastTitles()], ["Testing the files."]);
+await test("a toast tells of a new game version once, and stays in later tests until the user closes it", async () => {
+    const { Tell: tell, Tabs: tabs } = await StartWithKept("1.0");
+    const title = "The game has a new version";
+    act(() => {
+        tabs.OpenSettings();
+    });
+    tell(_outOfDate);
+    Assert.equal(ToastText(title), "The game now has the version 1.1. A new version can need a new Mappings.usmap.");
+    await TestAgain();
+    Assert.deepEqual(ToastTitles(), [title]);
+    tell(_loading);
+    Assert.deepEqual(ToastTitles(), [title, "The game files work"]);
+    Assert.equal(ToastText(title), "The game now has the version 1.1.");
+    await CloseToast(title);
+    await TestAgain();
+    tell(_outOfDate);
     tell(_loading);
     Assert.deepEqual(ToastTitles(), ["The game files work"]);
+    await TestAgain();
+    tell({ Kind: "Loading", GameVersion: "1.2" });
+    Assert.equal(ToastText(title), "The game now has the version 1.2.");
 });

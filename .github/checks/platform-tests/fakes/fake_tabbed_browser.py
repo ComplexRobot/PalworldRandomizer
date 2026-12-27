@@ -12,8 +12,9 @@ from fakes.fake_input_device import FakeInputDevice
 
 
 # A browser whose window shows its tabs, a toolbar and a page that holds a tab of its own. Each address opens as a tab
-# with the page's title from titles, or the address, as its name. The press of 9 selects the last tab, and the press of
-# W closes the selected one and selects its neighbor, the next one if any.
+# with the page's title from titles, or the address, as its name. The press of 9 selects the last tab, except for as
+# many first ones as lost_selections counts. The press of W closes the selected tab and selects its neighbor, the next
+# one if any.
 class FakeTabbedBrowser(FakeInputDevice, BrowserProcesses, ControlReader):
     # Notes in the events and shows no tab.
     def __init__(self, events: list[str]) -> None:
@@ -23,7 +24,7 @@ class FakeTabbedBrowser(FakeInputDevice, BrowserProcesses, ControlReader):
         self.closed: list[str] = []
         self.selected = 0
         self.opened_tab = 0
-        self.selects_the_last_tab = True
+        self.lost_selections: float = 0
         self.running = False
 
     # BrowserProcesses: runs and shows a tab for each address, the one at the index opened_tab selected.
@@ -44,13 +45,16 @@ class FakeTabbedBrowser(FakeInputDevice, BrowserProcesses, ControlReader):
     def stop(self) -> None:
         self.running = False
 
-    # InputDevice: notes the press, selects the last tab for 9 unless selects_the_last_tab is off, and closes the
-    # selected tab for W.
+    # InputDevice: notes the press, selects the last tab for 9 unless the browser loses it, and closes the selected tab
+    # for W.
     def press_key(self, key: Key | str) -> None:
         super().press_key(key)
 
-        if key == "9" and self.selects_the_last_tab:
-            self.selected = len(self.names) - 1
+        if key == "9":
+            if self.lost_selections > 0:
+                self.lost_selections -= 1
+            else:
+                self.selected = len(self.names) - 1
 
         if key == "w":
             self.closed.append(self.names.pop(self.selected))

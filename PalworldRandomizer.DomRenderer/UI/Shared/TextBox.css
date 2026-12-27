@@ -7,6 +7,11 @@
     background: var(--color-input);
 }
 
+.text-box::placeholder {
+    color: var(--color-text-faint);
+    opacity: 1;
+}
+
 /* A copy of the text, which does not show, makes the place as high as the lines that the text box needs for it. */
 .wrapped-text {
     flex: 1 1 16rem;
@@ -32,16 +37,4 @@
 .wrapped-text > .text-box {
     overflow: hidden;
     resize: none;
-}
-
-.wrapped-text > .text-box::placeholder {
-    color: var(--color-text-faint);
-    opacity: 1;
-}
-
-/* Safari on an iPhone zooms in on a text box whose text is smaller than 16 pixels. */
-@media (pointer: coarse) {
-    .wrapped-text {
-        font-size: max(16px, 1em);
-    }
 }

@@ -3,7 +3,7 @@ import type { GameFileName } from "../Host/GameFileName.js";
 import type { GameFileState } from "../Host/GameFileState.js";
 import { TextOf, type Texts, TextWith } from "../Texts/Texts.ts";
 import type { FileProblem } from "./FileProblem.ts";
-import { NamesWithoutPermission } from "./FileRules.ts";
+import { HasBothFiles, NamesWithoutPermission } from "./FileRules.ts";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
 import type { IFileBox } from "./IFileBox.ts";
 import type { IGameFilesState } from "./IGameFilesState.ts";
@@ -63,8 +63,11 @@ function BoxesText(boxes: IGameFilesState["Boxes"], texts: Texts): string {
         return TextOf(texts, "FilesNeedPermissionText");
     }
 
-    return TextOf(texts, GameFileNames.some(name => boxes[name].Problem !== null)
-        ? "FilesNotOpenText" : "FilesTestingText");
+    if (GameFileNames.every(name => boxes[name].Problem === null)) {
+        return TextOf(texts, "FilesTestingText");
+    }
+
+    return TextOf(texts, HasBothFiles(boxes) ? "FilesTestAgainText" : "FilesNotOpenText");
 }
 
 /** What Setup says about how far the test of the files or the loading of the game data is. */

@@ -152,6 +152,19 @@ class LocatorsTests(unittest.TestCase):
         self.assertEqual("find the text box 'Example': expected exactly one text box with the label; last observed 2",
             str(raised.exception))
 
+    # The page shows from the bottom of the strip to the bottom of the window's content, although it reaches further
+    # both ways, and the label of its tab is not taken for it. A fault: the tree holds that label alone. Finding the
+    # page fails the step.
+    def test_a_page_shows_between_the_strip_and_the_bottom_of_the_window(self) -> None:
+        strip = strip_of([tab("Settings", True), button("Close tab"), button("New tab")])
+        label = Control(Role.OTHER, "Settings", AREA)
+        page = Control(Role.OTHER, "Settings", Rectangle(40, 50, 900, 800))
+        self.assertEqual(Rectangle(40, 70, 900, 570), Locators(content(*strip, label, page)).page_area("Settings"))
+
+        with self.assertRaisesRegex(StepFailure, "find the page 'Settings': expected a page with the title below the "
+            "tab strip"):
+            Locators(content(*strip, label)).page_area("Settings")
+
     # A fault: the tree holds no tab list. Finding it fails the step.
     def test_a_tree_without_a_tab_list_fails(self) -> None:
         with self.assertRaises(StepFailure) as raised:

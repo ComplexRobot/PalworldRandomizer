@@ -26,6 +26,13 @@
     background: none;
 }
 
+/* A contrast theme of the system draws a transparent border too. */
+@media (forced-colors: active) {
+    .date-text .text-box:read-only {
+        border-color: Canvas;
+    }
+}
+
 .format-in-use {
     margin: 0;
 }
@@ -35,7 +42,15 @@
     position: absolute;
 }
 
-/* Each part of a date takes a row: its letters, what they mean and what they give in the example. */
+/* The list of the letters goes by the width of this place. */
+.date-letters-place {
+    container-type: inline-size;
+}
+
+/*
+    Each part of a date takes a row: its letters, what they mean and what they give in the example. A column is never
+    narrower than its longest word.
+*/
 .date-letters {
     display: grid;
     grid-template-columns: max-content auto auto;
@@ -43,6 +58,7 @@
     gap: var(--space-xs) var(--space-xl);
     margin: 0;
     color: var(--color-text-dim);
+    overflow-wrap: break-word;
 }
 
 .date-letters > div {
@@ -52,4 +68,19 @@
 .date-letters dd {
     margin: 0;
     min-width: 0;
+}
+
+/* A narrow list has two columns, with what the letters give below what they mean. */
+@container (max-width: 15rem) {
+    .date-letters {
+        grid-template-columns: auto auto;
+    }
+
+    .date-letters dt {
+        grid-column: 1;
+    }
+
+    .date-letters dd + dd {
+        grid-column: 2;
+    }
 }

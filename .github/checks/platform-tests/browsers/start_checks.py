@@ -1,13 +1,11 @@
-from collections.abc import Callable
 from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
+from browsers.checked_session import passes
 from browsers.page_loads import PageLoads
 from browsers.start_limits import START_SECONDS
 from driver.clock import Clock
-from driver.driver_error import DriverError
 from driver.session import Session
-from driver.step_failure import StepFailure
 
 # The seconds for which the test server holds back the script of the service worker before check_hard_reload. The first
 # page finishes loading in them, before it reloads itself. Chrome keeps only a page that finished loading in its
@@ -33,7 +31,7 @@ class StartChecks:
             self._loads.reload(session, self._browser.driver.hard_reload)
             return str(self._loads)
 
-        return self._passes("the app starts after a hard reload", steps)
+        return passes("the app starts after a hard reload", self._browser.target, self._clock, self._output, steps)
 
     # Requires the app, which started in a browser that blocks the storage, to show the toast that the driver
     # names.
@@ -46,16 +44,4 @@ class StartChecks:
                 lambda names: title in names, START_SECONDS)
             return f"{self._loads}; the toast {title!r}"
 
-        return self._passes("the app starts with blocked storage", steps)
-
-    # Runs the steps in a session of the name, prints the verdict and returns whether they passed.
-    def _passes(self, name: str, steps: Callable[[Session], str]) -> bool:
-        try:
-            with Session(name, self._browser.target, self._clock, self._output) as session:
-                seen = steps(session)
-        except (StepFailure, DriverError) as failure:
-            print(f"FAIL {name}: {failure}", file=self._output)
-            return False
-
-        print(f"PASS {name}: {seen}", file=self._output)
-        return True
+        return passes("the app starts with blocked storage", self._browser.target, self._clock, self._output, steps)

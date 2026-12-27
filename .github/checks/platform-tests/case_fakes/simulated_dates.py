@@ -24,20 +24,21 @@ WARNING_SIZE = 24
 
 
 # The dates on the Settings page of the simulated app: the chosen order, the one that its open dropdown marks, or None
-# while it is closed, the text of the date format, and the label of the text box with the keys, or None. The app shows
-# the name of a file only in the first format.
+# while it is closed, the text of the date format, the one at the last press of Enter, and the label of the text box
+# with the keys, or None. The app shows the name of a file only in the first format.
 class SimulatedDates:
     # Starts with the first order and the first format, without the keys. The faults change what the dates do.
     def __init__(self, faults: frozenset[Fault]) -> None:
         self._faults = faults
         self._format = FIRST_FORMAT
+        self._entered_format = FIRST_FORMAT
         self._is_all_marked = False
         self.order = FIRST_ORDER
         self.marked_order: str | None = None
         self.focused: str | None = None
 
     # The dates after the app started again. They keep the order alone, but one fault forgets it, and one keeps a date
-    # format that is not good.
+    # format that is not good once the user pressed Enter.
     def restarted(self) -> SimulatedDates:
         dates = SimulatedDates(self._faults)
 
@@ -45,7 +46,7 @@ class SimulatedDates:
             dates.order = self.order
 
         if Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT in self._faults:
-            dates._format = self._format
+            dates._format = self._entered_format
 
         return dates
 
@@ -58,10 +59,11 @@ class SimulatedDates:
     def mark(self, letter: str) -> None:
         self.marked_order = next((order for order in ORDERS if order.lower().startswith(letter)), self.marked_order)
 
-    # Chooses the marked order of the open dropdown and closes it.
-    def choose_marked(self) -> None:
+    # Takes the Enter key: chooses the marked order of the open dropdown and closes it, and takes the date format.
+    def press_enter(self) -> None:
         self.order = self.marked_order or self.order
         self.marked_order = None
+        self._entered_format = self._format
 
     # Gives the keys to the next text box, after the last one to the first.
     def move_on(self) -> None:

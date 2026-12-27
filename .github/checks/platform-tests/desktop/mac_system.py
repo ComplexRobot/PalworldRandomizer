@@ -31,7 +31,7 @@ class MacSystem(DesktopSystem[MacAppProcess]):
 
     # DesktopSystem: the frame of the system.
     def frame(self, target: DesktopTarget[MacAppProcess]) -> MacFrame:
-        return MacFrame(self.free_area, target.app.place_window)
+        return MacFrame(self.free_area, target.app.place_window, self._clock)
 
     # DesktopSystem: the macOS driver.
     def new_target(self, executable: Path) -> DesktopTarget[MacAppProcess]:

@@ -141,7 +141,7 @@ class PointerWay {
         }
     }
 
-    /** Ends the drag on Escape, which then does nothing else. */
+    /** Ends the drag on Escape, which then does nothing else. The drag of an element that has left the page is lost. */
     private TakeKey(event: KeyboardEvent): void {
         if (event.key !== _escapeKey) {
             return;
@@ -152,7 +152,7 @@ class PointerWay {
             event.stopPropagation();
         }
 
-        this.End("Escaped");
+        this.End(this._element.isConnected ? "Escaped" : "Lost");
     }
 
     /** Ends the drag when the window loses the focus, not when an element in it does. */

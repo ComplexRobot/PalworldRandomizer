@@ -61,6 +61,9 @@ export interface ITabCommands {
      */
     Undock(id: number): void;
 
+    /** Makes the change to the sizes in the arrangement of the pages that show, as OpenArrangement gives it. */
+    ChangePageSizes(change: ArrangementChange): void;
+
     /** Puts the text into the search box of the tab of the number. */
     SearchIn(id: number, text: string): void;
 

@@ -10,6 +10,7 @@ from driver.launched_desktop_app import START_SECONDS, LaunchedDesktopApp
 from driver.launched_process import LaunchedProcess
 from driver.mouse_button import MouseButton
 from driver.phases import UI_SHOWN
+from driver.repeated_event import RepeatedEvent
 from driver.synchronizer import wait_until
 from windows import win32
 from windows.shown_windows import shown_windows, window_titles
@@ -19,6 +20,8 @@ from windows.taskbar import taskbar_button
 # system counts it as visible, but it is transparent and off the taskbar.
 MESSAGE_WINDOW_CLASS = "Tao Thread Event Target"
 FOREGROUND_LIMIT_SECONDS = 5
+# The seconds after which Windows is asked again to bring the window to the foreground.
+FOREGROUND_REPEAT_SECONDS = 1
 
 # The show commands of Windows that minimize a window, by itself and from a shortcut set to "Run: Minimized".
 MINIMIZE = 6
@@ -48,11 +51,19 @@ class WindowsAppProcess(LaunchedDesktopApp):
         handle = wait_until(self._clock, "start the app", "a window", self._shown_window,
             lambda shown: shown is not None, START_SECONDS)
 
-        if win32.foreground_window() != handle:
-            win32.request_foreground(handle)
+        request = RepeatedEvent(self._clock, lambda: win32.request_foreground(handle), FOREGROUND_REPEAT_SECONDS)
+
+        # The window in the foreground. Asks Windows for the app's window when that is another one.
+        def read_foreground() -> int:
+            foreground = win32.foreground_window()
+
+            if foreground != handle:
+                request.send()
+
+            return foreground
 
         wait_until(self._clock, "bring the window to the foreground", f"window {handle} in the foreground",
-            win32.foreground_window, lambda foreground: foreground == handle, FOREGROUND_LIMIT_SECONDS,
+            read_foreground, lambda foreground: foreground == handle, FOREGROUND_LIMIT_SECONDS,
             self._process.require_running)
 
     # DesktopApp: asks Windows to minimize the app's window.

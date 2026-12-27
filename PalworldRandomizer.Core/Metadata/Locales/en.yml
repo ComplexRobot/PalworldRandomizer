@@ -131,13 +131,15 @@ TestFilesButtonName: Test again
 FilesLookingText: Checking whether the app can open the files.
 FilesNeedPermissionText: The test starts once you allow the app to read the files.
 FilesNotOpenText: The test starts once the app can open both files.
+FilesTestAgainText: Choose Test again once both files can be opened.
 FilesWaitingText: Waiting for .NET, which tests the files.
 FilesStoppedText: The files cannot be tested, because .NET does not run.
 FilesTestingText: Testing the files.
 FilesLoadingText: Both files passed the test. Loading the game data.
 FilesReadyText: "Both files passed the test, and the game data is loaded. The game has the version {0}."
 FilesPassedTitle: The game files work
-FilesPassedText: Both files passed the test. Open a new tab to go on.
+FilesPassedText: Both files passed the test.
+NewFilesPassedText: Both files passed the test. Open a new tab to go on.
 FilesRefusedTitle: The game files did not pass the test
 FilePassedText: "{0} works."
 FileNotTestedText: "{0} could not be tested yet, because the test needs the other file."
@@ -148,9 +150,10 @@ MappingsOutOfDateText: Mappings.usmap does not fit the game. Get a newer one, or
 GameDataFailedTitle: The game data could not be loaded
 GameDataFailedText: Both files passed the test, but the loading failed. Choose Test again on Setup to try once more.
 NewGameVersionTitle: The game has a new version
+TestedGameVersionText: "The game now has the version {0}."
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
 DatesSectionName: Date and time
-DateOrderName: Order of dates
+DateOrderName: Order of day, month and year
 DateOrderDescription: Follows the language of the app until you choose an order.
 MonthDayYearName: Month, day, year
 DayMonthYearName: Day, month, year

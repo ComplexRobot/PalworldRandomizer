@@ -1,11 +1,14 @@
+import { createStore } from "zustand/vanilla";
 import { ClickReach } from "../Shared/ClickReach.ts";
+import type { FollowedState } from "../Shared/FollowedState.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
+import type { Area } from "./Area.ts";
+import type { DropSpot } from "./DropSpot.ts";
+import { DropSpotAt, IsOverStrip, ReorderArea } from "./DropSpots.ts";
+import type { IDropTarget } from "./IDropTarget.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenTabs } from "./TabRules.ts";
-
-/** The sides of the area that the strip or a part of it takes in the window. */
-type Area = Readonly<Pick<DOMRect, "left" | "top" | "right" | "bottom">>;
 
 /** A press of the left button on a tab. */
 interface ITabPress {
@@ -17,6 +20,9 @@ interface ITabPress {
 
     /** The area that the tab took then, whose left side and bottom are those of its entry. */
     readonly Area: Area;
+
+    /** The numbers of the tabs that stood before the tab in the strip then. */
+    readonly IdsBefore: readonly number[];
 }
 
 /** How far the pointer moves during a drag, across or down, before the order of the tabs follows it again. */
@@ -38,8 +44,10 @@ function IsPast(entry: Area, left: number, top: number): boolean {
 }
 
 /**
- * The drag of a tab in the strip. The tab moves with the pointer up to the edges of the strip and takes its place after
- * the entries that the pointer, or the point of the strip nearest to it, is past, but before the plus.
+ * The drag of a tab. Over the strip, the tab moves with the pointer up to the edges of the strip and takes its place
+ * after the entries that the pointer, or the point of the strip nearest to it, is past, but before the plus. Once the
+ * pointer leaves the strip downward, the tab lies at the place that it had before the drag, and a release over the
+ * pages docks it or brings it back to the middle.
  */
 export class TabDrag {
     /** The tabs of the window. */
@@ -66,15 +74,33 @@ export class TabDrag {
     /** The top of the strip then, which changes when the window scrolls. */
     private _lastTop = 0;
 
+    /** Whether the pointer of the drag counts as over the strip. */
+    private _isOverStrip = true;
+
+    /** What a release does with the dragged tab, or null while it does nothing. */
+    private readonly _target = createStore<IDropTarget | null>(() => null);
+
     /** Drags the tabs of the window. */
     public constructor(tabs: ITabCommands) {
         this._tabs = tabs;
     }
 
+    /** What a release does with the dragged tab, or null while it does nothing, as over the strip. */
+    public get Target(): FollowedState<IDropTarget | null> {
+        return this._target;
+    }
+
+    /** Whether the pointer drags a tab. */
+    public get IsDragging(): boolean {
+        return this._isDragging;
+    }
+
     /** Takes a press of the left button at the point on the tab of the number, which takes the area. */
     public Press(id: number, point: IPoint, area: Area): void {
-        this._press = { TabId: id, Point: point, Area: area };
+        const ids = this._tabs.State.getState().Tabs.map(tab => tab.Id);
+        this._press = { TabId: id, Point: point, Area: area, IdsBefore: ids.slice(0, ids.indexOf(id)) };
         this._isDragging = false;
+        this._isOverStrip = true;
         this._orderPoint = point;
         this._triedPlaces.clear();
     }
@@ -105,24 +131,71 @@ export class TabDrag {
     public End(): void {
         this._press = null;
         this._isDragging = false;
+        this.Aim(null);
+    }
+
+    /** Ends the drag as End does, and puts the tab back to its place before the drag. */
+    public Cancel(): void {
+        if (this._press !== null) {
+            this.PutBack(this._press);
+        }
+
+        this.End();
+    }
+
+    /**
+     * Ends the drag as a release of the pointer does, which docks the tab or brings it back as the target says. It also
+     * selects the tab, because the press of a finger that then drags a tab does not.
+     */
+    public Drop(): void {
+        const target = this._target.getState();
+        this.End();
+
+        if (target === null) {
+            return;
+        }
+
+        const { TabId: id, Spot: spot } = target;
+        this._tabs.Select(id, true);
+
+        if (spot === "Middle") {
+            this._tabs.Undock(id);
+        } else {
+            this._tabs.Dock(id, spot);
+        }
     }
 
     /**
      * Moves the dragged tab to the place that fits the pointer. Returns its place before and how far it lies from it,
-     * or null without a drag, which closing the tab ends. Measure gives the areas of the strip and of all its entries.
+     * or null when it lies in its place: without a drag, which closing the tab ends, and while the pointer is not over
+     * the strip. Measure gives the areas of the window, of the strip and of all its entries.
      */
     public Follow(measure: () => readonly Area[]) {
         const state = this._tabs.State.getState();
-        const press = OpenTabs(state).some(tab => tab.Id === this._press?.TabId) ? this._press : null;
-        this._press = press;
+
+        if (!OpenTabs(state).some(tab => tab.Id === this._press?.TabId)) {
+            this.End();
+        }
+
+        const press = this._press;
         const from = state.Tabs.findIndex(tab => tab.Id === press?.TabId);
-        const [strip, ...entries] = this._isDragging ? measure() : [];
+        const [frame, strip, ...entries] = this._isDragging ? measure() : [];
         const entry = entries[from];
 
-        if (press === null || strip === undefined || entry === undefined) {
+        if (press === null || frame === undefined || strip === undefined || entry === undefined) {
             return null;
         }
 
+        const reorderArea = ReorderArea(strip, frame, press.Point);
+        this._isOverStrip = IsOverStrip(this._pointer, reorderArea, frame, this._isOverStrip);
+
+        if (!this._isOverStrip) {
+            this.PutBack(press);
+            this.Aim(DropSpotAt(this._pointer, reorderArea, frame));
+            return null;
+        }
+
+        this.Aim(null);
         const left = Clamp(this._orderPoint.Left, strip.left, strip.right - 1);
         const top = Clamp(this._orderPoint.Top, strip.top, strip.bottom - 1);
         const passed = entries.slice(0, -1).filter(other => other !== entry && IsPast(other, left, top));
@@ -134,6 +207,23 @@ export class TabDrag {
             Left: Clamp(across, strip.left - entry.left, strip.right - entry.right),
             Top: Clamp(down, strip.top - entry.top, strip.bottom - entry.bottom),
         };
+    }
+
+    /** Notes that a release brings the dragged tab to the spot, or does nothing for null. */
+    private Aim(spot: DropSpot | null): void {
+        const id = this._press?.TabId;
+        const target = id === undefined || spot === null ? null : { TabId: id, Spot: spot };
+        const present = this._target.getState();
+
+        if (target?.TabId !== present?.TabId || target?.Spot !== present?.Spot) {
+            this._target.setState(target, true);
+        }
+    }
+
+    /** Moves the pressed tab after the last of the tabs that stood before it at the press. */
+    private PutBack(press: ITabPress): void {
+        const others = this._tabs.State.getState().Tabs.map(tab => tab.Id).filter(id => id !== press.TabId);
+        this._tabs.Move(press.TabId, others.findLastIndex(id => press.IdsBefore.includes(id)) + 1);
     }
 
     /**

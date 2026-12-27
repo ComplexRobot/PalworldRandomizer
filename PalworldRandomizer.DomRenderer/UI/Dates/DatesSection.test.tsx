@@ -37,7 +37,7 @@ function Dropdown(label: string): HTMLSelectElement {
 
 /** The chosen texts of the dropdowns for the order, the separator and the clock. */
 function Chosen(): readonly (string | undefined)[] {
-    return ["Order of dates", "Separator in dates", "Clock"]
+    return ["Order of day, month and year", "Separator in dates", "Clock"]
         .map(label => Dropdown(label).selectedOptions[0]?.textContent);
 }
 
@@ -93,7 +93,7 @@ await test("at first dates have slashes, and the order and the clock follow each
 
 await test("a chosen order stays in another language, whose clock the times still follow", async () => {
     const settings = DrawSection();
-    await userEvent.selectOptions(Dropdown("Order of dates"), "Year, month, day");
+    await userEvent.selectOptions(Dropdown("Order of day, month and year"), "Year, month, day");
     Assert.equal(Box("Example").value, "2026/12/31 5:08 PM");
     ChangeLanguage(settings, "de");
     Assert.equal(Box("Example").value, "2026/12/31 17:08");
@@ -138,6 +138,20 @@ await test("the example of a name follows each key, and a format counts on Enter
     await userEvent.tab();
     Assert.equal(settings.State.getState().FileDateFormat, "yyyy.M h tt");
     Assert.deepEqual([Warning(), InUse()], [null, ""]);
+});
+
+await test("a format that counted does not come back when another tab saves the one from before", async () => {
+    const settings = DrawSection();
+    await TypeFormat("yyyy.M");
+    await userEvent.keyboard("{Enter}");
+    Assert.equal(settings.State.getState().FileDateFormat, "yyyy.M");
+    act(() => {
+        settings.ChooseDates({ FileDateFormat: "MM-dd-yy-HH-mm-ss" });
+    });
+    Assert.equal(FormatBox().value, "MM-dd-yy-HH-mm-ss");
+    await userEvent.tab();
+    cleanup();
+    Assert.equal(settings.State.getState().FileDateFormat, "MM-dd-yy-HH-mm-ss");
 });
 
 await test("a format that is not good has a warning, and the last good one stays in use and shows", async () => {

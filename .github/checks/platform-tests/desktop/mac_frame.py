@@ -3,12 +3,15 @@ from collections.abc import Callable
 from cases.geometry import bottom, right
 from desktop.limits import WAIT_SECONDS
 from desktop.window_frame import ROW_HEIGHT, Side, WindowFrame
-from desktop.window_steps import controls, place, wait_for_window
+from desktop.window_steps import controls, place
+from driver.clock import Clock
 from driver.point import Point
 from driver.rectangle import Rectangle
+from driver.repeated_event import RepeatedEvent
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
+from driver.window_state import WindowState
 
 # The width of the room at the left of the window that the page leaves to the buttons of the system, and the width of
 # the move area beside that room.
@@ -22,14 +25,19 @@ TAB_DISTANCE = 82
 # system holds each window there for a while.
 CLEARANCE = 20
 
+# The seconds after which the system is asked again to give the window its bounds.
+PLACE_REPEAT_SECONDS = 1
+
 
 # The frame of macOS, whose own buttons lie over the page at the left of its first row, with the move area beside them.
 class MacFrame(WindowFrame):
     # Reads the area that the menu bar and the Dock leave free with free_area, and gives the window its bounds with
-    # place_window.
-    def __init__(self, free_area: Callable[[], Rectangle], place_window: Callable[[Rectangle], None]) -> None:
+    # place_window. The clock times how soon it asks for them again.
+    def __init__(self, free_area: Callable[[], Rectangle], place_window: Callable[[Rectangle], None],
+        clock: Clock) -> None:
         self._free_area = free_area
         self._place_window = place_window
+        self._clock = clock
 
     # WindowFrame: the right edge and the bottom right corner. A press on the bottom edge between the corners moves each
     # window with a title bar.
@@ -74,8 +82,19 @@ class MacFrame(WindowFrame):
         width, height = size
         center = self._free_area().center
         goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
-        self._place_window(Rectangle(*goal))
-        wait_for_window(session, "place the window", f"the window at {goal}", lambda window: place(window) == goal)
+        request = RepeatedEvent(self._clock, lambda: self._place_window(Rectangle(*goal)), PLACE_REPEAT_SECONDS)
+
+        # The window's state. Asks for the goal when the window is elsewhere.
+        def read_window() -> WindowState:
+            window = session.read_window()
+
+            if place(window) != goal:
+                request.send()
+
+            return window
+
+        session.waits.wait_until("place the window", f"the window at {goal}", read_window,
+            lambda window: place(window) == goal, WAIT_SECONDS)
 
     # WindowFrame: takes a place that keeps CLEARANCE from the edges of the free area.
     def check_room(self, step: str, before: tuple[float, ...], after: tuple[float, ...]) -> None:

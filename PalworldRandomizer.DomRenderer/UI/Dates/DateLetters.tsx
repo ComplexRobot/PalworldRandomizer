@@ -22,11 +22,13 @@ const _letters: readonly (readonly [readonly string[], string])[] = [
 
 /** The letters of a date format, each group with what it gives in the example of a date, and what they mean. */
 export function DateLetters(properties: IDateLettersProperties): ReactNode {
-    return <dl className="date-letters">
-        {_letters.map(([groups, textName]) => <div key={textName}>
-            <dt>{groups.join(", ")}</dt>
-            <dd>{TextOf(properties.Texts, textName)}</dd>
-            <dd>{groups.map(ExampleDate).join(", ")}</dd>
-        </div>)}
-    </dl>;
+    return <div className="date-letters-place">
+        <dl className="date-letters">
+            {_letters.map(([groups, textName]) => <div key={textName}>
+                <dt>{groups.join(", ")}</dt>
+                <dd>{TextOf(properties.Texts, textName)}</dd>
+                <dd>{groups.map(ExampleDate).join(", ")}</dd>
+            </div>)}
+        </dl>
+    </div>;
 }

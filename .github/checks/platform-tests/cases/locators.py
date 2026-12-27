@@ -2,7 +2,7 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from cases.entry_kind import EntryKind
-from cases.geometry import bottom, overlaps, right
+from cases.geometry import bottom, intersection, overlaps, right
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from cases.window_button import WINDOW_BUTTON_NAMES, WindowButton
@@ -94,6 +94,21 @@ class Locators:
     # The text box with the label. Fails the step unless the tree holds exactly one.
     def text_box(self, label: str) -> Control:
         return self._labeled(Role.TEXT_BOX, "text box", label)
+
+    # The part of the page with the title that a user sees: inside the window's content and below the tab strip, which
+    # covers what lies behind it. The label of the page's tab can have the title too, but not below the strip. Fails the
+    # step when no such part shows.
+    def page_area(self, title: str) -> Rectangle:
+        content = self._root.bounds
+        strip_bottom = bottom(self.tab_list().bounds)
+        below_strip = replace(content, top=strip_bottom, height=bottom(content) - strip_bottom)
+        area = max((intersection(control.bounds, below_strip) for control in self.named(title)
+            if control.role is Role.OTHER), key=lambda area: area.height, default=None)
+
+        if area is None or area.height == 0:
+            raise StepFailure(f"find the page {title!r}", "a page with the title below the tab strip", f"{area}")
+
+        return area
 
     # Whether the row of a list that has the name, or holds a control with it, is the chosen one.
     def is_chosen(self, name: str) -> bool:

@@ -8,6 +8,9 @@ export interface IFileTest {
     /** Whether the user caused it, and not the start of the app. */
     readonly IsAsked: boolean;
 
+    /** Whether the user chose a file for it from which no game data was loaded yet. */
+    readonly HasNewFile: boolean;
+
     /** The version of the game at the last loading before it, or empty when nothing was ever loaded. */
     readonly LastVersion: string;
 }

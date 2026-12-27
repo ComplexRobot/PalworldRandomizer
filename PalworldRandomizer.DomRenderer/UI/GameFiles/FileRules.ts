@@ -98,7 +98,7 @@ function AfterRefusal(boxes: Boxes, refusal: Refusal, isAsked: boolean): Boxes {
  * The state after the host told how far the test is. Files that the user chose point to a new tab once they passed, and
  * no longer after a failure.
  */
-export function WithProgress(state: IGameFilesState, progress: GameDataState, hasNewFile: boolean): IGameFilesState {
+export function WithProgress(state: IGameFilesState, progress: GameDataState): IGameFilesState {
     if (state.Test === null) {
         return state;
     }
@@ -111,7 +111,7 @@ export function WithProgress(state: IGameFilesState, progress: GameDataState, ha
         case "LoadingFailed":
             return { ...told, IsNewTabNext: false };
         case "Loading":
-            return { ...told, IsNewTabNext: state.IsNewTabNext || hasNewFile };
+            return { ...told, IsNewTabNext: state.IsNewTabNext || state.Test.HasNewFile };
         case "Waiting":
         case "Stopped":
         case "Testing":

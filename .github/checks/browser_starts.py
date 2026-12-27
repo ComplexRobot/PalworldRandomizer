@@ -10,6 +10,7 @@ from browser_language_list import choose_second_language
 from browser_pages import ERROR_TITLE
 from browser_servers import DOTNET_SCRIPT
 from browsers.browser_driver import BLOCKED_TITLE
+from browsers.page_toasts import LATE_TOAST, MISSING_TITLE
 from browsers.start_limits import DOTNET_SECONDS
 from cases.damaged_settings import DAMAGED_FILE
 
@@ -24,17 +25,12 @@ UNREAD_SETTINGS = f"{DAMAGED_FILE} {BLOCKED_ERROR}"
 # script of the service worker, and at the limit of the reloads.
 BLOCKED_TOAST = [BLOCKED_TITLE,
     "To work on the game files, allow cookies and site data for this page and then reload it."]
-MISSING_TITLE = "A part of the app did not start"
 FAILED_WORKER_TOAST = [MISSING_TITLE,
     "A file for the work on the game files did not load or start. Reload the page to try again."]
 RELOAD_LIMIT_TOAST = [MISSING_TITLE,
     "The browser does not let this page work on the game files. Reload it, or try another browser."]
 
-# The toasts of a start of .NET that has taken LIMIT_SECONDS, that lacks a file and that gets no memory.
-LATE_TOAST = ["A part of the app has not started yet",
-    "To work on the game files, open the app in a new browser tab. On a slow connection, first wait longer."]
-NOT_LOADED_TOAST = [MISSING_TITLE,
-    "A file for the work on the game files did not load. Check the connection and reload the page."]
+# The toast of a start of .NET that gets no memory.
 NO_MEMORY_TOAST = [MISSING_TITLE,
     "The browser refused the memory for the work on the game files. Open the app in a new browser tab."]
 

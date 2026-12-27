@@ -76,7 +76,7 @@ interface ITestRequest {
     /** The version of the last loading. */
     readonly GameVersion: string;
 
-    /** Tells the UI the state, also after the end of the request. */
+    /** Tells the UI the state. */
     readonly Tell: (state: GameDataState) => void;
 
     /** Whether the UI ended the request. */

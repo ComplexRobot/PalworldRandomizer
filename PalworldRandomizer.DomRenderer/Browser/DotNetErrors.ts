@@ -8,8 +8,11 @@ type ErrorPage = Pick<Window, "addEventListener" | "removeEventListener">;
 /** The folder of .NET in the addresses of its scripts, which the stack of an error of .NET names. */
 const _dotNetFolder = "/_framework/";
 
-/** The messages about a file that did not load: those of .NET, and those of the browsers about a script. */
-const _loadMessage = /^download '|^Failed to load resource|(?:imported module|importing a module)/i;
+/**
+ * The messages about a file that did not load: those of .NET, those of the browsers about a script, and that of Firefox
+ * about a connection that broke in the middle of a file.
+ */
+const _loadMessage = /^download '|^Failed to load resource|import(?:ed|ing a) module|^The operation was aborted/i;
 
 /** The messages about memory that the browser refused: those of the browsers, and the one that .NET makes of some. */
 const _memoryMessage = /out of memory|too much memory|allocate memory/i;

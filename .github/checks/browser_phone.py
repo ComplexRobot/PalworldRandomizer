@@ -8,14 +8,14 @@ from browser_app import (CLOSE_TOAST, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX, S
     page_button, wait_for_start)
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, PANEL, SETUP, categories_with,
     category_button)
-from browser_dates import check_bad_format
+from browser_dates import NARROW_COLUMNS, check_bad_format, check_letters
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_languages import BUTTON_FLAG
 from browser_page import AREA_IN_REACH
 from browser_panel_parts import strip_of
-from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, check_state
+from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, UNZOOMED_TEXT_SIZE, check_state
 from browser_strip_layout import LAST_TAB, SETTINGS_BUTTON
-from browser_text_size import CUT_TEXTS
+from browser_text_size import CUT_TEXTS, LARGE
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from driver.point import Point
 
@@ -40,6 +40,12 @@ TOAST = ".toast"
 # The X of the last tab and the text with the licenses.
 CLOSE_LAST_TAB = f"{LAST_TAB}.parentElement.querySelector('.close-tab')"
 LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
+
+# The labels of the text boxes and the dropdowns on the page of the selected tab whose text is so small that Safari on
+# an iPhone zooms in on them.
+SMALL_BOXES = f"""(boxes => boxes.length === 0 ? ['no box'] : boxes
+    .filter(box => Number.parseFloat(getComputedStyle(box).fontSize) < {UNZOOMED_TEXT_SIZE})
+    .map(box => box.labels[0].textContent))([...{SHOWN_PAGE}.querySelectorAll('textarea, select')])"""
 
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab
@@ -141,6 +147,7 @@ def check_settings(page, results, hold):
     check_state(page, results, f"Settings page opened by a finger, {hold}", page_name=SETTINGS_PAGE)
     results.check_value(page, f"Setup at first, {hold}", CATEGORIES, categories_with(SETUP))
     check_controls(page, results, f"Setup, {hold}")
+    results.check_value(page, f"Boxes of Setup without a zoom, {hold}", SMALL_BOXES, [])
     check_bad_format(page, results, f"on a phone, {hold}", page.tap_element,
         lambda: check_controls(page, results, f"Setup with a warning, {hold}"))
     open_category(page, results, hold, LICENSES_CATEGORY)
@@ -164,6 +171,15 @@ def check_message(page, results, hold):
     check_state(page, results, f"Message closed by a finger, {hold}", toasts=[])
 
 
+# Checks the list of the letters of a date format on an upright phone at a text size of 200 percent. Comes last, because
+# the page moves for a while after a change of the text size, and a tap could then miss.
+def check_large_text(page, results):
+    page.become_phone(*HOLDS["upright"][0])
+    tap_in_strip(page, SETTINGS_BUTTON)
+    page.set_text_size(LARGE)
+    check_letters(page, results, "on a phone at the large text size", NARROW_COLUMNS)
+
+
 # Runs every check of this file on the page once the app runs, each time from one tab with the New Tab page on.
 def check_phone(page, results):
     wait_for_start(page)
@@ -176,3 +192,5 @@ def check_phone(page, results):
         check_message(page, results, hold)
         tap_in_strip(page, CLOSE_LAST_TAB)
         check_state(page, results, f"One tab left, {hold}", tabs=[NEW_TAB])
+
+    check_large_text(page, results)

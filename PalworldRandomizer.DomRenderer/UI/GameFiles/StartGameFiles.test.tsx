@@ -7,20 +7,15 @@ import type { IGameFile } from "../Host/IGameFile.js";
 import type { IGameFiles } from "../Host/IGameFiles.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { Marked, Status, TabTitles, TextBox, ToastText, ToastTitles, TypePath, Warning } from "./TestBoxes.ts";
+import {
+    CloseToast, Marked, Status, TabTitles, TextBox, ToastText, ToastTitles, TypePath, Warning,
+} from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
 
 /** A host that kept both files, and whose look at a file ends as given. */
 function WithKeptFiles(check: (file: IGameFile) => Promise<GameFileObstacle | null>): Partial<IGameFiles> {
     return { ReadKept: name => Promise.resolve({ Text: `Kept.${name}` }), Check: check };
-}
-
-/** Closes the first toast that shows. */
-async function CloseToast(): Promise<void> {
-    const [close] = screen.getAllByRole("button", { name: "Close notification" });
-    Assert.ok(close);
-    await userEvent.click(close);
 }
 
 AddLayout();
@@ -45,7 +40,7 @@ await test("the user can close the toast of a missing file, whose box glows unti
     await StartApp({
         Files: { Check: file => Promise.resolve(file.Text === "/a.pak" ? null : "Missing") },
     });
-    await CloseToast();
+    await CloseToast("Pal-Windows.pak is missing");
     await TypePath("Archive", "/wrong.pak");
     Assert.deepEqual(ToastTitles(), ["Mappings.usmap is missing"]);
     Assert.deepEqual(Marked("data-needed"), ["Archive", "Mappings"]);
@@ -78,7 +73,7 @@ await test("files that wait for the permission keep the New Tab page, and one cl
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const asked: (readonly string[])[] = [];
     let obstacle: GameFileObstacle | null = "NeedsPermission";
-    const { Requests: requests } = await StartApp({
+    const { Requests: requests, Tell: tell } = await StartApp({
         Files: {
             ...WithKeptFiles(() => Promise.resolve(obstacle)),
 
@@ -101,6 +96,8 @@ await test("files that wait for the permission keep the New Tab page, and one cl
     await Settle();
     Assert.deepEqual([...TabTitles(), ...ToastTitles()], ["New Tab*"]);
     Assert.equal(requests.length, 1);
+    tell({ Kind: "Loading", GameVersion: "1.0" });
+    Assert.equal(ToastText("The game files work"), "Both files passed the test.");
 });
 
 await test("Setup offers the permission too, and a refusal leaves the files as they are", async () => {
@@ -116,7 +113,7 @@ await test("Setup offers the permission too, and a refusal leaves the files as t
             },
         },
     });
-    await CloseToast();
+    await CloseToast("The browser needs your permission");
     act(() => {
         tabs.OpenSettings();
     });
@@ -127,6 +124,7 @@ await test("Setup offers the permission too, and a refusal leaves the files as t
     Assert.equal(count, 1);
     Assert.deepEqual(Marked("data-needed"), []);
     Assert.match(Warning("Mappings") ?? "", /asks for your permission/);
+    Assert.deepEqual(ToastTitles(), []);
 });
 
 await test("Setup opens beside the tabs of the user when a look ends late", async () => {

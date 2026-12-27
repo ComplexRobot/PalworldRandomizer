@@ -6,6 +6,7 @@ from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
+from driver.repeated_event import RepeatedEvent
 from driver.synchronizer import wait_until
 from windows import win32
 from windows.input_record import InputRecord
@@ -21,6 +22,8 @@ KEY_UP = 0x0002
 UNICODE = 0x0004
 NORMALIZED_SPAN = 65536
 POINTER_LIMIT_SECONDS = 2
+# The seconds after which a move that has not brought the pointer to its place goes out again.
+POINTER_REPEAT_SECONDS = 0.25
 POLL_SECONDS = 0.01
 
 
@@ -52,13 +55,26 @@ class WindowsInputDevice(InputDevice):
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
 
-    # Moves the pointer to the point, rounded to whole pixels, and waits until the system reports it there.
+    # Moves the pointer to the point, rounded to whole pixels, and waits until the system reports it there. Sends the
+    # move again while the pointer is elsewhere, because Windows can lose one while it moves a window.
     def move_pointer(self, point: Point) -> None:
         target = (round(point.left), round(point.top))
         screen = win32.virtual_screen()
-        win32.send_input([InputRecord.mouse(MOVE | ABSOLUTE | WHOLE_SCREEN,
-            _normalized(target[0] - screen.left, screen.width), _normalized(target[1] - screen.top, screen.height))])
-        wait_until(self._clock, "move the pointer", f"the pointer at {target}", win32.cursor_position,
+        record = InputRecord.mouse(MOVE | ABSOLUTE | WHOLE_SCREEN,
+            _normalized(target[0] - screen.left, screen.width), _normalized(target[1] - screen.top, screen.height))
+        move = RepeatedEvent(self._clock, lambda: win32.send_input([record]), POINTER_REPEAT_SECONDS)
+
+        # Where the pointer is. Asks for the move again when that is not the target.
+        def read_position() -> tuple[int, int]:
+            position = win32.cursor_position()
+
+            if position != target:
+                move.send()
+
+            return position
+
+        move.send()
+        wait_until(self._clock, "move the pointer", f"the pointer at {target}", read_position,
             lambda position: position == target, POINTER_LIMIT_SECONDS, pause_seconds=POLL_SECONDS)
 
     # Clicks the button count times in one SendInput call, so that the system counts them as one multiple click.

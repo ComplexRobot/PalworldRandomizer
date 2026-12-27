@@ -9,7 +9,7 @@ export interface IFileBox {
     /** Whether the app is still looking whether it can open the file. */
     readonly IsLooking: boolean;
 
-    /** Why the app cannot open the file, or null when it can or is still looking. */
+    /** Why the app could not open the file at its last look, or null when it could or has not looked yet. */
     readonly Problem: FileProblem | null;
 
     /** Whether the app could not open the file at its start and has had none that it can open since. */

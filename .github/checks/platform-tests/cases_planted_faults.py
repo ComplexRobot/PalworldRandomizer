@@ -8,15 +8,26 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
+# The cases of the border between two pages.
+PAGE_BORDER = "Dragging a border changes the sizes of the pages beside it"
+BORDER_CONTENTS = "Two pages keep their contents while the border between them moves"
+
 # The cases of the docked tabs.
 DOCKING_CASE = "The menu of a tab docks it and brings it back"
 DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
+
+# The cases of the drag that docks a tab.
+DRAG_CASE = "Dragging a tab docks it and brings it back"
+DRAGGED_CONTENTS = "A page keeps its contents while a drag docks its tab"
 
 # The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
 
 # The case of the contents of a moved panel.
 MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
+
+# The case of the categories of the Settings page.
+CATEGORIES_CASE = "The back and forward buttons go through the opened categories"
 
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
@@ -46,6 +57,27 @@ PLANTED = (
         "click the Undo item: expected tab 2 selected, its search box holding 'two' within"),
     (Fault.DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a tab reorders the tabs",
         "drag tab 1 past the middle of tab 2: expected the dragged tab second within"),
+    (Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED, LINUX_DESKTOP, DRAG_CASE,
+        "drag tab 1 to the left edge: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
+        "'tab, tab*, tab, plus; one*'"),
+    (Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING, WINDOWS_DESKTOP, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one*'"),
+    (Fault.TAB_DOCKS_AT_THE_OTHER_EDGE, SAFARI_ON_MAC, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; three | one*'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_KEYS, FIREFOX_ON_LINUX, DRAG_CASE,
+        "release tab 1 at the left edge: expected tab*, tab, tab, plus; one* | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED, CHROME_ON_WINDOWS, DRAG_CASE,
+        "release tab 1 over the middle: expected tab*, tab, tab, plus; one* within 10.0 seconds; last observed "
+        "'tab*, tab, tab, plus; one* | three'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, FIREFOX_ON_WINDOWS, DRAGGED_CONTENTS,
+        "release tab 1 at the left edge: expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='two', right=0, down=0, focused='Text box of the tests')"),
+    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, CHROME_ON_LINUX, DRAGGED_CONTENTS,
+        "release tab 1 over the middle: expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
     (Fault.MENU_CLOSES_AT_THE_RELEASE, LINUX_DESKTOP, "The menu of a tab moves it",
         "right-click tab 1: expected the menu of the tab open within"),
     (Fault.MENU_MOVES_NOTHING, CHROME_ON_WINDOWS, "The menu of a tab moves it",
@@ -154,18 +186,30 @@ PLANTED = (
     (Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST, LINUX_DESKTOP,
         "The dropdown and the language button show the same language",
         "choose 'English' in the language list: expected the dropdown 'Language' with 'English' within"),
+    (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS,
+        "A reload keeps the order of dates and drops a bad date format",
+        "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
+        "Rectangle(left=100, top=160, width=800, height=540), or further up than before within 10.0 seconds; last "
+        "observed Rectangle(left=400, top=720, width=200, height=30)"),
+    (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC,
+        "A reload keeps the order of dates and drops a bad date format",
+        "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
+        "Rectangle(left=100, top=160, width=800, height=540); last observed Rectangle(left=400, top=120, width=200, "
+        "height=30)"),
     (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP,
         "A reload keeps the order of dates and drops a bad date format",
         "choose 'Day, month, year': expected the text box 'Example' with '31/12/2026 5:08 PM' within"),
     (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC,
         "A reload keeps the order of dates and drops a bad date format",
-        "type 'HH:mm': expected a button 'Not every system allows the character : in a file name."),
+        "type 'HH:mm' and press Enter: expected a button 'Not every system allows the character : in a file name."),
     (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX,
         "A reload keeps the order of dates and drops a bad date format",
-        "type 'HH:mm': expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' within"),
+        "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' "
+        "within"),
     (Fault.RELOAD_FORGETS_THE_DATE_ORDER, CHROME_ON_WINDOWS,
         "A reload keeps the order of dates and drops a bad date format",
-        "click the settings button: expected the dropdown 'Order of dates' with 'Day, month, year' within"),
+        "click the settings button: expected the dropdown 'Order of day, month and year' with 'Day, month, year' "
+        "within"),
     (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP,
         "A reload keeps the order of dates and drops a bad date format",
         "open Setup again: expected the text box 'Date format for file names' with 'MM-dd-yy-HH-mm-ss' within"),
@@ -220,6 +264,37 @@ PLANTED = (
         "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
     (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
         "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
+    (Fault.CATEGORY_OPENS_NOTHING, CHROME_ON_LINUX, CATEGORIES_CASE,
+        "click 'Licenses': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
+    (Fault.BACK_LEAVES_THE_CATEGORY, WINDOWS_DESKTOP, CATEGORIES_CASE,
+        "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Licenses']"),
+    (Fault.FORWARD_LEAVES_THE_CATEGORY, SAFARI_ON_MAC, CATEGORIES_CASE,
+        "click 'Forward': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
+    (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE,
+        "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Setup', 'Licenses']"),
+    (Fault.BORDER_DRAG_MOVES_NOTHING, CHROME_ON_LINUX, PAGE_BORDER,
+        "drag the border to the right: expected the border at"),
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, WINDOWS_DESKTOP, PAGE_BORDER,
+        "move the pointer back after the release: expected the border at"),
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, FIREFOX_ON_WINDOWS, PAGE_BORDER,
+        "press Escape during the drag: expected the border at"),
+    (Fault.PAGES_LEAVE_THEIR_BORDER_ALONE, LINUX_DESKTOP, PAGE_BORDER,
+        "drag the border between the pages: expected a wider search box in the docked page, and that of the other "
+        "page further right within"),
+    (Fault.BORDER_BRINGS_ITS_PAGE_INTO_USE, SAFARI_ON_MAC, PAGE_BORDER,
+        "drag the border between the pages: expected tab, tab, tab*, plus; one | three within 10.0 seconds; last "
+        "observed 'tab*, tab, tab, plus; one | three'"),
+    (Fault.ARROW_KEYS_LEAVE_THE_BORDER_ALONE, MAC_DESKTOP, PAGE_BORDER,
+        "press Right: expected the border further right within"),
+    (Fault.RESIZED_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, BORDER_CONTENTS,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
+        "observed (ContentsState(shown=True, text='', selected='', right=0, down=300, focused='New Tab')"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SELECTED_TEXT, FIREFOX_ON_LINUX, BORDER_CONTENTS,
+        "drag the border between the pages: expected the contents of both pages unchanged within 10.0 seconds; last "
+        "observed (ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='New Tab')"),
+    (Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, BORDER_CONTENTS,
+        "focused='New Tab'), ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='New Tab'))"),
 )
 
 

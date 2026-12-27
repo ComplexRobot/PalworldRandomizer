@@ -10,13 +10,19 @@ const _address = "https://example.com/";
 /** The address of a script of .NET in the page. */
 const _script = `${_address}_framework/dotnet.js`;
 
+/** The start of the message of .NET about a file that did not load. */
+const _failedDownload = `download '${_address}a.wasm' for a.wasm failed`;
+
 /** The messages with which .NET and the browsers end a start, with the reason that each tells. */
 const _messages: readonly (readonly [string, DotNetStartFailure])[] = [
-    [`download '${_address}a.wasm' for a.wasm failed 404 Not Found`, "NotLoaded"],
+    [`${_failedDownload} 404 Not Found`, "NotLoaded"],
+    [`${_failedDownload} 0 TypeError: Failed to fetch`, "NotLoaded"],
+    [`${_failedDownload} 0 TypeError: FetchEvent.respondWith received an error: TypeError: Load failed`, "NotLoaded"],
     ["Failed to load resource 'a.wasm': empty response", "NotLoaded"],
     [`Failed to fetch dynamically imported module: ${_script}`, "NotLoaded"],
     [`error loading dynamically imported module: ${_script}`, "NotLoaded"],
     ["Importing a module script failed.", "NotLoaded"],
+    ["The operation was aborted. ", "NotLoaded"],
     ["WebAssembly.Memory(): could not allocate memory", "NoMemory"],
     [".NET runtime has failed to start, because too much memory was requested.", "NoMemory"],
     ["Out of memory", "NoMemory"],

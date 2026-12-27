@@ -3,16 +3,13 @@
 from browser_app import MENU
 from browser_docked_tabs import (BOX_OF, DOCK_BOTTOM, DOCK_LEFT, PAGE_OF, TABS, UNDOCK, click_row, is_focused,
     open_by_mouse, prepare, shown)
-from browser_kept_contents import check_used, fill_page
+from browser_kept_contents import check_used, fill_page, leave_app
 from browser_menu import tab_at
 from cases.page_cases import CONTENTS
 from desktop.least_window import LEAST_SIZE
 
 # The row that closes a tab.
 CLOSE_TAB = "Close tab"
-
-# The address of a page that is not the app.
-EMPTY_PAGE = "about:blank"
 
 # How far the page of the first tab is scrolled down, and how far the check scrolls it, in CSS pixels.
 PAGE_DOWN = f"{PAGE_OF}({tab_at(0)}).scrollTop"
@@ -63,13 +60,11 @@ def check_contents(contents, page, results):
     check_small_window(contents, page, results)
 
 
-# Runs every check of this file on the page once the app runs. In the end the page leaves the app, because the next case
-# with contents needs the only page that carries out the orders of the server.
+# Runs every check of this file on the page once the app runs.
 def check_docked_contents(contents, page, results):
     try:
         prepare(page)
         check_contents(contents, page, results)
     finally:
         page.save_screenshot("Docked-contents")
-        page.send("Page.navigate", {"url": EMPTY_PAGE})
-        page.wait_for("location.href", EMPTY_PAGE)
+        leave_app(page)

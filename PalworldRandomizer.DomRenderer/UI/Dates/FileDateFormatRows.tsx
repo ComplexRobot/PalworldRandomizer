@@ -32,7 +32,8 @@ interface ITypedFormat {
 /**
  * The text box with the date format for file names, an example of a name and what the letters mean. The example follows
  * the text at each key. A format that is not good has a warning, and the page then names the saved one, which stays in
- * use and which the example shows. Another saved format takes the place of a text that does not count yet.
+ * use and which the example shows. Another saved format takes the place of a text that does not count yet. A good text
+ * ends once it counts, so that it cannot come back when another tab saves the format from before.
  */
 export function FileDateFormatRows(properties: IFileDateFormatRowsProperties): ReactNode {
     const { Settings: settings, Texts: texts } = properties;
@@ -41,7 +42,13 @@ export function FileDateFormatRows(properties: IFileDateFormatRowsProperties): R
     const text = typed?.Saved === saved ? typed.Text : saved;
     const fault = FileDateFormatFault(text);
     const handlers = useCountedText(() => {
-        if (fault === null && text !== saved) {
+        if (fault !== null) {
+            return;
+        }
+
+        setTyped(null);
+
+        if (text !== saved) {
             settings.ChooseDates({ FileDateFormat: text });
         }
     });

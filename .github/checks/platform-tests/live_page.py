@@ -4,6 +4,7 @@
 from collections.abc import Callable
 
 from cases.border_cases import dragging_a_border_changes_the_sizes
+from cases.category_cases import LICENSES
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom, right
 from cases.language_cases import language_list_keeps_the_keys
@@ -22,9 +23,7 @@ from driver.role import Role
 from driver.session import Session
 from system_drag import SystemDrag
 
-# The name of the category of the Settings page with the licenses and of the section in it, and the start of the line of
-# a crate in them.
-LICENSES = "Licenses"
+# The start of the line of a crate in the licenses.
 LICENSED_CRATE = "\ntauri 2."
 
 # The letters of the keys that reload, print and search the page in a browser, and a letter that a test types.

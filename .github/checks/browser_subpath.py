@@ -20,6 +20,8 @@ from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
+from browser_docking_together import check_docking_together
+from browser_drag_contents import check_dragged_contents
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
@@ -31,6 +33,8 @@ from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
 from browser_page import Page
+from browser_page_border_contents import check_page_border_contents
+from browser_page_borders import check_page_borders
 from browser_pages import CHANGE_TITLE, check_pages
 from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
@@ -38,13 +42,15 @@ from browser_phone import check_phone
 from browser_results import Results
 from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_small_text import check_small_text
-from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, HOLD_LONG_TIMERS, NO_MEMORY_TOAST, NOT_LOADED_TOAST,
-    RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet, check_failed_registration,
-    check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet, refuse_memory)
+from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, HOLD_LONG_TIMERS, NO_MEMORY_TOAST, RECORD_LOADS,
+    REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet, check_failed_registration, check_full_storage,
+    check_reload_limit, check_user_reloads, check_without_dotnet, refuse_memory)
 from browser_strip import check_strip
+from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
+from browsers.page_toasts import NOT_LOADED_TOAST
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from driver.step_failure import StepFailure
@@ -67,6 +73,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
+        Case("Tab drag case", check_tab_drag, chromium, servers.app),
+        Case("Dragged contents case", partial(check_dragged_contents, servers.page_contents), chromium,
+            servers.reported),
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
         Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
@@ -81,6 +90,11 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
+        Case("Page borders case", check_page_borders, chromium, servers.app),
+        Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
+            servers.reported),
+        Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
+            servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
             HOLD_LONG_TIMERS),
         Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,

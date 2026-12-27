@@ -1,5 +1,5 @@
 import Assert from "node:assert/strict";
-import { screen } from "@testing-library/react";
+import { screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { GameFileName } from "../Host/GameFileName.js";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
@@ -44,12 +44,22 @@ export function ToastTitles(): readonly string[] {
     return Array.from(document.querySelectorAll(".toast-title"), title => title.textContent);
 }
 
-/** The text of the toast with the title. */
-export function ToastText(title: string): string | null | undefined {
-    const toast = Array.from(document.querySelectorAll(".toast"))
+/** The toast with the title. */
+function Toast(title: string): HTMLElement {
+    const toast = Array.from(document.querySelectorAll<HTMLElement>(".toast"))
         .find(shown => shown.querySelector(".toast-title")?.textContent === title);
     Assert.ok(toast);
-    return toast.querySelector(".toast-text")?.textContent;
+    return toast;
+}
+
+/** The text of the toast with the title. */
+export function ToastText(title: string): string | null | undefined {
+    return Toast(title).querySelector(".toast-text")?.textContent;
+}
+
+/** Closes the toast with the title. */
+export async function CloseToast(title: string): Promise<void> {
+    await userEvent.click(within(Toast(title)).getByRole("button", { name: "Close notification" }));
 }
 
 /** The titles of the open tabs, with a star after that of the selected one. */

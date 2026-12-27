@@ -4,19 +4,19 @@ from case_fakes.entry import Entry
 from case_fakes.fault import Fault
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
-from case_fakes.simulated_contents import SimulatedContents
+from case_fakes.simulated_contents import NOTCH_PIXELS, SimulatedContents
 from case_fakes.simulated_dates import SimulatedDates
 from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
-from case_fakes.simulated_layout import SimulatedLayout
+from case_fakes.simulated_layout import PAGES_TOP, SimulatedLayout
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.contents_state import ContentsState
 from cases.drag_kind import DragKind
-from cases.geometry import contains
+from cases.geometry import bottom, contains, right
 from cases.operating_system import OperatingSystem
 from cases.panel_cases import SPACE
 from cases.shortcut_action import ShortcutAction
@@ -41,6 +41,10 @@ from fakes.controls import APP_TITLE
 
 BOUNDS = Rectangle(100, 100, 800, 600)
 DRAG_THRESHOLD = 4
+# How far from an edge of the pages a release still docks the dragged tab there.
+EDGE_DEPTH = 96
+# How far down the matching fault opens the Settings page, which leaves the order of dates behind the strip.
+SETTINGS_DOWN = 600
 LATE_SECONDS = 0.5
 MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
 
@@ -89,6 +93,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._held_keys: set[Key | str] = set()
         self._dragged: SimulatedTab | None = None
         self._drag_start = Point(0, 0)
+        self._drag_place = 0
         self._dragging = False
         self.canceled_key = False
         self._late_tab_at: float | None = None
@@ -203,7 +208,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._dragging = self._dragging or moved > DRAG_THRESHOLD
 
         if self._dragging and Fault.DRAG_MOVES_NOTHING not in self._faults:
-            self._move_dragged_tab(point)
+            if self._is_over_pages():
+                self._put_back(self._dragged)
+            else:
+                self._move_dragged_tab(point)
 
     # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click,
     # and a right click opens the menu of the tab under it. Each other click closes an open menu.
@@ -235,21 +243,32 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._click_tab(region.item)
             self._dragged = region.item
             self._drag_start = self._pointer
+            self._drag_place = self._entries.index(region.item)
             self._dragging = False
 
     # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
+        self._drop_tab()
+
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
             self._dragged = None
             self._dragging = False
 
-    # InputDevice: turns the wheel where the pointer is, which scrolls the contents that a case brought into the page.
+    # InputDevice: turns the wheel where the pointer is, which scrolls the contents that a case brought into the page,
+    # or the Settings page unless the matching fault is planted.
     def turn_wheel(self, notches: int) -> None:
         region = self._region()
 
-        if (region is not None and region.kind == RegionKind.CONTENTS and isinstance(region.item, SimulatedTab)
-            and region.item.contents is not None):
-            region.item.contents.scroll(notches)
+        if region is None or not isinstance(region.item, SimulatedTab):
+            return
+
+        tab = region.item
+
+        if region.kind == RegionKind.CONTENTS and tab.contents is not None:
+            tab.contents.scroll(notches)
+        elif (region.kind == RegionKind.PAGE and tab.shows_settings
+            and Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE not in self._faults):
+            tab.settings_down += notches * NOTCH_PIXELS
 
     # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
     # the search box, moves the caret, selects in the contents of the page, presses the button of a panel, marks or
@@ -281,7 +300,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._menu = None
         elif key == Key.ENTER:
             self._choose_marked_language()
-            self._dates.choose_marked()
+            self._dates.press_enter()
         elif key == Key.TAB:
             self._press_tab(Key.SHIFT in modifiers)
         elif key == "a" and modifiers == {TAB_MODIFIERS[self._system]}:
@@ -395,6 +414,11 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
             case RegionKind.SETTINGS_BUTTON, _:
                 self._add_tab(True, shows_settings=True)
+            case RegionKind.CATEGORY, SimulatedTab() as tab:
+                if Fault.CATEGORY_OPENS_NOTHING not in self._faults:
+                    tab.categories.open(region.row)
+            case RegionKind.HISTORY_BUTTON, SimulatedTab() as tab:
+                tab.categories.go(region.row, self._faults)
             case RegionKind.DROPDOWN, _:
                 self._open_dropdown()
             case RegionKind.DATE_DROPDOWN, _:
@@ -547,7 +571,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # Adds a tab after the last entry, selected when select is set, with the Settings page when shows_settings is.
     def _add_tab(self, select: bool, shows_settings: bool = False) -> None:
-        tab = SimulatedTab(shows_settings=shows_settings)
+        is_down = shows_settings and Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN in self._faults
+        tab = SimulatedTab(shows_settings=shows_settings, settings_down=SETTINGS_DOWN if is_down else 0)
         self._entries.append(tab)
         self._docks.add(tab)
 
@@ -697,6 +722,42 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         at = len(tab.text) if Fault.TYPING_IGNORES_THE_CARET in self._faults else tab.caret
         tab.text = tab.text[:at] + text + tab.text[at:]
         tab.caret = at + len(text)
+
+    # Whether the pointer lies on a page, and not on the strip or outside the window.
+    def _is_over_pages(self) -> bool:
+        region = self._region()
+        return region is not None and region.kind in PAGE_KINDS and isinstance(region.item, SimulatedTab)
+
+    # The edge of the pages nearest to the pointer, or None when each is farther away than EDGE_DEPTH.
+    def _edge_at_pointer(self) -> WindowEdge | None:
+        left, top = self._pointer.left, self._pointer.top
+        distances = {WindowEdge.LEFT: left - BOUNDS.left, WindowEdge.RIGHT: right(BOUNDS) - left,
+            WindowEdge.TOP: top - BOUNDS.top - PAGES_TOP, WindowEdge.BOTTOM: bottom(BOUNDS) - top}
+        edge = min(distances, key=lambda nearest: distances[nearest])
+        return edge if distances[edge] < EDGE_DEPTH else None
+
+    # Gives the tab its place from before the drag again, unless the matching fault is planted.
+    def _put_back(self, tab: SimulatedTab) -> None:
+        if Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED not in self._faults:
+            self._entries.remove(tab)
+            self._entries.insert(self._drag_place, tab)
+
+    # Docks a tab dragged over the pages at the edge near the pointer, or brings it back to the middle away from the
+    # edges. Of the faults, one docks nothing, one docks at the right instead, one takes the keys from the docked page
+    # and one leaves a docked tab at its edge.
+    def _drop_tab(self) -> None:
+        tab, edge = self._dragged, self._edge_at_pointer()
+
+        if tab is None or not self._dragging or self._covered() or not self._is_over_pages():
+            return
+
+        if edge is None and Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED not in self._faults:
+            self._pick_row(UNDOCK, tab)
+        elif edge is not None and Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING not in self._faults:
+            self._dock(tab, WindowEdge.RIGHT if Fault.TAB_DOCKS_AT_THE_OTHER_EDGE in self._faults else edge)
+
+            if Fault.DOCKED_PAGE_LOSES_THE_KEYS in self._faults:
+                self._search_focused = False
 
     # Moves the dragged tab before or after the entry under the point, by the half of it the point is in, or to the
     # last place when that entry is the plus.

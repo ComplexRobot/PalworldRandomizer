@@ -17,7 +17,6 @@ import type { IFileOffers } from "./IFileOffers.ts";
 import type { IGameFilesCommands } from "./IGameFilesCommands.ts";
 import type { IGameFilesState } from "./IGameFilesState.ts";
 import { KeptFiles } from "./KeptFiles.ts";
-import { NewestRequest } from "./NewestRequest.ts";
 
 /** The game files of one window. */
 export class GameFilesCommands implements IGameFilesCommands {
@@ -33,8 +32,8 @@ export class GameFilesCommands implements IGameFilesCommands {
     /** The files of the next session. */
     private readonly _kept: KeptFiles;
 
-    /** The test of the files, or null where the host offers none. */
-    private readonly _request: NewestRequest | null;
+    /** Tests the files, or null where the host offers no test. */
+    private readonly _data: IGameData | null;
 
     /** The settings, which hold the version of the game. */
     private readonly _settings: ISettingsCommands;
@@ -57,6 +56,9 @@ export class GameFilesCommands implements IGameFilesCommands {
     /** Whether the user chose a file from which no game data was loaded yet. */
     private _hasNewFile = false;
 
+    /** Ends the present request for a test, after which it tells nothing more, or null without one. */
+    private _endRequest: (() => void) | null = null;
+
     /** Keeps the host, the settings and what takes the errors. */
     public constructor(host: IGameFiles, data: IGameData | null, settings: ISettingsCommands, errors: IErrorTakers) {
         this.Offers = {
@@ -67,7 +69,7 @@ export class GameFilesCommands implements IGameFilesCommands {
         };
         this._host = host;
         this._kept = new KeptFiles(host, errors.Log);
-        this._request = data === null ? null : new NewestRequest(data);
+        this._data = data;
         this._settings = settings;
         this._errors = errors;
     }
@@ -175,7 +177,8 @@ export class GameFilesCommands implements IGameFilesCommands {
 
     /** Ends the test, which is about other files or an older look at them. */
     private EndTest(): void {
-        this._request?.End();
+        this._endRequest?.();
+        this._endRequest = null;
         this._store.setState({ Test: null });
     }
 
@@ -198,19 +201,29 @@ export class GameFilesCommands implements IGameFilesCommands {
         }).catch(this._errors.Show);
     }
 
-    /** Puts the file into the box, or empties the box, and has the host keep the file. */
+    /**
+     * Puts the file into the box, or empties the box, and has the host keep the file. Looks at the file in the other
+     * box too, which can have changed since the last look, unless the app is still bringing it back.
+     */
     private Put(name: GameFileName, file: IGameFile | null): void {
         this.EndTest();
         this._unseen.delete(name);
         this._dueTest = "User";
         this._hasNewFile = this._hasNewFile || file !== null;
-        this.ChangeBox(name, { File: file, IsKept: true });
+        this.ChangeBox(name, { File: file, IsKept: true, Problem: null });
         this._kept.Keep(name, file).then(isKept => {
             if (file !== null && this.Box(name).File === file) {
                 this.ChangeBox(name, { IsKept: isKept });
             }
         }).catch(this._errors.Show);
-        this.LookAt(name);
+        GameFileNames.filter(target => !this.IsComingBack(target)).forEach(target => {
+            this.LookAt(target);
+        });
+    }
+
+    /** Whether the app is still bringing back the file of the last session or looking at it for the first time. */
+    private IsComingBack(name: GameFileName): boolean {
+        return this._unseen.has(name) && this.Box(name).IsLooking;
     }
 
     /** Looks at the file in the box. */
@@ -219,13 +232,14 @@ export class GameFilesCommands implements IGameFilesCommands {
     }
 
     /**
-     * Looks at the file in the box and tests both files when the app can open them. Drops the answer after a newer
-     * look. The start is over for a file once the app knows more than that the browser waits for the permission.
+     * Looks at the file in the box and tests both files when the app can open them. The box keeps the last answer until
+     * then. Drops the answer after a newer look. The start is over for a file once the app knows more than that the
+     * browser waits for the permission.
      */
     private async Look(name: GameFileName): Promise<void> {
         const look = ++this._looks[name];
         const { File: file } = this.Box(name);
-        this.ChangeBox(name, { IsLooking: true, Problem: null });
+        this.ChangeBox(name, { IsLooking: true });
         const problem = file === null ? "Empty" : await this.ProblemOf(file);
 
         if (look === this._looks[name]) {
@@ -253,21 +267,24 @@ export class GameFilesCommands implements IGameFilesCommands {
     private TestWhenOpen(): void {
         const files = OpenPair(this._store.getState().Boxes);
 
-        if (this._request === null || this._dueTest === null || !this._isPageShown || files === null) {
+        if (this._data === null || this._dueTest === null || !this._isPageShown || files === null) {
             return;
         }
 
         const { GameVersion: lastVersion } = this._settings.State.getState();
-        this._store.setState({ Test: { State: null, IsAsked: this._dueTest === "User", LastVersion: lastVersion } });
+        const isAsked = this._dueTest === "User";
+        this._store.setState({
+            Test: { State: null, IsAsked: isAsked, HasNewFile: this._hasNewFile, LastVersion: lastVersion },
+        });
         this._dueTest = null;
-        this._request.Start(files, lastVersion, state => {
+        this._endRequest = this._data.Load(files, lastVersion, state => {
             this.TakeProgress(state);
         });
     }
 
     /** Takes how far the test is, saves the version of the game after a loading and logs why one failed. */
     private TakeProgress(progress: GameDataState): void {
-        this._store.setState(state => WithProgress(state, progress, this._hasNewFile));
+        this._store.setState(state => WithProgress(state, progress));
 
         if (progress.Kind === "Ready") {
             this._hasNewFile = false;

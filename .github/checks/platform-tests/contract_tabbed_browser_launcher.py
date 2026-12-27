@@ -1,9 +1,11 @@
 # Contract tests of TabbedBrowserLauncher: the state in which it leaves a browser, and the faults of a start.
 import unittest
 from dataclasses import replace
+from math import inf
 from unittest import mock
 
-from browsers.tabbed_browser_launcher import BLANK_PAGE, CLOSED_PAGE, CLOSED_TITLE, TabbedBrowserLauncher
+from browsers.tabbed_browser_launcher import (BLANK_PAGE, CLOSED_PAGE, CLOSED_TITLE, TAB_LIMIT_SECONDS,
+    TabbedBrowserLauncher)
 from driver.control import Control
 from driver.driver_error import DriverError
 from driver.input_actions import InputActions
@@ -33,7 +35,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.fake.events.append("activate")
         self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=True)
 
-    # The browser holds a blank tab, then the address, and one closed tab that showed a page.
+    # The browser holds a blank tab, then the address, and one closed tab that showed a page. Each key goes out once.
     def test_an_open_leaves_a_blank_tab_the_address_and_one_closed_tab(self) -> None:
         self.launcher.open(ADDRESS)
 
@@ -42,6 +44,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
         self.assertEqual("2 browser tabs", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
+        self.assertEqual((1, 1), (self.fake.events.count("press 9"), self.fake.events.count("press w")))
 
     # A browser that selects the last of the opened tabs, as Safari does, ends in the same state.
     def test_a_browser_that_selects_the_last_opened_tab_ends_in_the_same_state(self) -> None:
@@ -98,14 +101,54 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertLess(self.fake.events.index("activate"), self.fake.events.index("press w"))
         self.assertEqual([CLOSED_TITLE], self.browser.closed)
 
-    # A fault: the browser does not select the tab to close. The start fails before a key closes the wrong tab.
-    def test_a_tab_that_is_not_selected_fails_the_start(self) -> None:
-        self.browser.selects_the_last_tab = False
+    # The browser loses the first press of the keys that select the tab to close. The launcher presses them again.
+    def test_a_lost_press_for_the_last_tab_is_repeated(self) -> None:
+        self.browser.lost_selections = 1
 
-        with self.assertRaisesRegex(StepFailure, "select the tab to close: expected 3 browser tabs, tab 3 selected"):
+        self.launcher.open(ADDRESS)
+
+        self.assertEqual((2, 1), (self.fake.events.count("press 9"), self.fake.events.count("press w")))
+        self.assertEqual([CLOSED_TITLE], self.browser.closed)
+
+    # A fault: the browser never selects the tab to close, however often the launcher presses the keys. The start fails
+    # at its limit, before a key closes the wrong tab.
+    def test_a_tab_that_is_not_selected_fails_the_start(self) -> None:
+        self.browser.lost_selections = inf
+
+        with self.assertRaisesRegex(StepFailure, "select the tab to close: expected 3 browser tabs, tab 3 selected and "
+            f"named '{CLOSED_TITLE}' within {TAB_LIMIT_SECONDS} seconds; last observed .*selected=True"):
             self.launcher.open(ADDRESS)
 
+        self.assertGreater(self.fake.events.count("press 9"), 1)
+        self.assertLess(self.fake.events.count("press 9"), TAB_LIMIT_SECONDS)
         self.assertEqual([], self.browser.closed)
+
+    # A fault: the last tab is selected but never gets its title. The launcher waits for it without another press.
+    def test_a_selected_tab_without_its_title_gets_no_second_press(self) -> None:
+        self.browser.titles.clear()
+
+        with self.assertRaisesRegex(StepFailure, "select the tab to close"):
+            self.launcher.open(ADDRESS)
+
+        self.assertEqual(1, self.fake.events.count("press 9"))
+
+    # A fault: the browser loses the keys that close the tab. The start fails without another press, because a second
+    # one could close the tab of the app.
+    def test_a_lost_press_that_closes_a_tab_is_not_repeated(self) -> None:
+        press_key = self.browser.press_key
+
+        # Loses W and passes every other key on.
+        def lose_the_close(key: Key | str) -> None:
+            if key == "w":
+                self.fake.events.append("lose w")
+            else:
+                press_key(key)
+
+        with (mock.patch.object(self.browser, "press_key", lose_the_close),
+            self.assertRaisesRegex(StepFailure, "close the tab: expected 2 browser tabs")):
+            self.launcher.open(ADDRESS)
+
+        self.assertEqual(1, self.fake.events.count("lose w"))
 
     # A fault: the browser exits as it starts. The start fails at once and says so.
     def test_a_browser_that_exits_fails_the_start(self) -> None:

@@ -9,7 +9,7 @@ from driver.step_failure import StepFailure
 
 # The label of the dropdown for the order of dates on Setup, the order of English, in which the app starts, and another
 # one that a test chooses.
-ORDER_LABEL = "Order of dates"
+ORDER_LABEL = "Order of day, month and year"
 FIRST_ORDER = "Month, day, year"
 CHOSEN_ORDER = "Day, month, year"
 
@@ -38,21 +38,21 @@ MOST_PRESSES = 40
 def choose_date_order(context: CaseContext) -> None:
     open_settings_page(context)
     _wait_for_order(context, FIRST_ORDER)
-    _go_to_text_box(context, EXAMPLE_LABEL)
     _wait_for_text(context, "open Setup", EXAMPLE_LABEL, EXAMPLES[FIRST_ORDER])
     choose_in_dropdown(context, ORDER_LABEL, CHOSEN_ORDER)
     _wait_for_text(context, f"choose {CHOSEN_ORDER!r}", EXAMPLE_LABEL, EXAMPLES[CHOSEN_ORDER])
 
 
-# Types BAD_FORMAT in the place of the date format on Setup. Requires its warning, and that the format before stays in
-# use, which the example of a name shows.
+# Types BAD_FORMAT in the place of the date format on Setup and presses Enter, at which a good one counts. Requires its
+# warning, and that the format before stays in use, which the example of a name shows.
 def type_bad_format(context: CaseContext) -> None:
-    step = f"type {BAD_FORMAT!r}"
+    step = f"type {BAD_FORMAT!r} and press Enter"
     _go_to_text_box(context, FORMAT_LABEL)
     _wait_for_text(context, "go to the date format", FORMAT_LABEL, FIRST_FORMAT)
     context.actions.press_keys(TAB_MODIFIERS[context.profile.operating_system], MARK_ALL)
     context.actions.type_text(BAD_FORMAT)
-    _wait_for_text(context, step, FORMAT_LABEL, BAD_FORMAT)
+    _wait_for_text(context, f"type {BAD_FORMAT!r}", FORMAT_LABEL, BAD_FORMAT)
+    context.actions.press_keys(Key.ENTER)
     context.wait(step, f"a button {WARNING!r}", lambda: context.locators().named(WARNING),
         lambda found: [control.role for control in found if control.role is Role.BUTTON] == [Role.BUTTON])
     _wait_for_text(context, step, NAME_LABEL, FIRST_NAME)

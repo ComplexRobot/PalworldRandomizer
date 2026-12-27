@@ -16,6 +16,9 @@ DOWN = f"{TEXT_BOX}.parentElement.scrollTop"
 # How far the wheel scrolls the box, in CSS pixels.
 WHEEL_PIXELS = 300
 
+# The address of a page that is not the app.
+EMPTY_PAGE = "about:blank"
+
 # The state of the contents once the user typed, selected and scrolled.
 USED = ContentsState(True, TYPED_WORDS, SELECTED_WORD, 0, WHEEL_PIXELS, CONTENTS)
 
@@ -39,8 +42,24 @@ def fill_page(contents, page):
     page.wait_for(DOWN, WHEEL_PIXELS)
 
 
+# Leaves the app at the end of a case with contents, because the next one needs the only page that carries out the
+# orders of the server.
+def leave_app(page):
+    page.send("Page.navigate", {"url": EMPTY_PAGE})
+    page.wait_for("location.href", EMPTY_PAGE)
+
+
 # Runs every check of this file on the page once the app runs.
 def check_kept_contents(contents, page, results):
+    try:
+        check_page(contents, page, results)
+    finally:
+        page.save_screenshot("Kept-contents")
+        leave_app(page)
+
+
+# Checks the contents of the first page while another tab is selected and after that.
+def check_page(contents, page, results):
     wait_for_start(page)
     page.emulate_focus()
     fill_page(contents, page)

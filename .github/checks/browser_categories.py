@@ -4,7 +4,8 @@
 from browser_app import wait_for_start
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, PANEL, SETUP,
     categories_with, category_button)
-from browser_dates import check_bad_format
+from browser_dates import (NARROW_COLUMNS, USUAL_COLUMNS, check_bad_format, check_examples_in_contrast_theme,
+    check_letters)
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_language_list import LANGUAGE_BUTTON
@@ -41,11 +42,14 @@ def check_category(page, results, name, title):
     results.check_value(page, name, CATEGORIES, categories_with(title))
 
 
-# Opens the Settings page, goes to the licenses by the list, and back and forward by the buttons of the history.
+# Opens the Settings page, checks the section about dates there, goes to the licenses by the list, and back and forward
+# by the buttons of the history.
 def check_mouse(page, results):
     page.click_element(SETTINGS_BUTTON)
     check_category(page, results, "Settings page opened with Setup", SETUP)
     page.save_screenshot("Setup")
+    check_letters(page, results, "at the usual width", USUAL_COLUMNS)
+    check_examples_in_contrast_theme(page, results)
     page.click_element(category_button(LICENSES_CATEGORY))
     check_category(page, results, "Category opened by a click", LICENSES_CATEGORY)
     page.click_element(button_of(BACK))
@@ -102,6 +106,7 @@ def check_least_window(page, results):
     page.set_size(*LEAST_SIZE)
     check_reach(page, results, "of Setup in the least window")
     results.check_value(page, "Dropdowns whole in the least window", CUT_DROPDOWNS, [])
+    check_letters(page, results, "in the least window", NARROW_COLUMNS)
     check_bad_format(page, results, "in the least window", page.click_element,
         lambda: check_reach(page, results, "of Setup with a warning in the least window"))
     click_in_view(page, strip_of(PANEL))
