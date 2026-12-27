@@ -10,7 +10,7 @@
         <PackageReference Include="ini-parser" />
         <PackageReference Include="Newtonsoft.Json" />
         <PackageReference Include="SharpYaml" />
-        <PackageReference Include="SkiaSharp" />
+        <PackageReference Include="System.IO.Hashing" />
         <PackageReference Include="ZstdSharp.Port" />
         <EmbeddedResource Include="Metadata\Settings.yaml" />
         <Using Remove="System.IO" />

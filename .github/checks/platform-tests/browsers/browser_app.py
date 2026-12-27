@@ -4,6 +4,7 @@ from pathlib import Path
 
 from browsers.browser_launcher import BrowserLauncher
 from browsers.page_control_reader import shows_text_box
+from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_server import PublicationServer
 from browsers.reporting_server import reporting_server
@@ -18,12 +19,13 @@ from driver.synchronizer import Synchronizer
 # that the page reported.
 class BrowserApp(AppProcess):
     # Serves the publication with the report scripts, the script of the service worker only after worker_seconds, opens
-    # it with the launcher, reads the page's controls and reports, and waits on the clock.
-    def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports, clock: Clock,
-        publication: Path, scripts: Path, worker_seconds: float) -> None:
+    # it with the launcher, reads the page's controls and reports, gives the page the orders and waits on the clock.
+    def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports,
+        orders: PageOrders, clock: Clock, publication: Path, scripts: Path, worker_seconds: float) -> None:
         self._launcher = launcher
         self._page_controls = page_controls
         self._reports = reports
+        self._orders = orders
         self._clock = clock
         self._publication = publication
         self._scripts = scripts
@@ -35,7 +37,8 @@ class BrowserApp(AppProcess):
     # reports an error first. Prints the seconds that the browser and then the app took.
     def start(self) -> None:
         self._reports.clear()
-        self._server = reporting_server(self._publication, self._scripts, self._reports, self._worker_seconds)
+        self._server = reporting_server(self._publication, self._scripts, self._reports, self._orders,
+            self._worker_seconds)
         begun = self._clock.now()
         self._launcher.open(self._server.address)
         opened = self._clock.now()

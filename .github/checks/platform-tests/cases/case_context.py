@@ -8,6 +8,7 @@ from cases.key_delivery import KeyDelivery
 from cases.key_press_record import KeyPressRecord
 from cases.locators import Locators
 from cases.other_window import OtherWindow
+from cases.page_contents import PageContents
 from cases.shell_snapshot import ShellSnapshot
 from cases.shortcut import Chord, Shortcut, chord_text
 from cases.strip_view import StripView
@@ -71,6 +72,10 @@ class CaseContext:
     def drop(self, step: str, kind: DragKind, value: str, end: Point) -> None:
         drag = supplied(self._supplies.foreign_drag, step, "a drag of another program")
         drag.drop(kind, value, self.window().bounds, end)
+
+    # What brings contents of the case into the page. Fails the step when the driver supplies nothing that does.
+    def page_contents(self, step: str) -> PageContents:
+        return supplied(self._supplies.page_contents, step, "contents for the page")
 
     # Has the browser load the page again, and returns once the app shows. Fails the step when the driver supplies no
     # way to do so.

@@ -1,3 +1,5 @@
+import type { Arrangement } from "../Docking/Arrangement.ts";
+import type { PageName } from "../Pages/PageName.ts";
 import type { ITab } from "./ITab.ts";
 
 /** The tabs of the window. */
@@ -16,6 +18,9 @@ export interface ITabState {
      * page comes into view each time. A selection that leaves the window in place does not count.
      */
     readonly PageCalls: number;
+
+    /** The arrangement that the user last gave each page in any tab. It holds no page that the user never arranged. */
+    readonly LastArrangements: Readonly<Partial<Record<PageName, Arrangement>>>;
 
     /** The number of the next new tab. */
     readonly NextId: number;

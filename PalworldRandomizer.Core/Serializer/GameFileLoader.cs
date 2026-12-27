@@ -1,6 +1,7 @@
 using System.IO;
+using CUE4Parse;
 using CUE4Parse.UE4.Exceptions;
-using OffiUtils;
+using IniParser.Exceptions;
 using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
 
@@ -24,107 +25,184 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
     private static readonly FileCheck _notTestedCheck = new(GameFileState.NotTested, null);
 
     /// <inheritdoc/>
-    public VfsFileProvider Open(RandomAccessStream archive, RandomAccessStream mappings, string savedGameVersion) {
+    public VfsFileProvider Open(Func<Stream> archive, Func<Stream> mappings, string savedGameVersion,
+        CancellationToken stop) {
         VfsFileProvider files = new(icons);
-        FileCheck mappingsCheck = ReadMappings(files, mappings);
-        FileCheck archiveCheck = MountArchive(files, archive, savedGameVersion);
-        FileCheck pairCheck = (mappingsCheck.State, archiveCheck.State) switch {
-            (not GameFileState.Passed, _) => mappingsCheck,
-            (_, not GameFileState.Passed) => _notTestedCheck,
-            _ => CheckCharacterTables(files),
-        };
-        Exception? failure = mappingsCheck.Failure ?? archiveCheck.Failure ?? pairCheck.Failure;
+        bool passed = false;
 
-        if (failure is not null) {
-            files.Dispose();
-            throw new GameFileException(archiveCheck.State, pairCheck.State, failure);
+        try {
+            CheckFiles(files, archive, mappings, savedGameVersion, stop);
+            passed = true;
+            return files;
+        } finally {
+            if (!passed) {
+                files.Dispose();
+            }
         }
-
-        return files;
     }
 
     /// <inheritdoc/>
     public Data Load(VfsFileProvider files) {
         SaveWeaponIcons(files);
-        return Data.Load(files);
+        var data = Data.Load(files);
+
+        // CUE4Parse drops the exception of a failed read, so the data can lack what the read had to give.
+        return files.ReadFailure is IOException failure
+            ? throw new InvalidDataException("The system stopped giving the archive.", failure)
+            : data;
     }
 
     /// <summary>
-    /// Parses <paramref name="mappings"/> as the mapping file of <paramref name="files"/>. A stream longer than
-    /// <see cref="MappingsLimit"/>, one that ends before its length and bytes that are no mapping file are unreadable.
+    /// Reads both files into <paramref name="files"/> and checks them, alone and together. Throws
+    /// <see cref="GameFileException"/> with the state of each file when either did not pass.
     /// </summary>
-    private static FileCheck ReadMappings(VfsFileProvider files, RandomAccessStream mappings) {
+    private static void CheckFiles(VfsFileProvider files, Func<Stream> archive, Func<Stream> mappings,
+        string savedGameVersion, CancellationToken stop) {
+        FileCheck mappingsCheck = CheckMappings(files, mappings, stop);
+        FileCheck archiveCheck = CheckArchive(files, archive, savedGameVersion, stop);
+
+        if (mappingsCheck.State is GameFileState.Passed && archiveCheck.State is GameFileState.Passed) {
+            mappingsCheck = Check(() => CheckCharacterTables(files), GameFileState.OutOfDate);
+        }
+
+        // CUE4Parse drops the exception of a read that was stopped or failed, so a check after it blames the content.
+        stop.ThrowIfCancellationRequested();
+
+        if (files.ReadFailure is IOException readFailure) {
+            archiveCheck = new(GameFileState.Unopened, readFailure);
+        }
+
+        if (archiveCheck.State is not GameFileState.Passed
+            && mappingsCheck.State is GameFileState.Passed or GameFileState.OutOfDate) {
+            mappingsCheck = _notTestedCheck;
+        }
+
+        if ((mappingsCheck.Failure ?? archiveCheck.Failure) is Exception failure) {
+            throw new GameFileException(archiveCheck.State, mappingsCheck.State, files.GameVersion, failure);
+        }
+    }
+
+    /// <summary>
+    /// Opens a game file with <paramref name="open"/>, which runs on another thread, so that <paramref name="stop"/>
+    /// also ends the wait for a drive that does not answer. A file that opens after that is closed again. Throws
+    /// <see cref="IOException"/> when the system does not open the file.
+    /// </summary>
+    private static StreamArchive OpenFile(Func<Stream> open, CancellationToken stop) {
+        stop.ThrowIfCancellationRequested();
+        var opening = Task.Run(open, CancellationToken.None);
+
         try {
-            files.MappingsContainer = new BytesUsmapTypeMappingsProvider(ReadWhole(mappings));
-            return _passedCheck;
+            return new(opening.WaitAsync(stop).GetAwaiter().GetResult(), stop);
+        } catch (OperationCanceledException) {
+            _ = opening.ContinueWith(late => late.Result.Dispose(), CancellationToken.None,
+                TaskContinuationOptions.OnlyOnRanToCompletion, TaskScheduler.Default);
+            throw;
+        } catch (UnauthorizedAccessException failure) {
+            throw new IOException(failure.Message, failure);
+        } catch (ArgumentException failure) {
+            throw new IOException(failure.Message, failure);
+        } catch (NotSupportedException failure) {
+            throw new IOException(failure.Message, failure);
+        }
+    }
+
+    /// <summary>
+    /// Opens, reads and closes the mapping file and parses it as that of <paramref name="files"/>. A file longer than
+    /// <see cref="MappingsLimit"/> and bytes that are no mapping file are unreadable.
+    /// </summary>
+    private static FileCheck CheckMappings(VfsFileProvider files, Func<Stream> open, CancellationToken stop) {
+        try {
+            byte[] bytes = ReadMappings(open, stop);
+            return Check(() => files.MappingsContainer = new BytesUsmapTypeMappingsProvider(bytes),
+                GameFileState.Unreadable);
+        } catch (IOException failure) {
+            return new(GameFileState.Unopened, failure);
         } catch (InvalidDataException failure) {
             return new(GameFileState.Unreadable, failure);
-        } catch (ParserException failure) {
-            return new(GameFileState.Unreadable, failure);
         }
     }
 
     /// <summary>
-    /// Returns every byte of <paramref name="stream"/>. Throws <see cref="InvalidDataException"/> without reading when
-    /// the stream is longer than <see cref="MappingsLimit"/>, and when it ends before its length.
+    /// Returns every byte of the mapping file and closes it. Throws <see cref="InvalidDataException"/> without reading
+    /// when the file is longer than <see cref="MappingsLimit"/>.
     /// </summary>
-    private static byte[] ReadWhole(RandomAccessStream stream) {
-        if (stream.Length > MappingsLimit) {
+    private static byte[] ReadMappings(Func<Stream> open, CancellationToken stop) {
+        using StreamArchive mappings = OpenFile(open, stop);
+
+        if (mappings.Length > MappingsLimit) {
             throw new InvalidDataException(
-                $"The mapping file has {stream.Length} bytes, more than the limit of {MappingsLimit}.");
+                $"The mapping file has {mappings.Length} bytes, more than the limit of {MappingsLimit}.");
         }
 
-        byte[] bytes = new byte[stream.Length];
-        int total = 0;
-        int read;
-
-        do {
-            read = stream.ReadAt(total, bytes, total, bytes.Length - total);
-            total += read;
-        } while (read != 0 && total < bytes.Length);
-
-        if (total < bytes.Length) {
-            throw new InvalidDataException($"The mapping file ended after {total} of its {bytes.Length} bytes.");
-        }
-
+        byte[] bytes = new byte[mappings.Length];
+        mappings.ReadAt(0, bytes, 0, bytes.Length);
         return bytes;
     }
 
     /// <summary>
-    /// Registers and mounts <paramref name="archive"/> in <paramref name="files"/> and reads the game version from it.
-    /// An archive that mounts nothing or has no game version is unreadable.
+    /// Opens the archive, mounts it in <paramref name="files"/> and reads the game version from it. An archive that
+    /// mounts nothing or has no game version is unreadable.
     /// </summary>
-    private static FileCheck MountArchive(VfsFileProvider files, RandomAccessStream archive, string savedGameVersion) {
+    private static FileCheck CheckArchive(VfsFileProvider files, Func<Stream> open, string savedGameVersion,
+        CancellationToken stop) {
         try {
-            files.RegisterVfs(GameArchive.ArchiveName, [archive]);
-
-            if (files.Mount() == 0) {
-                throw new InvalidDataException("The archive holds nothing that can be mounted.");
-            }
-
+            files.MountArchive(OpenFile(open, stop));
             files.ReadGameVersion(savedGameVersion);
             return _passedCheck;
+        } catch (IOException failure) {
+            return new(GameFileState.Unopened, failure);
         } catch (InvalidDataException failure) {
+            return new(GameFileState.Unreadable, failure);
+        } catch (ParsingException failure) {
             return new(GameFileState.Unreadable, failure);
         }
     }
 
     /// <summary>
-    /// Builds a <see cref="CharacterData"/> from every row of the two character tables. The mapping file is out of
-    /// date when a table cannot be loaded or has no rows, or when a column is missing, has no value or has another
-    /// type.
+    /// Runs <paramref name="read"/>, which lets CUE4Parse read content that can hold any bytes, and gives the file the
+    /// state <paramref name="failed"/> when the content is wrong. CUE4Parse hardly checks what it reads, so wrong
+    /// content shows as one of many exceptions.
     /// </summary>
-    private static FileCheck CheckCharacterTables(VfsFileProvider files) {
+    private static FileCheck Check(Action read, GameFileState failed) {
+        try {
+            read();
+            return _passedCheck;
+        } catch (ParserException failure) {
+            return new(failed, failure);
+        } catch (InvalidDataException failure) {
+            return new(failed, failure);
+        } catch (IOException failure) {
+            return new(failed, failure);
+        } catch (KeyNotFoundException failure) {
+            return new(failed, failure);
+        } catch (InvalidCastException failure) {
+            return new(failed, failure);
+        } catch (ArgumentException failure) {
+            return new(failed, failure);
+        } catch (IndexOutOfRangeException failure) {
+            return new(failed, failure);
+        } catch (NullReferenceException failure) {
+            return new(failed, failure);
+        } catch (ArithmeticException failure) {
+            return new(failed, failure);
+        } catch (OutOfMemoryException failure) {
+            return new(failed, failure);
+        }
+    }
+
+    /// <summary>
+    /// Builds a <see cref="CharacterData"/> from every row of the two character tables. Throws when a table cannot be
+    /// read to its end or has no rows, and when a column is missing, has no value or has another type. CUE4Parse
+    /// otherwise keeps the rows before an error and drops the error, and its switch for that is static.
+    /// </summary>
+    private static void CheckCharacterTables(VfsFileProvider files) {
+        Globals.FatalObjectSerializationErrors = true;
+
         try {
             CheckCharacterTable(files, GameArchive.MonsterTable);
             CheckCharacterTable(files, GameArchive.HumanTable);
-            return _passedCheck;
-        } catch (InvalidDataException failure) {
-            return new(GameFileState.OutOfDate, failure);
-        } catch (KeyNotFoundException failure) {
-            return new(GameFileState.OutOfDate, failure);
-        } catch (InvalidCastException failure) {
-            return new(GameFileState.OutOfDate, failure);
+        } finally {
+            Globals.FatalObjectSerializationErrors = false;
         }
     }
 

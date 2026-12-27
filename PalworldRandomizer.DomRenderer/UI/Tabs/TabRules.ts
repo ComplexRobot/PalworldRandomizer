@@ -1,15 +1,17 @@
+import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import { NewHistory } from "../History/HistoryRules.ts";
 import type { IPage } from "../Pages/IPage.ts";
+import { FirstArrangement } from "../Pages/PageArrangement.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
 
-/** The page of the name as it opens. */
-function NewPage(name: PageName): IPage {
-    return { Name: name, History: NewHistory() };
+/** The page of the name as it opens, in the arrangement that the user last gave it, if any. */
+function NewPage(state: ITabState, name: PageName): IPage {
+    return { Name: name, History: NewHistory(), Arrangement: state.LastArrangements[name] ?? FirstArrangement(name) };
 }
 
 /** Selects the tab of the number, whose page comes into view. */
@@ -19,7 +21,7 @@ function WithSelected(state: ITabState, id: number): ITabState {
 
 /** A new selected tab at the place among the tabs. */
 function WithNewTabAt(state: ITabState, place: number): ITabState {
-    const tab: ITab = { Id: state.NextId, Page: NewPage("NewTab"), SearchText: "" };
+    const tab: ITab = { Id: state.NextId, Page: NewPage(state, "NewTab"), SearchText: "" };
     return WithSelected({ ...state, Tabs: state.Tabs.toSpliced(place, 0, tab), NextId: tab.Id + 1 }, tab.Id);
 }
 
@@ -56,7 +58,7 @@ function SelectAfter(state: ITabState, step: 1 | -1): ITabState {
 
 /** The tabs of a new window: one tab. */
 export function FirstTab(): ITabState {
-    return WithNewTabAt({ Tabs: [], ClosedIds: [], SelectedId: 0, PageCalls: 0, NextId: 1 }, 0);
+    return WithNewTabAt({ Tabs: [], ClosedIds: [], SelectedId: 0, PageCalls: 0, LastArrangements: {}, NextId: 1 }, 0);
 }
 
 /** Adds a tab after the others and selects it. */
@@ -164,10 +166,28 @@ export function SearchIn(state: ITabState, id: number, text: string): ITabState 
 
 /** Opens the page in the tab of the number, in the place of the present page and its history. */
 export function OpenPage(state: ITabState, id: number, page: PageName): ITabState {
-    return ChangeTab(state, id, tab => ({ ...tab, Page: NewPage(page) }));
+    return ChangeTab(state, id, tab => ({ ...tab, Page: NewPage(state, page) }));
 }
 
 /** Changes the history of the page in the tab of the number. */
 export function ChangeHistory(state: ITabState, id: number, change: HistoryChange): ITabState {
     return ChangeTab(state, id, tab => ({ ...tab, Page: { ...tab.Page, History: change(tab.Page.History) } }));
+}
+
+/**
+ * Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. Changes
+ * nothing for a missing tab.
+ */
+export function ChangeArrangement(state: ITabState, id: number, change: ArrangementChange): ITabState {
+    const page = state.Tabs.find(tab => tab.Id === id)?.Page;
+
+    if (page === undefined) {
+        return state;
+    }
+
+    const arrangement = change(page.Arrangement);
+    return {
+        ...ChangeTab(state, id, tab => ({ ...tab, Page: { ...page, Arrangement: arrangement } })),
+        LastArrangements: { ...state.LastArrangements, [page.Name]: arrangement },
+    };
 }

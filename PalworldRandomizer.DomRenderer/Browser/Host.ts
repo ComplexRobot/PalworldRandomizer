@@ -4,6 +4,7 @@ import type { IUIHost } from "../UI/Host/IUIHost.js";
 import { BrowserErrorLog } from "./BrowserErrorLog.ts";
 import { StartFailureOf, TakeDotNetErrors } from "./DotNetErrors.ts";
 import { DotNetStart } from "./DotNetStart.ts";
+import { OfferPageFunctions } from "./PageFunctions.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
@@ -60,6 +61,7 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
     await ShowUI(errors, { DotNet: null, DotNetStart: start });
     await StartRuntime().then(async runtime => {
         endErrors();
+        OfferPageFunctions(runtime, window);
         start.Run();
         await runtime.runMain();
     }, Fail);

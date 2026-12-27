@@ -3,12 +3,15 @@ import time
 from pathlib import Path
 from typing import BinaryIO
 
+from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_handler import SUBPATH, PublicationHandler
 
-# The folder below SUBPATH that holds the compiled scripts, and the address in it that takes the reports.
+# The folder below SUBPATH that holds the compiled scripts, the address in it that takes the reports, and the path in
+# the publication that gives the present order.
 REPORT_FOLDER = "page-reports/"
 REPORT_ADDRESS = f"{SUBPATH}{REPORT_FOLDER}reports"
+ORDER_PATH = f"/{REPORT_FOLDER}order"
 
 # The paths in the publication that name the app's page.
 PAGE_PATHS = ("/", "/index.html")
@@ -18,24 +21,28 @@ WORKER_PATH = "/IsolationWorker.js"
 
 
 # Answers as PublicationHandler does, but sends the given page in the place of the app's page, serves the compiled
-# scripts under REPORT_FOLDER and hands each message sent to REPORT_ADDRESS to the reports. Holds the script of the
-# service worker back for worker_seconds.
+# scripts under REPORT_FOLDER, hands each message sent to REPORT_ADDRESS to the reports and gives the present one of the
+# orders at ORDER_PATH. Holds the script of the service worker back for worker_seconds.
 class ReportingHandler(PublicationHandler):
     # Answers the one request that the further arguments hold.
-    def __init__(self, page: bytes, scripts: Path, reports: PageReports, worker_seconds: float, *arguments: object,
-        **options: object) -> None:
+    def __init__(self, page: bytes, scripts: Path, reports: PageReports, orders: PageOrders, worker_seconds: float,
+        *arguments: object, **options: object) -> None:
         self._page = page
         self._scripts = scripts
         self._reports = reports
+        self._orders = orders
         self._worker_seconds = worker_seconds
         super().__init__(*arguments, **options)
 
-    # Sends the page, a compiled script or a file of the publication.
+    # Sends the page, the present order, a compiled script or a file of the publication.
     def send_file(self) -> BinaryIO | None:
         path = self.path.split("?", 1)[0]
 
         if path in PAGE_PATHS:
             return self.send_content(self._page, "text/html")
+
+        if path == ORDER_PATH:
+            return self.send_content(self._orders.text.encode(), "application/json")
 
         if path == WORKER_PATH:
             time.sleep(self._worker_seconds)
