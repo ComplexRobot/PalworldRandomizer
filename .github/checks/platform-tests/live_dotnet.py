@@ -11,10 +11,12 @@ from unittest import mock
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
 from desktop.dotnet_program import PROGRAM_ENDED
+from desktop.held_proxy import HeldProxy
+from desktop.install_answers import InstallAnswers
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.system_traits import EMPTIED_LIBRARY
 from desktop.window_steps import controls
-from driver.app_data import DOTNET_VERSION, dotnet_folder
+from driver.app_data import DOTNET_VERSION, dotnet_folder, settings_path
 from driver.control import Control
 from driver.phases import APP_ANSWERED
 from driver.role import Role
@@ -48,6 +50,11 @@ OPEN_PAGE = "Open download page"
 DOWNLOAD_PAGE = f"https://dotnet.microsoft.com/download/dotnet/{DOTNET_VERSION}"
 
 INSTALL_SECONDS = 180
+
+# The part of the time in which the app unpacks .NET that its longest answer has to stay below in one installation of a
+# test. In trials on Linux and Windows, idle and busy, the lowest part of a test was at most 0.22, and at least 0.65 in
+# an app whose page unpacks .NET itself.
+LONGEST_ANSWER = 0.5
 
 
 # The .NET of the app.
@@ -144,27 +151,43 @@ class DotnetTests(DesktopTestCase):
 
         return True
 
+    # Starts the app, which installs .NET in the step, in the place of the damaged one when it has one in that folder.
+    # The error log then says once what is wrong. Returns the part of the time in which the app unpacked .NET that its
+    # longest answer to a key took.
+    def install(self, step: str, damaged: Path | None = None) -> float:
+        with HeldProxy(self.clock.now) as proxy, mock.patch.dict(os.environ, {PROXY: proxy.address}):
+            with self.session() as session:
+                for error in () if damaged is None else (DAMAGED, PROGRAM_ENDED):
+                    session.waits.expect_error(error)
+
+                answers = InstallAnswers(self.shared_steps(session), proxy, settings_path(), self.clock)
+                longest = answers.measure(INSTALL_SECONDS)
+                self.wait_for_answer(session, step, INSTALL_SECONDS)
+
+                if damaged is not None:
+                    self.wait_for_removal(session, "remove the damaged .NET", damaged)
+
+                return longest
+
     # Damages the library of the one .NET that the app installed, and checks that the next start installs a new one,
-    # runs on it, removes the damaged one and says so once in the error log.
-    def check_new_dotnet_after_damage(self, library: str) -> None:
+    # runs on it and removes the damaged one. Returns what install does.
+    def check_new_dotnet_after_damage(self, library: str) -> float:
         damaged, = self.installed_folders()
         wait_until(self.clock, f"damage {library}", "a library that no process uses",
             lambda: self.damage(damaged, library), bool, WAIT_SECONDS)
 
-        with self.session() as session:
-            session.waits.expect_error(DAMAGED)
-            session.waits.expect_error(PROGRAM_ENDED)
-            self.wait_for_start(session, f"start with a damaged {library}", INSTALL_SECONDS)
-            self.wait_for_removal(session, "remove the damaged .NET", damaged)
+        return self.install(f"start with a damaged {library}", damaged)
 
     # A start without .NET installs it, and a later start uses that .NET without the internet. The error log then says
     # why the look for a newer patch failed, since the computer still has a network. A start with a damaged one installs
-    # a new one.
+    # a new one. The app answers keys while it installs. A busy computer can hold up one answer in any app, so it is
+    # enough that one of the installations had only quick ones.
     def test_an_installed_dotnet_serves_later_starts_until_it_is_damaged(self) -> None:
         self.remove_folder(dotnet_folder())
+        self.remove_folder(settings_path().parent)
 
         with self.hidden_dotnet():
-            self.check_start("install .NET", INSTALL_SECONDS)
+            longest = [self.install("install .NET")]
 
             (dotnet_folder() / DOTNET_VERSION / LAST_LOOK).unlink(missing_ok=True)
 
@@ -174,7 +197,9 @@ class DotnetTests(DesktopTestCase):
                 session.waits.wait_for_expected_errors("look for a newer patch", WAIT_SECONDS)
 
             for library in self.system.traits.damaged_libraries:
-                self.check_new_dotnet_after_damage(library)
+                longest.append(self.check_new_dotnet_after_damage(library))
+
+        self.assertLess(min(longest), LONGEST_ANSWER, "The app answered no key while it unpacked .NET.")
 
     # An app that runs on a .NET of an older patch that it installed puts the newest one beside it and leaves its own in
     # place. The next start runs on the newest one and removes the older one.

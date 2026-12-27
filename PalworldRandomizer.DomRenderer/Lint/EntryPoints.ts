@@ -13,6 +13,7 @@ export const EntryPoints: readonly string[] = [
     "Notices/MakeNotices.ts",
     "PageReports/ReportPage.ts",
     "RendererTests/FailOnLoggedErrors.ts",
+    "Tauri/ArchiveWorker.ts",
     "Tauri/Host.ts",
     "UI/StartUI.tsx",
 ];

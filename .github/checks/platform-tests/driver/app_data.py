@@ -28,6 +28,11 @@ def app_data_folder() -> Path:
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share", APP_FOLDER)
 
 
+# The file in which the desktop app keeps its settings, in a folder of its own.
+def settings_path() -> Path:
+    return app_data_folder() / "Config" / "Setup.json"
+
+
 # The error log of the desktop app.
 def error_log_path() -> Path:
     return app_data_folder() / "Logs" / "errors.log"
