@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { PartAlone, PartNames, SetHidden } from "./ArrangementRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
-import { InPlaceOfMain, IsTooSmall, WithHiddenPanels } from "./SmallArea.ts";
+import { FittedTo, InPlaceOfMain, IsTooSmall, WithHiddenPanels } from "./SmallArea.ts";
 import { NewNestedArrangement } from "./TestArrangements.ts";
 
 /** The panels of the arrangement of these tests. */
@@ -24,6 +24,18 @@ await test("a small area hides each panel and leaves the main part open", () => 
     const nested = NewNestedArrangement();
     const small = WithHiddenPanels(nested, _panels);
     Assert.deepEqual(["Above", "Main", "Right"].map(part => PartPlace(small, part).Strip), ["Low", null, "Upright"]);
+});
+
+await test("an area with room for all parts, or of an unknown size, shows the arrangement as it is", () => {
+    const nested = NewNestedArrangement();
+    Assert.deepEqual(FittedTo({ Width: 80, Height: 40 }, nested, _panels), nested);
+    Assert.equal(FittedTo(null, nested, _panels), nested);
+    Assert.deepEqual(FittedTo({ Width: 39, Height: 20 }, nested, _panels), WithHiddenPanels(nested, _panels));
+});
+
+await test("a panel that its share would make too small has its least size", () => {
+    const { Place: place } = PartPlace(FittedTo({ Width: 60, Height: 40 }, NewNestedArrangement(), _panels), "Right");
+    Assert.equal(Math.round(60 * place.Width.Share), 20);
 });
 
 await test("a panel takes the place of the main part, and the strips of the other panels stay", () => {

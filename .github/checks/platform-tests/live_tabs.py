@@ -4,6 +4,7 @@ import sys
 import unittest
 
 from cases.case_context import TAB_WORDS
+from cases.docking_cases import menu_docks_a_tab_and_brings_it_back
 from cases.entry_kind import EntryKind
 from cases.geometry import bottom
 from cases.search_cases import TYPED
@@ -90,6 +91,11 @@ class TabTests(WindowTestCase):
     def test_the_menu_of_a_tab_moves_it(self) -> None:
         with self.session() as session:
             menu_of_a_tab_moves_it(self.shared_steps(session))
+
+    # The menu of a tab docks it at an edge of the window, where its page shows beside the other, and brings it back.
+    def test_the_menu_of_a_tab_docks_it_and_brings_it_back(self) -> None:
+        with self.session() as session:
+            menu_docks_a_tab_and_brings_it_back(self.shared_steps(session))
 
     # A release outside the window ends the drag of a tab: no later move across the strip moves a tab. The window first
     # moves right and down, so that the screen has a point outside it, where its corner was. The drag of the tab follows

@@ -6,6 +6,7 @@ import { FirstArrangement } from "../Pages/PageArrangement.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import { FirstEntry } from "../Settings/CategoryRules.ts";
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
+import { IsDocked, MiddleAlone, MiddleTabId, WithoutTab } from "./DockedTabs.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
@@ -21,13 +22,29 @@ function NewPage(state: ITabState, name: PageName): IPage {
 
 /** Selects the tab of the number, whose page comes into view. */
 function WithSelected(state: ITabState, id: number): ITabState {
-    return { ...state, SelectedId: id, PageCalls: state.PageCalls + 1 };
+    const others = state.UsedIds.filter(other => other !== id);
+    return { ...state, SelectedId: id, UsedIds: [...others, id], PageCalls: state.PageCalls + 1 };
+}
+
+/** A new tab at the place among the tabs, which counts as the one in use before the selected one. */
+function WithNewTabAt(state: ITabState, place: number): ITabState {
+    const tab: ITab = { Id: state.NextId, Page: NewPage(state, "NewTab"), SearchText: "" };
+    return {
+        ...state,
+        Tabs: state.Tabs.toSpliced(place, 0, tab),
+        UsedIds: state.UsedIds.toSpliced(-1, 0, tab.Id),
+        NextId: tab.Id + 1,
+    };
 }
 
 /** A new selected tab at the place among the tabs. */
-function WithNewTabAt(state: ITabState, place: number): ITabState {
-    const tab: ITab = { Id: state.NextId, Page: NewPage(state, "NewTab"), SearchText: "" };
-    return WithSelected({ ...state, Tabs: state.Tabs.toSpliced(place, 0, tab), NextId: tab.Id + 1 }, tab.Id);
+function WithSelectedNewTabAt(state: ITabState, place: number): ITabState {
+    return WithSelected(WithNewTabAt(state, place), state.NextId);
+}
+
+/** The state with a tab for the middle: a new one at the place among the tabs when every open tab is docked. */
+export function WithMiddleTab(state: ITabState, place: number): ITabState {
+    return MiddleTabId(state) === undefined ? WithNewTabAt(state, place) : state;
 }
 
 /** The tabs that are open, in the order of the strip. */
@@ -41,12 +58,11 @@ export function TabsByAge(state: ITabState): readonly ITab[] {
 }
 
 /**
- * The open tab near the place among the tabs, counted from 0: the first one from the place on, else the last one before
- * it. Undefined when no tab is open.
+ * Of the candidates, by default the open tabs, the one near the place among the tabs, counted from 0: the first one
+ * from the place on, else the last one before it. Undefined without a candidate.
  */
-export function TabNear(state: ITabState, place: number): ITab | undefined {
-    const open = OpenTabs(state);
-    return open.find(tab => state.Tabs.indexOf(tab) >= place) ?? open.at(-1);
+export function TabNear(state: ITabState, place: number, candidates = OpenTabs(state)): ITab | undefined {
+    return candidates.find(tab => state.Tabs.indexOf(tab) >= place) ?? candidates.at(-1);
 }
 
 /** Selects the tab, or changes nothing for a missing one. */
@@ -63,17 +79,31 @@ function SelectAfter(state: ITabState, step: 1 | -1): ITabState {
 
 /** The tabs of a new window: one tab. */
 export function FirstTab(): ITabState {
-    return WithNewTabAt({ Tabs: [], ClosedIds: [], SelectedId: 0, PageCalls: 0, LastArrangements: {}, NextId: 1 }, 0);
+    return WithSelectedNewTabAt({
+        Tabs: [],
+        ClosedIds: [],
+        SelectedId: 0,
+        UsedIds: [],
+        Arrangement: MiddleAlone(),
+        PageCalls: 0,
+        LastArrangements: {},
+        NextId: 1,
+    }, 0);
 }
 
 /** Adds a tab after the others and selects it. */
 export function AddTab(state: ITabState): ITabState {
-    return WithNewTabAt(state, state.Tabs.length);
+    return WithSelectedNewTabAt(state, state.Tabs.length);
 }
 
 /** Selects the open tab of the number. */
 export function SelectTab(state: ITabState, id: number): ITabState {
     return Select(state, OpenTabs(state).find(tab => tab.Id === id));
+}
+
+/** Selects the open tab of the number, into whose page the user went. The window stays in place. */
+export function UseTab(state: ITabState, id: number): ITabState {
+    return id === state.SelectedId ? state : InPlace(before => SelectTab(before, id))(state);
 }
 
 /** Selects the open tab at the place, counted from 0, or changes nothing when fewer are open. */
@@ -92,8 +122,20 @@ export function SelectPreviousTab(state: ITabState): ITabState {
 }
 
 /**
- * Closes the open tab of the number, which can still come back to its place. When it was the selected one, selects the
- * next open tab after it, else the last one before it, else a new tab right after it.
+ * Selects a tab in the place of the selected one, which closed at the place among the tabs. After a docked tab that is
+ * the tab in the middle. Otherwise it is the next open tab that is not docked, else the last one before it, else a new
+ * tab right after it.
+ */
+function SelectAfterClose(state: ITabState, place: number): ITabState {
+    const candidates = OpenTabs(state).filter(tab => IsDocked(state, state.SelectedId)
+        ? tab.Id === MiddleTabId(state) : !IsDocked(state, tab.Id));
+    const next = TabNear(state, place, candidates);
+    return next === undefined ? WithSelectedNewTabAt(state, place + 1) : Select(state, next);
+}
+
+/**
+ * Closes the open tab of the number, which can still come back to its place, and selects another one when it was the
+ * selected one. A new tab opens in the middle when only docked tabs are left.
  */
 export function CloseTab(state: ITabState, id: number): ITabState {
     if (!OpenTabs(state).some(tab => tab.Id === id)) {
@@ -102,13 +144,7 @@ export function CloseTab(state: ITabState, id: number): ITabState {
 
     const place = state.Tabs.findIndex(tab => tab.Id === id);
     const closed: ITabState = { ...state, ClosedIds: [...state.ClosedIds, id] };
-
-    if (id !== state.SelectedId) {
-        return closed;
-    }
-
-    const next = TabNear(closed, place);
-    return next === undefined ? WithNewTabAt(closed, place + 1) : Select(closed, next);
+    return id === state.SelectedId ? SelectAfterClose(closed, place) : WithMiddleTab(closed, place + 1);
 }
 
 /** The numbers of the open tabs but the one of the number, in the order of the strip. */
@@ -139,6 +175,8 @@ export function ForgetTab(state: ITabState, id: number): ITabState {
         ...state,
         Tabs: state.Tabs.filter(tab => tab.Id !== id),
         ClosedIds: state.ClosedIds.filter(closedId => closedId !== id),
+        UsedIds: state.UsedIds.filter(usedId => usedId !== id),
+        Arrangement: WithoutTab(state.Arrangement, id),
     } : state;
 }
 

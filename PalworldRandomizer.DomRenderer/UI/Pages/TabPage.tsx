@@ -18,7 +18,10 @@ interface ITabPageProperties {
     readonly Tab: ITab;
 
     /** The tabs of the window. */
-    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeHistory" | "ChangeArrangement">;
+    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeHistory" | "ChangeArrangement" | "Use">;
+
+    /** Whether the page is the one in use. */
+    readonly IsInUse: boolean;
 
     /** What the pages of all tabs show and change together. */
     readonly Services: IPageServices;
@@ -82,7 +85,7 @@ function WholePage(properties: ITabPageProperties): ReactNode {
 /** Draws the page that is open in the tab in a panel of its own, with a guard against errors of the page. */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
-    return <PagePanel key={tab.Page.Name} TabId={tab.Id}>
+    return <PagePanel key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Tabs={properties.Tabs}>
         <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
             <WholePage {...properties} />
         </DrawingGuard>

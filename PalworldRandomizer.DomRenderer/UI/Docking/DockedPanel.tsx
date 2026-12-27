@@ -1,9 +1,10 @@
-import { type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import { SymbolText } from "../Shared/SymbolText.tsx";
-import { TextWith, type Texts } from "../Texts/Texts.ts";
+import { type MouseEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
+import type { Texts } from "../Texts/Texts.ts";
 import type { IPartPlace } from "./IPartPlace.ts";
 import type { IPlace } from "./IPlace.ts";
 import { PanelFocus } from "./PanelFocus.ts";
+import { PanelHeader } from "./PanelHeader.tsx";
 import { PlaceStyle } from "./PlaceStyle.ts";
 
 /** What a docked panel shows and does. */
@@ -13,6 +14,12 @@ interface IDockedPanelProperties {
 
     /** The title of the panel. */
     readonly Title: string;
+
+    /** The name of the part of the arrangement in whose place the panel or its strip stands. */
+    readonly StandsFor: string | undefined;
+
+    /** The rows of the menu that moves the panel. */
+    readonly Rows: readonly IPopUpRow[];
 
     /** Where the panel or its strip stands. */
     readonly Place: IPartPlace;
@@ -25,14 +32,17 @@ interface IDockedPanelProperties {
 
     /** Hides the panel or opens it again. */
     readonly OnHide: (isHidden: boolean) => void;
+
+    /** Takes each press on the header beside its buttons, which may become a drag of the panel. */
+    readonly OnPress: (event: PointerEvent<HTMLElement>) => void;
 }
 
 /**
- * A panel under a header with its title and a button that hides it, and the strip that stands in its place while it is
- * hidden. Both are always there, so that the panel keeps what it holds. The one that goes hands the focus to the other.
+ * A panel under a header that moves and hides it, and the strip that stands in its place while it is hidden. Both are
+ * always there, so that the panel keeps what it holds. The one that goes hands the focus to the other.
  */
 export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
-    const { Title: title, OnHide: onHide } = properties;
+    const { Title: title, StandsFor: standsFor, OnHide: onHide } = properties;
     const titleId = useId();
     const panel = useRef<HTMLElement>(null);
     const hideButton = useRef<HTMLButtonElement>(null);
@@ -58,22 +68,18 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
 
     return <>
         <button type="button" className="panel-strip" aria-expanded={false} data-strip={stripKind}
-            style={PlaceStyle(place, isHidden)} ref={strip} onClick={event => {
+            data-part={isHidden ? standsFor : undefined} style={PlaceStyle(place, isHidden)} ref={strip}
+            onClick={event => {
                 Change(event, false);
             }}>
             <span className="panel-strip-title">{title}</span>
         </button>
-        <section className="docked-panel" aria-labelledby={titleId} ref={panel}
-            style={PlaceStyle(properties.OpenPlace, !isHidden)}>
-            <div className="panel-header">
-                <h2 className="panel-title" id={titleId}>{title}</h2>
-                <button type="button" className="flat-button" ref={hideButton}
-                    aria-label={TextWith(properties.Texts, "HidePanelButtonName", title)} onClick={event => {
-                        Change(event, true);
-                    }}>
-                    <SymbolText Name="Subtract" />
-                </button>
-            </div>
+        <section className="docked-panel" aria-labelledby={titleId} data-part={isHidden ? undefined : standsFor}
+            ref={panel} style={PlaceStyle(properties.OpenPlace, !isHidden)}>
+            <PanelHeader Title={title} TitleId={titleId} HideButton={hideButton} Rows={properties.Rows}
+                Texts={properties.Texts} OnPress={properties.OnPress} OnHide={event => {
+                    Change(event, true);
+                }} />
             <div className="panel-body" ref={body}>{properties.children}</div>
         </section>
     </>;

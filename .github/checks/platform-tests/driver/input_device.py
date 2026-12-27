@@ -28,6 +28,11 @@ class InputDevice(ABC):
     def release_button(self, button: MouseButton) -> None:
         pass
 
+    # Turns the wheel where the pointer is by the notches toward the user, which scrolls down.
+    @abstractmethod
+    def turn_wheel(self, notches: int) -> None:
+        pass
+
     # Presses the key, a Key or one character, and holds it.
     @abstractmethod
     def press_key(self, key: Key | str) -> None:

@@ -10,6 +10,9 @@ import { HintsOf, TabRows, WindowRows } from "./StripMenuRows.ts";
 /** The names of the rows that move a tab. */
 const _moveNames: readonly string[] = ["Move left", "Move right", "Move to start", "Move to end"];
 
+/** The names of the rows that dock a tab. */
+const _dockNames: readonly string[] = ["Dock left", "Dock right", "Dock top", "Dock bottom", "Undock"];
+
 /** The names of the rows that close tabs. */
 const _closeNames: readonly string[] = ["Close tab", "Close other tabs", "Close tabs to the right"];
 
@@ -51,10 +54,10 @@ function AfterPick(tabs: TabCommands, id: number | null, name: string): readonly
     return [all.map(tab => tab.Id), closed, selected];
 }
 
-await test("a tab has the rows that open, move and close, in three groups without a line above the first", context => {
+await test("a tab has the rows that open, move, dock and close, in groups without a line above the first", context => {
     const rows = RowsOn(TabsWithout(context), 2);
-    Assert.deepEqual(Names(rows), ["New tab", ..._moveNames, ..._closeNames, "Reopen closed tab"]);
-    Assert.deepEqual(GroupStarts(rows), ["Move left", "Close tab"]);
+    Assert.deepEqual(Names(rows), ["New tab", ..._moveNames, ..._dockNames, ..._closeNames, "Reopen closed tab"]);
+    Assert.deepEqual(GroupStarts(rows), ["Move left", "Dock left", "Close tab"]);
 });
 
 await test("the plus has the rows that open a tab, and an Undo item only the one that brings it back", context => {
@@ -69,11 +72,12 @@ await test("the plus has the rows that open a tab, and an Undo item only the one
 
 await test("a row that can do nothing right now is dimmed", context => {
     const tabs = TabsWithout(context);
-    Assert.deepEqual(Dimmed(tabs, 1), ["Move left", "Move to start", "Reopen closed tab"]);
-    Assert.deepEqual(Dimmed(tabs, 2), ["Reopen closed tab"]);
-    Assert.deepEqual(Dimmed(tabs, 3), ["Move right", "Move to end", "Close tabs to the right", "Reopen closed tab"]);
+    Assert.deepEqual(Dimmed(tabs, 1), ["Move left", "Move to start", "Undock", "Reopen closed tab"]);
+    Assert.deepEqual(Dimmed(tabs, 2), ["Undock", "Reopen closed tab"]);
+    Assert.deepEqual(Dimmed(tabs, 3),
+        ["Move right", "Move to end", "Undock", "Close tabs to the right", "Reopen closed tab"]);
     Assert.deepEqual(Dimmed(tabs, null), ["Reopen closed tab"]);
-    Assert.deepEqual(Dimmed(TabsWithout(context, 1, 3), 2), ["Close other tabs", "Close tabs to the right"]);
+    Assert.deepEqual(Dimmed(TabsWithout(context, 1, 3), 2), ["Undock", "Close other tabs", "Close tabs to the right"]);
 });
 
 await test("each row acts on the tab of the menu", context => {

@@ -1,11 +1,13 @@
 # The checks of the starts of the app that can go wrong in a real browser, for browser_subpath.py: before .NET has
-# loaded, with a .NET that does not load, after reloads by the user, with a full storage, with a service worker that
-# isolates no page or does not start, and in a browser that blocks the storage. Each runs on a page of its own.
+# loaded, with a .NET that does not load or gets no memory, after reloads by the user, with a full storage, with a
+# service worker that isolates no page or does not start, and in a browser that blocks the storage. Each runs on a page
+# of its own.
 import json
 
-from browser_app import (ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, SETTINGS_KEY, STRIP_STATE, TOASTS, Reload,
-    check_logged, meet_error, restarts, starts, starts_dotnet, wait_for_start)
+from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, SETTINGS_KEY, STRIP_STATE, TOASTS,
+    Reload, check_logged, meet_error, restarts, starts, starts_dotnet, wait_for_start)
 from browser_language_list import choose_second_language
+from browser_pages import ERROR_TITLE
 from browser_servers import DOTNET_SCRIPT
 from browsers.browser_driver import BLOCKED_TITLE
 from browsers.start_limits import DOTNET_SECONDS
@@ -27,6 +29,33 @@ FAILED_WORKER_TOAST = [MISSING_TITLE,
     "A file for the work on the game files did not load or start. Reload the page to try again."]
 RELOAD_LIMIT_TOAST = [MISSING_TITLE,
     "The browser does not let this page work on the game files. Reload it, or try another browser."]
+
+# The toasts of a start of .NET that has taken LIMIT_SECONDS, that lacks a file and that gets no memory.
+LATE_TOAST = ["A part of the app has not started yet",
+    "To work on the game files, open the app in a new browser tab. On a slow connection, first wait longer."]
+NOT_LOADED_TOAST = [MISSING_TITLE,
+    "A file for the work on the game files did not load. Check the connection and reload the page."]
+NO_MEMORY_TOAST = [MISSING_TITLE,
+    "The browser refused the memory for the work on the game files. Open the app in a new browser tab."]
+
+# The start of the error of .NET about a file that did not load. One ends its start, and .NET leaves others to the page.
+FAILED_DOWNLOAD = "Error: download '"
+
+# The seconds after which the page tells the user that .NET has not started.
+LIMIT_SECONDS = 60
+
+# Run before every document: keeps each timer of LIMIT_SECONDS or longer in a list and does not start it, so that a case
+# reads its milliseconds and ends it without the wait.
+LONG_TIMERS = "globalThis.browserCheckLongTimers"
+HOLD_LONG_TIMERS = f"""{{
+    const start = globalThis.setTimeout;
+    {LONG_TIMERS} = [];
+    globalThis.setTimeout = (act, milliseconds, ...values) => milliseconds >= {LIMIT_SECONDS * 1000}
+        ? -{LONG_TIMERS}.push({{ act, milliseconds }}) : start(act, milliseconds, ...values);
+}}"""
+
+# The messages with which browsers refuse memory: that of Chromium, and that of Safari, which .NET replaces by its own.
+REFUSED_MEMORY = {"Chromium": "WebAssembly.Memory(): could not allocate memory", "Safari": "Out of memory"}
 
 # Run before every document: writes to the console whether the document is cross-origin isolated. The servers send no
 # isolation headers, so an isolated document came through the service worker and any other one did not. Chromium sends
@@ -114,8 +143,14 @@ def loads_of(page):
     return [text == f"{LOAD_MARK} {True}" for text in page.messages("debug") if text.startswith(LOAD_MARK)]
 
 
+# Run before every document: refuses the memory of .NET with the message.
+def refuse_memory(message):
+    return f"WebAssembly.Memory = class {{ constructor() {{ throw new RangeError({json.dumps(message)}); }} }};"
+
+
 # Checks on the page, whose server holds back the script that starts .NET until release_dotnet, that the page adds a tab
-# all the same, and that the error log holds an error of the page before that.
+# all the same, that the error log holds an error of the page before that, and that a toast tells of the late start. The
+# page ran HOLD_LONG_TIMERS.
 def check_without_dotnet(servers, page, results):
     wait_for_start(page)
     held = servers.holds_dotnet(DOTNET_SECONDS)
@@ -126,14 +161,36 @@ def check_without_dotnet(servers, page, results):
         f"{page.described(STRIP_STATE)} after it")
     page.value(meet_error(PAGE_ERROR))
     check_logged(page, results, "Error log entry from an error before .NET has loaded", PAGE_ERROR)
+    check_late_dotnet(servers, page, results)
+
+
+# Checks that the page waits LIMIT_SECONDS for .NET, that it then shows LATE_TOAST below the toast of PAGE_ERROR, and
+# that LATE_TOAST alone goes once the server sends the script and .NET runs.
+def check_late_dotnet(servers, page, results):
+    error_toast = [ERROR_TITLE, PAGE_ERROR]
+    results.check_value(page, "Limit of the start of .NET", f"{LONG_TIMERS}.map(timer => timer.milliseconds)",
+        [LIMIT_SECONDS * 1000])
+    results.check_value(page, "No toast before the limit", TOASTS, [error_toast])
+    page.value(f"{LONG_TIMERS}[0].act()")
+    results.check_value(page, "Toast of a late .NET", TOASTS, [error_toast, LATE_TOAST])
+    page.save_screenshot("Late-.NET")
     servers.release_dotnet()
+    started = starts_dotnet(page)
+    results.check(".NET after its limit", started, f".NET started: {started}")
+    results.check_value(page, "Toast of a late .NET gone", TOASTS, [error_toast])
 
 
-# Checks on a server that refuses the script that starts .NET that the app starts and that the error log holds the error
-# of that script.
-def check_failed_dotnet(page, results):
+# Checks on a page whose .NET does not start, for the cause that the name tells, that the app starts, that the error log
+# holds the text at least the times, and that the toast is then the only one.
+def check_failed_dotnet(name, text, times, toast, page, results):
     wait_for_start(page)
-    check_logged(page, results, "Error log entry from a failed .NET", DOTNET_SCRIPT)
+    count = f"(({ERROR_LOG} ?? '').split({json.dumps(text)}).length - 1)"
+    logged = page.waits_for(f"{count} >= {times}", True, LOG_SECONDS)
+    results.check(f"Error log entry from {name}", logged,
+        f"the error log holds {text!r} {page.described(count)} times, expected at least {times}: "
+        f"{page.described(ERROR_LOG)}")
+    results.check_value(page, f"One toast from {name}", TOASTS, [toast])
+    page.save_screenshot(name.replace(" ", "-"))
 
 
 # Checks that the app starts again after each of USER_RELOADS, that each gives one more document under the service

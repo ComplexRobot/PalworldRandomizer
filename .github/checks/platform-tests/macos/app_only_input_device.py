@@ -18,9 +18,9 @@ NO_WINDOW = "a process with no window on the screen"
 ANSWER_SECONDS = 1
 
 
-# A QuartzInputDevice that clicks or presses a button only where the element under the pointer, the one the
-# accessibility interface reports a click there reaches, belongs to the app's process. Fails the step before it sends
-# the press otherwise, naming that element and the process that owns it by the name of its window on the screen.
+# A QuartzInputDevice that clicks, presses a button or turns the wheel only where the element under the pointer, the one
+# the accessibility interface reports a click there reaches, belongs to the app's process. Fails the step before it
+# sends the input otherwise, naming that element and the process that owns it by the name of its window on the screen.
 class AppOnlyInputDevice(QuartzInputDevice):
     # Posts through the graphics calls, waits on the clock for event_gap_seconds after each event, and asks the
     # accessibility interface which process owns the element under the pointer.
@@ -39,6 +39,11 @@ class AppOnlyInputDevice(QuartzInputDevice):
     def press_button(self, button: MouseButton) -> None:
         self._require_app(f"press the {button.value} button")
         super().press_button(button)
+
+    # Turns the wheel where the pointer is, once an element of the app is there.
+    def turn_wheel(self, notches: int) -> None:
+        self._require_app("turn the wheel")
+        super().turn_wheel(notches)
 
     # Fails the step unless the element under the pointer belongs to the app's process. Asks again after a failed call
     # until ANSWER_SECONDS passed since the first one, but not after a refused permission.

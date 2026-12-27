@@ -1,5 +1,6 @@
 import type { DotNetObstacle } from "./DotNetObstacle.js";
 import type { IDotNetSetup } from "./IDotNetSetup.js";
+import type { IDotNetStart } from "./IDotNetStart.js";
 import type { IGameData } from "./IGameData.js";
 import type { IGameFiles } from "./IGameFiles.js";
 import type { IHostWindow } from "./IHostWindow.js";
@@ -15,6 +16,9 @@ export interface IUIHost {
      * brings it along.
      */
     readonly DotNet: IDotNetSetup | DotNetObstacle | null;
+
+    /** The start of .NET in the page, or null where .NET runs outside the page or DotNet says why it does not run. */
+    readonly DotNetStart: IDotNetStart | null;
 
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;

@@ -1,6 +1,7 @@
 import functools
 from pathlib import Path
 
+from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_server import PublicationServer
 from browsers.reporting_handler import REPORT_FOLDER, ReportingHandler
@@ -18,10 +19,10 @@ REPORT_TAG = f'<script type="module" src="{REPORT_FOLDER}{REPORT_SCRIPT}"></scri
 
 
 # Starts a server of the publication whose copy of the app's page loads the report script from the folder of scripts,
-# and that hands the page's messages to the reports. It holds the script of the service worker back for worker_seconds.
-# The files of the publication stay as they are. Fails when the page or the script is missing and when the page does not
-# hold exactly one <head>.
-def reporting_server(publication: Path, scripts: Path, reports: PageReports,
+# that hands the page's messages to the reports and that gives the page the orders. It holds the script of the service
+# worker back for worker_seconds. The files of the publication stay as they are. Fails when the page or the script is
+# missing and when the page does not hold exactly one <head>.
+def reporting_server(publication: Path, scripts: Path, reports: PageReports, orders: PageOrders,
     worker_seconds: float = 0) -> PublicationServer:
     page_file = publication / "index.html"
 
@@ -36,4 +37,4 @@ def reporting_server(publication: Path, scripts: Path, reports: PageReports,
 
     return PublicationServer(publication,
         handler=functools.partial(ReportingHandler, page.replace(HEAD, HEAD + REPORT_TAG), scripts, reports,
-            worker_seconds))
+            orders, worker_seconds))

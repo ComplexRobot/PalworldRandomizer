@@ -6,6 +6,7 @@ from contextlib import redirect_stderr
 from http.client import RemoteDisconnected
 from unittest import mock
 
+from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_handler import PublicationHandler
 from browsers.publication_server import PublicationServer
@@ -27,6 +28,7 @@ class PublicationServerTests(unittest.TestCase):
         self.files = FakePublication()
         self.addCleanup(self.files.remove)
         self.reports = PageReports()
+        self.orders = PageOrders()
 
     # A server of the publication that refuses the file names.
     def plain_server(self, refused: frozenset[str] = frozenset()) -> PublicationServer:
@@ -36,7 +38,7 @@ class PublicationServerTests(unittest.TestCase):
 
     # A server of the publication with the report script.
     def server_with_reports(self) -> PublicationServer:
-        server = reporting_server(self.files.publication, self.files.scripts, self.reports)
+        server = reporting_server(self.files.publication, self.files.scripts, self.reports, self.orders)
         self.addCleanup(server.stop)
         return server
 
@@ -82,7 +84,7 @@ class PublicationServerTests(unittest.TestCase):
     # The server holds back the script of the service worker for the seconds, and no other file.
     def test_the_script_of_the_service_worker_is_held_back(self) -> None:
         (self.files.publication / "IsolationWorker.js").write_bytes(b"work();")
-        server = reporting_server(self.files.publication, self.files.scripts, self.reports, 1)
+        server = reporting_server(self.files.publication, self.files.scripts, self.reports, self.orders, 1)
         self.addCleanup(server.stop)
         start = time.monotonic()
         self.assertEqual(b"start();", request(server.address + "Host.js")[2])
@@ -115,6 +117,18 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual(["KeyT up", "focus lost", "page loaded"], [str(report) for report in self.reports.all()])
         self.assertEqual((), self.reports.errors())
+
+    # The server gives the present order, each with a higher number, and an empty text without one.
+    def test_the_page_reads_the_present_order(self) -> None:
+        address = self.server_with_reports().address + "page-reports/order"
+
+        self.assertEqual((200, "application/json", b""), request(address))
+        self.assertEqual(1, self.orders.give("Text box", ".page"))
+        self.assertEqual(b'{"Number": 1, "Name": "Text box", "Place": ".page"}', request(address)[2])
+        self.orders.withdraw()
+        self.assertEqual(b"", request(address)[2])
+        self.assertEqual(2, self.orders.give("Text box", None))
+        self.assertEqual(b'{"Number": 2, "Name": "Text box", "Place": null}', request(address)[2])
 
     # A fault: messages that are no JSON, of an unknown kind, without a field and with a field of another type. The
     # server refuses each, and each counts as an error of the page.

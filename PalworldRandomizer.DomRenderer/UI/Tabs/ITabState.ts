@@ -13,6 +13,15 @@ export interface ITabState {
     /** The number of the selected tab. */
     readonly SelectedId: number;
 
+    /** The numbers of all tabs in the order in which they were last in use, so that the selected one comes last. */
+    readonly UsedIds: readonly number[];
+
+    /**
+     * How the middle and the docked tabs share the page area. DockedTabs.ts names its parts. A docked tab that closed
+     * keeps its part while it can still come back, so that it comes back to its place and size.
+     */
+    readonly Arrangement: Arrangement;
+
     /**
      * How often a selection called for the page of its tab, also when the tab was the selected one already, so that the
      * page comes into view each time. A selection that leaves the window in place does not count.

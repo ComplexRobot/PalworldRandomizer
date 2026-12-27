@@ -44,7 +44,7 @@ def main(browser: Browser, pictures: Path) -> int:
     reload_keys = (TAB_MODIFIERS[system.operating_system], RELOAD_KEY)
     supplies = Supplies(system.other_window(), case_target.key_observer,
         SystemDrag(system.free_input_device(case_target.driver, clock), case_target.driver.window_reader, clock),
-        lambda session: loads.reload(session, reload_keys))
+        lambda session: loads.reload(session, reload_keys), case_target.page_contents)
     runner = CaseRunner(profile, case_target.target, clock, sys.stdout, supplies)
     passed = [runner.run() == 0,
         StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),

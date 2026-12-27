@@ -24,6 +24,10 @@ WHOLE_TEXT = (0, -1)
 # while the dropdown is closed.
 VALUE_TEXT = "valuetext"
 
+# The attribute in which Chrome gives the place of the choice that a dropdown shows, the first one being 1. When the
+# page changes a closed dropdown by itself, Chrome tells the new choice there alone and marks none as selected.
+PLACE_OF_CHOICE = "posinset"
+
 # The offset that a text box reports in place of a caret's.
 NO_CARET = -1
 
@@ -33,7 +37,7 @@ NO_CARET = -1
 # caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected. A document is one that the
 # window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other is
 # named by its text, because Firefox lists a text only as that of the control around it. The value of a dropdown is the
-# name of its selected choice.
+# name of the choice that it shows.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the one window of the app's process among the windows.
     def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:
@@ -74,6 +78,19 @@ def _role(accessible: Atspi.Accessible, states: Atspi.StateSet) -> Role:
     return Role.OTHER if role is Role.DOCUMENT and not states.contains(Atspi.StateType.SHOWING) else role
 
 
+# The name of the choice that a dropdown with the attributes and the choices shows: the name or the place that the
+# dropdown itself tells, else the choice marked as selected. Empty when it shows none.
+def _shown_choice(attributes: dict[str, str], choices: list[Control]) -> str:
+    if VALUE_TEXT in attributes:
+        return attributes[VALUE_TEXT]
+
+    if PLACE_OF_CHOICE in attributes:
+        place = int(attributes[PLACE_OF_CHOICE])
+        return next((choice.name for index, choice in enumerate(choices, 1) if index == place), "")
+
+    return next((choice.name for choice in choices if choice.selected), "")
+
+
 # The control that the accessible reports now, with the controls it holds. Fails with a ControlLeftError when the states
 # are those of a control that is gone, which libatspi also gives for a lost answer, without its error.
 def _control(accessible: Atspi.Accessible) -> Control:
@@ -89,14 +106,14 @@ def _control(accessible: Atspi.Accessible) -> Control:
         value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""
         caret = _caret(accessible, value) if text_box else None
         held = children(accessible)
-        shown_choice = accessible.get_attributes().get(VALUE_TEXT, "") if role is Role.COMBO_BOX else ""
+        attributes = accessible.get_attributes() if role is Role.COMBO_BOX else {}
         name = accessible.get_name() or ("" if held or text_box else _text(accessible))
 
     controls = tuple(_control(child) for child in held)
 
     if role is Role.COMBO_BOX:
-        value = shown_choice or next((choice.name for child in controls for choice in child.walk() if choice.selected),
-            "")
+        choices = [choice for child in controls for choice in child.walk() if not choice.children]
+        value = _shown_choice(attributes, choices)
         controls = ()
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,

@@ -1,9 +1,8 @@
+import { LeastPart } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { PartNames, SetHidden, WithoutPart } from "./ArrangementRules.ts";
+import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
+import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
-
-/** The least size at which a part is of use beside others. */
-const _leastPart: IAreaSize = { Width: 20, Height: 10 };
 
 /** The sum of the numbers. */
 function Sum(numbers: readonly number[]): number {
@@ -13,7 +12,7 @@ function Sum(numbers: readonly number[]): number {
 /** The least size at which the arrangement holds all its parts, each open, whatever their shares are. */
 function LeastSize(arrangement: Arrangement): IAreaSize {
     if (arrangement.Kind === "Part") {
-        return _leastPart;
+        return LeastPart;
     }
 
     const sizes = arrangement.Areas.map(LeastSize);
@@ -35,6 +34,16 @@ export function WithHiddenPanels(arrangement: Arrangement, panels: readonly stri
     return panels.reduce((changed, panel) => SetHidden(changed, panel, true), arrangement);
 }
 
+/**
+ * The arrangement as an area of the size shows it before the user opens a panel over the main part: with each of the
+ * panels hidden when the area is too small, and with no part below its least size when the area has room for that. An
+ * area of an unknown size shows the arrangement as it is.
+ */
+export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
+    const isSmall = size !== null && IsTooSmall(size, arrangement);
+    return FittedArrangement(isSmall ? WithHiddenPanels(arrangement, panels) : arrangement, size);
+}
+
 /** The arrangement with the name of the first part changed to that of the second. */
 function Renamed(arrangement: Arrangement, from: string | undefined, to: string): Arrangement {
     if (arrangement.Kind === "Part") {
@@ -50,5 +59,5 @@ function Renamed(arrangement: Arrangement, from: string | undefined, to: string)
  */
 export function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], panel: string): Arrangement {
     const main = PartNames(arrangement).find(part => !panels.includes(part));
-    return Renamed(WithoutPart(arrangement, panel) ?? arrangement, main, panel);
+    return Renamed(TakeOut(arrangement, panel), main, panel);
 }

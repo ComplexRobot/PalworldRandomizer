@@ -102,6 +102,15 @@ class AtspiControlReaderTests(unittest.TestCase):
         self.frame.add_child(dropdown)
         self.assertEqual("Deutsch", self.reader.read_controls().children[-1].value)
 
+    # When the page changes a closed dropdown by itself, Chrome marks no choice as selected. The dropdown then tells the
+    # place of the choice that it shows.
+    def test_a_dropdown_without_a_selected_choice_has_the_one_at_its_place_as_its_value(self) -> None:
+        choices = [FakeAccessible(Role.MENU_ITEM, name) for name in ("English", "Deutsch", "Français")]
+        dropdown = FakeAccessible(Role.COMBO_BOX, "Language", FakeAccessible(Role.MENU, "", *choices))
+        dropdown.attributes = {"posinset": "2"}
+        self.frame.add_child(dropdown)
+        self.assertEqual("Deutsch", self.reader.read_controls().children[-1].value)
+
     # While the choices of a dropdown are open, Chrome lists them as a second frame, which has no name. The window is
     # still the one of the app.
     def test_the_frame_of_open_choices_is_no_window(self) -> None:

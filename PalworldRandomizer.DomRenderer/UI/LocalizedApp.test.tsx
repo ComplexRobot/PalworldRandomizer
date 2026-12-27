@@ -217,7 +217,7 @@ await test("a right-click on a tab opens its menu without selecting it, also fro
     for (const target of [first, close]) {
         Assert.ok(target);
         await userEvent.pointer({ keys: "[MouseRight]", target });
-        Assert.equal(MenuTitles().length, 9);
+        Assert.equal(MenuTitles().length, 14);
         Assert.ok(target.closest(".strip-entry[data-menu-open]"));
         Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
     }
@@ -260,7 +260,7 @@ await test("a menu goes with its Undo item or its tab, and the focus of the keyb
     const box = screen.getByRole("textbox");
     box.focus();
     fireEvent.contextMenu(second);
-    Assert.equal(MenuTitles().length, 9);
+    Assert.equal(MenuTitles().length, 14);
     act(() => {
         tabs.Close(2);
     });

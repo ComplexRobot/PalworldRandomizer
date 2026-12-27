@@ -29,6 +29,10 @@ class FakeInputDevice(InputDevice):
     def release_button(self, button: MouseButton) -> None:
         self._events.append(f"release {button.value}")
 
+    # Notes the turn of the wheel.
+    def turn_wheel(self, notches: int) -> None:
+        self._events.append(f"turn wheel {notches}")
+
     # Notes the press, or fails for failing_key.
     def press_key(self, key: Key | str) -> None:
         if key == self.failing_key:
