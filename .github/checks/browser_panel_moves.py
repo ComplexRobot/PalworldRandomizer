@@ -199,7 +199,7 @@ def check_no_move(page, results):
 def go_to_row(page, text):
     page.value(f"{MOVE_BUTTON}.focus({{ focusVisible: true }})")
     page.press_key("Enter")
-    page.wait_for(f"({FOCUSED_ROW}) !== null", True)
+    page.wait_for(f"({FOCUSED_ROW}) !== null && {ROWS}.includes({json.dumps(text)})", True)
     rows = page.value(ROWS)
 
     for _ in range((rows.index(text) - rows.index(page.value(FOCUSED_ROW))) % len(rows)):
