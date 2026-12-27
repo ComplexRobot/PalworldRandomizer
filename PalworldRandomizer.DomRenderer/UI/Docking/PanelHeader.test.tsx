@@ -13,6 +13,7 @@ import type { Arrangement } from "./Arrangement.ts";
 import type { ILength } from "./ILength.ts";
 import { MovePart } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
+import { AddAreaSizes } from "./TestAreaSize.ts";
 
 /** The top, the width and the height of the page in pixels, which jsdom does not lay out. Its left side is at 0. */
 const _page = { Top: 100, Width: 1000, Height: 600 } as const;
@@ -45,13 +46,34 @@ function LayOutParts(tabs: TabCommands): void {
     });
 }
 
+/** Puts a small page, the strip of the status at its top and the panel that covers its main part at their places. */
+function LayOutSmallPage(): void {
+    const areas = new Map([
+        ["Main", new DOMRect(0, 132, 480, 568)],
+        ["GenerationStatus", new DOMRect(0, 100, 480, 32)],
+    ]);
+    mock.method(Element.prototype, "getBoundingClientRect", function (this: Element) {
+        return areas.get(this.getAttribute("data-part") ?? "") ?? new DOMRect(0, 100, 480, 600);
+    });
+}
+
 /** Draws the Generate page, with the status above the main part and the results at the right of both. */
-function DrawGenerate(): TabCommands {
+function DrawGenerate(layOut: (tabs: TabCommands) => void = LayOutParts): TabCommands {
     const tabs = new TabCommands();
     tabs.OpenPage(1, "RandomizerGenerate");
     render(<PageArea Tabs={tabs} Licenses={NewLicenses()} Texts={EnglishTexts}
         ErrorLog={{ ReportError: Assert.fail }} />);
-    LayOutParts(tabs);
+    layOut(tabs);
+    return tabs;
+}
+
+/** Draws the Generate page in the size in rem. */
+function DrawGenerateIn(width: number, height: number): TabCommands {
+    const reportSize = AddAreaSizes();
+    const tabs = DrawGenerate(LayOutSmallPage);
+    act(() => {
+        reportSize(width, height);
+    });
     return tabs;
 }
 
@@ -182,4 +204,48 @@ await test("the row of the present place changes nothing", async () => {
     OpenMenu();
     await userEvent.click(within(Menu()).getByText("Right edge"));
     Assert.equal(tabs.State.getState(), before);
+});
+
+await test("in a small page a drag moves no strip, and an open panel goes to its strip as shown", async () => {
+    const tabs = DrawGenerateIn(30, 40);
+    const before = ArrangementOf(tabs);
+    const user = userEvent.setup();
+    await user.pointer([
+        { keys: "[MouseLeft>]", target: ButtonOf("Results"), coords: { clientX: 470, clientY: 400 } },
+        { coords: { clientX: 5, clientY: 400 } },
+    ]);
+    Assert.equal(DropArea(), null);
+    await user.pointer({ keys: "[/MouseLeft]", target: document.body });
+    Assert.equal(ArrangementOf(tabs), before);
+    await user.click(ButtonOf("Results"));
+    await user.pointer([
+        { keys: "[MouseLeft>]", target: Title(), coords: { clientX: 100, clientY: 140 } },
+        { coords: { clientX: 5, clientY: 400 } },
+    ]);
+    const shown = DropArea()?.getAttribute("style");
+    Assert.ok(shown);
+    await user.pointer("[/MouseLeft]");
+    Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: null, Edge: "Left" }));
+    Assert.equal(screen.queryByRole("region", { name: "Results" }), null);
+    Assert.equal(ButtonOf("Results").getAttribute("style"), shown);
+});
+
+await test("in a small page the menu of an open panel offers each place and leaves the panel open", async () => {
+    const tabs = DrawGenerateIn(30, 40);
+    const before = ArrangementOf(tabs);
+    await userEvent.click(ButtonOf("Results"));
+    Assert.equal(OpenMenu().length, 9);
+    await userEvent.click(within(Menu()).getByText("Left edge"));
+    Assert.deepEqual(ArrangementOf(tabs), MovePart(before, "Results", { Neighbor: null, Edge: "Left" }));
+    Assert.ok(Results());
+    Assert.ok(ButtonOf("Generation status"));
+});
+
+await test("a panel stays open when its move by the menu leaves the page too small for all parts", async () => {
+    DrawGenerateIn(50, 25);
+    Assert.equal(screen.queryByRole("button", { name: "Generation status" }), null);
+    OpenMenu();
+    await userEvent.click(within(Menu()).getByText("Below Generation status"));
+    Assert.ok(Results());
+    Assert.ok(ButtonOf("Generation status"));
 });

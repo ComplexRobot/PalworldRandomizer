@@ -4,7 +4,7 @@ from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
-from case_fakes.simulated_panel_move import SimulatedPanelMove
+from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_tab import SimulatedTab
 from cases.geometry import bottom, contains, right
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL
@@ -34,14 +34,11 @@ CLOSE_BUTTON_TOP = 7
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
 CONTENTS_TOP = 200
 PAGE_BUTTON = Rectangle(100, 150, 300, 30)
-# The top of the panel in the window, the size of its button and the height of its strip, which is as wide as that
-# button.
+# The top of the panel in the window, the size of each button in its header and the height of its strip, which is as
+# wide as such a button.
 PANEL_TOP = 100
 PANEL_BUTTON_SIZE = 30
 PANEL_STRIP_HEIGHT = 300
-# The width of the header of a panel and of the button in it.
-PANEL_WIDTH = 200
-PANEL_BUTTON_WIDTH = 30
 
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
@@ -80,11 +77,10 @@ class SimulatedLayout:
             children=tuple(control for control in entry_controls if control.role == Role.BUTTON))
         page_controls = self._page(window, selected, search_focused)
         contents = self._contents(_inside(window, SEARCH_BOX), selected)
-        move_controls = [] if selected.panel_move is None else self._panel(window, selected.panel_move)
         self._regions.append(Region(RegionKind.PAGE, window))
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
-            Control(Role.OTHER, "", window, children=(*page_controls, *contents, *move_controls))))
+            Control(Role.OTHER, "", window, children=(*page_controls, *contents))))
 
     # The first region under the point, or None outside the window.
     def region_at(self, point: Point) -> Region | None:
@@ -97,30 +93,34 @@ class SimulatedLayout:
             RegionKind.PLUS) else None
 
     # Adds the regions of the page of the tab and returns their controls: the search box and the button of FOUND_PAGE on
-    # the New Tab page, and on an opened page the button that hides its panel or, while it is hidden, its strip.
+    # the New Tab page, and on an opened page those of its panel.
     def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool) -> tuple[Control, ...]:
-        panel = tab.panel
+        if tab.panel is not None:
+            return self._panel(window, tab.panel, tab.panel_move is not None and tab.panel_move.is_right)
 
-        if panel is None:
-            search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)
-            self._regions.append(Region(RegionKind.SEARCH_BOX, search))
-            self._regions.append(Region(RegionKind.PAGE_BUTTON, button))
-            return (Control(Role.TEXT_BOX, "Search", search, tab.text, tab.caret, search_focused),
-                Control(Role.BUTTON, FOUND_PAGE, button))
+        search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)
+        self._regions.append(Region(RegionKind.SEARCH_BOX, search))
+        self._regions.append(Region(RegionKind.PAGE_BUTTON, button))
+        return (Control(Role.TEXT_BOX, "Search", search, tab.text, tab.caret, search_focused),
+            Control(Role.BUTTON, FOUND_PAGE, button))
 
-        place = Rectangle(0, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_STRIP_HEIGHT) if panel.is_hidden \
-            else Rectangle(panel.width - PANEL_BUTTON_SIZE, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
-        area = _inside(window, place)
-        self._regions.append(Region(RegionKind.PANEL_BUTTON, area))
-        return (Control(Role.BUTTON, FOUND_PANEL if panel.is_hidden else HIDE_PANEL, area, focused=panel.has_keys),)
+    # Adds the regions of the panel at its side of the page and returns its controls: the buttons in its header that
+    # move and hide it or, while it is hidden, its strip.
+    def _panel(self, window: Rectangle, panel: SimulatedPanel, is_right: bool) -> tuple[Control, ...]:
+        width = PANEL_BUTTON_SIZE if panel.is_hidden else panel.width
+        height = PANEL_STRIP_HEIGHT if panel.is_hidden else PANEL_BUTTON_SIZE
+        area = _inside(window, Rectangle(window.width - width if is_right else 0, PANEL_TOP, width, height))
 
-    # Adds the region of the header of the panel at its side of the page, and returns the control of its button.
-    def _panel(self, window: Rectangle, move: SimulatedPanelMove) -> list[Control]:
-        left = right(window) - PANEL_WIDTH if move.is_right else window.left
-        header = Rectangle(left, window.top + SEARCH_BOX.top, PANEL_WIDTH, ROW_HEIGHT)
-        self._regions.append(Region(RegionKind.PANEL_HEADER, header))
-        return [Control(Role.BUTTON, MOVE_BUTTON, Rectangle(right(header) - PANEL_BUTTON_WIDTH, header.top,
-            PANEL_BUTTON_WIDTH, ROW_HEIGHT))]
+        if panel.is_hidden:
+            self._regions.append(Region(RegionKind.PANEL_BUTTON, area))
+            return (Control(Role.BUTTON, FOUND_PANEL, area, focused=panel.has_keys),)
+
+        hide = Rectangle(right(area) - PANEL_BUTTON_SIZE, area.top, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
+        move = Rectangle(hide.left - PANEL_BUTTON_SIZE, area.top, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
+        self._regions.append(Region(RegionKind.PANEL_BUTTON, hide))
+        self._regions.append(Region(RegionKind.PANEL_HEADER, area))
+        return (Control(Role.BUTTON, MOVE_BUTTON, move),
+            Control(Role.BUTTON, HIDE_PANEL, hide, focused=panel.has_keys))
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
     def _window_buttons(self, window: Rectangle, button_room: float) -> list[Control]:

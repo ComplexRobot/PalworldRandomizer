@@ -1,64 +1,34 @@
 # The checks of the moves of a panel to another place on its page in a real browser, for browser_subpath.py: by the
-# mouse, by a finger and by the menu in the header with the keyboard, also in the least window at a large text size and
-# in a contrast theme. The panels are empty so far, so the checks put a text box and a long text into the parts of the
-# Generate page, and look after the moves whether these kept what the user did with them.
+# mouse, by a finger and by the menu in the header with the keyboard, also in a contrast theme and in the least window
+# at a large text size, where the panels show as strips. The checks fill the parts as those of browser_panels.py do, and
+# look after the moves whether the parts kept what the user did with them.
 import json
 
-from browser_app import (LEAVE_OUT_POSITION_AREA, MENU, PLUS, SHOWN_PAGE, TOLERANCE, page_button, wait_for_start)
+from browser_app import LEAVE_OUT_POSITION_AREA, MENU, PLUS, SHOWN_PAGE, TOLERANCE, wait_for_start
+from browser_panel_parts import (ABOVE_PLACE, FOCUSED, KEPT, MAIN, MAIN_PLACE, MARK_AND_SCROLL, RIGHT,
+    RIGHT_PLACE, TYPED, box_in, check_kept, check_parts, hide_button, room_of, strip_of)
+from browser_panels import open_page
 from browser_text_size import LARGE
 from cases.geometry import bottom, point_in, right
-from cases.new_tab_page import PAGES
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
 from driver.rectangle import Rectangle
 
-# The parts of the Generate page by their names in the arrangement, and the area that holds them.
-MAIN = "Main"
-STATUS = "GenerationStatus"
+# The names in the arrangement of the panel that the checks move and of the other one, and the area of all parts.
 RESULTS = "Results"
+STATUS = "GenerationStatus"
 AREA = f"{SHOWN_PAGE}.querySelector('.docked-parts')"
 
-# The panel that the checks move, the handle and the button of the menu in its header, and the highlighted area.
-RESULTS_PART = f"{AREA}.querySelector('.docked-panel[data-part=\"Results\"]')"
-HANDLE = f"{RESULTS_PART}.querySelector('.panel-handle')"
-MOVE_BUTTON = f"{RESULTS_PART}.querySelector('[aria-label=\"Move Results\"]')"
+# The panel that the checks move, whether it is open, the handle and the button of the menu in its header, and the
+# highlighted area.
+PANEL = f"{AREA}.querySelector('.panel-header [aria-label=\"Move {RIGHT}\"]').closest('.docked-panel')"
+IS_OPEN = f"{PANEL}.checkVisibility({{ visibilityProperty: true }})"
+HANDLE = f"{PANEL}.querySelector('.panel-handle')"
+MOVE_BUTTON = f"{PANEL}.querySelector('[aria-label=\"Move {RIGHT}\"]')"
 DROP_AREA = "document.querySelector('.drop-area')"
 
-# Puts a text box and a text that scrolls into the main part and each panel, scrolls the boxes and the parts, each to a
-# place of its own, and marks some characters in each box. The box in the results gets the focus.
-SCROLLED = 40
-FILL_PARTS = f"""(() => {{
-    const bodies = [...{AREA}.querySelectorAll('.main-part, .panel-body')];
-    globalThis.browserCheckBoxes = bodies.map((body, place) => {{
-        const box = document.createElement('textarea');
-        const text = document.createElement('p');
-        box.value = `The text of part ${{place}}\\n`.repeat(40);
-        text.textContent = 'A text of the browser check. '.repeat(2000);
-        body.append(box, text);
-        return box;
-    }});
-    globalThis.browserCheckScroller = box => {{
-        let part = box.parentElement;
-
-        while (getComputedStyle(part).overflowY !== 'auto') {{
-            part = part.parentElement;
-        }}
-
-        return part;
-    }};
-    globalThis.browserCheckBoxes.forEach((box, place) => {{
-        box.setSelectionRange(place + 2, place + 9);
-        box.scrollTop = {SCROLLED} + place;
-        globalThis.browserCheckScroller(box).scrollTop = {SCROLLED} + place;
-    }});
-    {RESULTS_PART}.querySelector('textarea').focus({{ preventScroll: true }});
-}})()"""
-
-# What each part keeps: whether its text box is still in the page, its text, the marked characters, how far the box and
-# the part are scrolled, and whether the box has the focus.
-KEPT = """globalThis.browserCheckBoxes.map(box => [box.isConnected, box.value.length, box.selectionStart,
-    box.selectionEnd, box.scrollTop, globalThis.browserCheckScroller(box).scrollTop,
-    document.activeElement === box])"""
+# What each part keeps, and the control with the focus.
+STATE = f"[{KEPT}, {FOCUSED}]"
 
 # The texts of the rows of the open menu, and that of the row with the focus, or null.
 ROWS = f"[...{MENU}?.querySelectorAll('[role=\"menuitemradio\"]') ?? []].map(row => row.lastChild.textContent)"
@@ -122,9 +92,10 @@ def stands_at(area, neighbor, side, is_inside):
         abs(second[0] - second[1])) <= TOLERANCE
 
 
-# Checks under the name that the results stand at the side of the part, or at this edge of the whole area for None.
+# Checks under the name that the results or their strip stand at the side of the part, or at this edge of the
+# whole area for None.
 def check_stands(page, results, name, neighbor, side):
-    area, other = page.area_of(RESULTS_PART), page.area_of(AREA if neighbor is None else part(neighbor))
+    area, other = page.area_of(part(RESULTS)), page.area_of(AREA if neighbor is None else part(neighbor))
     results.check(name, stands_at(area, other, side, neighbor is None),
         f"the results are at {area}, and {neighbor or 'the whole area'} at {other}, expected {side}")
 
@@ -138,19 +109,19 @@ def drag_to(page, point):
 # Drags the results to the point by the mouse, and checks under the name that the highlighted area showed the place that
 # they then have, which is at the side of the part, and that every part kept what it holds.
 def check_mouse_drag(page, results, name, point, neighbor, side):
-    before, kept = page.area_of(RESULTS_PART), page.value(KEPT)
+    before, kept = page.area_of(part(RESULTS)), page.value(STATE)
     drag_to(page, point)
     shown = page.area_of(DROP_AREA)
     page.save_screenshot(f"Panel-drag-{side}-{neighbor or 'edge'}")
-    results.check(f"{name}: the panel stays until the release", page.area_of(RESULTS_PART) == before,
-        f"the results are at {page.area_of(RESULTS_PART)}, and were at {before}")
+    results.check(f"{name}: the panel stays until the release", page.area_of(part(RESULTS)) == before,
+        f"the results are at {page.area_of(part(RESULTS))}, and were at {before}")
     page.release(point)
     page.wait_for(f"{DROP_AREA} === null", True)
-    moved = page.area_of(RESULTS_PART)
+    moved = page.area_of(part(RESULTS))
     results.check(f"{name}: the highlighted area showed the place", is_same(shown, moved),
         f"it was at {shown}, and the results are at {moved}")
     check_stands(page, results, name, neighbor, side)
-    results.check_value(page, f"{name}: the parts keep what they hold", KEPT, kept)
+    results.check_value(page, f"{name}: the parts keep what they hold", STATE, kept)
 
 
 # Drags the results by the mouse beside the main part, to an edge of the page and beside another panel.
@@ -169,15 +140,15 @@ def check_mouse(page, results):
 # Checks that the results stay where they are after Escape, after a release over the tab strip and after one outside the
 # window, and after a press on the header without a move, which also leaves the focus.
 def check_no_move(page, results):
-    before, kept = page.area_of(RESULTS_PART), page.value(KEPT)
+    before, kept = page.area_of(part(RESULTS)), page.value(STATE)
     target = point_in(page.area_of(part(MAIN)), 0.5, 0.9)
     drag_to(page, target)
     page.area_of(DROP_AREA)
     page.press_key("Escape")
     page.wait_for(f"{DROP_AREA} === null", True)
     page.release(target)
-    results.check("Panel stays after Escape", page.area_of(RESULTS_PART) == before,
-        f"the results are at {page.area_of(RESULTS_PART)}, and were at {before}")
+    results.check("Panel stays after Escape", page.area_of(part(RESULTS)) == before,
+        f"the results are at {page.area_of(part(RESULTS))}, and were at {before}")
 
     for name, point in (("over the tab strip", page.area_of(PLUS).center),
         ("outside the window", Point(-NEAR_EDGE, target.top))):
@@ -186,13 +157,13 @@ def check_no_move(page, results):
         page.drag(point)
         page.wait_for(f"{DROP_AREA} === null", True)
         page.release(point)
-        results.check(f"Panel stays after a release {name}", page.area_of(RESULTS_PART) == before,
-            f"the results are at {page.area_of(RESULTS_PART)}, and were at {before}")
+        results.check(f"Panel stays after a release {name}", page.area_of(part(RESULTS)) == before,
+            f"the results are at {page.area_of(part(RESULTS))}, and were at {before}")
 
     page.click_element(HANDLE)
-    results.check("Panel stays after a click on its header", page.area_of(RESULTS_PART) == before,
-        f"the results are at {page.area_of(RESULTS_PART)}, and were at {before}")
-    results.check_value(page, "The parts keep what they hold without a move", KEPT, kept)
+    results.check("Panel stays after a click on its header", page.area_of(part(RESULTS)) == before,
+        f"the results are at {page.area_of(part(RESULTS))}, and were at {before}")
+    results.check_value(page, "The parts keep what they hold without a move", STATE, kept)
 
 
 # Opens the menu of the results with the keyboard, and goes to the row of the text with the key Down.
@@ -217,14 +188,11 @@ def move_by_menu(page, results, text):
 
 
 # Moves the results to each place of the menu and back with the keyboard alone, and checks that the parts keep what they
-# hold but the focus, which the button has.
+# hold. The button has the focus after each move.
 def check_keyboard(page, results):
     move_by_menu(page, results, FIRST_ROW)
     check_stands(page, results, FIRST_ROW, None, "Right")
-    kept = page.value(KEPT)
-    go_to_row(page, FIRST_ROW)
-    results.check_value(page, "Rows of the menu that moves a panel", f"{ROWS}.toSorted()",
-        sorted([FIRST_ROW, *OTHER_ROWS]))
+    check_rows(page, results, "Rows of the menu that moves a panel")
     page.save_screenshot("Panel-menu")
     page.press_key("Escape")
 
@@ -233,7 +201,13 @@ def check_keyboard(page, results):
         check_stands(page, results, text, neighbor, side)
         move_by_menu(page, results, FIRST_ROW)
 
-    results.check_value(page, "The parts keep what they hold after the moves by the menu", KEPT, kept)
+    check_kept(page, results, "after the moves by the menu")
+
+
+# Opens the menu of the results at their first place, and checks under the name that it offers each place.
+def check_rows(page, results, name):
+    go_to_row(page, FIRST_ROW)
+    results.check_value(page, name, f"{ROWS}.toSorted()", sorted([FIRST_ROW, *OTHER_ROWS]))
 
 
 # Drags the results with a finger to the left edge of the page, and back to the right of the main part.
@@ -268,20 +242,79 @@ def check_menu_place(page, results, name):
     page.press_key("Escape")
 
 
-# Checks in the least window with the text at 200 percent that a drag still moves the panel and that its menu fits, also
-# in a web view without position-area. The style sheets hold two rules for web views with it that place this menu.
-def check_least_window(page, results):
+# Checks in the least window with the text at 200 percent, where the panels show as strips, that a drag moves no strip,
+# that an open panel goes to its strip in the place that the highlighted area showed, and that the menu fits and still
+# reaches each place. The parts keep what they hold.
+def check_small_page(page, results):
+    move_by_menu(page, results, FIRST_ROW)
     page.set_size(*LEAST_SIZE)
     page.set_text_size(LARGE)
-    page.value(f"{AREA}.scrollIntoView({{ block: 'nearest' }})")
-    page.save_screenshot("Panels-in-the-least-window")
-    whole = shown_area(page)
-    page.drag_by_mouse(page.area_of(HANDLE).center, Point(whole.left + NEAR_EDGE, whole.center.top))
-    check_stands(page, results, "Panel dragged in the least window at a large text size", None, "Left")
+    page.wait_for(IS_OPEN, False)
+    check_strip_drag(page, results)
+    check_small_drag(page, results)
+
+    for text, (neighbor, side) in {FIRST_ROW: (None, "Right"), **OTHER_ROWS}.items():
+        check_small_move(page, results, text, neighbor, side)
+
+    open_strip(page)
+    move_by_menu(page, results, FIRST_ROW)
+    check_rows(page, results, "Rows of the menu of a panel over a small page")
+    page.press_key("Escape")
     check_menu_place(page, results, "Menu of a panel in the least window")
     taken = page.value(LEAVE_OUT_POSITION_AREA) + page.value(LEAVE_OUT_POSITION_AREA)
     results.check("Rules of the menu for web views with position-area", taken == 2, f"the style sheets held {taken}")
     check_menu_place(page, results, "Menu of a panel without position-area")
+    check_kept(page, results, "after the moves in a small page")
+
+
+# Drags the strip of the results to the left edge, which moves nothing and shows no highlighted area.
+def check_strip_drag(page, results):
+    page.value(f"{AREA}.scrollIntoView({{ block: 'nearest' }})")
+    room, whole = room_of(page), shown_area(page)
+    end = Point(whole.left + NEAR_EDGE, whole.center.top)
+    page.press(Point(page.area_of(strip_of(RIGHT)).center.left, whole.center.top))
+    page.drag(end)
+    results.check_value(page, "No highlighted area for the drag of a strip", f"{DROP_AREA} === null", True)
+    page.release(end)
+    check_parts(page, results, "Strips after the drag of a strip", room.all_hidden, RIGHT)
+
+
+# Drags the open results to the left edge of a small page, and checks that their strip then stands where the highlighted
+# area was and has the focus.
+def check_small_drag(page, results):
+    open_strip(page)
+    page.value(f"{HANDLE}.scrollIntoView({{ block: 'nearest' }})")
+    whole = shown_area(page)
+    end = Point(whole.left + NEAR_EDGE, whole.center.top)
+    drag_to(page, end)
+    shown = page.area_of(DROP_AREA)
+    page.save_screenshot("Panel-drag-in-the-least-window")
+    page.release(end)
+    page.wait_for(IS_OPEN, False)
+    moved = page.area_of(part(RESULTS))
+    results.check("Highlighted area showed the place of the strip", is_same(shown, moved),
+        f"it was at {shown}, and the strip is at {moved}")
+    check_stands(page, results, "Panel dragged in a small page", None, "Left")
+    results.check_value(page, "Focus on the strip of the dragged panel", FOCUSED, RIGHT)
+
+
+# Moves the results by the menu while they cover the main part, and checks after the button hid them that their strip
+# stands at the side of the part, or at this edge of the whole area for None.
+def check_small_move(page, results, text, neighbor, side):
+    open_strip(page)
+    move_by_menu(page, results, FIRST_ROW)
+    move_by_menu(page, results, text)
+    results.check_value(page, f"Panel open after {text} in a small page", IS_OPEN, True)
+    page.value(f"{hide_button(RIGHT)}.click()")
+    page.wait_for(IS_OPEN, False)
+    check_stands(page, results, f"{text} in a small page", neighbor, side)
+
+
+# Opens the results over the main part of a small page with the keyboard.
+def open_strip(page):
+    page.value(f"{strip_of(RIGHT)}.focus({{ focusVisible: true }})")
+    page.press_key("Enter")
+    page.wait_for(IS_OPEN, True)
 
 
 # The part of the area of the parts that the window shows.
@@ -291,16 +324,25 @@ def shown_area(page):
     return Rectangle(area.left, top, area.width, min(bottom(area), LEAST_SIZE[1]) - top)
 
 
+# Types into the text box of each part, marks a part of the text and scrolls the parts. The box in the results gets the
+# focus last.
+def use_parts(page):
+    for place in (ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE):
+        page.click_element(box_in(place))
+        page.type_text(TYPED)
+
+    page.value(MARK_AND_SCROLL)
+
+
 # Runs every check of this file on the page once the app runs.
 def check_panel_moves(page, results):
     wait_for_start(page)
     page.emulate_focus()
-    page.click_element(page_button(PAGES[1]))
-    page.area_of(RESULTS_PART)
-    page.value(FILL_PARTS)
+    open_page(page, page.click_element)
+    use_parts(page)
     check_mouse(page, results)
     check_no_move(page, results)
     check_keyboard(page, results)
     check_finger(page, results)
     check_contrast_theme(page, results)
-    check_least_window(page, results)
+    check_small_page(page, results)

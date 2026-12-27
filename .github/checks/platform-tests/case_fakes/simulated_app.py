@@ -228,8 +228,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
-        if self._selected.panel_move is not None:
-            self._selected.panel_move.release()
+        move, contents = self._selected.panel_move, self._selected.contents
+
+        if move is not None and move.release() and contents is not None:
+            contents.move(self._faults)
 
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
             self._dragged = None

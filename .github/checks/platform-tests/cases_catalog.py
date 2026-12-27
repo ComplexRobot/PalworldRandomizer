@@ -19,6 +19,7 @@ OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
         lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
     "A page keeps its text, selection, scroll position and focus in another tab":
         lambda profile: not profile.is_desktop,
+    "A moved panel keeps its text, selection, scroll position and focus": lambda profile: not profile.is_desktop,
     "Wrapped tabs leave the language and the settings button at the end of the first row":
         lambda profile: profile.browser == Browser.FIREFOX,
 }

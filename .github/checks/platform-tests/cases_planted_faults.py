@@ -8,8 +8,9 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
-# The case of the contents of a page.
+# The cases of the contents of a page and of a moved panel.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
+MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
@@ -114,12 +115,6 @@ PLANTED = (
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
         "settings button within"),
-    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
-        "Dragging a panel by its header moves it, and Escape leaves it",
-        "release the panel at the right side: expected the panel there within"),
-    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
-        "Dragging a panel by its header moves it, and Escape leaves it",
-        "press Escape during a drag to the left side: expected the panel at the right side for"),
     (Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT, CHROME_ON_WINDOWS, KEPT_CONTENTS,
         "last observed ContentsState(shown=True, text='', selected='', right=0, down=300, "
         "focused='Text box of the tests')"),
@@ -142,6 +137,18 @@ PLANTED = (
         "click the strip: expected the panel open in its former size, its button with the keys within"),
     (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "release the panel at the right side: expected the panel there within"),
+    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "press Escape during a drag to the left side: expected the panel at the right side for"),
+    (Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='Text box of the tests')"),
+    (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
+        "focused='Search')"),
 )
 
 

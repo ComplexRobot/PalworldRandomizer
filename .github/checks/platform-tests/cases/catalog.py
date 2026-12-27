@@ -3,7 +3,7 @@ from cases.drop_cases import DROP_CASES
 from cases.language_cases import LANGUAGE_CASES
 from cases.page_cases import page_cases
 from cases.panel_cases import PANEL_CASES
-from cases.panel_move_cases import PANEL_MOVE_CASES
+from cases.panel_move_cases import panel_move_cases
 from cases.search_cases import search_cases
 from cases.shortcut_cases import shortcut_cases
 from cases.tab_cases import tab_cases
@@ -20,9 +20,9 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *page_cases(profile),
         *search_cases(profile),
         *DROP_CASES,
-        *PANEL_MOVE_CASES,
         *LANGUAGE_CASES,
         *PANEL_CASES,
+        *panel_move_cases(profile),
         *shortcut_cases(profile.operating_system),
         *window_cases(profile),
     )

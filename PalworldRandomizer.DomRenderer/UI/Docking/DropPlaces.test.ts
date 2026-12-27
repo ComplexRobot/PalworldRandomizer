@@ -1,11 +1,12 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Arrangement } from "./Arrangement.ts";
-import { PartNames, SetHidden } from "./ArrangementRules.ts";
+import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
 import { PlaceAt } from "./DropPlaces.ts";
 import type { ILength } from "./ILength.ts";
 import { MovePart, PlacesFor } from "./MoveRules.ts";
 import { PartPlace } from "./PartPlaces.ts";
+import { WithHiddenPanels } from "./SmallArea.ts";
 import { Column, Part, Row } from "./TestAreas.ts";
 
 /** An area of the test, whose sides the rules read as those of a rectangle of the page. */
@@ -35,10 +36,13 @@ function Pixels(length: ILength, size: number): number {
     return length.Share * size + length.Strips * _stripWidth;
 }
 
-/** The place at the point for the moved part, when the arrangement fills the area. */
-function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: number, top: number) {
-    const parts = PartNames(arrangement).map(name => {
-        const { Place: place } = PartPlace(arrangement, name);
+/**
+ * The place at the point for the moved part of the arrangement, when the area shows the arrangement as the last one
+ * says.
+ */
+function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: number, top: number, shown = arrangement) {
+    const parts = PartNames(shown).map(name => {
+        const { Place: place } = PartPlace(shown, name);
         return {
             Name: name,
             Area: AreaOf(whole.left + Pixels(place.Left, whole.width), whole.top + Pixels(place.Top, whole.height),
@@ -50,13 +54,13 @@ function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: num
 
 /**
  * What the release of the moved part makes of the arrangement at each point of a grid over an area of the size, row by
- * row, as texts, which are empty where nothing changes.
+ * row, as texts, which are empty where nothing changes. The area shows the arrangement as the last one says.
  */
-function Releases(width: number, height: number, arrangement: Arrangement,
-    moved: string): readonly (readonly string[])[] {
+function Releases(width: number, height: number, arrangement: Arrangement, moved: string,
+    shown = arrangement): readonly (readonly string[])[] {
     const whole = AreaOf(0, 0, width, height);
     return Counts(Math.floor(height / _step)).map(down => Counts(Math.floor(width / _step)).map(across => {
-        const place = PlaceIn(whole, arrangement, moved, (across + 0.5) * _step, (down + 0.5) * _step);
+        const place = PlaceIn(whole, arrangement, moved, (across + 0.5) * _step, (down + 0.5) * _step, shown);
         return place === null ? "" : JSON.stringify(MovePart(arrangement, moved, place));
     }));
 }
@@ -67,6 +71,12 @@ function IsInReach(releases: readonly (readonly string[])[], release: string): b
     const finger = counts.flatMap(below => counts.map(beside => [below, beside] as const));
     return Counts(releases.length).some(down => Counts(releases[down]?.length ?? 0).some(across =>
         finger.every(([below, beside]) => releases[down + below]?.[across + beside] === release)));
+}
+
+/** The places of the moved part that no finger reaches with the releases. */
+function MissedPlaces(arrangement: Arrangement, moved: string, releases: readonly (readonly string[])[]) {
+    return PlacesFor(arrangement, moved).filter(place =>
+        !IsInReach(releases, JSON.stringify(MovePart(arrangement, moved, place))));
 }
 
 /** A status above the main part, and results at the right of both. */
@@ -86,10 +96,22 @@ await test("a finger reaches each place of a panel, also beside a narrow panel a
         for (const [width, height] of [[1000, 600], [480, 300]] as const) {
             for (const moved of ["Status", "Results"]) {
                 const releases = Releases(width, height, arrangement, moved);
-                const missed = PlacesFor(arrangement, moved).filter(place =>
-                    !IsInReach(releases, JSON.stringify(MovePart(arrangement, moved, place))));
-                Assert.deepEqual(missed, [], `${moved} in arrangement ${String(index)}, ${String(width)} wide`);
+                Assert.deepEqual(MissedPlaces(arrangement, moved, releases), [],
+                    `${moved} in arrangement ${String(index)}, ${String(width)} wide`);
             }
+        }
+    }
+});
+
+await test("a finger reaches each place of a panel that covers the main part among the strips of a small page", () => {
+    const wide = Generate(0.25, 0.25);
+
+    for (const moved of ["Status", "Results"]) {
+        for (const place of PlacesFor(wide, moved)) {
+            const arrangement = MovePart(wide, moved, place);
+            const shown = TakeOut(WithHiddenPanels(arrangement, ["Status", "Results"]), moved);
+            const releases = Releases(400, 240, arrangement, moved, shown);
+            Assert.deepEqual(MissedPlaces(arrangement, moved, releases), [], `${moved} at ${JSON.stringify(place)}`);
         }
     }
 });

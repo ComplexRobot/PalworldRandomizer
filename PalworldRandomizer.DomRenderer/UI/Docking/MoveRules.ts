@@ -35,8 +35,8 @@ function Order(arrangement: Arrangement): string {
 /**
  * Moves the part of the name to the place. A part that stood in a row keeps its width in a row, and one that stood in a
  * column its height in a column. Any other gets a quarter of the whole width or height. None takes more than half of
- * the area that it divides there. The others keep the proportions of their sizes. Changes nothing when the part stands
- * at the place already.
+ * the area that it divides there. The others keep the proportions of their sizes. The part is open at its new
+ * place. Changes nothing when it stands at the place already.
  */
 export function MovePart(arrangement: Arrangement, part: string, place: IDockPlace): Arrangement {
     const { Neighbor: neighbor, Edge: edge } = place;

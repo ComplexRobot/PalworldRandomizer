@@ -20,12 +20,16 @@ class SimulatedPanelMove:
         if self._held:
             self._goes_right = is_right
 
-    # Takes the release, which moves the dragged panel.
-    def release(self) -> None:
-        if self._goes_right is not None and Fault.PANEL_DRAG_MOVES_NOTHING not in self._faults:
-            self.is_right = self._goes_right
-
+    # Takes the release, which moves the dragged panel, and returns whether it did.
+    def release(self) -> bool:
+        goes_right = self._goes_right
         self._end()
+
+        if goes_right is None or Fault.PANEL_DRAG_MOVES_NOTHING in self._faults:
+            return False
+
+        self.is_right = goes_right
+        return True
 
     # Takes the key Escape, which ends the drag.
     def escape(self) -> None:
