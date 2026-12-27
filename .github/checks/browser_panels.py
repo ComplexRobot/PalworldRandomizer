@@ -6,9 +6,9 @@ from browser_app import SHOWN_PAGE, page_button, wait_for_start
 from browser_contrast import contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_page import SHIFT
-from browser_panel_parts import (ABOVE, ABOVE_PLACE, FILL_PARTS, FOCUSED, KEPT, MAIN_PLACE, MARK_AND_SCROLL, PAGE,
-    PARTS, RIGHT, RIGHT_PLACE, SCROLLED, TYPED, box_in, check_kept, check_parts, hide_button, hide_name, part_at,
-    room_of, strip_of)
+from browser_panel_parts import (ABOVE, ABOVE_PLACE, ALL_KEPT, CONTENT_HEIGHT, FILL_PARTS, FOCUSED, KEPT, MAIN_PLACE,
+    MARK_AND_SCROLL, PAGE, PARTS, RIGHT, RIGHT_PLACE, TYPED, box_in, check_kept, check_parts, hide_button, hide_name,
+    part_at, room_of, strip_of)
 from browser_phone import APP, CONTROL_FAULTS
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from desktop.least_window import LEAST_SIZE
@@ -74,7 +74,8 @@ def check_mouse(page, results):
 
 
 # Goes from the text box of the panel to its button, hides the panel, goes from its strip to the main part and back and
-# opens the panel, with the keyboard alone. The keys then scroll the panel from its button.
+# opens the panel, with the keyboard alone. The panels keep their contents. The main part is left out, because the Tab
+# key marks its text. That key then scrolls the panel to the button at its end, and another key scrolls it back.
 def check_keyboard(page, results):
     room = room_of(page)
     page.press_key("Tab", SHIFT)
@@ -87,12 +88,16 @@ def check_keyboard(page, results):
     results.check_value(page, "Strip reached by Shift+Tab", FOCUSED, ABOVE)
     page.press_key("Space")
     check_parts(page, results, "Panel opened by Space", room.all_open, f"Text {ABOVE_PLACE}")
-    page.value(MARK_AND_SCROLL)
+    results.check_value(page, "Contents of the panels kept with the keyboard", f"[{KEPT}[0], {KEPT}[2]]",
+        [ALL_KEPT[ABOVE_PLACE], ALL_KEPT[RIGHT_PLACE]])
+    page.press_key("Tab")
+    end = f"{part_at(ABOVE_PLACE)}.scrollTop + {part_at(ABOVE_PLACE)}.clientHeight >= {CONTENT_HEIGHT}"
+    results.check_value(page, "End of a panel reached by Tab", f"[{end}, {FOCUSED}]", [True, f"End {ABOVE_PLACE}"])
+    page.press_key("PageUp")
+    results.check_value(page, "Panel scrolled by a key", end, False)
+    results.check_value(page, "Panel at the right not scrolled by that key", f"{KEPT}[2]", ALL_KEPT[RIGHT_PLACE])
     page.press_key("Tab", SHIFT)
-    page.press_key("PageDown")
-    results.check_value(page, "Panel scrolled by a key", f"{part_at(ABOVE_PLACE)}.scrollTop > {SCROLLED}", True)
-    results.check_value(page, "Other parts not scrolled by that key", f"{KEPT}.slice(1).map(part => part.at(-1))",
-        [SCROLLED] * 2)
+    page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
 
 
 # Checks the page in the least window of the desktop app at the large text size: both panels are strips, each takes the
@@ -134,7 +139,9 @@ def check_contrast_theme(page, results):
     page.click_element(strip_of(ABOVE))
     page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
     check_looks(page, results, "Open panel in a contrast theme")
-    page.click_element(hide_button(ABOVE))
+    page.press_key("Tab", SHIFT)
+    page.press_key("Enter")
+    page.wait_for(FOCUSED, ABOVE)
     page.emulate_contrast_theme(False)
 
 

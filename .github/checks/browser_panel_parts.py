@@ -19,7 +19,7 @@ ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE = range(3)
 STRIP_SIZE = 2
 
 # The list of the elements that hold the parts and scroll them, in the order of the document.
-PARTS = f"[...{SHOWN_PAGE}.querySelectorAll('.docked-part, .docked-panel')]"
+PARTS = f"[...{SHOWN_PAGE}.querySelectorAll('.docked-part, .panel-body')]"
 
 # The width and the height of the page and the width of a strip, in CSS pixels.
 ROOM = f"""(page => [page.clientWidth, page.clientHeight,
@@ -49,21 +49,23 @@ PART_FAULTS = f"""(expected => {{
         .map(name => `${{name}} at ${{areas[name] ?? 'no place'}}, expected ${{expected[name] ?? 'none'}}`);
 }})"""
 
-# Puts a text box, a space that is higher than the page and a button into each part. The sizes are those of a control
-# that a finger hits.
+# The height of the space that the checks put into each part, in CSS pixels, which is higher than the page.
+CONTENT_HEIGHT = 2000
+
+# Puts a text box, the space and a button into each part. The sizes are those of a control that a finger hits.
 FILL_PARTS = f"""{PARTS}.forEach((part, place) => {{
     const box = document.createElement('input');
     const space = document.createElement('div');
     const end = document.createElement('button');
     box.ariaLabel = `Text ${{place}}`;
     end.textContent = `End ${{place}}`;
-    space.style.height = '2000px';
+    space.style.height = '{CONTENT_HEIGHT}px';
     [box, end].forEach(control => {{
         control.style.display = 'block';
         control.style.width = '6rem';
         control.style.height = '2rem';
     }});
-    part.querySelector('.main-part, .panel-body').append(box, space, end);
+    (part.querySelector('.main-part') ?? part).append(box, space, end);
 }})"""
 
 # The text that a check types into each box, the marked part of it, and the pixels by which each part is scrolled down.
@@ -168,6 +170,6 @@ def check_parts(page, results, name, areas, focused):
     results.check_value(page, name, f"[{PART_FAULTS}({json.dumps(areas)}), {FOCUSED}]", [[], focused])
 
 
-# Checks that each part has still the typed text, the marked text and the scroll position.
+# Checks that each part still has the typed text, the marked text and the scroll position.
 def check_kept(page, results, state):
     results.check_value(page, f"Contents kept {state}", KEPT, ALL_KEPT)
