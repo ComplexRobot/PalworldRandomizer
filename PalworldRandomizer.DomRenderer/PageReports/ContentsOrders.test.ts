@@ -24,14 +24,15 @@ class OrderedPage {
     /** Carries out the orders. */
     private readonly _orders: ContentsOrders;
 
-    /** Makes the page. Gives its elements checkVisibility, which jsdom lacks, by the attribute hidden. */
+    /** Makes the page. Gives its elements checkVisibility, which jsdom lacks, by the attributes hidden and style. */
     public constructor() {
         this.Window = NewWindow();
         const document = this.Window.document;
         Object.defineProperty(this.Window.Element.prototype, "checkVisibility", {
-            /** Whether neither the element nor one around it is hidden. */
-            value(this: Element): boolean {
-                return this.closest("[hidden]") === null;
+            /** Whether neither the element nor one around it is hidden, by its style only if the options ask for it. */
+            value(this: Element, options: CheckVisibilityOptions): boolean {
+                const selector = options.visibilityProperty === true ? "[hidden], [style*=hidden]" : "[hidden]";
+                return this.closest(selector) === null;
             },
         });
         const hidden = document.createElement(_place);
@@ -83,8 +84,12 @@ await test("contents come to the start of the place that shows, and the page tel
     page.Order(2);
     place.hidden = true;
     page.Order(3);
+    place.hidden = false;
+    place.style.visibility = "hidden";
+    page.Order(4);
     const used = { ..._newState, Text: "one two", Selected: "two", Right: 10, Down: 20, Focused: _name };
-    Assert.deepEqual(page.Answers(), [[1, _newState], [2, used], [3, { ...used, Shown: false }]]);
+    const hidden = { ...used, Shown: false };
+    Assert.deepEqual(page.Answers(), [[1, _newState], [2, used], [3, hidden], [4, hidden]]);
 });
 
 await test("the page carries out an order once, however often the server gives it", () => {

@@ -6,6 +6,11 @@ const _boxHeight = 120;
 /** The width and the height of what lies in the box below its text box, in CSS pixels, so that the box can scroll. */
 const _fillerSize = 3000;
 
+/** Whether the element shows, which it does not in the page of another tab or in a hidden panel. */
+function IsShown(element: Element): boolean {
+    return element.checkVisibility({ visibilityProperty: true });
+}
+
 /** The contents of one name. */
 interface IContents {
     /** The box that scrolls. */
@@ -34,7 +39,7 @@ export class PageContents {
 
     /** Puts new contents of the name at the start of the one element that shows and matches the selector. */
     public Put(selector: string, name: string): void {
-        const places = Array.from(this._document.querySelectorAll(selector)).filter(place => place.checkVisibility());
+        const places = Array.from(this._document.querySelectorAll(selector)).filter(IsShown);
         const [place] = places;
 
         if (place === undefined || places.length > 1) {
@@ -57,7 +62,7 @@ export class PageContents {
         const { Box: box, TextBox: textBox } = contents;
         const focused = this._document.activeElement;
         return {
-            Shown: textBox.checkVisibility(),
+            Shown: IsShown(textBox),
             Text: textBox.value,
             Selected: textBox.value.slice(textBox.selectionStart ?? 0, textBox.selectionEnd ?? 0),
             Right: box.scrollLeft,

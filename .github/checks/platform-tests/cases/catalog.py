@@ -10,12 +10,20 @@ from cases.target_profile import TargetProfile
 from cases.window_cases import window_cases
 
 
-# Every case that applies to the target, in the order they run: tabs, pages, search box, drops, language list, panels,
-# shortcuts, window. The desktop app has them on the simulated app alone, where every key reaches the app. Two cases
-# with one name are refused.
+# Every case that applies to the target, group by group in the order they run. A group is a file *_cases.py of this
+# folder and has a line of its own here, so that two changes can each add one. The desktop app has the cases on the
+# simulated app alone, where every key reaches the app. Two cases with one name are refused.
 def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
-    cases = (*tab_cases(profile), *page_cases(profile), *search_cases(profile), *DROP_CASES, *LANGUAGE_CASES,
-        *PANEL_CASES, *shortcut_cases(profile.operating_system), *window_cases(profile))
+    cases = (
+        *tab_cases(profile),
+        *page_cases(profile),
+        *search_cases(profile),
+        *DROP_CASES,
+        *LANGUAGE_CASES,
+        *PANEL_CASES,
+        *shortcut_cases(profile.operating_system),
+        *window_cases(profile),
+    )
     names = [case.name for case in cases]
     duplicates = sorted({name for name in names if names.count(name) > 1})
 
