@@ -11,6 +11,7 @@
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
 @import "./History/HistoryButtons.css";
+@import "./Docking/DockedParts.css";
 @import "./Pages/PageArea.css";
 @import "./Pages/NewTabPage.css";
 @import "./Pages/PageButton.css";

@@ -12,4 +12,6 @@ class RegionKind(Enum):
     UNDO_ITEM = auto()
     PLUS = auto()
     SEARCH_BOX = auto()
+    PAGE_BUTTON = auto()
+    PANEL_BUTTON = auto()
     PAGE = auto()

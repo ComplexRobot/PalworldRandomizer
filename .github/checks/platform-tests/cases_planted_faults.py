@@ -111,6 +111,16 @@ PLANTED = (
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "
         "settings button within"),
+    (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
+        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
+    (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",
+        "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
+    (Fault.SPACE_LEAVES_THE_PANEL_HIDDEN, CHROME_ON_WINDOWS, "A panel hides to a strip, which opens it again",
+        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.CLICK_LEAVES_THE_PANEL_HIDDEN, MAC_DESKTOP, "A panel hides to a strip, which opens it again",
+        "click the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
+        "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
 )
 
 
