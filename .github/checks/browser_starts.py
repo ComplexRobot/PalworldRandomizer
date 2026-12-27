@@ -1,6 +1,7 @@
 # The checks of the starts of the app that can go wrong in a real browser, for browser_subpath.py: before .NET has
-# loaded, with a .NET that does not load or gets no memory, after reloads by the user, with a full storage, with a service worker that
-# isolates no page or does not start, and in a browser that blocks the storage. Each runs on a page of its own.
+# loaded, with a .NET that does not load or gets no memory, after reloads by the user, with a full storage, with a
+# service worker that isolates no page or does not start, and in a browser that blocks the storage. Each runs on a page
+# of its own.
 import json
 
 from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS, SETTINGS_KEY, STRIP_STATE, TOASTS,
