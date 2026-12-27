@@ -1,0 +1,13 @@
+import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
+import type { IPageServices } from "./IPageServices.ts";
+
+/** What the pages of the tests act on, in English. The changes take the place of its own members. */
+export function NewServices(changes: Partial<IPageServices> = {}): IPageServices {
+    return {
+        Licenses: NewLicenses(),
+        Settings: NewSettings("en"),
+        Languages: LanguagesOf("en", "fr", "de"),
+        ...changes,
+    };
+}

@@ -3,7 +3,8 @@ import sys
 from pathlib import Path
 
 from cases.damaged_settings import DAMAGED_FILE, DAMAGED_TEXT, DAMAGED_TITLE
-from cases.language_cases import LANGUAGE, choose_language, open_language_list, require_language
+from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
+    open_language_list, require_language)
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from driver.app_data import app_data_folder
@@ -49,6 +50,13 @@ class SettingsTests(DesktopTestCase):
 
         with self.session() as session:
             require_language(self.shared_steps(session))
+
+    # The dropdown on the Settings page and the language button change the same language and both show it.
+    def test_the_dropdown_and_the_language_button_show_the_same_language(self) -> None:
+        self.missing_settings()
+
+        with self.session() as session:
+            dropdown_and_button_show_the_same_language(self.shared_steps(session))
 
     # An app that starts beside a running one has the language that the user chose there. The running one ends before
     # the test looks at the other, so that no window covers it.

@@ -4,6 +4,7 @@ import { NewHistory } from "../History/HistoryRules.ts";
 import type { IPage } from "../Pages/IPage.ts";
 import { FirstArrangement } from "../Pages/PageArrangement.ts";
 import type { PageName } from "../Pages/PageName.ts";
+import { FirstEntry } from "../Settings/CategoryRules.ts";
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import { IsDocked, MiddleAlone, MiddleTabId, WithoutTab } from "./DockedTabs.ts";
 import type { ITab } from "./ITab.ts";
@@ -12,7 +13,11 @@ import type { TabChange } from "./TabChange.ts";
 
 /** The page of the name as it opens, in the arrangement that the user last gave it, if any. */
 function NewPage(state: ITabState, name: PageName): IPage {
-    return { Name: name, History: NewHistory(), Arrangement: state.LastArrangements[name] ?? FirstArrangement(name) };
+    return {
+        Name: name,
+        History: NewHistory(FirstEntry(name)),
+        Arrangement: state.LastArrangements[name] ?? FirstArrangement(name),
+    };
 }
 
 /** Selects the tab of the number, whose page comes into view. */

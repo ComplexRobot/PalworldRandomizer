@@ -18,7 +18,7 @@ interface ILicensesSectionProperties {
  */
 export function LicensesSection(properties: ILicensesSectionProperties): ReactNode {
     const { Licenses: licenses, Texts: texts } = properties;
-    const name = TextOf(texts, "LicensesSectionName");
+    const name = TextOf(texts, "LicensesCategoryName");
     const state = useStore(licenses.State);
     return <details className="licenses" onToggle={event => {
         if (event.currentTarget.open) {

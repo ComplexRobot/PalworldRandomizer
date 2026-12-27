@@ -9,9 +9,10 @@ from driver.role import Role
 OUTLINE_INDENT = "    "
 
 
-# A live control of the app as the system's accessibility interface reports it at one moment, with the controls it
-# holds in their order. Value is the text a text box holds, empty for other controls. Caret is the caret's place in
-# that text, None for other controls.
+# A live control of the app as the system's accessibility interface reports it at one moment, with the controls it holds
+# in their order. Value is the text that a text box holds or the name of the choice that a dropdown shows, empty for
+# other controls. Caret is the caret's place in the text of a text box, None for other controls. A dropdown holds no
+# controls, because its choices show only while it is open and the systems list them in different ways.
 @dataclass(frozen=True)
 class Control:
     role: Role

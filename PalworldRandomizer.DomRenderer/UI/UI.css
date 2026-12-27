@@ -4,10 +4,14 @@
 @import "./Shared/SymbolText.css";
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
+@import "./Shared/SelectBox.css";
 @import "./Shared/DrawingGuard.css";
 @import "./PopUps/PopUpList.css";
 @import "./Languages/LanguageButton.css";
 @import "./Licenses/LicensesSection.css";
+@import "./Settings/CategoryList.css";
+@import "./Settings/SettingRow.css";
+@import "./Setup/SetupCategory.css";
 @import "./StripEnd/StripEnd.css";
 @import "./Tabs/TabStrip.css";
 @import "./Tabs/TabDropArea.css";

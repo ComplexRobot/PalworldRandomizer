@@ -6,7 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { App } from "../App.tsx";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { TestHost } from "../Host/TestHost.ts";
-import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { NewServices } from "../Pages/TestServices.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { DockedEdge } from "./DockedTabs.ts";
@@ -29,7 +29,7 @@ const _edgePoints = {
 function DrawApp(): TabCommands {
     const tabs = NewThreeTabs();
     LayOutEntries();
-    render(<App Host={TestHost()} Tabs={tabs} Licenses={NewLicenses()} Toasts={new ToastCommands()}
+    render(<App Host={TestHost()} Tabs={tabs} Services={NewServices()} Toasts={new ToastCommands()}
         Texts={EnglishTexts} />);
     return tabs;
 }

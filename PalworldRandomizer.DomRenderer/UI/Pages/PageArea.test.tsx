@@ -6,12 +6,14 @@ import type { ReactNode } from "react";
 import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { OpenCategory } from "../Settings/CategoryRules.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { NotedTexts } from "../Texts/TestTexts.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import { PageArea } from "./PageArea.tsx";
+import { NewServices } from "./TestServices.ts";
 
 /** The title of each page of the app in English, in the order of the New Tab page. */
 const _titles: readonly string[] = [
@@ -37,9 +39,9 @@ function ButtonTitles(): readonly string[] {
     return TextsOf("page-button-title");
 }
 
-/** The page area with the tabs, the texts and the licenses, which fails the test on an error. */
-function DrawnPages(tabs: TabCommands, texts: Texts, licenses = NewLicenses()): ReactNode {
-    return <PageArea Tabs={tabs} Licenses={licenses} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
+/** The page area with the tabs, the texts and what the pages act on, which fails the test on an error. */
+function DrawnPages(tabs: TabCommands, texts: Texts, services = NewServices()): ReactNode {
+    return <PageArea Tabs={tabs} Services={services} Texts={texts} ErrorLog={{ ReportError: Assert.fail }} />;
 }
 
 /** Draws the page area of a window with one tab. */
@@ -232,14 +234,17 @@ await test("the licenses load once for all tabs with the Settings page", async (
     tabs.Add();
     tabs.OpenPage(1, "Settings");
     tabs.OpenPage(2, "Settings");
-    render(DrawnPages(tabs, EnglishTexts, NewLicenses(load)));
+    [1, 2].forEach(id => {
+        tabs.ChangeHistory(id, OpenCategory("Licenses"));
+    });
+    render(DrawnPages(tabs, EnglishTexts, NewServices({ Licenses: NewLicenses(load) })));
 
     for (const id of [1, 2]) {
         act(() => {
             tabs.Select(id);
         });
         const page = within(screen.getByRole("tabpanel"));
-        await userEvent.click(page.getByText("Licenses"));
+        await userEvent.click(page.getByText("Licenses", { selector: "summary" }));
         Assert.ok(await page.findByRole("textbox", { name: "Licenses" }));
     }
 

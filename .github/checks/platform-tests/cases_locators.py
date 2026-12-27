@@ -130,6 +130,17 @@ class LocatorsTests(unittest.TestCase):
                     f"that name; last observed {count}"):
                     Locators(root).text_box("Search")
 
+    # The dropdown is found beside a button with the same name. A fault: the tree holds only the button.
+    def test_the_dropdown_is_found_by_its_label(self) -> None:
+        dropdown = Control(Role.COMBO_BOX, "Language", AREA, "Deutsch")
+        self.assertIs(dropdown, Locators(content(button("Language"), dropdown)).dropdown("Language"))
+
+        with self.assertRaises(StepFailure) as raised:
+            Locators(content(button("Language"))).dropdown("Language")
+
+        self.assertEqual("find the dropdown 'Language': expected exactly one dropdown with the label; last observed 0",
+            str(raised.exception))
+
     # A fault: the tree holds no tab list. Finding it fails the step.
     def test_a_tree_without_a_tab_list_fails(self) -> None:
         with self.assertRaises(StepFailure) as raised:

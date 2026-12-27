@@ -7,7 +7,7 @@ import { App } from "./App.tsx";
 import { AddAreaSizes } from "./Docking/TestAreaSize.ts";
 import { VisitEach } from "./History/TestHistory.ts";
 import { TestHost } from "./Host/TestHost.ts";
-import { NewLicenses } from "./Licenses/TestLicenses.ts";
+import { NewServices } from "./Pages/TestServices.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import { OpenMenusByKey } from "./Shared/MenuKey.ts";
 import { BackButton, ForwardButton } from "./Shared/MouseButtons.ts";
@@ -23,7 +23,7 @@ const _leftText = "Docked at the left edge of the window";
 /** Draws the UI of a browser with the tabs 1, 2 and 3, of which 3 is selected. */
 function DrawApp(): TabCommands {
     const tabs = NewThreeTabs();
-    render(<App Host={TestHost()} Tabs={tabs} Licenses={NewLicenses()} Toasts={new ToastCommands()}
+    render(<App Host={TestHost()} Tabs={tabs} Services={NewServices()} Toasts={new ToastCommands()}
         Texts={EnglishTexts} />);
     return tabs;
 }

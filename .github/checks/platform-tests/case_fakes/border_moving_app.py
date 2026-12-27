@@ -45,15 +45,15 @@ class BorderMovingApp(PageBorderApp):
         super()._reset()
         self._settings: BorderedPanel | None = None
 
-    # ControlReader: the controls of the app, with the panel and its border as the only ones in the Settings page.
+    # ControlReader: the controls of the app, with the panel and its border among those of the Settings page.
     def read_controls(self) -> Control:
         root = super().read_controls()
 
         if self._settings is None:
             return root
 
-        return replace(root, children=(root.children[0],
-            Control(Role.OTHER, "", BOUNDS, children=self._settings.controls())))
+        strip, page = root.children
+        return replace(root, children=(strip, replace(page, children=(*self._settings.controls(), *page.children))))
 
     # InputDevice: moves the pointer, and a dragged border as far as the pointer went since its press.
     def move_pointer(self, point: Point) -> None:

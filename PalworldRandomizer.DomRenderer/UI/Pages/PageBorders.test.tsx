@@ -4,12 +4,12 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
-import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
 import { TabElementId } from "../Tabs/TabElementId.ts";
 import { NewThreeTabs } from "../Tabs/TestTabs.ts";
 import { PageArea } from "./PageArea.tsx";
+import { NewServices } from "./TestServices.ts";
 
 /** The titles of the pages of the tabs 1, 2 and 3. */
 const _first = "Settings";
@@ -42,7 +42,7 @@ function DrawPages(): IDrawnPages {
     const tabs = NewThreeTabs();
     tabs.OpenPage(1, "Settings");
     tabs.OpenPage(2, "SpawnEditor");
-    render(<PageArea Tabs={tabs} Licenses={NewLicenses()} Texts={EnglishTexts}
+    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
         ErrorLog={{ ReportError: Assert.fail }} />);
 
     /** Reports the size to the area. */

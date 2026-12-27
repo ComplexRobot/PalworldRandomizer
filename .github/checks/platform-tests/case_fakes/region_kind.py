@@ -15,4 +15,5 @@ class RegionKind(Enum):
     CONTENTS = auto()
     PAGE_BUTTON = auto()
     PANEL_BUTTON = auto()
+    DROPDOWN = auto()
     PAGE = auto()

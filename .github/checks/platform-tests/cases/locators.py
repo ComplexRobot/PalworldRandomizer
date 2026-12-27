@@ -96,6 +96,15 @@ class Locators:
     def named(self, name: str) -> list[Control]:
         return [control for control in self._root.walk() if control.name == name]
 
+    # The dropdown with the label. Fails the step unless the tree holds exactly one.
+    def dropdown(self, label: str) -> Control:
+        found = [control for control in self.named(label) if control.role is Role.COMBO_BOX]
+
+        if len(found) != 1:
+            raise StepFailure(f"find the dropdown {label!r}", "exactly one dropdown with the label", f"{len(found)}")
+
+        return found[0]
+
     # Whether the row of a list that has the name, or holds a control with it, is the chosen one.
     def is_chosen(self, name: str) -> bool:
         return any(control.selected and Locators(control).named(name) for control in self._root.walk())

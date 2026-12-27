@@ -252,9 +252,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             region.item.contents.scroll(notches)
 
     # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
-    # the search box, moves the caret, selects in the contents of the page, presses the button of a panel or types into
-    # the focused text box. Notes in canceled_key whether the app canceled the key's default action: it does for each of
-    # its shortcuts but back and forward, since no page has a history.
+    # the search box, moves the caret, selects in the contents of the page, presses the button of a panel, marks or
+    # takes a choice of the open dropdown or types into the focused text box. Notes in canceled_key whether the app
+    # canceled the key's default action: it does for each of its shortcuts but back and forward, since no page has a
+    # history.
     def press_key(self, key: Key | str) -> None:
         self.canceled_key = False
 
@@ -278,6 +279,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._insert(key)
         elif key == Key.ESCAPE:
             self._menu = None
+        elif key == Key.ENTER:
+            self._choose_marked_language()
         elif key == Key.TAB:
             self._leave_language_row(Key.SHIFT in modifiers)
         elif key == "a" and modifiers == {Key.CONTROL}:
@@ -286,6 +289,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._move_caret(key, modifiers)
         elif key == SPACE and self._selected.panel is not None:
             self._press_space(self._selected.panel)
+        elif isinstance(key, str) and self._languages.marked_choice is not None:
+            self._languages.mark(key)
         elif isinstance(key, str) and (not modifiers & {Key.CONTROL, Key.COMMAND} or Key.ALT in modifiers):
             self._insert(key.upper() if Key.SHIFT in modifiers else key)
 
@@ -383,11 +388,45 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._selected.panel = SimulatedPanel()
             case RegionKind.PANEL_BUTTON, _ if self._selected.panel is not None:
                 self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
+            case RegionKind.SETTINGS_BUTTON, _:
+                self._add_tab(True, shows_settings=True)
+            case RegionKind.DROPDOWN, _:
+                self._open_dropdown()
             case RegionKind.LANGUAGE_BUTTON, _:
                 self._search_focused = False
                 self._languages.open()
             case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
-                self._languages.choose(region.language)
+                self._choose_in_list(region.language)
+
+    # Opens the dropdown of the language, which one fault makes take the last language at once.
+    def _open_dropdown(self) -> None:
+        self._languages.open_dropdown()
+
+        if Fault.DROPDOWN_CHANGES_AT_THE_CLICK in self._faults:
+            self._languages.in_dropdown = -1
+
+    # Chooses the marked language of the open dropdown and closes it. Of the faults, one chooses nothing, and one leaves
+    # the language list as it was.
+    def _choose_marked_language(self) -> None:
+        languages = self._languages
+        before, marked = languages.chosen, languages.marked_choice
+        languages.marked_choice = None
+
+        if marked is None or Fault.DROPDOWN_CHOOSES_NOTHING in self._faults:
+            return
+
+        languages.choose(marked)
+
+        if Fault.LANGUAGE_LIST_IGNORES_THE_DROPDOWN in self._faults:
+            languages.chosen = before
+
+    # Chooses the language at the place in the language list, which one fault leaves out of the dropdown.
+    def _choose_in_list(self, place: int) -> None:
+        before = self._languages.in_dropdown
+        self._languages.choose(place)
+
+        if Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST in self._faults:
+            self._languages.in_dropdown = before
 
     # Brings the page into use when the region is a part of a page. The search box has no keys after a click beside it.
     # Returns False when the matching fault keeps the click from the page.
@@ -496,12 +535,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             tab.contents.come_back(self._faults)
 
         self._selected = tab
-        self._search_focused = (tab.panel is None and self._focused_contents() is None
+        self._search_focused = (tab.shows_new_tab_page and self._focused_contents() is None
             and Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE not in self._faults)
 
-    # Adds a tab after the last entry, selected when select is set.
-    def _add_tab(self, select: bool) -> None:
-        tab = SimulatedTab()
+    # Adds a tab after the last entry, selected when select is set, with the Settings page when shows_settings is.
+    def _add_tab(self, select: bool, shows_settings: bool = False) -> None:
+        tab = SimulatedTab(shows_settings=shows_settings)
         self._entries.append(tab)
         self._docks.add(tab)
 

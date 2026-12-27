@@ -139,13 +139,13 @@ await test("the first entry goes by the title of its page in the chosen language
     const tabs = new TabCommands();
     const { rerender } = render(<HistoryButtons Tabs={tabs} Texts={EnglishTexts} />);
     act(() => {
-        tabs.OpenPage(1, "Settings");
+        tabs.OpenPage(1, "SpawnEditor");
         VisitEach(tabs, ["Second"]);
     });
     await RightClick("Back");
-    Assert.deepEqual(OpenTitles(), ["Settings"]);
-    rerender(<HistoryButtons Tabs={tabs} Texts={{ ...EnglishTexts, SettingsPageName: "Einstellungen" }} />);
-    Assert.deepEqual(OpenTitles(), ["Einstellungen"]);
+    Assert.deepEqual(OpenTitles(), ["Pal Spawn Editor"]);
+    rerender(<HistoryButtons Tabs={tabs} Texts={{ ...EnglishTexts, SpawnEditorPageName: "Pal-Spawn-Editor" }} />);
+    Assert.deepEqual(OpenTitles(), ["Pal-Spawn-Editor"]);
 });
 
 await test("an open list follows the history and closes when no entry is left in it", async () => {

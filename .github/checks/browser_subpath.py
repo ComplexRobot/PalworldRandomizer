@@ -15,6 +15,7 @@ from dataclasses import dataclass
 from functools import partial
 
 from browser_borders import check_borders
+from browser_categories import check_categories
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
@@ -85,6 +86,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Moved borders case", check_moved_borders, chromium, servers.app),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
+        Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
         Case("Page borders case", check_page_borders, chromium, servers.app),
         Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,

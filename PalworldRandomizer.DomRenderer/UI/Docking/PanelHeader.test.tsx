@@ -3,8 +3,8 @@ import { afterEach, mock, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { PageArea } from "../Pages/PageArea.tsx";
+import { NewServices } from "../Pages/TestServices.ts";
 import { AddPopovers, IsOpen } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
@@ -61,7 +61,7 @@ function LayOutSmallPage(): void {
 function DrawGenerate(layOut: (tabs: TabCommands) => void = LayOutParts): TabCommands {
     const tabs = new TabCommands();
     tabs.OpenPage(1, "RandomizerGenerate");
-    render(<PageArea Tabs={tabs} Licenses={NewLicenses()} Texts={EnglishTexts}
+    render(<PageArea Tabs={tabs} Services={NewServices()} Texts={EnglishTexts}
         ErrorLog={{ ReportError: Assert.fail }} />);
     layOut(tabs);
     return tabs;

@@ -9,7 +9,7 @@ import { Visit } from "./History/HistoryRules.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import { TestHost, TestWindow } from "./Host/TestHost.ts";
 import { TestWatch } from "./Host/TestWatch.ts";
-import { NewLicenses } from "./Licenses/TestLicenses.ts";
+import { NewServices } from "./Pages/TestServices.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
 import type { Texts } from "./Texts/Texts.ts";
@@ -36,7 +36,7 @@ function TextsWithout(name: string): Texts {
 
 /** The UI of the host with the tabs and the texts. */
 function DrawnApp(host: IUIHost, tabs: TabCommands, texts: Texts): ReactNode {
-    return <App Host={host} Tabs={tabs} Licenses={NewLicenses()} Toasts={new ToastCommands()} Texts={texts} />;
+    return <App Host={host} Tabs={tabs} Services={NewServices()} Toasts={new ToastCommands()} Texts={texts} />;
 }
 
 /** Each part of the window, before the parts in it, from the top. */

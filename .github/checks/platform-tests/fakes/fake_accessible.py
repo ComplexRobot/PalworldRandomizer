@@ -39,6 +39,7 @@ class FakeAccessible:
         self.text = ""
         self.caret_offset = -1
         self.states: set[str] = set()
+        self.attributes: dict[str, str] = {}
         self.errors: dict[str, FakeBusError] = {}
         self.first_errors: dict[str, FakeBusError] = {}
         self.lists_children_when_asked = False
@@ -65,10 +66,10 @@ class FakeAccessible:
         self._answer("get_name")
         return self._name
 
-    # No attributes.
+    # The attributes.
     def get_attributes(self) -> dict[str, str]:
         self._answer("get_attributes")
-        return {}
+        return self.attributes
 
     # The control itself when it has a text, as its interface for texts, else None.
     def get_text_iface(self) -> FakeAccessible | None:

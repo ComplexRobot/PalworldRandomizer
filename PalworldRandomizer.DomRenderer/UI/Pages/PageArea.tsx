@@ -5,12 +5,12 @@ import { PlaceBesideBorders } from "../Docking/BorderSpace.ts";
 import { FittedArrangement } from "../Docking/FittedArrangement.ts";
 import { PlaceStyle } from "../Docking/PlaceStyle.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
-import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import { MiddlePartName, OpenArrangement, ShownPart } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { AsShown } from "../Tabs/ShownTabs.ts";
 import { TabsByAge } from "../Tabs/TabRules.ts";
 import type { Texts } from "../Texts/Texts.ts";
+import type { IPageServices } from "./IPageServices.ts";
 import { PageAreaId } from "./PageAreaId.ts";
 import { PageBorders } from "./PageBorders.tsx";
 import { TabPage } from "./TabPage.tsx";
@@ -23,8 +23,8 @@ interface IPageAreaProperties {
     /** The tabs of the window. */
     readonly Tabs: ITabCommands;
 
-    /** The licenses of everything of others that the app ships. */
-    readonly Licenses: ILicensesCommands;
+    /** What the pages of all tabs show and change together. */
+    readonly Services: IPageServices;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -64,7 +64,7 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
             return <Activity key={tab.Id} mode={part === null ? "hidden" : "visible"}>
                 <div className="page-place" data-in-use={isInUse}
                     style={PlaceStyle(PlaceBesideBorders(fitted, part ?? MiddlePartName), true)}>
-                    <TabPage Tab={tab} Tabs={tabs} IsInUse={isInUse} Licenses={properties.Licenses} Texts={texts}
+                    <TabPage Tab={tab} Tabs={tabs} IsInUse={isInUse} Services={properties.Services} Texts={texts}
                         ErrorLog={errorLog} />
                 </div>
             </Activity>;
