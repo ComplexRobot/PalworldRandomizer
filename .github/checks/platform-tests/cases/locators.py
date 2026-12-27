@@ -55,6 +55,15 @@ class Locators:
     def search_box(self) -> Control:
         return self._only(Role.TEXT_BOX, "the search box")
 
+    # The one text box of the name. Fails the step unless the tree holds exactly one.
+    def text_box(self, name: str) -> Control:
+        found = [control for control in self.named(name) if control.role == Role.TEXT_BOX]
+
+        if len(found) != 1:
+            raise StepFailure(f"find the text box {name!r}", "exactly one text box of that name", f"{len(found)}")
+
+        return found[0]
+
     # The first row of the strip, over the whole width of the page and down to the bottom of the first tab.
     def first_row(self) -> Rectangle:
         page = self._root.bounds

@@ -46,6 +46,11 @@ class InputActions:
     def release(self, button: MouseButton = MouseButton.LEFT) -> None:
         self._release(button)
 
+    # Moves the pointer to the point and turns the wheel there by the notches toward the user, which scrolls down.
+    def turn_wheel(self, point: Point, notches: int) -> None:
+        self._device.move_pointer(point)
+        self._device.turn_wheel(notches)
+
     # Presses the keys in order and releases them in reverse order, also when a press fails.
     def press_keys(self, *keys: Key | str) -> None:
         for key in keys:

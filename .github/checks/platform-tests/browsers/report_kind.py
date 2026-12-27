@@ -19,3 +19,5 @@ class ReportKind(Enum):
     DOTNET_LOADED = "DotNetLoaded"
     # A script of the page threw an uncaught error or left a rejection unhandled, or the app added to its error log.
     ERROR = "Error"
+    # The page carried out an order about the contents of the tests, whose state the report tells.
+    CONTENTS = "Contents"

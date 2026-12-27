@@ -19,7 +19,10 @@ from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
+from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
+    check_game_files)
 from browser_history import check_history
+from browser_kept_contents import check_kept_contents
 from browser_languages import check_languages
 from browser_many_tabs import check_many_tabs
 from browser_menu import check_menu
@@ -61,6 +64,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
+        Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
@@ -75,6 +79,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Phone case", check_phone, chromium, servers.app),
         Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
+        Case("Game files case", check_game_files, chromium, servers.app, RECORD_MAIN),
+        Case("Blocked database case", check_blocked_database, chromium, servers.app, RECORD_MAIN + BLOCK_DATABASE),
+        Case("Full database case", check_full_database, chromium, servers.app, RECORD_MAIN),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),
         Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS),
         Case("Failed registration case", check_failed_registration, chromium, servers.without_worker),

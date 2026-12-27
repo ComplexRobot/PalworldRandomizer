@@ -1,13 +1,27 @@
 # Tests of which cases apply to each target, and of their names.
 import unittest
+from collections.abc import Callable
+from pkgutil import iter_modules
 from unittest import mock
 
-from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, MAC_DESKTOP, PROFILES,
-    SAFARI_ON_MAC, WINDOWS_DESKTOP)
+import cases
+from case_fakes.profiles import PROFILES, WINDOWS_DESKTOP
 from cases.browser import Browser
 from cases.catalog import cases_for
 from cases.operating_system import OperatingSystem
 from cases.target_profile import TargetProfile
+
+# The cases that belong to a system or a browser, each with whether a target gets it. Only Linux pastes on a middle
+# click, and Firefox only on one into a text box. The driver of the desktop app brings no contents into its page. Only
+# Firefox gets the case of the wrapped tabs, since the web views of the desktop app are those of the other browsers.
+OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
+    "A middle click on the selected tab pastes nothing":
+        lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
+    "A page keeps its text, selection, scroll position and focus in another tab":
+        lambda profile: not profile.is_desktop,
+    "Wrapped tabs leave the language and the settings button at the end of the first row":
+        lambda profile: profile.browser == Browser.FIREFOX,
+}
 
 
 # The names of the target's cases.
@@ -15,26 +29,28 @@ def names(profile: TargetProfile) -> list[str]:
     return [case.name for case in cases_for(profile)]
 
 
+# The names of the target's cases without those of the keys, whose names hold a plus and differ between the systems.
+def names_without_keys(profile: TargetProfile) -> set[str]:
+    return {name for name in names(profile) if "+" not in name}
+
+
 # The cases of each target.
 class CatalogTests(unittest.TestCase):
-    # Each target gets the cases of the tabs, the search box, the drops, the language and the panels and those of
-    # its shortcuts, and Firefox that of its layout.
-    def test_each_target_gets_the_cases_of_its_system_and_browser(self) -> None:
-        self.assertEqual(20, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(21, len(names(CHROME_ON_LINUX)))
-        self.assertEqual(21, len(names(FIREFOX_ON_LINUX)))
-        self.assertEqual(23, len(names(SAFARI_ON_MAC)))
+    # Each group, which is a file *_cases.py beside the catalog, has a case on a target. A group that the catalog leaves
+    # out for every target fails here.
+    def test_every_group_is_in_the_catalog(self) -> None:
+        groups = {f"cases.{module.name}" for module in iter_modules(cases.__path__) if module.name.endswith("_cases")}
+        self.assertEqual(groups, {case.run.__module__ for profile in PROFILES for case in cases_for(profile)})
 
-    # Only Linux pastes on a middle click, and Firefox only on one into a text box. Only Firefox gets the case of the
-    # wrapped tabs, since the web views of the desktop app are those of the other browsers.
-    def test_the_cases_of_one_system_or_browser_stay_there(self) -> None:
+    # A case that any target gets is shared by all of them, unless it is one of OWN_CASES, which each target gets as it
+    # says there. A group that the catalog leaves out for one target fails here.
+    def test_targets_differ_only_in_the_cases_of_a_system_or_browser(self) -> None:
+        shared = set().union(*map(names_without_keys, PROFILES)) - OWN_CASES.keys()
+
         for profile in PROFILES:
             with self.subTest(profile.name):
-                pastes = profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX
-                self.assertEqual(pastes, "A middle click on the selected tab pastes nothing" in names(profile))
-                self.assertEqual(profile.browser == Browser.FIREFOX,
-                    "Wrapped tabs leave the language and the settings button at the end of the first row"
-                    in names(profile))
+                own = {name for name, applies in OWN_CASES.items() if applies(profile)}
+                self.assertEqual(shared | own, names_without_keys(profile))
 
     # A browser gets the key cases of its system, also for a key that it keeps, since where each press goes is measured
     # as it runs. The Mac's inert Control keys are judged beside their Command keys, which get no second case of their
@@ -55,9 +71,9 @@ class CatalogTests(unittest.TestCase):
             "Command+4 to Command+9 do nothing with 3 tabs",
             "Command+[ and Command+] do nothing while no page has a history"]
 
-        for profile, expected in ((WINDOWS_DESKTOP, windows_cases), (CHROME_ON_WINDOWS, windows_cases),
-            (FIREFOX_ON_LINUX, windows_cases), (MAC_DESKTOP, mac_cases), (SAFARI_ON_MAC, mac_cases)):
+        for profile in PROFILES:
             with self.subTest(profile.name):
+                expected = mac_cases if profile.operating_system == OperatingSystem.MACOS else windows_cases
                 self.assertEqual(expected, [name for name in names(profile) if "+" in name])
 
     # Every name is used once on each target.
