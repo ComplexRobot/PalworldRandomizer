@@ -1,16 +1,21 @@
 # Live tests of the buttons and the title bar of macOS over the page of the published desktop app. live_desktop.py runs
 # them.
+from cases.case_context import FIRST_TAB, LAST_TAB, TAB_WORDS
+from cases.docking_cases import BESIDE, FIRST_SELECTED, FOCUSED_MARK, wait_pages
+from cases.drag_cases import NEAR_EDGE, RELEASE_AT_EDGE, RELEASE_OVER_MIDDLE
 from cases.geometry import bottom, right
 from cases.locators import Locators
 from cases.window_button import WindowButton
-from desktop.limits import WAIT_SECONDS
+from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.mac_frame import BUTTON_ROOM
 from desktop.mac_system import MacSystem
 from desktop.window_frame import ROW_HEIGHT
-from desktop.window_steps import click_window_button, place, wait_for_window
+from desktop.window_steps import click_window_button, controls, place, wait_for_window
 from desktop.window_test_case import DRAG, MANY_TABS, WindowTestCase
 from driver.desktop_target import DesktopTarget
 from driver.point import Point
+from driver.rectangle import Rectangle
+from driver.role import Role
 from driver.session import Session
 from driver.show_state import ShowState
 from macos.mac_app_process import MacAppProcess
@@ -31,6 +36,10 @@ EMPTY_DISTANCE = 100
 
 # The seconds for which the window must stay as it is.
 UNCHANGED_SECONDS = 1.5
+
+# The steps in which a test drags a tab over the page. With the wait of the driver after each, this is about the pace of
+# a hand.
+TAB_DRAG_STEPS = 16
 
 
 # The buttons and the title bar of macOS.
@@ -108,6 +117,45 @@ class SystemButtonTests(WindowTestCase):
             self.check_least_size(session, (1, 0))
             self.check_system_buttons(session)
 
+    # Requires the window to stay at the bounds.
+    def hold_window(self, session: Session, step: str, bounds: Rectangle) -> None:
+        session.waits.hold(step, f"the window at {bounds}", session.read_window,
+            lambda window: window.bounds == bounds, UNCHANGED_SECONDS)
+
+    # Clicks the start, a point of a tab, and drags the tab from there to the end in small steps. The window stays at
+    # the bounds while the button is down and after the release.
+    def drag_tab(self, session: Session, start: Point, end: Point, bounds: Rectangle) -> None:
+        session.actions.click(start)
+        session.actions.press(start)
+
+        for step in range(1, TAB_DRAG_STEPS + 1):
+            share = step / TAB_DRAG_STEPS
+            session.actions.move(Point(start.left + (end.left - start.left) * share,
+                start.top + (end.top - start.top) * share))
+
+        self.hold_window(session, "hold tab 1 over the page", bounds)
+        session.actions.release()
+        self.hold_window(session, "release tab 1 over the page", bounds)
+
+    # A drag of a tab by its upper part, over which the title bar lies, docks the tab at the edge of the page, and one
+    # by its middle brings it back. The window keeps its place during both. The test reads the controls from the start
+    # of the app, because the window keeps its place without the button behind the page too when the first read comes
+    # after the UI showed.
+    def test_the_drag_of_a_tab_leaves_the_window_in_its_place(self) -> None:
+        with self.session() as session:
+            session.waits.wait_until("read the controls from the start", "a text box",
+                lambda: controls(session, Role.TEXT_BOX), bool, START_SECONDS)
+            steps = self.shared_steps(session)
+            steps.prepare_tabs()
+            window = session.read_window().bounds
+            tab = steps.strip().tab(FIRST_TAB).bounds
+            first_page = f"{FIRST_SELECTED}; {TAB_WORDS[FIRST_TAB]}{FOCUSED_MARK}"
+            self.drag_tab(session, Point(tab.center.left, tab.top + TITLE_BAR_INSET),
+                Point(window.left + NEAR_EDGE, window.center.top), window)
+            wait_pages(steps, RELEASE_AT_EDGE, f"{first_page}{BESIDE}{TAB_WORDS[LAST_TAB]}")
+            self.drag_tab(session, steps.strip().tab(FIRST_TAB).bounds.center, window.center, window)
+            wait_pages(steps, RELEASE_OVER_MIDDLE, first_page)
+
     # The title bar over the page takes no press from the page: a drag from a tab and from the plus leaves the window in
     # its place, and the plus still adds a tab. A double click on the empty part of the row maximizes the window once.
     def test_the_title_bar_takes_no_press_from_the_tabs(self) -> None:
@@ -118,8 +166,7 @@ class SystemButtonTests(WindowTestCase):
 
             for entry in (strip.tab(0), strip.plus):
                 self.drag_by(session, Point(entry.bounds.center.left, entry.bounds.top + TITLE_BAR_INSET), DRAG, DRAG)
-                session.waits.hold(f"drag {entry}", f"the window at {before.bounds}", session.read_window,
-                    lambda window: window.bounds == before.bounds, UNCHANGED_SECONDS)
+                self.hold_window(session, f"drag {entry}", before.bounds)
 
             self.assertEqual(tabs + 1, self.tab_count(session))
             plus = Locators(session.read_controls()).strip().plus.bounds

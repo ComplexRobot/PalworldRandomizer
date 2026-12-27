@@ -34,6 +34,20 @@ softbuffer = { version = "0.4.8", default-features = false }
 winsafe = { version = "0.0.29", features = ["user"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSAccessibilityProtocols",
+    "NSApplication",
+    "NSButton",
+    "NSCell",
+    "NSControl",
+    "NSGraphics",
+    "NSResponder",
+    "NSView",
+    "NSWindow",
+    "objc2-core-foundation",
+] }
 objc2-quartz-core = { version = "0.3.2", default-features = false, features = ["std", "CATransaction"] }
 
 [build-dependencies]

@@ -24,6 +24,8 @@ mod ProgramFile;
 #[cfg(not(target_os = "linux"))]
 mod SurfaceSplash;
 mod SystemDisk;
+#[cfg(target_os = "macos")]
+mod TitleBar;
 mod WebViewFolder;
 #[cfg(target_os = "windows")]
 mod Windows;
@@ -88,6 +90,8 @@ fn OpenWindow(app: &App, config: &WindowConfig, splash: &impl ISplash::ISplash) 
     let window = builder.decorations(_hasSystemFrame).shadow(_hasSystemFrame).build()?;
     window.show()?;
     splash.Show(&window, &_splashPicture)?;
+    #[cfg(target_os = "macos")]
+    TitleBar::LeaveDragsToPage()?;
     let shown = SystemTime::now().duration_since(UNIX_EPOCH)?.as_millis();
     info!("Phase SplashShown {shown}");
     Ok(window)
