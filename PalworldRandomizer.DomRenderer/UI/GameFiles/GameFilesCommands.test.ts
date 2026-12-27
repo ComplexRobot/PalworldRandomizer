@@ -5,10 +5,15 @@ import { TestGameData, TestGameFiles } from "../Host/TestHost.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { GameFilesCommands } from "./GameFilesCommands.ts";
 
+/** Throws the error, which the test does not expect. */
+function Fail(error: unknown): void {
+    throw new Error("The game files reported an error.", { cause: error });
+}
+
 await test("no test begins before the user sees the page, and one begins then", async () => {
     const data = TestGameData();
     const host = TestGameFiles({ ReadKept: name => Promise.resolve({ Text: name }) });
-    const files = new GameFilesCommands(host, data, NewSettings("en"), { Log: Assert.fail, Show: Assert.fail });
+    const files = new GameFilesCommands(host, data, NewSettings("en"), { Log: Fail, Show: Fail });
     files.Start();
     await NextTurn();
     Assert.equal(data.Requests.length, 0);
@@ -27,7 +32,7 @@ await test("a start keeps no file anew, and for each name the host keeps one fil
             return answers[order.length - 1]?.promise ?? Promise.resolve(true);
         },
     });
-    const files = new GameFilesCommands(host, null, NewSettings("en"), { Log: Assert.fail, Show: Assert.fail });
+    const files = new GameFilesCommands(host, null, NewSettings("en"), { Log: Fail, Show: Fail });
     files.Start();
     await NextTurn();
     Assert.deepEqual(order, []);
@@ -48,7 +53,7 @@ await test("a dialog that cannot open is an error that the user sees", async () 
     const shown: unknown[] = [];
     const host = TestGameFiles({ Choose: () => Promise.reject(new Error("no dialog")) });
     const files = new GameFilesCommands(host, null, NewSettings("en"),
-        { Log: Assert.fail, Show: error => shown.push(error) });
+        { Log: Fail, Show: error => shown.push(error) });
     files.Choose("Archive", false);
     await NextTurn();
     Assert.deepEqual(shown.map(String), ["Error: no dialog"]);

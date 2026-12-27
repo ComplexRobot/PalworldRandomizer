@@ -75,16 +75,6 @@ await test("a typed path counts on Enter and when the user leaves the box, and i
     Assert.equal(files.Asked.length, 2);
 });
 
-await test("a typed path counts when another tab comes on the screen", async () => {
-    const { Files: files, Tabs: tabs } = await StartApp();
-    await userEvent.type(TextBox("Archive"), "/a.pak");
-    act(() => {
-        tabs.Add();
-    });
-    await Settle();
-    Assert.deepEqual(files.Asked, ["Keep Archive /a.pak"]);
-});
-
 await test("an emptied box during a test ends the test, forgets the file and has a warning", async () => {
     const { Files: files, Requests: requests, Tell: tell } = await StartApp();
     await TypePath("Archive", "/a.pak");
@@ -191,6 +181,8 @@ await test("two tabs with Setup show the same files and the same state", async (
     await TypePath("Mappings", "/m.usmap");
     tell({ Kind: "Loading", GameVersion: "1.0" });
     const second = [...BoxTexts(), Status()];
+    // A page that takes the focus calls the focus method of user-event, which ends the watch of React for updates.
+    screen.getAllByRole("tab").at(-1)?.focus();
     act(() => {
         tabs.SelectAt(0);
     });

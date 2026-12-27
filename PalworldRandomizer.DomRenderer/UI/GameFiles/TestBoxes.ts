@@ -11,8 +11,8 @@ export function TextBox(name: GameFileName): HTMLTextAreaElement {
 }
 
 /** The box of the file on the page that shows, with its text box and its buttons. */
-export function Box(name: GameFileName): Element {
-    const box = TextBox(name).closest("[data-game-file]");
+export function Box(name: GameFileName): HTMLElement {
+    const box = TextBox(name).closest<HTMLElement>("[data-game-file]");
     Assert.ok(box);
     return box;
 }

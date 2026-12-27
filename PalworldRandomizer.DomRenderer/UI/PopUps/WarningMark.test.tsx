@@ -15,6 +15,12 @@ function DrawMark(): HTMLElement {
     return screen.getByRole("button", { name: "planted" });
 }
 
+/** Moves the mouse from the one element to the other, of which the browser tells the page. */
+function MoveMouse(from: HTMLElement, to: HTMLElement): void {
+    const move: PointerEventInit = { relatedTarget: to };
+    fireEvent.pointerOut(from, move);
+}
+
 /** The text of the open message, or null while none is open. */
 function Message(): string | null {
     const message = document.querySelector(".warning-message");
@@ -27,12 +33,12 @@ afterEach(cleanup);
 await test("the message opens under the mouse, stays while the mouse goes to it and closes after it", () => {
     const mark = DrawMark();
     Assert.equal(Message(), null);
-    fireEvent.pointerOver(mark, { relatedTarget: screen.getByText("Before") });
+    MoveMouse(screen.getByText("Before"), mark);
     Assert.equal(Message(), "planted");
     const message = screen.getByText("planted");
-    fireEvent.pointerOut(mark, { relatedTarget: message });
+    MoveMouse(mark, message);
     Assert.equal(Message(), "planted");
-    fireEvent.pointerOut(message, { relatedTarget: screen.getByText("After") });
+    MoveMouse(message, screen.getByText("After"));
     Assert.equal(Message(), null);
 });
 
