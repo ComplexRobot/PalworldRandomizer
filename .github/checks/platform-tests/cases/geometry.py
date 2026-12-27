@@ -12,6 +12,11 @@ def bottom(area: Rectangle) -> float:
     return area.top + area.height
 
 
+# The area with each side moved out by the distance, or in by a negative one.
+def grown(area: Rectangle, distance: float) -> Rectangle:
+    return Rectangle(area.left - distance, area.top - distance, area.width + 2 * distance, area.height + 2 * distance)
+
+
 # The smallest area that holds both areas.
 def union(first: Rectangle, second: Rectangle) -> Rectangle:
     left = min(first.left, second.left)

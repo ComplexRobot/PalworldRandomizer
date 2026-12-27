@@ -1,5 +1,5 @@
 import tempfile
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from pathlib import Path
 from typing import NamedTuple, TextIO
@@ -51,7 +51,8 @@ STEP_SECONDS = 20
 LOAD_SECONDS = DOTNET_SECONDS + 60
 
 
-# The places of one look at Setup: the part of the page that shows, the button of the category Setup and TEST_AGAIN.
+# The places of one look at Setup: the part of the page that shows, the button of the category Setup and the button to
+# which the page scrolls.
 class _Look(NamedTuple):
     shown: Rectangle
     category: Rectangle
@@ -141,19 +142,20 @@ def wait_for_text(session: Session, step: str, text: str, seconds: float) -> Non
 def _test_again(session: Session) -> None:
     session.waits.wait_until("wait for the end of the toast", f"no text {PASSED_TITLE!r}", lambda: _names(session),
         lambda names: PASSED_TITLE not in names, STEP_SECONDS)
-    session.actions.click(_scroll_to_test_again(session).center)
+    button = scroll_to_button(session, TEST_AGAIN, lambda page: _button(page, TEST_AGAIN))
+    session.actions.click(button.center)
 
 
-# Scrolls Setup until the whole button TEST_AGAIN shows, and returns its place at rest. Goes on only once the page has
-# moved and rests again, because a page that still scrolls can pass the button. A click on the category that is open
-# shows it from its top, which brings back a button above the part that shows.
-def _scroll_to_test_again(session: Session) -> Rectangle:
-    step = f"scroll to {TEST_AGAIN!r}"
+# Scrolls Setup until the whole button of the name shows, which find finds in the page, and returns its place at rest.
+# Goes on only once the page has moved and rests again, because a page that still scrolls can pass the button. A click
+# on the category that is open shows it from its top, which brings back a button above the part that shows.
+def scroll_to_button(session: Session, name: str, find: Callable[[Control], Control]) -> Rectangle:
+    step = f"scroll to {name!r}"
 
     # The places once the button rests at another place than the last one.
     def read_at_rest(last: Rectangle | None) -> _Look:
         return session.waits.wait_until(step, f"the button at rest at another place than {last}",
-            lambda: (_look(session), _look(session)),
+            lambda: (_look(session, find), _look(session, find)),
             lambda looks: looks[0] == looks[1] and looks[0].button != last, STEP_SECONDS)[0]
 
     look = read_at_rest(None)
@@ -172,10 +174,10 @@ def _scroll_to_test_again(session: Session) -> Rectangle:
     raise StepFailure(step, f"the whole button inside {look.shown}", f"{look.button}")
 
 
-# Where the part of the page that shows, the button of the category Setup and TEST_AGAIN are now. The part ends EDGE
-# above the end of the page.
-def _look(session: Session) -> _Look:
+# Where the part of the page that shows, the button of the category Setup and the button that find finds are now. The
+# part ends EDGE above the end of the page.
+def _look(session: Session, find: Callable[[Control], Control]) -> _Look:
     page = session.read_controls()
     area = Locators(page).page_area(SETTINGS_PAGE)
     return _Look(replace(area, height=bottom(page.bounds) - EDGE - area.top), _button(page, SETUP).bounds,
-        _button(page, TEST_AGAIN).bounds)
+        find(page).bounds)

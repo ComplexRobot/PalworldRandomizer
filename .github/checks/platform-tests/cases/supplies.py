@@ -5,6 +5,8 @@ from cases.foreign_drag import ForeignDrag
 from cases.key_observer import KeyObserver
 from cases.other_window import OtherWindow
 from cases.page_contents import PageContents
+from driver.picture import Picture
+from driver.rectangle import Rectangle
 from driver.session import Session
 from driver.step_failure import StepFailure
 
@@ -18,6 +20,8 @@ class Supplies:
     # Has the browser load the page of the session again, and returns once the app shows.
     reload: Callable[[Session], None] | None = None
     page_contents: PageContents | None = None
+    # Takes a picture of the area of the screen.
+    take_picture: Callable[[Rectangle], Picture] | None = None
 
 
 # What the driver supplies. Fails the step when that is None, naming what is missing.

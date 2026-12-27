@@ -92,6 +92,11 @@ def _shown_choice(attributes: dict[str, str], choices: list[Control]) -> str:
     return next((choice.name for choice in choices if choice.selected), "")
 
 
+# Whether the list of a dropdown with the states is open, or None when the dropdown does not tell.
+def _expanded(states: Atspi.StateSet) -> bool | None:
+    return states.contains(Atspi.StateType.EXPANDED) if states.contains(Atspi.StateType.EXPANDABLE) else None
+
+
 # The control that the accessible reports now, with the controls it holds. Fails with a ControlLeftError when the states
 # are those of a control that is gone, which libatspi also gives for a lost answer, without its error.
 def _control(accessible: Atspi.Accessible) -> Control:
@@ -119,4 +124,5 @@ def _control(accessible: Atspi.Accessible) -> Control:
 
     return Control(role, name, Rectangle(extents.x, extents.y, extents.width, extents.height), value, caret,
         states.contains(Atspi.StateType.FOCUSED),
-        states.contains(Atspi.StateType.SELECTED) or states.contains(Atspi.StateType.CHECKED), controls)
+        states.contains(Atspi.StateType.SELECTED) or states.contains(Atspi.StateType.CHECKED),
+        _expanded(states) if role is Role.COMBO_BOX else None, controls)

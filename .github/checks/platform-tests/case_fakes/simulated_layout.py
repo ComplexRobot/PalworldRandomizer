@@ -1,4 +1,5 @@
 from collections.abc import Mapping
+from dataclasses import replace
 
 from case_fakes.entry import Entry, open_tabs
 from case_fakes.fault import Fault
@@ -42,6 +43,8 @@ CLOSE_BUTTON_TOP = 7
 MENU_ROWS = (MOVE_RIGHT, *DOCK_ROWS.values(), UNDOCK)
 # How far below the top of the window the pages start, whose parts below are measured from the top of the window.
 PAGES_TOP = 60
+# The height of the strip below the Settings page, over which a message above the page can reach.
+PAGE_FOOT = 30
 # The label of the search box, and the places of the parts of a page.
 SEARCH_NAME = "Search"
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
@@ -141,7 +144,7 @@ class SimulatedLayout:
         page = tab.panel_move.page_from_the_panel(page, panel)
 
         if tab.shows_settings and SETUP not in tab.categories.shown:
-            return (Control(Role.OTHER, SETTINGS_PAGE, _below_strip(page)),)
+            return (Control(Role.OTHER, SETTINGS_PAGE, _settings_area(page)),)
 
         if tab.shows_settings:
             return (self._settings_page(page, tab, languages, dates),)
@@ -183,7 +186,7 @@ class SimulatedLayout:
     # with the dropdown of the language and the dates, all as far up as the page is scrolled down.
     def _settings_page(self, page: Rectangle, tab: SimulatedTab, languages: SimulatedLanguages,
         dates: SimulatedDates) -> Control:
-        visible = _below_strip(page)
+        visible = _settings_area(page)
         start = Rectangle(page.left, page.top - tab.settings_down, page.width, page.height)
         dropdown = _in_page(start, DROPDOWN)
         left, top = start.left + DATES.left, start.top + DATES.top
@@ -191,7 +194,7 @@ class SimulatedLayout:
         self._regions.append(Region(RegionKind.DATE_DROPDOWN, intersection(dates.dropdown_area(left, top), visible),
             tab))
         language = Control(Role.COMBO_BOX, LANGUAGE_LABEL, dropdown, LANGUAGE_NAMES[languages.in_dropdown],
-            focused=languages.marked_choice is not None)
+            focused=languages.marked_choice is not None, expanded=languages.marked_choice is not None)
         return Control(Role.OTHER, SETTINGS_PAGE, visible, children=(language, *dates.controls(left, top)))
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
@@ -273,6 +276,12 @@ def list_rows(left: float, top: float, count: int) -> list[Rectangle]:
 # The part of the window, or of the area of a page, that lies below the tab strip.
 def _below_strip(area: Rectangle) -> Rectangle:
     return Rectangle(area.left, area.top + PAGES_TOP, area.width, area.height - PAGES_TOP)
+
+
+# The part of the area of a page that the Settings page fills: from the tab strip down to PAGE_FOOT.
+def _settings_area(page: Rectangle) -> Rectangle:
+    below_strip = _below_strip(page)
+    return replace(below_strip, height=below_strip.height - PAGE_FOOT)
 
 
 # The area that lies at the place in the page, whose sides a narrow page leaves nearer to it.

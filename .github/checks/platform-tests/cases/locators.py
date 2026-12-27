@@ -103,6 +103,11 @@ class Locators:
     def border(self, label: str) -> Control:
         return self._labeled(Role.SEPARATOR, "border", label)
 
+    # The content of the window, inside which the app shows everything, also what lies above a page and reaches over its
+    # end.
+    def window_area(self) -> Rectangle:
+        return self._root.bounds
+
     # The part of the page with the title that a user sees: inside the window's content and below the tab strip, which
     # covers what lies behind it. The label of the page's tab can have the title too, but not below the strip. Fails the
     # step when no such part shows.

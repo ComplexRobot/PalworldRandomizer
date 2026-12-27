@@ -10,7 +10,7 @@ from windows.ui_automation import INTERFACES, COMError, new_automation
 CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_ControlTypePropertyId,
     INTERFACES.UIA_NamePropertyId, INTERFACES.UIA_HasKeyboardFocusPropertyId, INTERFACES.UIA_IsOffscreenPropertyId,
     INTERFACES.UIA_IsTextPatternAvailablePropertyId, INTERFACES.UIA_ValueValuePropertyId,
-    INTERFACES.UIA_SelectionItemIsSelectedPropertyId)
+    INTERFACES.UIA_SelectionItemIsSelectedPropertyId, INTERFACES.UIA_ExpandCollapseExpandCollapseStatePropertyId)
 # The role of a control by its type. WAI-ARIA maps a border to a thumb when it takes the keys, and else to a separator.
 ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_ButtonControlTypeId: Role.BUTTON,
     INTERFACES.UIA_TabControlTypeId: Role.TAB_LIST, INTERFACES.UIA_TabItemControlTypeId: Role.TAB,
@@ -18,6 +18,8 @@ ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_But
     INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR}
 # The roles of the controls with a value.
 VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
+# Whether the list of a dropdown is open, by its state. Every other state tells nothing about a list.
+EXPANDED = {INTERFACES.ExpandCollapseState_Collapsed: False, INTERFACES.ExpandCollapseState_Expanded: True}
 WHOLE_TEXT = -1
 
 
@@ -60,6 +62,7 @@ def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
     text_box = role is Role.TEXT_BOX
     has_text = text_box and element.GetCachedPropertyValue(INTERFACES.UIA_IsTextPatternAvailablePropertyId)
     text = element.GetCachedPropertyValue(INTERFACES.UIA_ValueValuePropertyId) if role in VALUE_ROLES else ""
+    state = element.GetCachedPropertyValue(INTERFACES.UIA_ExpandCollapseExpandCollapseStatePropertyId)
     bounds = element.CachedBoundingRectangle
     return Control(role,
         element.CachedName or "",
@@ -68,6 +71,7 @@ def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
         _caret(element) if has_text else None,
         bool(element.CachedHasKeyboardFocus),
         element.GetCachedPropertyValue(INTERFACES.UIA_SelectionItemIsSelectedPropertyId) is True,
+        EXPANDED.get(state) if role is Role.COMBO_BOX else None,
         () if role is Role.COMBO_BOX else _children(element))
 
 

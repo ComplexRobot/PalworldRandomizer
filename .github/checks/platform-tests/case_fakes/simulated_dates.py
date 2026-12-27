@@ -127,7 +127,8 @@ class SimulatedDates:
         name = self._format if is_bad and Fault.BAD_DATE_FORMAT_NAMES_THE_FILES in self._faults else FIRST_NAME
         open_label = None if self.marked is None else self.marked[0]
         dropdowns = tuple(Control(Role.COMBO_BOX, label, Rectangle(left + place.left, top, place.width, place.height),
-            self._chosen[label], focused=label == open_label) for label, place in DROPDOWNS.items())
+            self._chosen[label], focused=label == open_label, expanded=label == open_label)
+            for label, place in DROPDOWNS.items())
         boxes = tuple(Control(Role.TEXT_BOX, label, Rectangle(left, top + place * DISTANCE, WIDTH, HEIGHT), text,
             focused=label == self.focused)
             for place, (label, text) in enumerate(zip(TEXT_BOXES, (self._example(), self._format, name)), 1))

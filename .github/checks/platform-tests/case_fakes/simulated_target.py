@@ -12,6 +12,7 @@ from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_drag import SimulatedDrag
 from case_fakes.simulated_other_window import SimulatedOtherWindow
 from case_fakes.simulated_page_contents import SimulatedPageContents
+from case_fakes.simulated_screen import SimulatedScreen
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.catalog import cases_for
@@ -39,8 +40,8 @@ def observed_by_the_browser(browser: SimulatedBrowser, _app: SimulatedApp,
 
 
 # A target of the simulated app for the profile, with the faults planted, a fake clock, the other window, the drag, the
-# contents of the page, in a browser the simulated browser with its input and its key observer, and an output that
-# collects what the cases print.
+# contents of the page, the pictures of the screen, in a browser the simulated browser with its input and its key
+# observer, and an output that collects what the cases print.
 class SimulatedTarget:
     # Builds the simulated app and its target. In a browser, the changed reactions replace those of the simulated one,
     # which starts with the closed tabs, and observe gives the input device and the key observer.
@@ -58,9 +59,10 @@ class SimulatedTarget:
                 closed_browser_tabs)
             device, observer = observe(browser, self.app, self.clock)
 
-        self.target = Target(device, self.app, self.app, self.app)
+        screen = SimulatedScreen(device, self.app, self.clock, faults)
+        self.target = Target(screen, self.app, self.app, self.app)
         self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app), self._reload,
-            SimulatedPageContents(self.app))
+            SimulatedPageContents(self.app), screen.picture)
         self.output = io.StringIO()
 
     # Loads the page of the session again: with the reload key of the browser, and in the desktop app, which has no such

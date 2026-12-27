@@ -34,6 +34,6 @@ def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
         CoordType=SimpleNamespace(SCREEN="screen"),
         StateSet=SimpleNamespace,
         StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked", SHOWING="showing",
-            DEFUNCT=DEFUNCT),
+            EXPANDABLE="expandable", EXPANDED="expanded", DEFUNCT=DEFUNCT),
         get_desktop=lambda index: desktop)
     return {"gi": bindings, "gi.repository": repository}

@@ -20,12 +20,14 @@ from cases.drag_kind import DragKind
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
+from desktop.setup_texts import GAME_FILES_SECTION
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
 from driver.refused_files import refusal_of
 from driver.role import Role
 from driver.session import Session
+from driver.step_failure import StepFailure
 from driver.systems import WINDOWS
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
@@ -67,8 +69,12 @@ UNKEPT_NOTE = "The app cannot remember {}. Choose the file again the next time y
 SMALL_WINDOW_TOAST = ["The window is too small for the dialog",
     "The browser opens no dialog in so small a window. Make the window larger, or drop the file on its box."]
 
-# The button of the toast that asks for the permission to read the remembered files.
+# The button of the toast and of Setup that asks for the permission to read the remembered files.
 ALLOW = "Allow access"
+
+# How often a check loads the page at most until Chrome needs its question. Chrome can keep the permission of the page
+# before over a reload, and the files then rightly come back without one.
+MOST_LOADS = 8
 
 # What Chrome shows for a file in a folder that it refuses, with the button that ends that, and its answer that allows
 # the files on every visit.
@@ -102,7 +108,7 @@ class FileChecks:
         self._output = output
 
     # Requires Chrome to refuse a file in a folder of Steam, Setup to offer the ordinary dialog for it, and the browser
-    # to remember the files of other folders: after one question on the next visit, and without one on the visit after
+    # to remember the files of other folders: after one question on a later visit, and without one on the visit after
     # that. A file that is gone by then is missing.
     def check_remembered_files(self) -> bool:
         # Chooses, drops and loads the page again.
@@ -114,12 +120,12 @@ class FileChecks:
                 self._drop_after_jumps(session, folder, is_kept=True)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=True)
                 wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
-                self._allow_every_visit(session)
+                loads = self._allow_every_visit(session)
                 files[ARCHIVE].unlink()
                 self._reload(session)
                 self._wait_for_page(session, "load the page without the archive", SETTINGS_PAGE)
 
-            return "one question on the next visit, and none on the visit after it"
+            return f"one question after {loads} loads, and none on the visit after it"
 
         return self._passes("the browser remembers the game files", steps)
 
@@ -182,12 +188,32 @@ class FileChecks:
         self._drop(session, ARCHIVE, refused, is_kept=False)
         self._drop(session, ARCHIVE, archive, is_kept=True)
 
-    # Loads the page again, answers the question of the browser after one click on the toast, and loads the page once
-    # more, which then has no question.
-    def _allow_every_visit(self, session: Session) -> None:
-        self._reload(session)
-        button = self._wait(session, "load the page with remembered files", f"a button {ALLOW!r}",
-            lambda: _named(session, ALLOW), lambda buttons: len(buttons) == 1)[0]
+    # Loads the page again until Chrome needs the permission to read the remembered files, and returns how many loads
+    # that took. Setup is open then. Requires the game data to load on each visit without the need. Fails the step when
+    # none of MOST_LOADS brings it.
+    def _load_until_asked(self, session: Session) -> int:
+        step = "load the page until the files need a permission"
+
+        for load in range(1, MOST_LOADS + 1):
+            self._reload(session)
+            locators = Locators(session.read_controls())
+            _, settings_button = locators.strip_end(locators.first_row())
+            session.actions.click(settings_button.bounds.center)
+            names = session.waits.wait_until(step, f"{ALLOW!r} or {ready()!r}",
+                lambda: {control.name for control in session.read_controls().walk()},
+                lambda names: ALLOW in names or ready() in names, LOAD_SECONDS)
+
+            if ALLOW in names:
+                return load
+
+        raise StepFailure(step, f"a button {ALLOW!r}", f"the files without one after each of {MOST_LOADS} loads")
+
+    # Loads the page until the files need a permission, answers the question of the browser after one click on the
+    # toast, and loads the page once more, which then has no question. Returns how many loads the need took.
+    def _allow_every_visit(self, session: Session) -> int:
+        loads = self._load_until_asked(session)
+        button = self._wait(session, "load the page with remembered files", f"a toast with {ALLOW!r}",
+            lambda: _toast_buttons(session, ALLOW), lambda buttons: len(buttons) == 1)[0]
         session.actions.click(button.bounds.center)
         self._click_in_browser(session, "allow the files on every visit", EVERY_VISIT)
         self._wait(session, "allow the files on every visit", "no question in the page", lambda: _named(session, ALLOW),
@@ -196,6 +222,7 @@ class FileChecks:
         session.waits.hold("load the page with allowed files", "the search box and no question",
             lambda: (Locators(session.read_controls()).search_box().value, _named(session, ALLOW)),
             lambda state: state == ("", []), 2)
+        return loads
 
     # Clicks the button with the name beside the box of the file and chooses the file in the dialog.
     def _choose(self, session: Session, button: str, file: Path) -> None:
@@ -273,6 +300,13 @@ class FileChecks:
 # The buttons of the page with the name.
 def _named(session: Session, name: str) -> list[Control]:
     return [control for control in Locators(session.read_controls()).named(name) if control.role == Role.BUTTON]
+
+
+# The buttons with the name outside the section of Setup about the game files, which are those of toasts.
+def _toast_buttons(session: Session, name: str) -> list[Control]:
+    page = session.read_controls()
+    inside = [held for section in Locators(page).named(GAME_FILES_SECTION) for held in section.walk()]
+    return [button for button in Locators(page).buttons(name) if button not in inside]
 
 
 # Where a drop on the box of the file ends: at its button, which the window of the drag does not cover.

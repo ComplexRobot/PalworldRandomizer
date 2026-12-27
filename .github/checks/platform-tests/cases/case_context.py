@@ -17,7 +17,9 @@ from cases.target_profile import TargetProfile
 from driver.control import Control
 from driver.input_actions import InputActions
 from driver.mouse_button import MouseButton
+from driver.picture import Picture
 from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.session import Session
 from driver.step_failure import StepFailure
 from driver.window_state import WindowState
@@ -76,6 +78,10 @@ class CaseContext:
     # What brings contents of the case into the page. Fails the step when the driver supplies nothing that does.
     def page_contents(self, step: str) -> PageContents:
         return supplied(self._supplies.page_contents, step, "contents for the page")
+
+    # A picture of the area of the screen. Fails the step when the driver supplies none.
+    def picture(self, step: str, area: Rectangle) -> Picture:
+        return supplied(self._supplies.take_picture, step, "a picture of the screen")(area)
 
     # Has the browser load the page again, and returns once the app shows. Fails the step when the driver supplies no
     # way to do so.

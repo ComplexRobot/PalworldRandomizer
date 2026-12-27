@@ -20,6 +20,7 @@ from cases.page_cases import KEPT_CONTENTS_CASE_NAME
 from cases.panel_cases import HIDDEN_PANEL_CASE_NAME
 from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME, PANEL_DRAG_CASE_NAME
 from cases.scroll_cases import GROWN_BOX_CASE_NAME
+from cases.warning_cases import WARNING_CASE_NAME
 from driver.step_failure import StepFailure
 
 # The state of the contents of a page after a case used them, as they stay without a fault.
@@ -196,6 +197,14 @@ PLANTED = (
     (Fault.RELOAD_FORGETS_THE_LANGUAGE, SAFARI_ON_MAC,
         "The language list keeps the keys, and a reload the chosen language",
         "open the language list: expected the check mark at 'Deutsch' within"),
+    (Fault.DROPDOWN_STAYS_SHUT, CHROME_ON_LINUX,
+        "The dropdown and the language button show the same language",
+        "click the dropdown 'Language': expected the list of the dropdown 'Language' open within 10.0 seconds; last "
+        "observed False"),
+    (Fault.DROPDOWN_STAYS_OPEN, CHROME_ON_WINDOWS,
+        "The dropdown and the language button show the same language",
+        "choose 'Deutsch' in the dropdown: expected the list of the dropdown 'Language' closed within 10.0 seconds; "
+        "last observed True"),
     (Fault.DROPDOWN_CHOOSES_NOTHING, WINDOWS_DESKTOP,
         "The dropdown and the language button show the same language",
         "choose 'Deutsch' in the dropdown: expected the dropdown 'Language' with 'Deutsch' within"),
@@ -208,15 +217,27 @@ PLANTED = (
     (Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST, LINUX_DESKTOP,
         "The dropdown and the language button show the same language",
         "choose 'English' in the language list: expected the dropdown 'Language' with 'English' within"),
+    (Fault.POINTER_OPENS_NO_MESSAGE, WINDOWS_DESKTOP, WARNING_CASE_NAME,
+        "within 10.0 seconds; last observed the window without a change"),
+    (Fault.MESSAGE_CLOSES_AT_REST, MAC_DESKTOP, WARNING_CASE_NAME,
+        "rest the pointer on the icon of the warning: expected the message at Rectangle("),
+    (Fault.MESSAGE_MOVES_AT_REST, FIREFOX_ON_LINUX, WARNING_CASE_NAME,
+        "no edge more than 1 pixel away for 1.0 seconds; last observed Rectangle("),
+    (Fault.PAGE_CUTS_OFF_THE_MESSAGE, CHROME_ON_LINUX, WARNING_CASE_NAME,
+        "within 10.0 seconds; last observed a box without a border on each side at"),
+    (Fault.WINDOW_CUTS_OFF_THE_MESSAGE, CHROME_ON_WINDOWS, WARNING_CASE_NAME,
+        "within 10.0 seconds; last observed a box that the end of the window cuts off at"),
+    (Fault.BOX_CUTS_OFF_THE_MESSAGE, FIREFOX_ON_WINDOWS, WARNING_CASE_NAME,
+        "within 10.0 seconds; last observed a text that touches a side of the box at"),
     (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS,
         "A reload keeps the order of dates and drops a bad date format",
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
-        "Rectangle(left=100, top=160, width=800, height=540), or further up than before within 10.0 seconds; "
+        "Rectangle(left=100, top=160, width=800, height=510), or further up than before within 10.0 seconds; "
         "last observed Rectangle(left=400, top=720, width=200, height=30)"),
     (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC,
         "A reload keeps the order of dates and drops a bad date format",
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
-        "Rectangle(left=100, top=160, width=800, height=540); last observed Rectangle(left=400, top=120, width=200, "
+        "Rectangle(left=100, top=160, width=800, height=510); last observed Rectangle(left=400, top=120, width=200, "
         "height=30)"),
     (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP,
         "A reload keeps the order of dates and drops a bad date format",

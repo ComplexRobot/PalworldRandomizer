@@ -438,19 +438,25 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
                 self._choose_in_list(region.language)
 
-    # Opens the dropdown of the language, which one fault makes take the last language at once.
+    # Opens the dropdown of the language. Of the faults, one leaves it shut, and one makes it take the last language at
+    # once.
     def _open_dropdown(self) -> None:
+        if Fault.DROPDOWN_STAYS_SHUT in self._faults:
+            return
+
         self._languages.open_dropdown()
 
         if Fault.DROPDOWN_CHANGES_AT_THE_CLICK in self._faults:
             self._languages.in_dropdown = -1
 
-    # Chooses the marked language of the open dropdown and closes it. Of the faults, one chooses nothing, and one leaves
-    # the language list as it was.
+    # Chooses the marked language of the open dropdown and closes it. Of the faults, one leaves it open, one chooses
+    # nothing, and one leaves the language list as it was.
     def _choose_marked_language(self) -> None:
         languages = self._languages
         before, marked = languages.chosen, languages.marked_choice
-        languages.marked_choice = None
+
+        if Fault.DROPDOWN_STAYS_OPEN not in self._faults:
+            languages.marked_choice = None
 
         if marked is None or Fault.DROPDOWN_CHOOSES_NOTHING in self._faults:
             return

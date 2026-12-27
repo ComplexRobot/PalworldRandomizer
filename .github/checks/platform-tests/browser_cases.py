@@ -16,6 +16,7 @@ from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.file_checks import FileChecks
 from browsers.file_dialog import FileDialog
 from browsers.game_data_checks import GameDataChecks
+from browsers.later_visit_checks import LaterVisitChecks
 from browsers.page_loads import PageLoads
 from browsers.reporting_handler import ReportingHandler
 from browsers.small_window_launcher import SmallWindowLauncher
@@ -29,6 +30,7 @@ from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from driver.clock import Clock
 from driver.pillow_camera import PillowCamera
+from driver.screen_picture import take_picture
 from system_drag import SystemDrag
 
 # The key with which, beside the modifier of the tabs, every browser loads the page again.
@@ -75,7 +77,7 @@ def supplies_of(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> S
     reload_keys = (TAB_MODIFIERS[system.operating_system], RELOAD_KEY)
     return Supplies(system.other_window(), target.key_observer,
         SystemDrag(system.free_input_device(target.driver, clock), target.driver.window_reader, clock),
-        lambda session: loads.reload(session, reload_keys), target.page_contents)
+        lambda session: loads.reload(session, reload_keys), target.page_contents, take_picture)
 
 
 # The checks of the choice of the game files on the target.
@@ -92,11 +94,18 @@ def check_files(browser: Browser, system: BrowserSystem, target: BrowserTarget, 
     return checks.check_remembered_files() if browser == Browser.CHROME else checks.check_files_of_one_visit()
 
 
-# Runs the check of the loading of the game data on the target, which starts without remembered files. Returns whether
-# it passed.
+# Runs the check of the loading of the game data on the target, which starts without remembered files, and in Chrome,
+# which alone remembers files, that of a later visit as well. Returns whether they passed.
 def check_game_data(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
-    return GameDataChecks(target, browser == Browser.CHROME, dialog_of(system, target, clock), clock,
-        sys.stdout).check_loading()
+    dialog = dialog_of(system, target, clock)
+    passed = GameDataChecks(target, browser == Browser.CHROME, dialog, clock, sys.stdout).check_loading()
+
+    if browser != Browser.CHROME:
+        return passed
+
+    supplies = supplies_of(system, target, clock)
+    visit = LaterVisitChecks(target, dialog, supplies.foreign_drag, supplies.reload, clock, sys.stdout)
+    return visit.check_loading_after_the_question() and passed
 
 
 # The dialog of the system in which the user of the browser chooses a file.

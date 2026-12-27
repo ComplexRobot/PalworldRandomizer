@@ -122,6 +122,15 @@ class AtspiControlReaderTests(unittest.TestCase):
         self.frame.add_child(dropdown)
         self.assertEqual("Deutsch", self.reader.read_controls().children[-1].value)
 
+    # The bus tells of a dropdown whether its list is open, or nothing about a list. The driver tells the same.
+    def test_a_dropdown_tells_whether_its_list_is_open(self) -> None:
+        for states, expanded in ((set(), None), ({"expandable"}, False), ({"expandable", "expanded"}, True)):
+            with self.subTest(states=states):
+                dropdown = FakeAccessible(Role.COMBO_BOX, "Language")
+                dropdown.states = states
+                self.frame.add_child(dropdown)
+                self.assertEqual(expanded, self.reader.read_controls().children[-1].expanded)
+
     # While the choices of a dropdown are open, Chrome lists them as a second frame, which has no name. The window is
     # still the one of the app.
     def test_the_frame_of_open_choices_is_no_window(self) -> None:

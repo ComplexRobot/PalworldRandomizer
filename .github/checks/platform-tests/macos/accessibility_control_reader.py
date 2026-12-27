@@ -100,7 +100,7 @@ def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]
     text_range = values[TEXT_RANGE]
     caret = int(text_range[0]) if role == Role.TEXT_BOX and isinstance(text_range, tuple) else None
     return (Control(role, name, area_of(values), text if role in VALUE_ROLES else "", caret, focused, selected,
-        () if role == Role.COMBO_BOX else held),)
+        children=() if role == Role.COMBO_BOX else held),)
 
 
 # The driver's name for a button of the window; for others the element's title or description; for a static text its

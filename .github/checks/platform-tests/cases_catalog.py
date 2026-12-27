@@ -16,6 +16,7 @@ from cases.page_cases import KEPT_CONTENTS_CASE_NAME
 from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME
 from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from cases.target_profile import TargetProfile
+from cases.warning_cases import WARNING_CASE_NAME
 
 
 # Whether the target is a browser and not the desktop app.
@@ -24,8 +25,9 @@ def in_a_browser(profile: TargetProfile) -> bool:
 
 
 # The cases that belong to a system or a browser, each with whether a target gets it. Only Linux pastes on a middle
-# click, and Firefox only on one into a text box. The driver of the desktop app brings no contents into its page. Only
-# Firefox gets the case of the wrapped tabs, since the web views of the desktop app are those of the other browsers.
+# click, and Firefox only on one into a text box. The driver of the desktop app brings no contents into its page. Safari
+# draws no page on the Macs of GitHub, so it lacks the case that looks at pictures of one. Only Firefox gets the case of
+# the wrapped tabs, since the web views of the desktop app are those of the other browsers.
 OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     "A middle click on the selected tab pastes nothing":
         lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
@@ -35,6 +37,7 @@ OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     KEPT_CONTENTS_CASE_NAME: in_a_browser,
     MOVED_CONTENTS_CASE_NAME: in_a_browser,
     GROWN_BOX_CASE_NAME: in_a_browser,
+    WARNING_CASE_NAME: lambda profile: profile.browser != Browser.SAFARI,
     "Wrapped tabs leave the language and the settings button at the end of the first row":
         lambda profile: profile.browser == Browser.FIREFOX,
 }
