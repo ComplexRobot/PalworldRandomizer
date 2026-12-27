@@ -62,18 +62,18 @@ class FileDialog(WindowReader):
     # the dialog does not show it.
     def show_file(self, name: str) -> Point:
         dialog = self.read_controls()
-        place = self.place_of(name)
+        place = place_of(dialog, name)
 
         if not contains(dialog.bounds, place):
             raise StepFailure(f"look for {name!r} in the dialog", f"the file within {dialog.bounds}", f"{place}")
 
         return place
 
-    # The middle of the file of the name in the list, which can lie beside the part that shows.
-    def place_of(self, name: str) -> Point:
-        return next(control for control in self.read_controls().walk()
-            if name in (control.name, control.value)).bounds.center
-
     # Closes the dialog without a file.
     def cancel(self) -> None:
         self.actions.press_keys(Key.ESCAPE)
+
+
+# The middle of the file of the name in the list of the dialog, which can lie beside the part that shows.
+def place_of(dialog: Control, name: str) -> Point:
+    return next(control for control in dialog.walk() if name in (control.name, control.value)).bounds.center
