@@ -4,6 +4,7 @@
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="NUnit" />
         <PackageReference Include="NUnit3TestAdapter" />
+        <PackageReference Include="SkiaSharp" />
         <PackageReference Include="SkiaSharp.NativeAssets.Linux.NoDependencies" />
         <ProjectReference Include="..\..\..\PalworldRandomizer.Core\PalworldRandomizer.Core.csproj" />
         <ProjectReference Include="..\..\..\PalworldRandomizer.Desktop\PalworldRandomizer.Desktop.csproj" />
@@ -22,6 +23,9 @@
         <EmbeddedResource
             Include="..\..\..\PalworldRandomizer.DomRenderer\Pictures\Flags\*.png"
             LogicalName="Flags/%(Filename)%(Extension)" />
+        <EmbeddedResource
+            Include="..\FileNameDates.json"
+            LogicalName="FileNameDates.json" />
     </ItemGroup>
 
 </Project>
