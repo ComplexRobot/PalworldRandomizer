@@ -28,15 +28,17 @@ class SystemDrag(ForeignDrag):
         self._clock = clock
 
     # ForeignDrag: fails also when the drag ends more than END_ERROR away from the point. Leaves no button held.
-    def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point) -> None:
+    def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point,
+        jump_from: Point | None = None) -> None:
         actions = InputActions(self._device, self._window_reader)
+        stop = end if jump_from is None else jump_from
 
-        with DragSource(kind, value, _corner(app_window, end), end) as source:
+        with DragSource(kind, value, _corner(app_window, stop, end), stop) as source:
             start = source.start
 
             try:
-                drag(actions, self._clock, start, end.left - start.left, end.top - start.top, 0,
-                    DROP_REST_SECONDS, source.wait_until_taken_over)
+                drag(actions, self._clock, start, stop.left - start.left, stop.top - start.top, 0,
+                    DROP_REST_SECONDS, source.wait_until_taken_over, None if jump_from is None else end)
             finally:
                 actions.release_held()
 
@@ -46,10 +48,10 @@ class SystemDrag(ForeignDrag):
             raise StepFailure(f"drag {value!r} to {end}", "a drag that ends there", f"one that ended at {found}")
 
 
-# The upper left corner of the window of a drag that ends at the point: over the lower left corner of the app window, or
-# over its lower right corner when the window would cover the point.
-def _corner(app_window: Rectangle, end: Point) -> Point:
+# The upper left corner of the window of a drag to the points: over the lower left corner of the app window, or over its
+# lower right corner when the window would cover one of the points.
+def _corner(app_window: Rectangle, *points: Point) -> Point:
     top = bottom(app_window) - INSET - SIZE
     left = app_window.left + INSET
-    covers_end = contains(Rectangle(left, top, SIZE, SIZE), end)
-    return Point(right(app_window) - INSET - SIZE if covers_end else left, top)
+    covers_any = any(contains(Rectangle(left, top, SIZE, SIZE), point) for point in points)
+    return Point(right(app_window) - INSET - SIZE if covers_any else left, top)

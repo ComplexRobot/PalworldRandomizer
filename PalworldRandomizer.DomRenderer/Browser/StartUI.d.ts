@@ -4,4 +4,7 @@ declare module "*/Assets/UI/StartUI.js" {
 
     /** The start of the UI. */
     export const StartUI: UIStart;
+
+    /** The texts of the app in the language of the UI. */
+    export function PageTexts(): Readonly<Record<string, string>>;
 }

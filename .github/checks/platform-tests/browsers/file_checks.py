@@ -17,6 +17,7 @@ from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
 from driver.clock import Clock
 from driver.control import Control
+from driver.point import Point
 from driver.role import Role
 from driver.session import Session
 from driver.systems import WINDOWS
@@ -37,6 +38,12 @@ GUARD_SECONDS = 1
 # Chrome the one for the ordinary dialog.
 CHOOSE = "Choose file"
 CHOOSE_UNKEPT = "Choose from a blocked folder"
+
+# The page that a user drops in a jump of the pointer. A browser that the app does not stop opens it.
+DROPPED_PAGE = "Dropped.html"
+
+# The seconds for which nothing may change after a drop beside the boxes.
+HOLD_SECONDS = 2
 
 # What Setup says below the box of a file that the browser does not remember.
 UNKEPT_NOTE = "The app cannot remember {}. Choose the file again the next time you open the app."
@@ -85,6 +92,7 @@ class FileChecks:
                 tempfile.TemporaryDirectory(dir=refused_folder()) as refused):
                 files = _write_files(folder)
                 self._use_refused_folder(session, files[ARCHIVE], _write_files(refused)[ARCHIVE])
+                self._drop_after_jumps(session, folder, is_kept=True)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=True)
                 self._allow_every_visit(session)
                 files[ARCHIVE].unlink()
@@ -103,7 +111,8 @@ class FileChecks:
             with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
                 files = _write_files(folder)
                 self._choose(session, CHOOSE, files[ARCHIVE])
-                self._wait_for_box(session, ARCHIVE, is_kept=False)
+                self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
+                self._drop_after_jumps(session, folder, is_kept=False)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=False)
                 self._reload(session)
                 self._wait(session, "load the page again", "two empty boxes",
@@ -126,9 +135,9 @@ class FileChecks:
         self._wait(session, "end the refusal of the folder", "an empty box", lambda: _box(session, ARCHIVE).value,
             lambda value: value == "")
         self._choose(session, CHOOSE_UNKEPT, refused)
-        self._wait_for_box(session, ARCHIVE, is_kept=False)
+        self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
         self._choose(session, CHOOSE, archive)
-        self._wait_for_box(session, ARCHIVE, is_kept=True)
+        self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=True)
         self._drop(session, ARCHIVE, refused, is_kept=False)
         self._drop(session, ARCHIVE, archive, is_kept=True)
 
@@ -154,13 +163,25 @@ class FileChecks:
             lambda buttons: len(buttons) == 1)[0]
         self._dialog.choose(file, lambda: session.actions.click(found.bounds.center))
 
-    # Drops the file on the box of its name, at its button, which the window of the drag does not cover, and waits for
-    # it there. Setup shows a file as remembered before the browser has saved it, so this then waits for its report.
-    def _drop(self, session: Session, name: str, file: Path, is_kept: bool) -> None:
-        button = _named(session, f"{CHOOSE} {name}")[0]
+    # Drops a page on the tab strip, where nothing may change, and on the empty box of the mapping file, which takes it.
+    # The pointer comes from the other of the two places in one move, and the button is released without a further one.
+    def _drop_after_jumps(self, session: Session, folder: str, is_kept: bool) -> None:
+        page = Path(folder).resolve() / DROPPED_PAGE
+        page.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
+        beside = Locators(session.read_controls()).strip().tab(0).bounds.center
+        self._drag.drop(DragKind.ADDRESS, page.as_uri(), session.read_window().bounds, beside,
+            jump_from=_place_of_drop(session, MAPPINGS))
+        session.waits.hold("drop a page beside the boxes after a jump", "an empty box",
+            lambda: _box(session, MAPPINGS).value, lambda value: value == "", HOLD_SECONDS)
+        self._drop(session, MAPPINGS, page, is_kept, jump_from=beside)
+
+    # Drops the file on the box of the name and waits for it there. With jump_from, the pointer comes from there in one
+    # move. Setup shows a file as remembered before the browser has saved it, so this then waits for its report.
+    def _drop(self, session: Session, name: str, file: Path, is_kept: bool, jump_from: Point | None = None) -> None:
         saves = self._saves_of(name)
-        self._drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, button.bounds.center)
-        self._wait_for_box(session, name, is_kept)
+        self._drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, _place_of_drop(session, name),
+            jump_from)
+        self._wait_for_box(session, name, file.name, is_kept)
 
         if is_kept:
             self._wait(session, f"save {name} for the next visit", f"more than {saves} reports of a saved file",
@@ -171,12 +192,14 @@ class FileChecks:
         return sum(report.kind == ReportKind.FILE_KEPT and report.name == APP_NAMES[name]
             for report in self._browser.reports.all())
 
-    # Waits until the box of the file holds its name, and Setup says below it whether the browser remembers the file.
-    def _wait_for_box(self, session: Session, name: str, is_kept: bool) -> None:
+    # Waits until the box of the name holds the text, which is the name of the chosen file, and Setup says below it
+    # whether the browser remembers the file.
+    def _wait_for_box(self, session: Session, name: str, text: str, is_kept: bool) -> None:
         note = UNKEPT_NOTE.format(name)
-        self._wait(session, f"put {name} into its box", f"the name, and that the browser remembers it: {is_kept}",
+        self._wait(session, f"put {text} into the box of {name}",
+            f"the name of the file, and that the browser remembers it: {is_kept}",
             lambda: (_box(session, name).value, not Locators(session.read_controls()).named(note)),
-            lambda state: state == (name, is_kept))
+            lambda state: state == (text, is_kept))
 
     # Waits until the selected tab has the title.
     def _wait_for_page(self, session: Session, step: str, title: str) -> None:
@@ -213,6 +236,11 @@ def _write_files(folder: str) -> dict[str, Path]:
 # The buttons of the page with the name.
 def _named(session: Session, name: str) -> list[Control]:
     return [control for control in Locators(session.read_controls()).named(name) if control.role == Role.BUTTON]
+
+
+# Where a drop on the box of the file ends: at its button, which the window of the drag does not cover.
+def _place_of_drop(session: Session, name: str) -> Point:
+    return _named(session, f"{CHOOSE} {name}")[0].bounds.center
 
 
 # The text box of the file. Fails the step when the page shows none.

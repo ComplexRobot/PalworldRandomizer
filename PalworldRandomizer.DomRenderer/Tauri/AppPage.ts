@@ -1,6 +1,7 @@
 import type { IDotNetSetup } from "../UI/Host/IDotNetSetup.js";
 import type { IGameData } from "../UI/Host/IGameData.js";
 import type { IHostWindow } from "../UI/Host/IHostWindow.js";
+import { PageTexts } from "../UI/Languages/PageTexts.ts";
 import { ClosePopUps } from "../UI/PopUps/ClosePopUps.ts";
 import { SettingsName } from "../UI/Settings/SettingsName.ts";
 import { CancelContextMenus } from "../UI/Shared/ContextMenus.ts";
@@ -11,7 +12,6 @@ import type { FileDrags } from "./FileDrags.ts";
 import { GameFiles } from "./GameFiles.ts";
 import { LogError } from "./HostLog.ts";
 import { KeptPaths } from "./KeptPaths.ts";
-import { PageTexts } from "./PageTexts.ts";
 import { SettingsFile } from "./SettingsFile.ts";
 import { SystemFiles } from "./SystemFiles.ts";
 

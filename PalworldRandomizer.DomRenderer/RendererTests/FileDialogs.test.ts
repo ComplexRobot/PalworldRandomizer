@@ -8,9 +8,12 @@ import { NewWindow } from "./NewWindow.ts";
 /** The ending of the files that the ordinary dialog shows. */
 const _ending = ".pak";
 
+/** The name of the type in the dialog whose files the browser can remember. */
+const _typeName = "Archives";
+
 /** The answer of the dialog whose files the browser can remember when it fails with the error of the name. */
 function PickWith(error: string): Promise<FileSystemFileHandle | null> {
-    return PickFile(() => Promise.reject(new DOMException(error, error)), "Archive");
+    return PickFile(() => Promise.reject(new DOMException(error, error)), "Archive", _typeName);
 }
 
 await test("a dialog that the user or the browser closes, or that is open already, gives no file", async () => {
@@ -23,7 +26,7 @@ await test("a dialog that the browser refuses before it knows of the click opens
     await PickFile(() => {
         requests += 1;
         return requests === 1 ? Promise.reject(new DOMException("", "NotAllowedError")) : Promise.resolve([]);
-    }, "Archive");
+    }, "Archive", _typeName);
     Assert.equal(requests, 2);
 });
 
@@ -34,12 +37,12 @@ await test("the dialog whose files the browser can remember shows those with the
         const file = await PickFile(options => {
             asked.push(options);
             return Promise.resolve([]);
-        }, name);
+        }, name, _typeName);
         Assert.equal(file, null);
     }
 
-    Assert.deepEqual(asked.map(({ types }) => types.map(({ accept }) => Object.values(accept))),
-        [[[[".pak"]]], [[[".usmap"]]]]);
+    Assert.deepEqual(asked.map(({ types }) => types.map(type => [type.description, ...Object.values(type.accept)])),
+        [[[_typeName, [".pak"]]], [[_typeName, [".usmap"]]]]);
 });
 
 await test("a dialog that the browser does not open fails", async () => {

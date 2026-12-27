@@ -4,6 +4,7 @@ import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
 import type { IGameFiles } from "../UI/Host/IGameFiles.js";
 import { IsMac } from "../UI/Shared/System.ts";
+import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
 import { BrowserFile } from "./BrowserFile.ts";
 import { ChooseFile, PickFile } from "./FileDialogs.ts";
 import { WatchFileDrags } from "./FileDrags.ts";
@@ -56,10 +57,15 @@ export class BrowserGameFiles implements IGameFiles {
     /** The handles of the files that the browser remembers. */
     private readonly _kept: Pick<KeptHandles, "Read" | "Save">;
 
-    /** Takes what the browser offers in the window of the page, and keeps the handles. */
-    public constructor(page: Pick<Window, "showOpenFilePicker">, kept: Pick<KeptHandles, "Read" | "Save">) {
+    /** Gives the texts of the app in the present language. */
+    private readonly _texts: () => Texts;
+
+    /** Takes what the browser offers in the window of the page, the kept handles and what gives the texts. */
+    public constructor(page: Pick<Window, "showOpenFilePicker">, kept: Pick<KeptHandles, "Read" | "Save">,
+        texts: () => Texts) {
         this._pick = page.showOpenFilePicker ?? null;
         this._kept = kept;
+        this._texts = texts;
         this.ChooseUnkept = this._pick && ChooseOrdinary;
         this.AskPermission = this._pick && (async files => {
             await Promise.all(files.map(file => OwnFile(file).AskPermission()));
@@ -100,7 +106,7 @@ export class BrowserGameFiles implements IGameFiles {
             return ChooseOrdinary(name);
         }
 
-        const handle = await PickFile(this._pick, name);
+        const handle = await PickFile(this._pick, name, TextOf(this._texts(), `${name}TypeName`));
         return handle && new BrowserFile(handle.name, handle);
     }
 

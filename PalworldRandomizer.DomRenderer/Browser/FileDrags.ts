@@ -1,5 +1,7 @@
 import type { FileDrag } from "../UI/Host/FileDrag.js";
+import { IsFirefox } from "../UI/Shared/Browser.ts";
 import { PointOf } from "../UI/Shared/IPoint.ts";
+import { IsLinux } from "../UI/Shared/System.ts";
 import { BrowserFile } from "./BrowserFile.ts";
 import { IsFileHandle } from "./IsFileHandle.ts";
 
@@ -51,10 +53,20 @@ async function DroppedFiles(items: DataTransferItemList): Promise<readonly Brows
 }
 
 /**
- * Hands each step of a drag that holds files to changed. Where changed takes the files, the pointer shows a copy, and
- * the listeners of the page that cancel other drops see that this one is taken.
+ * What the pointer shows where changed takes no files. Chromium on Linux tells the program with the files at each move
+ * what the page answered to the move before. That program drops nothing after a refusal, so a jump of the pointer onto
+ * a box would lose the files. There the page refuses none, and a drop beside the boxes does nothing.
+ */
+function EffectBesideBoxes(): "copy" | "none" {
+    return IsLinux() && !IsFirefox() ? "copy" : "none";
+}
+
+/**
+ * Hands each step of a drag that holds files to changed, and answers the browser itself, so that it never opens or
+ * downloads the files. Where changed takes the files, the pointer shows a copy.
  */
 export function WatchFileDrags(page: Document, changed: (drag: FileDrag) => boolean): void {
+    const effectBeside = EffectBesideBoxes();
     let entered: EventTarget | null = null;
 
     /** Has react answer each event of the type whose drag holds files, before the other listeners of the page. */
@@ -70,11 +82,12 @@ export function WatchFileDrags(page: Document, changed: (drag: FileDrag) => bool
     Listen("dragenter", event => {
         entered = event.target;
     });
-    Listen("dragover", (event, data) => {
-        if (changed({ Kind: "Over", Place: PointOf(event) })) {
+    // Chromium sends dragenter alone for the first move onto an element. The answer to it decides about a drop there.
+    (["dragenter", "dragover"] as const).forEach(type => {
+        Listen(type, (event, data) => {
             event.preventDefault();
-            data.dropEffect = "copy";
-        }
+            data.dropEffect = changed({ Kind: "Over", Place: PointOf(event) }) ? "copy" : effectBeside;
+        });
     });
     // A drag enters the next element before it leaves the last one, so it leaves the page from the last one entered.
     Listen("dragleave", event => {

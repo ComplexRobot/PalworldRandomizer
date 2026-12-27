@@ -24,13 +24,13 @@ type DotNetParts = Pick<IUIHost, "DotNet" | "DotNetStart" | "GameData">;
  */
 async function ShowUI(errors: BrowserErrorLog, dotNet: DotNetParts): Promise<IToastCommands> {
     try {
-        const { StartUI: start } = await import("./Assets/UI/StartUI.js");
+        const { StartUI: start, PageTexts: texts } = await import("./Assets/UI/StartUI.js");
         errors.EndWatch();
         return await start({
             Window: null,
             ...dotNet,
             Settings: null,
-            GameFiles: new BrowserGameFiles(window, new KeptHandles(window)),
+            GameFiles: new BrowserGameFiles(window, new KeptHandles(window), texts),
 
             /** Adds the text to the error log. */
             ReportError(text) {

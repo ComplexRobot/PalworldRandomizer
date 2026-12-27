@@ -30,6 +30,8 @@ import { TextOf } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
+export { PageTexts } from "./Languages/PageTexts.ts";
+
 /** The selector of the element of the page that holds the UI. */
 const _mountSelector = "#app";
 

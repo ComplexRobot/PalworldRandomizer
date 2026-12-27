@@ -2,6 +2,9 @@
 export declare type FilePicker = (options: {
     /** The kinds of files that the dialog offers beside all files. It shows those of the first kind at first. */
     readonly types: readonly {
+        /** The name of the kind, which the dialog shows. */
+        readonly description: string;
+
         /** The endings of the files, by the type of their contents. */
         readonly accept: Readonly<Record<string, readonly string[]>>;
     }[];

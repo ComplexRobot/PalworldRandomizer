@@ -11,6 +11,7 @@ class SimulatedDrag(ForeignDrag):
     def __init__(self, app: SimulatedApp) -> None:
         self._app = app
 
-    # ForeignDrag: drops the value at once.
-    def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point) -> None:
+    # ForeignDrag: drops the value at once, wherever the pointer comes from.
+    def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point,
+        jump_from: Point | None = None) -> None:
         self._app.take_drop(kind, value, end)

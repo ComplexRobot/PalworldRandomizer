@@ -13,14 +13,16 @@ const _refusal = "NotAllowedError";
 const _closings: readonly string[] = ["AbortError", _refusal];
 
 /**
- * Opens the dialog whose files the browser can remember, for files with the ending of the game file. Gives the handle
- * of the chosen file. Gives null when the user cancels, when the browser refuses the folder, which look alike to the
- * page, and while such a dialog is open.
+ * Opens the dialog whose files the browser can remember, for files with the ending of the game file, whose type the
+ * dialog calls typeName. Gives the handle of the chosen file. Gives null when the user cancels, when the browser
+ * refuses the folder, which look alike to the page, and while such a dialog is open.
  */
-export async function PickFile(pick: FilePicker, name: GameFileName): Promise<FileSystemFileHandle | null> {
+export async function PickFile(pick: FilePicker, name: GameFileName,
+    typeName: string): Promise<FileSystemFileHandle | null> {
     try {
-        const [handle] = await AskTwice(
-            () => pick({ types: [{ accept: { [_unknownContents]: [EndingOf(name)] } }] }), _refusal);
+        const [handle] = await AskTwice(() => pick({
+            types: [{ description: typeName, accept: { [_unknownContents]: [EndingOf(name)] } }],
+        }), _refusal);
         return handle ?? null;
     } catch (error: unknown) {
         if (error instanceof DOMException && _closings.includes(error.name)) {
