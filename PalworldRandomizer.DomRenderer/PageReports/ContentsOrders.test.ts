@@ -6,9 +6,17 @@ import { ContentsOrders } from "./ContentsOrders.ts";
 import type { IContentsState } from "./IContentsState.ts";
 import { PageContents } from "./PageContents.ts";
 
-/** The name of the contents, and the selector of the place that gets them. */
+/** The name of the contents, and the selector of the element that gets them, which is the name of its tag. */
 const _name = "Text box";
-const _place = "main";
+const _selector = "main";
+
+/** The text that the test types into the text box, and the word of it that it selects. */
+const _typedWords = "one two";
+const _selectedWord = "two";
+
+/** How far the test scrolls the box to the right and down, in CSS pixels. */
+const _right = 10;
+const _down = 20;
 
 /** The state of new contents that show, in a page whose body has the focus. */
 const _newState: IContentsState = { Shown: true, Text: "", Selected: "", Right: 0, Down: 0, Focused: "body" };
@@ -38,9 +46,9 @@ class OrderedPage {
                 return this.closest(selector) === null;
             },
         });
-        const hidden = document.createElement(_place);
+        const hidden = document.createElement(_selector);
         hidden.hidden = true;
-        document.body.append(document.createElement(_place), hidden);
+        document.body.append(document.createElement(_selector), hidden);
         this._orders = new ContentsOrders(new PageContents(document), (order, state) => {
             this._answers.push([order, state]);
         }, order => {
@@ -53,14 +61,29 @@ class OrderedPage {
         return this._answers;
     }
 
-    /** Gives the page the order. */
-    public Order(number: number, place: string | null = null, name: string | null = _name, grows = false): void {
-        this._orders.CarryOut(JSON.stringify({ Number: number, Name: name, Place: place, Grows: grows }));
+    /** Orders the page to put new contents into the element that the selector gives. */
+    public OrderPut(number: number, selector = _selector, grows = false): void {
+        this.Take({ Number: number, Kind: "Put", Name: _name, Selector: selector, Grows: grows });
     }
 
-    /** Gives the page the text in the place of an order. */
-    public Take(text: string): void {
-        this._orders.CarryOut(text);
+    /** Orders the page to tell the state of the contents of the name. */
+    public OrderRead(number: number, name = _name): void {
+        this.Take({ Number: number, Kind: "Read", Name: name });
+    }
+
+    /** Orders the page to tell its own state. */
+    public OrderState(number: number): void {
+        this.Take({ Number: number, Kind: "State" });
+    }
+
+    /** Gives the page the value as JSON in the place of an order. */
+    public Take(value: unknown): void {
+        this._orders.CarryOut(JSON.stringify(value));
+    }
+
+    /** Gives the page no order. */
+    public TakeNone(): void {
+        this._orders.CarryOut("");
     }
 
     /** The text box of the contents. */
@@ -73,26 +96,28 @@ class OrderedPage {
 
 await test("contents come to the start of the place that shows, and the page tells their state", () => {
     const page = new OrderedPage();
-    const place = page.Window.document.querySelector(_place);
+    const place = page.Window.document.querySelector(_selector);
     Assert.ok(place);
     place.append("Text of the app");
-    page.Order(1, _place);
+    page.OrderPut(1);
     const textBox = page.TextBox();
     const box = textBox.parentElement;
     Assert.ok(box);
     Assert.ok(place.firstChild === box);
-    textBox.value = "one two";
+    textBox.value = _typedWords;
     textBox.focus();
-    textBox.setSelectionRange(4, 7);
-    box.scrollLeft = 10;
-    box.scrollTop = 20;
-    page.Order(2);
+    textBox.setSelectionRange(_typedWords.length - _selectedWord.length, _typedWords.length);
+    box.scrollLeft = _right;
+    box.scrollTop = _down;
+    page.OrderRead(2);
     place.hidden = true;
-    page.Order(3);
+    page.OrderRead(3);
     place.hidden = false;
     place.style.visibility = "hidden";
-    page.Order(4);
-    const used = { ..._newState, Text: "one two", Selected: "two", Right: 10, Down: 20, Focused: _name };
+    page.OrderRead(4);
+    const used = {
+        ..._newState, Text: _typedWords, Selected: _selectedWord, Right: _right, Down: _down, Focused: _name,
+    };
     const hidden = { ...used, Shown: false };
     Assert.deepEqual(page.Answers(), [[1, _newState], [2, used], [3, hidden], [4, hidden]]);
 });
@@ -100,7 +125,7 @@ await test("contents come to the start of the place that shows, and the page tel
 await test("the box of contents keeps its height, or has none of its own when it grows", () => {
     const heights = [false, true].map(grows => {
         const page = new OrderedPage();
-        page.Order(1, _place, _name, grows);
+        page.OrderPut(1, _selector, grows);
         return page.TextBox().parentElement?.style.height;
     });
     Assert.deepEqual(heights, ["120px", ""]);
@@ -108,9 +133,9 @@ await test("the box of contents keeps its height, or has none of its own when it
 
 await test("the page carries out an order once, however often the server gives it", () => {
     const page = new OrderedPage();
-    page.Order(5, _place);
-    page.Order(5, _place);
-    page.Take("");
+    page.OrderPut(5);
+    page.OrderPut(5);
+    page.TakeNone();
     Assert.deepEqual(page.Answers(), [[5, _newState]]);
     Assert.equal(page.Window.document.querySelectorAll("input").length, 1);
 });
@@ -119,30 +144,41 @@ await test("an order fails without an answer when no or more than one place show
     const page = new OrderedPage();
     page.Window.document.body.append(page.Window.document.createElement("p"), page.Window.document.createElement("p"));
     Assert.throws(() => {
-        page.Order(1, "[hidden]");
+        page.OrderPut(1, "[hidden]");
     }, /shows 0 elements for \[hidden\], not one/);
     Assert.throws(() => {
-        page.Order(2, "p");
+        page.OrderPut(2, "p");
     }, /shows 2 elements for p, not one/);
     Assert.throws(() => {
-        page.Order(3, null, "Other");
+        page.OrderRead(3, "Other");
     }, /put no contents Other into the page/);
     Assert.deepEqual(page.Answers(), []);
 });
 
-await test("an order without a name asks once for the state of the page and changes no contents", () => {
+await test("an order for the state of the page asks for it once and changes no contents", () => {
     const page = new OrderedPage();
-    page.Order(1, null, null);
-    page.Order(1, null, null);
+    page.OrderState(1);
+    page.OrderState(1);
     Assert.deepEqual(page.StateOrders, [1]);
     Assert.deepEqual(page.Answers(), []);
 });
 
 await test("a text that is no order fails", () => {
     const page = new OrderedPage();
-    [null, [], { Number: 1, Name: _name }, { Number: 1, Name: _name, Place: null }].forEach(order => {
+    const orders = [
+        null,
+        [],
+        { Number: 1 },
+        { Kind: "State" },
+        { Number: 1, Kind: "Other", Name: _name },
+        { Number: 1, Kind: "Read" },
+        { Number: 1, Kind: "Put", Name: _name, Selector: _selector },
+    ];
+    orders.forEach(order => {
         Assert.throws(() => {
-            page.Take(JSON.stringify(order));
+            page.Take(order);
         }, /a text that is no order/);
     });
+    page.OrderPut(1);
+    Assert.deepEqual(page.Answers(), [[1, _newState]]);
 });

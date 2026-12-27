@@ -10,6 +10,11 @@ const _textBoxHeight = 24;
 /** The width and the height of what lies in the box below its text box, in CSS pixels, so that the box can scroll. */
 const _fillerSize = 3000;
 
+/** The length of the count of CSS pixels, as a style takes it. */
+function Pixels(count: number): string {
+    return `${String(count)}px`;
+}
+
 /** Whether the element shows, which it does not in the page of another tab or in a hidden panel. */
 function IsShown(element: Element): boolean {
     return element.checkVisibility({ visibilityProperty: true });
@@ -91,10 +96,10 @@ export class PageContents {
         textBox.autocomplete = "off";
         textBox.spellcheck = false;
         textBox.style.display = "block";
-        textBox.style.height = `${String(_textBoxHeight)}px`;
+        textBox.style.height = Pixels(_textBoxHeight);
         const filler = this._document.createElement("div");
-        filler.style.width = `${String(_fillerSize)}px`;
-        filler.style.height = `${String(_fillerSize)}px`;
+        filler.style.width = Pixels(_fillerSize);
+        filler.style.height = Pixels(_fillerSize);
         const box = this._document.createElement("div");
         box.style.overflow = "auto";
 
@@ -103,7 +108,7 @@ export class PageContents {
             box.style.overscrollBehavior = "contain";
             box.style.setProperty("overflow-anchor", "none");
         } else {
-            box.style.height = `${String(_boxHeight)}px`;
+            box.style.height = Pixels(_boxHeight);
         }
 
         box.append(textBox, filler);

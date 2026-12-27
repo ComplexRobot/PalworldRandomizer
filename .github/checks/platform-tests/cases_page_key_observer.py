@@ -24,7 +24,7 @@ from driver.input_device import InputDevice
 from driver.key import Key
 from driver.step_failure import StepFailure
 from fakes.fake_clock import FakeClock
-from fakes.page_messages import PageMessages
+from fakes.scripted_page import ScriptedPage
 
 NEW_TAB = (Key.CONTROL, "t")
 
@@ -37,25 +37,21 @@ class PageKeyObserverTests(unittest.TestCase):
     # Starts a page that reported nothing.
     def setUp(self) -> None:
         self.reports = PageReports()
-        self.messages = PageMessages()
+        self.page = ScriptedPage(self.reports)
         self.clock = FakeClock()
         self.presses = 0
-
-    # Sends the page's next report.
-    def send(self, kind: ReportKind, **fields: object) -> None:
-        self.reports.receive(self.messages.next(kind, **fields))
 
     # Reports a keydown of the code and what the page decided about it.
     def key(self, code: str, canceled: bool = False) -> None:
         self.presses += 1
-        self.send(ReportKind.KEY_DOWN, Press=self.presses, Code=code)
-        self.send(ReportKind.KEY_DECIDED, Press=self.presses, Canceled=canceled)
+        self.page.send(ReportKind.KEY_DOWN, Press=self.presses, Code=code)
+        self.page.send(ReportKind.KEY_DECIDED, Press=self.presses, Canceled=canceled)
 
     # Reports Control down, what between reports, and Control up.
     def within_control(self, between: Callable[[], None]) -> None:
         self.key("ControlLeft")
         between()
-        self.send(ReportKind.KEY_UP, Code="ControlLeft")
+        self.page.send(ReportKind.KEY_UP, Code="ControlLeft")
 
     # Observes Control+T while press sends the page's reports. The browser is in the state before the press, and in
     # state_after from then on.
@@ -89,7 +85,7 @@ class PageKeyObserverTests(unittest.TestCase):
         # Reports Control down and the lost focus.
         def press() -> None:
             self.key("ControlLeft")
-            self.send(ReportKind.FOCUS_LOST)
+            self.page.send(ReportKind.FOCUS_LOST)
 
         self.check(self.observe(press), KeyDelivery.KEPT, False, True, False)
 
@@ -98,7 +94,7 @@ class PageKeyObserverTests(unittest.TestCase):
         # Moves the time on, and reports the lost focus in the first pause after FOCUS_SECONDS.
         def sleep(seconds: float) -> None:
             if self.clock.now() == FOCUS_SECONDS:
-                self.send(ReportKind.FOCUS_LOST)
+                self.page.send(ReportKind.FOCUS_LOST)
 
             self.clock.seconds += seconds
 
@@ -129,7 +125,7 @@ class PageKeyObserverTests(unittest.TestCase):
         def press() -> None:
             self.key("ControlLeft")
             self.key("KeyT")
-            self.send(ReportKind.FOCUS_LOST)
+            self.page.send(ReportKind.FOCUS_LOST)
 
         self.check(self.observe(press), KeyDelivery.FOCUS_TAKEN, True, True, False)
 
@@ -147,12 +143,12 @@ class PageKeyObserverTests(unittest.TestCase):
     def test_a_chord_that_the_page_did_not_report_whole_fails(self) -> None:
         # Counts a report of T between those of Control and does not send it.
         def lose_a_report() -> None:
-            self.within_control(lambda: self.messages.next(ReportKind.KEY_UP, Code="KeyT"))
+            self.within_control(lambda: self.page.lose(ReportKind.KEY_UP, Code="KeyT"))
 
         faults = {
             "the page reported nothing": lambda: None,
             "ControlLeft down as press 1, press 1 left to the browser, ControlLeft up": lose_a_report,
-            "the page reported focus lost": lambda: self.send(ReportKind.FOCUS_LOST),
+            "the page reported focus lost": lambda: self.page.send(ReportKind.FOCUS_LOST),
         }
 
         for reported, press in faults.items():

@@ -3,8 +3,8 @@ from contextlib import ExitStack
 from pathlib import Path
 
 from browsers.browser_launcher import BrowserLauncher
+from browsers.order_source import OrderSource
 from browsers.page_control_reader import shows_text_box
-from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.planted_files import PLANT_PATH
 from browsers.publication_server import PublicationServer
@@ -25,7 +25,7 @@ class BrowserApp(AppProcess):
     # The server answers through the handler. With plants_files, the browser remembers both game files before the app
     # starts.
     def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports,
-        orders: PageOrders, clock: Clock, publication: Path, scripts: Path, worker_seconds: float,
+        orders: OrderSource, clock: Clock, publication: Path, scripts: Path, worker_seconds: float,
         plants_files: bool, handler: Callable[..., ReportingHandler]) -> None:
         self._launcher = launcher
         self._page_controls = page_controls

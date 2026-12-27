@@ -1,27 +1,41 @@
 import json
 
+from browsers.order_giver import OrderGiver
+from browsers.order_kind import OrderKind
+from browsers.order_source import OrderSource
 
-# The order that the test server gives the page about the contents of the tests or about the page itself, one at a time.
-# The page asks for it several times a second and carries out each order once, by its number.
-class PageOrders:
+
+# The order that the test server gives the page, one at a time. The page asks for it several times a second and carries
+# out each order once, by its number.
+class PageOrders(OrderGiver, OrderSource):
     # Holds no order.
     def __init__(self) -> None:
         self._number = 0
         self._text = ""
 
-    # The text of the present order as the page reads it, empty without one.
+    # OrderSource: the text of the present order.
     @property
     def text(self) -> str:
         return self._text
 
-    # Gives the order to tell the state of the contents of the name, and first to put them into the one element that
-    # shows and matches the selector when one is given, in a box that grows with its width if asked. Without a name, the
-    # order is to tell the state of the page. Returns the number of the order.
-    def give(self, name: str | None, selector: str | None, grows: bool = False) -> int:
-        self._number += 1
-        self._text = json.dumps({"Number": self._number, "Name": name, "Place": selector, "Grows": grows})
-        return self._number
+    # OrderGiver: orders new contents.
+    def order_put(self, name: str, selector: str, grows: bool) -> int:
+        return self._give(OrderKind.PUT, Name=name, Selector=selector, Grows=grows)
 
-    # Takes the order back.
+    # OrderGiver: orders the state of contents.
+    def order_read(self, name: str) -> int:
+        return self._give(OrderKind.READ, Name=name)
+
+    # OrderGiver: orders the state of the page.
+    def order_state(self) -> int:
+        return self._give(OrderKind.STATE)
+
+    # OrderGiver: takes the order back.
     def withdraw(self) -> None:
         self._text = ""
+
+    # Makes the order of the kind with its fields the present one, and returns its number.
+    def _give(self, kind: OrderKind, **fields: object) -> int:
+        self._number += 1
+        self._text = json.dumps({"Number": self._number, "Kind": kind.value, **fields})
+        return self._number

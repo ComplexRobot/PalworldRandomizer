@@ -3,7 +3,7 @@ from collections.abc import Callable
 from pathlib import Path
 
 from browsers.icons_report import ICONS_TAG
-from browsers.page_orders import PageOrders
+from browsers.order_source import OrderSource
 from browsers.page_reports import PageReports
 from browsers.planted_files import FILE_AS_HANDLE
 from browsers.publication_server import PublicationServer
@@ -26,7 +26,7 @@ REPORT_TAG = f'<script type="module" src="{REPORT_FOLDER}{REPORT_SCRIPT}"></scri
 # server holds the script of the service worker back for worker_seconds and answers through the handler. With
 # plants_files, the page also reads the files that PLANT_PAGE left in Safari. The files of the publication stay as they
 # are. Fails when the page or the script is missing and when the page does not hold exactly one <head>.
-def reporting_server(publication: Path, scripts: Path, reports: PageReports, orders: PageOrders,
+def reporting_server(publication: Path, scripts: Path, reports: PageReports, orders: OrderSource,
     worker_seconds: float = 0, plants_files: bool = False,
     handler: Callable[..., ReportingHandler] = ReportingHandler) -> PublicationServer:
     page_file = publication / "index.html"

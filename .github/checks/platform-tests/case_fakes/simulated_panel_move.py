@@ -16,6 +16,10 @@ class SimulatedPanelMove:
         shift = page.width - panel.width if self.is_right and panel is not None else 0
         return Rectangle(page.left + shift, page.top, page.width, page.height)
 
+    # Puts the panel at the right side of the page, or at the left side.
+    def put(self, is_right: bool) -> None:
+        self.is_right = is_right
+
     # Takes a press on the header. The fault ignores it once the panel stands at the right side.
     def press(self, faults: frozenset[Fault]) -> None:
         self._held = not self.is_right or Fault.MOVED_PANEL_IGNORES_A_DRAG not in faults
@@ -27,7 +31,7 @@ class SimulatedPanelMove:
         self._held = False
 
         if moves:
-            self.is_right = is_right
+            self.put(is_right)
 
         return moves
 

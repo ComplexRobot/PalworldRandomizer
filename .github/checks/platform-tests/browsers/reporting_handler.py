@@ -3,7 +3,7 @@ import time
 from pathlib import Path
 from typing import BinaryIO
 
-from browsers.page_orders import PageOrders
+from browsers.order_source import OrderSource
 from browsers.page_reports import PageReports
 from browsers.publication_handler import SUBPATH, PublicationHandler
 
@@ -25,7 +25,7 @@ WORKER_PATH = "/IsolationWorker.js"
 # orders at ORDER_PATH. Holds the script of the service worker back for worker_seconds.
 class ReportingHandler(PublicationHandler):
     # Answers the one request that the further arguments hold.
-    def __init__(self, page: bytes, scripts: Path, reports: PageReports, orders: PageOrders, worker_seconds: float,
+    def __init__(self, page: bytes, scripts: Path, reports: PageReports, orders: OrderSource, worker_seconds: float,
         *arguments: object, **options: object) -> None:
         self._page = page
         self._scripts = scripts

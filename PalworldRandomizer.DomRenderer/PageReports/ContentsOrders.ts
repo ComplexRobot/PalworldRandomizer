@@ -1,33 +1,71 @@
 import type { IContentsState } from "./IContentsState.ts";
 import type { PageContents } from "./PageContents.ts";
 
-/**
- * An order of the tests: to tell the state of their contents, and to put them first into a place that it names, or to
- * tell the state of the page.
- */
-interface IContentsOrder {
+/** What every order of the tests holds. */
+interface INumberedOrder {
     /** The number of the order, which is higher than that of each order before it. */
     readonly Number: number;
+}
 
-    /** The name of the contents, or null in an order to tell the state of the page. */
-    readonly Name: string | null;
+/** An order to put new contents into the page and to tell their state. */
+interface IPutOrder extends INumberedOrder {
+    /** The kind of the order. */
+    readonly Kind: "Put";
 
-    /** The selector of the element that gets the contents, or null when they are in the page already. */
-    readonly Place: string | null;
+    /** The name of the contents. */
+    readonly Name: string;
 
-    /** Whether the box of new contents grows with its width. */
+    /** The selector of the element that gets the contents. */
+    readonly Selector: string;
+
+    /** Whether the box of the contents grows with its width. */
     readonly Grows: boolean;
 }
 
-/** The order in the text, which must be a JSON object. */
-function ParsedOrder(text: string): IContentsOrder {
+/** An order to tell the state of contents that are in the page already. */
+interface IReadOrder extends INumberedOrder {
+    /** The kind of the order. */
+    readonly Kind: "Read";
+
+    /** The name of the contents. */
+    readonly Name: string;
+}
+
+/** An order to tell the state of the page. */
+interface IStateOrder extends INumberedOrder {
+    /** The kind of the order. */
+    readonly Kind: "State";
+}
+
+/** An order of the tests, with its kind in the field Kind. */
+type Order = IPutOrder | IReadOrder | IStateOrder;
+
+/** The order in the text, which must be a JSON object with the fields of its kind. */
+function ParsedOrder(text: string): Order {
     const order: unknown = JSON.parse(text);
 
-    if (typeof order === "object" && order !== null && "Number" in order && typeof order.Number === "number"
-        && "Name" in order && (order.Name === null || typeof order.Name === "string")
-        && "Place" in order && (order.Place === null || typeof order.Place === "string")
-        && "Grows" in order && typeof order.Grows === "boolean") {
-        return { Number: order.Number, Name: order.Name, Place: order.Place, Grows: order.Grows };
+    if (typeof order === "object" && order !== null && "Kind" in order
+        && "Number" in order && typeof order.Number === "number") {
+        if (order.Kind === "State") {
+            return { Kind: "State", Number: order.Number };
+        }
+
+        if ("Name" in order && typeof order.Name === "string") {
+            if (order.Kind === "Read") {
+                return { Kind: "Read", Number: order.Number, Name: order.Name };
+            }
+
+            if (order.Kind === "Put" && "Selector" in order && typeof order.Selector === "string"
+                && "Grows" in order && typeof order.Grows === "boolean") {
+                return {
+                    Kind: "Put",
+                    Number: order.Number,
+                    Name: order.Name,
+                    Selector: order.Selector,
+                    Grows: order.Grows,
+                };
+            }
+        }
     }
 
     throw new Error(`The test server gave a text that is no order: ${text}`);
@@ -72,15 +110,22 @@ export class ContentsOrders {
 
         this._last = order.Number;
 
-        if (order.Name === null) {
-            this._tellState(order.Number);
-            return;
+        switch (order.Kind) {
+            case "Put":
+                this._contents.Put(order.Selector, order.Name, order.Grows);
+                this.TellContents(order);
+                break;
+            case "Read":
+                this.TellContents(order);
+                break;
+            case "State":
+                this._tellState(order.Number);
+                break;
         }
+    }
 
-        if (order.Place !== null) {
-            this._contents.Put(order.Place, order.Name, order.Grows);
-        }
-
+    /** Answers the order with the state of its contents. */
+    private TellContents(order: IPutOrder | IReadOrder): void {
         this._answer(order.Number, this._contents.StateOf(order.Name));
     }
 }

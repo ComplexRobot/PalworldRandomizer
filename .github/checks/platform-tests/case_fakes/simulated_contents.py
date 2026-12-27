@@ -9,18 +9,33 @@ NOTCH_PIXELS = 100
 END = 2800
 GROWTH = 80
 
+# The field that each fault takes from the contents, and the value of this field without a text, a selection or a
+# scroll position.
+LOSSES = {
+    Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION: ("down", 0),
+    Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT: ("selected_length", 0),
+    Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION: ("down", 0),
+    Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION: ("down", 0),
+    Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT: ("text", ""),
+    Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT: ("selected_length", 0),
+    Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION: ("down", 0),
+    Fault.RESIZED_PAGE_LOSES_THE_TYPED_TEXT: ("text", ""),
+    Fault.RESIZED_PAGE_LOSES_THE_SELECTED_TEXT: ("selected_length", 0),
+    Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION: ("down", 0),
+}
 
-# The contents that a case brought into the page of a tab of the simulated app: the text of the text box, how many
-# characters at its end are selected, how far the box is scrolled down, and whether the text box has the keys while the
-# tab is selected. A box that grows with its width keeps in place how far down it was before it grew.
+
+# The contents that a case brought into the page of a tab of the simulated app: whether the box grows with its width,
+# whether it is in the panel of the page, the text of the text box, how many characters at its end are selected and how
+# far the box is scrolled down. A box that grows keeps in place how far down it was before it grew.
 @dataclass(eq=False)
 class SimulatedContents:
     name: str
     grows: bool = False
+    is_in_panel: bool = False
     text: str = ""
     selected_length: int = 0
     down: int = 0
-    focused: bool = False
     place: int = 0
 
     # The part of the text that is selected.
@@ -52,29 +67,8 @@ class SimulatedContents:
         if self.grows and fault not in faults:
             self.down = self.place
 
-    # Loses what the planted faults take from contents whose panel moved.
-    def move(self, faults: frozenset[Fault]) -> None:
-        if Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION in faults:
-            self.down = 0
-
-        if Fault.MOVED_PANEL_LOSES_THE_FOCUS in faults:
-            self.focused = False
-
-    # Loses what the planted fault takes from contents whose hidden panel opens again.
-    def reopen(self, faults: frozenset[Fault]) -> None:
-        if Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION in faults:
-            self.down = 0
-
-    # Loses what the planted faults take from contents whose tab is selected again.
-    def come_back(self, faults: frozenset[Fault]) -> None:
-        if Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT in faults:
-            self.text = ""
-
-        if Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT in faults:
-            self.selected_length = 0
-
-        if Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION in faults:
-            self.down = 0
-
-        if Fault.SHOWN_PAGE_LOSES_THE_FOCUS in faults:
-            self.focused = False
+    # Loses what those of the possible faults that are planted take from the contents.
+    def lose(self, faults: frozenset[Fault], *possible: Fault) -> None:
+        for fault in faults.intersection(possible):
+            field, empty = LOSSES[fault]
+            setattr(self, field, empty)

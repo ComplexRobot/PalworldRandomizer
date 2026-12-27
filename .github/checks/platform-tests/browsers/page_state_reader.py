@@ -1,7 +1,7 @@
 from collections.abc import Callable
 from dataclasses import replace
 
-from browsers.page_orders import PageOrders
+from browsers.order_giver import OrderGiver
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
 from driver.clock import Clock
@@ -19,7 +19,7 @@ STATE_SECONDS = 6.0
 class PageStateReader:
     # Gives the orders, reads the answers from the reports and waits on the clock. Describe_screen tells the state of
     # the screen, or is None when the driver does not know it.
-    def __init__(self, orders: PageOrders, reports: PageReports, clock: Clock,
+    def __init__(self, orders: OrderGiver, reports: PageReports, clock: Clock,
         describe_screen: Callable[[], str] | None) -> None:
         self._orders = orders
         self._reports = reports
@@ -38,7 +38,7 @@ class PageStateReader:
             return PageAccount("The report script never started in the page.", False)
 
         begun = self._clock.now()
-        number = self._orders.give(None, None)
+        number = self._orders.order_state()
 
         try:
             answers = wait_until(self._clock, "read the state of the page", "the page's answer",

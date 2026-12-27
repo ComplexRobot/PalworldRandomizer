@@ -23,6 +23,10 @@ from fakes.page_messages import PageMessages
 REPORTED_PAGE = PAGE.replace(b"<head>",
     b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>' + ICONS_TAG)
 
+# The name of the contents in the orders, and the selector of the element that gets them.
+CONTENTS = "Text box"
+SELECTOR = ".page"
+
 
 # The two servers on a small publication.
 class PublicationServerTests(unittest.TestCase):
@@ -144,14 +148,15 @@ class PublicationServerTests(unittest.TestCase):
         address = self.server_with_reports().address + "page-reports/order"
 
         self.assertEqual((200, "application/json", b""), request(address))
-        self.assertEqual(1, self.orders.give("Text box", ".page"))
-        self.assertEqual(b'{"Number": 1, "Name": "Text box", "Place": ".page", "Grows": false}',
-            request(address)[2])
+        self.assertEqual(1, self.orders.order_put(CONTENTS, SELECTOR, False))
+        self.assertEqual({"Number": 1, "Kind": "Put", "Name": CONTENTS, "Selector": SELECTOR, "Grows": False},
+            json.loads(request(address)[2]))
         self.orders.withdraw()
         self.assertEqual(b"", request(address)[2])
-        self.assertEqual(2, self.orders.give("Text box", None))
-        self.assertEqual(b'{"Number": 2, "Name": "Text box", "Place": null, "Grows": false}',
-            request(address)[2])
+        self.assertEqual(2, self.orders.order_read(CONTENTS))
+        self.assertEqual({"Number": 2, "Kind": "Read", "Name": CONTENTS}, json.loads(request(address)[2]))
+        self.assertEqual(3, self.orders.order_state())
+        self.assertEqual({"Number": 3, "Kind": "State"}, json.loads(request(address)[2]))
 
     # The report on the icons holds their names, and comes before every report of the report script.
     def test_the_report_on_the_icons_comes_first(self) -> None:

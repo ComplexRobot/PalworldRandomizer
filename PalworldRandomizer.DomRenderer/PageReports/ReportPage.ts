@@ -27,28 +27,46 @@ const _saveName = "put";
 /** The milliseconds between two looks at .NET, the error log and the order of the test server. */
 const _lookMilliseconds = 200;
 
+/** The whole address of the path, which starts at the folder of this script. */
+function AddressOf(path: string): string {
+    return new URL(path, import.meta.url).href;
+}
+
 /** Sends the message to the test server, also from a page that closes. The tests see a gap for a lost message. */
 function Send(message: string): void {
-    fetch(new URL(_messagesAddress, import.meta.url).href, { method: _messageMethod, body: message, keepalive: true })
+    fetch(AddressOf(_messagesAddress), { method: _messageMethod, body: message, keepalive: true })
         .catch((error: unknown) => {
             console.warn(`The page could not send a report to the test server: ${String(error)}`);
         });
 }
 
-/** The text of the order that the test server gives, empty when it gives none or does not answer. */
+/** The text of the order that the test server gives, empty when it gives none. */
 async function ReadOrder(): Promise<string> {
-    try {
-        const response = await fetch(new URL(_orderAddress, import.meta.url).href, { cache: "no-store" });
-        return await response.text();
-    } catch (error: unknown) {
-        console.warn(`The page could not read the order of the test server: ${String(error)}`);
-        return "";
-    }
+    const response = await fetch(AddressOf(_orderAddress), { cache: "no-store" });
+    return await response.text();
 }
 
-/** Carries out the order that the test server gives. */
+/** Whether the error is that of a request that failed, or that ended because the page closes. */
+function IsRequestError(error: unknown): boolean {
+    return error instanceof TypeError || (error instanceof DOMException && error.name === "AbortError");
+}
+
+/** Carries out the order that the test server gives. When the request fails, the next look asks again. */
 async function FollowOrder(orders: ContentsOrders): Promise<void> {
-    orders.CarryOut(await ReadOrder());
+    let text: string;
+
+    try {
+        text = await ReadOrder();
+    } catch (error: unknown) {
+        if (!IsRequestError(error)) {
+            throw error;
+        }
+
+        console.warn(`The page could not read the order of the test server: ${String(error)}`);
+        return;
+    }
+
+    orders.CarryOut(text);
 }
 
 /** The app's error log, empty when the app logged nothing or the browser blocks the storage. */

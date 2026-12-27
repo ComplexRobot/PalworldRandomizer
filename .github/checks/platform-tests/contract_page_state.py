@@ -9,7 +9,7 @@ from browsers.page_state_reader import STATE_SECONDS, PageStateReader
 from browsers.report_kind import ReportKind
 from driver.page_account import PageAccount
 from fakes.fake_clock import FakeClock
-from fakes.page_messages import PageMessages
+from fakes.scripted_page import ScriptedPage
 
 
 # PageStateReader on a scripted page.
@@ -18,14 +18,10 @@ class PageStateTests(unittest.TestCase):
     def setUp(self) -> None:
         self.orders = PageOrders()
         self.reports = PageReports()
-        self.messages = PageMessages()
+        self.page = ScriptedPage(self.reports)
         self.clock = FakeClock()
         self.reader = PageStateReader(self.orders, self.reports, self.clock, None)
-        self.send(ReportKind.STARTED, Isolated=True)
-
-    # Sends the page's next report.
-    def send(self, kind: ReportKind, **fields: object) -> None:
-        self.reports.receive(self.messages.next(kind, **fields))
+        self.page.send(ReportKind.STARTED, Isolated=True)
 
     # The state of a page that answers its order after the first pause of the wait, which takes a second.
     def test_the_state_is_the_answer_of_the_page(self) -> None:
@@ -33,8 +29,8 @@ class PageStateTests(unittest.TestCase):
         def answer(_: float) -> None:
             self.clock.seconds += 1
             order = json.loads(self.orders.text)
-            self.assertEqual({"Number": 1, "Name": None, "Place": None, "Grows": False}, order)
-            self.send(ReportKind.STATE, Order=order["Number"], Text="The browser drew 60 frames.")
+            self.assertEqual({"Number": 1, "Kind": "State"}, order)
+            self.page.send(ReportKind.STATE, Order=order["Number"], Text="The browser drew 60 frames.")
 
         with mock.patch.object(self.clock, "sleep", answer):
             account = self.reader.read()
@@ -47,7 +43,7 @@ class PageStateTests(unittest.TestCase):
     # A fault: the page stands still. The state says so after STATE_SECONDS, and an answer to another order counts for
     # nothing.
     def test_a_page_that_gives_no_answer_does_not_run(self) -> None:
-        self.send(ReportKind.STATE, Order=7, Text="old")
+        self.page.send(ReportKind.STATE, Order=7, Text="old")
 
         self.assertEqual(PageAccount("The script of the page does not run: it gave no answer in "
             f"{STATE_SECONDS} seconds.", False), self.reader.read())

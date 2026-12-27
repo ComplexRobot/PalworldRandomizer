@@ -1,7 +1,9 @@
 from collections.abc import Callable, Mapping
 
-from case_fakes.entry import Entry
+from case_fakes.entry import Entry, open_tabs
 from case_fakes.fault import Fault
+from case_fakes.focus_place import FocusPlace
+from case_fakes.focusable import Focusable
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_contents import NOTCH_PIXELS, SimulatedContents
@@ -9,10 +11,11 @@ from case_fakes.simulated_dates import SimulatedDates
 from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_keys import simulated_shortcuts
 from case_fakes.simulated_languages import SimulatedLanguages
-from case_fakes.simulated_layout import PAGES_TOP, SimulatedLayout
+from case_fakes.simulated_layout import PAGES_TOP, SEARCH_NAME, SimulatedLayout
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_tab import SimulatedTab
+from case_fakes.simulated_tab_drag import SimulatedTabDrag
 from case_fakes.simulated_undo_item import SimulatedUndoItem
 from cases.category_cases import BACK, FORWARD
 from cases.contents_state import ContentsState
@@ -41,7 +44,6 @@ from driver.window_state import WindowState
 from fakes.controls import APP_TITLE
 
 BOUNDS = Rectangle(100, 100, 800, 600)
-DRAG_THRESHOLD = 4
 # How far from an edge of the pages a release still docks the dragged tab there.
 EDGE_DEPTH = 96
 # How far down the matching fault opens the Settings page, which leaves the order of dates behind the strip.
@@ -53,11 +55,14 @@ MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
 PAGE_KINDS = frozenset({RegionKind.SEARCH_BOX, RegionKind.CONTENTS, RegionKind.PAGE_BUTTON, RegionKind.PANEL_BUTTON,
     RegionKind.PAGE})
 
+# The controls that keep the focus when a click lands on something that takes none.
+KEPT_FOCUS = frozenset({FocusPlace.SEARCH_BOX, FocusPlace.CONTENTS, FocusPlace.PANEL_BUTTON})
+
 
 # The app as it is meant to behave, in one object that is all four services of a Target: real input lands where the
-# pointer is, keys go to the focused search box unless a shortcut takes them, and every read reports the state at once.
-# Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its place and state,
-# which the live tests of the desktop app cover.
+# pointer is, keys go to the control with the focus unless a shortcut takes them, and every read reports the state at
+# once. Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its place and
+# state, which the live tests of the desktop app cover.
 class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # Behaves as the app on the target of the profile, and draws window buttons in the desktop app.
     def __init__(self, profile: TargetProfile, clock: Clock, faults: frozenset[Fault]) -> None:
@@ -81,7 +86,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._entries: list[Entry] = [self._selected]
         self._docks = SimulatedDocks(self._selected)
         self._closed: list[SimulatedUndoItem] = []
-        self._search_focused = Fault.START_LEAVES_THE_KEYS_OUTSIDE not in self._faults
+        self._focused: Focusable | None = None
         self._marked_text = ""
         self._languages = SimulatedLanguages()
         self._dates = SimulatedDates(self._faults)
@@ -92,12 +97,12 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._cover: Rectangle | None = None
         self._pointer = Point(0, 0)
         self._held_keys: set[Key | str] = set()
-        self._dragged: SimulatedTab | None = None
-        self._drag_start = Point(0, 0)
-        self._drag_place = 0
-        self._dragging = False
+        self._tab_drag = SimulatedTabDrag(self._faults)
         self.canceled_key = False
         self._late_tab_at: float | None = None
+
+        if Fault.START_LEAVES_THE_KEYS_OUTSIDE not in self._faults:
+            self._give_focus(FocusPlace.SEARCH_BOX)
 
     # Calls the callback at each start of the app.
     def when_started(self, callback: Callable[[], None]) -> None:
@@ -185,40 +190,43 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case DragKind.ADDRESS if Fault.DROPPED_ADDRESS_REPLACES_THE_APP in self._faults:
                 self._opened_address = value
 
-    # Brings contents of the name into the page of the selected tab, in a box that grows with its width if asked.
-    def bring_contents(self, name: str, grows: bool) -> None:
-        self._selected.contents = SimulatedContents(name, grows)
+    # Brings contents of the name into the page of the selected tab or into its panel, in a box that grows with its
+    # width if asked.
+    def bring_contents(self, name: str, grows: bool, is_in_panel: bool) -> None:
+        self._selected.take_contents(SimulatedContents(name, grows, is_in_panel))
 
-    # The state of the contents of the name, in whichever tab they are.
+    # The state of the contents of the name, in whichever tab they are. It names the search box while no control has the
+    # focus.
     def contents_state(self, name: str) -> ContentsState:
         tab, contents = next((entry, entry.contents) for entry in self._entries if isinstance(entry, SimulatedTab)
             and entry.contents is not None and entry.contents.name == name)
-        focused = self._focused_contents()
-        shown = tab is self._selected or self._docks.shows(tab, self._open_tabs())
-        return ContentsState(shown, contents.text, contents.selected, 0, contents.down,
-            "Search" if focused is None else focused.name)
+        focused = next((control.name for control in self.read_controls().walk() if control.focused), SEARCH_NAME)
+        is_page_shown = tab is self._selected or self._docks.shows(tab, open_tabs(self._entries))
+        return ContentsState(is_page_shown and tab.shows_contents, contents.text, contents.selected, 0, contents.down,
+            focused)
 
     # InputDevice: moves the pointer, which moves a dragged tab.
     def move_pointer(self, point: Point) -> None:
         self._pointer = point
+        self._tab_drag.follow(point)
 
-        if self._dragged is None:
+        if Fault.DRAG_MOVES_NOTHING in self._faults:
             return
 
-        moved = abs(point.left - self._drag_start.left) + abs(point.top - self._drag_start.top)
-        self._dragging = self._dragging or moved > DRAG_THRESHOLD
-
-        if self._dragging and Fault.DRAG_MOVES_NOTHING not in self._faults:
-            if self._is_over_pages():
-                self._put_back(self._dragged)
-            else:
-                self._move_dragged_tab(point)
+        if self._is_over_pages():
+            self._tab_drag.put_back(self._entries)
+        else:
+            self._tab_drag.move(self._entries, self._layout().entry_region(point), point)
 
     # InputDevice: clicks count times where the pointer is. A click that closed a tab is the last one of a double click,
-    # and a right click opens the menu of the tab under it. Each other click closes an open menu.
+    # and a right click opens the menu of the tab under it. Each other click closes an open menu. A click takes the
+    # focus from each control that is none of KEPT_FOCUS.
     def click(self, button: MouseButton, count: int) -> None:
         if self._covered():
             return
+
+        if self._focused not in KEPT_FOCUS:
+            self._give_focus(None)
 
         if self._is_right_click(button):
             self._open_menu(self._region())
@@ -242,18 +250,14 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
         if region.kind == RegionKind.TAB and isinstance(region.item, SimulatedTab):
             self._click_tab(region.item)
-            self._dragged = region.item
-            self._drag_start = self._pointer
-            self._drag_place = self._entries.index(region.item)
-            self._dragging = False
+            self._tab_drag.press(region.item, self._entries.index(region.item), self._pointer)
 
     # InputDevice: releases the button, which ends a drag.
     def release_button(self, button: MouseButton) -> None:
         self._drop_tab()
 
         if not (self._covered() and Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW in self._faults):
-            self._dragged = None
-            self._dragging = False
+            self._tab_drag.release()
 
     # InputDevice: turns the wheel where the pointer is, which scrolls the contents that a case brought into the page,
     # or the Settings page unless the matching fault is planted.
@@ -287,7 +291,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if key in MODIFIERS:
             return
 
-        modifiers = frozenset(held for held in self._held_keys if isinstance(held, Key) and held in MODIFIERS)
+        modifiers = self._held_modifiers
         shortcut = None if Fault.SHORTCUTS_DO_NOTHING in self._faults else self._shortcuts.get((modifiers, key))
 
         if shortcut is not None:
@@ -328,6 +332,11 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._insert(text)
             self._dates.type_text(text)
 
+    # The held keys that change what another key does.
+    @property
+    def _held_modifiers(self) -> frozenset[Key]:
+        return frozenset(held for held in self._held_keys if isinstance(held, Key) and held in MODIFIERS)
+
     # Adds the late second tab once its time came.
     def _catch_up(self) -> None:
         if self._late_tab_at is not None and self._clock.now() >= self._late_tab_at:
@@ -336,7 +345,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # The layout of the current state.
     def _layout(self) -> SimulatedLayout:
-        return SimulatedLayout(BOUNDS, self._entries, self._selected, self._search_focused, self._draws_window_buttons,
+        return SimulatedLayout(BOUNDS, self._entries, self._selected, self._focused, self._draws_window_buttons,
             self._languages, self._dates, self._menu, self._faults, self._docks)
 
     # The region under the pointer.
@@ -405,12 +414,11 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                     self._late_tab_at = self._clock.now() + LATE_SECONDS
             case RegionKind.SEARCH_BOX, _:
                 self._focus_search_box()
-            case RegionKind.CONTENTS, _ if self._selected.contents is not None:
-                self._search_focused = False
-                self._selected.contents.focused = True
+            case RegionKind.CONTENTS, _:
+                self._give_focus(FocusPlace.CONTENTS)
             case RegionKind.PAGE_BUTTON, _:
-                self._search_focused = False
-                self._selected.panel = SimulatedPanel()
+                self._give_focus(None)
+                self._selected.open_panel_page()
             case RegionKind.PANEL_BUTTON, _ if self._selected.panel is not None:
                 self._press_panel_button(self._selected.panel, Fault.CLICK_LEAVES_THE_PANEL_HIDDEN)
             case RegionKind.SETTINGS_BUTTON, _:
@@ -425,7 +433,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case RegionKind.DATE_DROPDOWN, _:
                 self._dates.open_dropdown()
             case RegionKind.LANGUAGE_BUTTON, _:
-                self._search_focused = False
+                self._give_focus(None)
                 self._languages.open()
             case RegionKind.LANGUAGE_ROW, _ if region.language is not None:
                 self._choose_in_list(region.language)
@@ -460,8 +468,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST in self._faults:
             self._languages.in_dropdown = before
 
-    # Brings the page into use when the region is a part of a page. The search box has no keys after a click beside it.
-    # Returns False when the matching fault keeps the click from the page.
+    # Brings the page into use when the region is a part of a page. A click beside every control of the page takes
+    # the focus away. Returns False when the matching fault keeps the click from the page.
     def _bring_into_use(self, region: Region) -> bool:
         tab = region.item
 
@@ -474,7 +482,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
             self._select(tab)
 
-        self._search_focused = self._search_focused and region.kind != RegionKind.PAGE
+        if region.kind == RegionKind.PAGE:
+            self._give_focus(None)
+
         return True
 
     # Picks the row in the menu of the tab: it moves the tab to the right, docks it or brings it back to the middle.
@@ -484,13 +494,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if edge is not None:
             self._dock(tab, edge)
         elif row == UNDOCK:
-            self._docks.undock(tab)
-
-            if Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT in self._faults and tab.contents is not None:
-                tab.contents.selected_length = 0
-
-            if Fault.UNDOCKED_TAB_STAYS_BEHIND not in self._faults:
-                self._select(tab)
+            self._undock(tab)
         elif row == MOVE_RIGHT and Fault.MENU_MOVES_NOTHING not in self._faults:
             place = self._entries.index(tab)
             self._entries.remove(tab)
@@ -503,72 +507,97 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             return
 
         if Fault.DOCKED_PAGE_LOSES_THE_TYPED_TEXT in self._faults:
-            tab.text, tab.caret = "", 0
+            tab.lose_text()
 
-        if Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION in self._faults and tab.contents is not None:
-            tab.contents.down = 0
+        if tab.contents is not None:
+            tab.contents.lose(self._faults, Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION)
 
         self._docks.dock(tab, WindowEdge.TOP if Fault.TAB_DOCKS_AT_THE_TOP in self._faults else edge)
         self._fill_middle(self._entries.index(tab) + 1)
 
+    # Brings the tab back to the middle and into use. Of the faults, one takes the selection from the contents of a
+    # case, and one leaves the page in use as it is.
+    def _undock(self, tab: SimulatedTab) -> None:
+        self._docks.undock(tab)
+
+        if tab.contents is not None:
+            tab.contents.lose(self._faults, Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT)
+
+        if Fault.UNDOCKED_TAB_STAYS_BEHIND not in self._faults:
+            self._select(tab)
+
     # Adds a tab at the place among the entries when every open tab is docked, so that the middle shows a page.
     def _fill_middle(self, place: int) -> None:
-        if self._docks.middle(self._open_tabs()) is None:
+        if self._docks.middle(open_tabs(self._entries)) is None:
             tab = SimulatedTab()
             self._entries.insert(place, tab)
             self._docks.add(tab)
 
-    # The open tabs in the order of the strip.
-    def _open_tabs(self) -> list[SimulatedTab]:
-        return [entry for entry in self._entries if isinstance(entry, SimulatedTab)]
+    # Gives the focus to the control, or to none, and takes it from the one that had it. Its page remembers a text box.
+    def _give_focus(self, focused: Focusable | None) -> None:
+        self._focused = focused
 
-    # Presses the button or the strip of the panel when it has the keys.
+        if isinstance(focused, FocusPlace):
+            self._selected.note_focus(focused)
+
+    # Presses the button or the strip of the panel when it has the focus.
     def _press_space(self, panel: SimulatedPanel) -> None:
-        if panel.has_keys:
+        if self._focused is FocusPlace.PANEL_BUTTON:
             self._press_panel_button(panel, Fault.SPACE_LEAVES_THE_PANEL_HIDDEN)
 
-    # Hides the panel or opens it again, and gives the keys to what then stands in its place. The fault leaves a hidden
-    # panel hidden. Of the others, one leaves an open panel open, one gives the strip no keys and one opens the panel in
-    # half its width.
+    # Hides the panel or opens it again, unless the fault or another one keeps it as it is, and gives the focus to what
+    # then stands in its place.
     def _press_panel_button(self, panel: SimulatedPanel, fault: Fault) -> None:
-        if (fault if panel.is_hidden else Fault.HIDE_BUTTON_DOES_NOTHING) in self._faults:
-            return
+        if panel.toggle(self._faults, fault):
+            self._give_focus(self._focus_in_panel(panel))
 
-        panel.is_hidden = not panel.is_hidden
-        panel.has_keys = not panel.is_hidden or Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE not in self._faults
+    # What gets the focus once the panel hid or opened: the contents in an open panel if they were the last text box
+    # with the focus, else the button of the panel or its strip. The matching fault gives the strip none.
+    def _focus_in_panel(self, panel: SimulatedPanel) -> FocusPlace | None:
+        if panel.is_hidden and Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE in self._faults:
+            return None
 
-        if not panel.is_hidden and Fault.PANEL_OPENS_IN_ANOTHER_SIZE in self._faults:
-            panel.width /= 2
+        tab = self._selected
+        holds_contents = tab.contents is not None and tab.contents.is_in_panel and not panel.is_hidden
+        return FocusPlace.CONTENTS if holds_contents and tab.last_text_box is FocusPlace.CONTENTS \
+            else FocusPlace.PANEL_BUTTON
 
-    # Gives the search box the keys, with the caret after its text.
+    # Gives the search box the focus, with the caret after its text.
     def _focus_search_box(self) -> None:
-        self._search_focused = True
+        self._give_focus(FocusPlace.SEARCH_BOX)
         self._selected.caret = len(self._selected.text)
 
-        if self._selected.contents is not None:
-            self._selected.contents.focused = False
-
-    # The contents of the page of the selected tab while their text box has the keys, else None.
+    # The contents of the page of the selected tab while their text box has the focus, else None.
     def _focused_contents(self) -> SimulatedContents | None:
-        contents = self._selected.contents
-        return contents if contents is not None and contents.focused else None
+        return self._selected.contents if self._focused is FocusPlace.CONTENTS else None
 
     # Selects the clicked tab, unless the matching fault leaves the selection.
     def _click_tab(self, tab: SimulatedTab) -> None:
         if Fault.CLICK_SELECTS_NOTHING not in self._faults:
             self._select(tab)
 
-    # Selects the tab, whose contents have the keys if they had them last, else the search box of a New Tab page with
-    # the caret where the user left it. The matching faults take from the contents of a tab that was not selected.
+    # Selects the tab and gives the focus to its page. The matching faults take from the contents of a tab that was not
+    # selected.
     def _select(self, tab: SimulatedTab) -> None:
         self._docks.use(tab)
 
         if tab is not self._selected and tab.contents is not None:
-            tab.contents.come_back(self._faults)
+            tab.contents.lose(self._faults, Fault.SHOWN_PAGE_LOSES_THE_TYPED_TEXT,
+                Fault.SHOWN_PAGE_LOSES_THE_SELECTED_TEXT, Fault.SHOWN_PAGE_LOSES_THE_SCROLL_POSITION)
 
         self._selected = tab
-        self._search_focused = (tab.shows_new_tab_page and self._focused_contents() is None
-            and Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE not in self._faults)
+        self._give_focus(self._focus_in_page(tab))
+
+    # What gets the focus in the page of the tab: the contents if they were the last text box with the focus and show,
+    # else the search box of a New Tab page with the caret where the user left it. Of the faults, one leaves out the
+    # contents, and one the search box.
+    def _focus_in_page(self, tab: SimulatedTab) -> FocusPlace | None:
+        if (tab.last_text_box is FocusPlace.CONTENTS and tab.shows_contents
+            and Fault.SHOWN_PAGE_LOSES_THE_FOCUS not in self._faults):
+            return FocusPlace.CONTENTS
+
+        gives_search_box = tab.shows_new_tab_page and Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE not in self._faults
+        return FocusPlace.SEARCH_BOX if gives_search_box else None
 
     # Adds a tab after the last entry, selected when select is set, with the Settings page when shows_settings is.
     def _add_tab(self, select: bool, shows_settings: bool = False) -> None:
@@ -596,7 +625,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             self._select(next_tab)
 
     # Fills the middle after a tab that was not selected closed before the place among the entries. The page in use
-    # keeps the keys where they are, unless the matching fault moves them to its search box.
+    # keeps the focus where it is, unless the matching fault moves it to its search box.
     def _go_on_without(self, place: int) -> None:
         self._fill_middle(place)
 
@@ -607,7 +636,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # another one, it is the first tab to its right that is not docked, else such a tab to its left, else none. The
     # matching fault prefers the left.
     def _tab_after_closing(self, tab: SimulatedTab) -> SimulatedTab | None:
-        tabs = self._open_tabs()
+        tabs = open_tabs(self._entries)
 
         if self._docks.edge_of(tab) is not None:
             return self._docks.middle(tabs)
@@ -633,7 +662,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # Runs the shortcut's action.
     def _run(self, action: ShortcutAction, number: int | None) -> None:
-        tabs = self._open_tabs()
+        tabs = open_tabs(self._entries)
 
         match action:
             case ShortcutAction.NEW_TAB if Fault.EXITS_ON_A_NEW_TAB_KEY in self._faults:
@@ -666,7 +695,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         tab = self._selected
 
         if Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE in self._faults:
-            tab = self._docks.middle(self._open_tabs()) or tab
+            tab = self._docks.middle(open_tabs(self._entries)) or tab
 
         tab.categories.go(button, self._faults)
 
@@ -691,7 +720,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     def _leave_language_row(self, back: bool) -> None:
         if back and Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST in self._faults:
             self._languages.close()
-            self._search_focused = True
+            self._give_focus(FocusPlace.SEARCH_BOX)
         else:
             self._languages.move(-1 if back else 1)
 
@@ -709,7 +738,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if contents is not None and key == Key.LEFT and modifiers == {Key.SHIFT}:
             contents.select_left()
 
-        if not self._search_focused:
+        if self._focused is not FocusPlace.SEARCH_BOX:
             return
 
         step = -1 if key == Key.LEFT else 1
@@ -728,7 +757,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         if contents is not None:
             contents.type_text(text)
 
-        if not self._search_focused:
+        if self._focused is not FocusPlace.SEARCH_BOX:
             return
 
         tab = self._selected
@@ -749,46 +778,22 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         edge = min(distances, key=lambda nearest: distances[nearest])
         return edge if distances[edge] < EDGE_DEPTH else None
 
-    # Gives the tab its place from before the drag again, unless the matching fault is planted.
-    def _put_back(self, tab: SimulatedTab) -> None:
-        if Fault.DRAG_OVER_THE_PAGES_LEAVES_THE_TAB_MOVED not in self._faults:
-            self._entries.remove(tab)
-            self._entries.insert(self._drag_place, tab)
-
     # Docks a tab dragged over the pages at the edge near the pointer, or brings it back to the middle away from the
-    # edges. Of the faults, one docks nothing, one docks at the right instead, one takes the keys from the docked page
+    # edges. Of the faults, one docks nothing, one docks at the right instead, one takes the focus from the docked page
     # and one leaves a docked tab at its edge.
     def _drop_tab(self) -> None:
-        tab, edge = self._dragged, self._edge_at_pointer()
+        tab, edge = self._tab_drag.tab, self._edge_at_pointer()
 
-        if tab is None or not self._dragging or self._covered() or not self._is_over_pages():
+        if tab is None or self._covered() or not self._is_over_pages():
             return
 
         if edge is None and Fault.RELEASE_OVER_THE_MIDDLE_LEAVES_THE_TAB_DOCKED not in self._faults:
-            self._pick_row(UNDOCK, tab)
+            self._undock(tab)
         elif edge is not None and Fault.RELEASE_AT_AN_EDGE_DOCKS_NOTHING not in self._faults:
             self._dock(tab, WindowEdge.RIGHT if Fault.TAB_DOCKS_AT_THE_OTHER_EDGE in self._faults else edge)
 
             if Fault.DOCKED_PAGE_LOSES_THE_KEYS in self._faults:
-                self._search_focused = False
-
-    # Moves the dragged tab before or after the entry under the point, by the half of it the point is in, or to the
-    # last place when that entry is the plus.
-    def _move_dragged_tab(self, point: Point) -> None:
-        region = self._layout().entry_region(point)
-
-        if region is None or region.item is self._dragged or self._dragged is None:
-            return
-
-        self._entries.remove(self._dragged)
-
-        if region.kind == RegionKind.PLUS or not isinstance(region.item, SimulatedTab | SimulatedUndoItem):
-            self._entries.append(self._dragged)
-            return
-
-        index = self._entries.index(region.item)
-        after = point.left >= region.area.center.left
-        self._entries.insert(index + 1 if after else index, self._dragged)
+                self._give_focus(None)
 
 
 # The caret's place after a move by a word from the caret in the step's direction: past the spaces, then to the edge

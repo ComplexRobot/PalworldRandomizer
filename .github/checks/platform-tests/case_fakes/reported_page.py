@@ -6,7 +6,7 @@ from case_fakes.simulated_app import SimulatedApp
 from case_fakes.simulated_browser import SimulatedBrowser
 from cases.panel_cases import SPACE
 from driver.key import Key
-from fakes.page_messages import PageMessages
+from fakes.scripted_page import ScriptedPage
 
 
 # Passes the input on to the simulated browser, and sends the reports the messages that the report script would send
@@ -17,8 +17,7 @@ class ReportedPage(PassingInputDevice):
         super().__init__(browser)
         self._browser = browser
         self._app = app
-        self._reports = reports
-        self._messages = PageMessages()
+        self._page = ScriptedPage(reports)
         self._presses = 0
 
     # InputDevice: passes the press on, and reports the keydown unless the browser kept it, then a lost focus.
@@ -31,26 +30,22 @@ class ReportedPage(PassingInputDevice):
 
         if seen.page_received is not False:
             self._presses += 1
-            self._report(ReportKind.KEY_DOWN, Press=self._presses, Code=_code(key))
-            self._report(ReportKind.KEY_DECIDED, Press=self._presses, Canceled=seen.browser_handled is False)
+            self._page.send(ReportKind.KEY_DOWN, Press=self._presses, Code=_code(key))
+            self._page.send(ReportKind.KEY_DECIDED, Press=self._presses, Canceled=seen.browser_handled is False)
 
         if not self._focused():
-            self._report(ReportKind.FOCUS_LOST)
+            self._page.send(ReportKind.FOCUS_LOST)
 
     # InputDevice: passes the release on, and reports the keyup.
     def release_key(self, key: Key | str) -> None:
         super().release_key(key)
 
         if self._focused():
-            self._report(ReportKind.KEY_UP, Code=_code(key))
+            self._page.send(ReportKind.KEY_UP, Code=_code(key))
 
     # Whether the page has the keyboard focus.
     def _focused(self) -> bool:
         return self._app.has_focus
-
-    # Sends the reports the next message.
-    def _report(self, kind: ReportKind, **fields: object) -> None:
-        self._reports.receive(self._messages.next(kind, **fields))
 
 
 # The code that a browser gives the key. key_codes knows none for Space, which is part of no shortcut.
