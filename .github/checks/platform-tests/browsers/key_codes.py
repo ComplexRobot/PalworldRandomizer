@@ -6,12 +6,13 @@ KEY_CODES = {
     Key.SHIFT: ("ShiftLeft", "ShiftRight"),
     Key.ALT: ("AltLeft", "AltRight"),
     Key.COMMAND: ("MetaLeft", "MetaRight"),
+    Key.F10: ("F10",),
     Key.TAB: ("Tab",),
     Key.LEFT: ("ArrowLeft",),
     Key.RIGHT: ("ArrowRight",),
+    Key.DOWN: ("ArrowDown",),
     Key.ESCAPE: ("Escape",),
     Key.ENTER: ("Enter",),
-    Key.DOWN: ("ArrowDown",),
 }
 
 # The codes of the brackets on a US keyboard, which the runners have.

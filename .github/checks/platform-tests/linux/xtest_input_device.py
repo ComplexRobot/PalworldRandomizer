@@ -11,9 +11,10 @@ from linux.x_server import XServer
 BUTTONS = {MouseButton.LEFT: 1, MouseButton.MIDDLE: 2, MouseButton.RIGHT: 3}
 # The button that X11 takes for a notch of the wheel toward the user.
 WHEEL_BUTTON = 5
+# The names of the keysyms. A key that is missing here has the name that Key gives it.
 KEYSYM_NAMES = {Key.CONTROL: "Control_L", Key.SHIFT: "Shift_L", Key.ALT: "Alt_L", Key.COMMAND: "Super_L",
     Key.TAB: "Tab", Key.LEFT: "Left", Key.RIGHT: "Right", Key.ESCAPE: "Escape",
-    Key.ENTER: "Return", Key.DOWN: "Down"}
+    Key.ENTER: "Return"}
 LATIN_1 = (range(0x20, 0x7F), range(0xA0, 0x100))
 UNICODE_KEYSYM = 0x01000000
 
@@ -83,7 +84,7 @@ class XTestInputDevice(InputDevice):
     # The keycode of the key. Fails for a character that its key types only with Shift.
     def _keycode(self, key: Key | str) -> int:
         if isinstance(key, Key):
-            return self._server.key(XK.string_to_keysym(KEYSYM_NAMES[key]))[0]
+            return self._server.key(XK.string_to_keysym(KEYSYM_NAMES.get(key, key.value)))[0]
 
         keycode, shifted = self._server.key(_keysym(key))
 
