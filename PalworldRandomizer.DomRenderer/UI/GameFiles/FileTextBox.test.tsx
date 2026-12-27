@@ -1,9 +1,10 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 import { Activity, type ReactNode } from "react";
 import type { IGameFile } from "../Host/IGameFile.js";
 import { FileTextBox } from "./FileTextBox.tsx";
+import { TypeAtOnce } from "./TypeAtOnce.ts";
 
 /** The page with the text box of the file, which adds each text that counts to the list. */
 function DrawnBox(texts: string[], file: IGameFile | null, mode: "visible" | "hidden" = "visible"): ReactNode {
@@ -11,11 +12,6 @@ function DrawnBox(texts: string[], file: IGameFile | null, mode: "visible" | "hi
         <FileTextBox Id="box" DescriptionId="description" File={file} IsInvalid={false} Hint="planted"
             OnType={text => texts.push(text)} />
     </Activity>;
-}
-
-/** Replaces the text of the box as a user who types does, in one step. */
-function Type(text: string): void {
-    fireEvent.change(screen.getByRole("textbox"), { target: { value: text } });
 }
 
 /** The text of the box. */
@@ -31,7 +27,7 @@ await test("a typed text counts when another tab hides the page, and a text that
     rerender(DrawnBox(texts, { Text: "/old.pak" }, "hidden"));
     Assert.deepEqual(texts, []);
     rerender(DrawnBox(texts, null));
-    Type("/typed.pak");
+    TypeAtOnce(screen.getByRole("textbox"), "/typed.pak");
     Assert.deepEqual(texts, []);
     rerender(DrawnBox(texts, null, "hidden"));
     Assert.deepEqual(texts, ["/typed.pak"]);
@@ -40,7 +36,7 @@ await test("a typed text counts when another tab hides the page, and a text that
 await test("another file in the box takes the place of a text that does not count yet", () => {
     const texts: string[] = [];
     const { rerender } = render(DrawnBox(texts, null));
-    Type("/typed.pak");
+    TypeAtOnce(screen.getByRole("textbox"), "/typed.pak");
     Assert.equal(BoxText(), "/typed.pak");
     rerender(DrawnBox(texts, { Text: "/dropped.pak" }));
     Assert.equal(BoxText(), "/dropped.pak");
@@ -51,8 +47,9 @@ await test("another file in the box takes the place of a text that does not coun
 await test("a pasted path loses its line breaks, and the copy that gives the box its height has the text", () => {
     render(DrawnBox([], null));
     const copy = screen.getByRole("textbox").parentElement;
-    Assert.equal(copy?.dataset.text, "planted");
-    Type("/games/\nPal-Windows.pak");
+    Assert.ok(copy);
+    Assert.equal(copy.dataset.text, "planted");
+    TypeAtOnce(screen.getByRole("textbox"), "/games/\nPal-Windows.pak");
     Assert.equal(BoxText(), "/games/Pal-Windows.pak");
-    Assert.equal(copy?.dataset.text, "/games/Pal-Windows.pak");
+    Assert.equal(copy.dataset.text, "/games/Pal-Windows.pak");
 });

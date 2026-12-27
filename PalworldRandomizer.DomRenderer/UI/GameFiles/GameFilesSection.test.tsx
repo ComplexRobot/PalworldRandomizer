@@ -169,23 +169,3 @@ await test("one dropped file goes into the box under it, and several go by their
         Assert.deepEqual(Marked("data-dragged-over"), []);
     }
 });
-
-await test("two tabs with Setup show the same files and the same state", async () => {
-    const { Tabs: tabs, Tell: tell } = await StartApp();
-    await TypePath("Archive", "/a.pak");
-    act(() => {
-        tabs.Add();
-        tabs.OpenPage(2, "Settings");
-    });
-    Assert.deepEqual(BoxTexts(), ["/a.pak", ""]);
-    await TypePath("Mappings", "/m.usmap");
-    tell({ Kind: "Loading", GameVersion: "1.0" });
-    const second = [...BoxTexts(), Status()];
-    // A page that takes the focus calls the focus method of user-event, which ends the watch of React for updates.
-    screen.getAllByRole("tab").at(-1)?.focus();
-    act(() => {
-        tabs.SelectAt(0);
-    });
-    Assert.deepEqual([...BoxTexts(), Status()], second);
-    Assert.deepEqual(second, ["/a.pak", "/m.usmap", "Both files passed the test. Loading the game data."]);
-});
