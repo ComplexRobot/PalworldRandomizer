@@ -1,11 +1,13 @@
+using CUE4Parse.Compression;
 using NUnit.Framework;
+using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Serializer;
 
 namespace CSharpTests;
 
 /// <summary>
-/// Tests of the state that the game file loader gives each file, whatever is wrong with it, and of when it closes the
-/// files.
+/// Tests of the state that the game file loader gives each file, whatever is wrong with it, of when it closes the files
+/// and of the unpacking of a compressed file.
 /// </summary>
 public sealed class GameFileStateTests {
     /// <summary>The seed of the changed bytes, so that every run gets the same bytes.</summary>
@@ -39,6 +41,18 @@ public sealed class GameFileStateTests {
         }
 
         Assert.That(archive.IsClosed);
+    }
+
+    /// <summary>
+    /// The settings file, which the archive holds compressed with Oodle as that of the game does, has every byte again
+    /// after the unpacking.
+    /// </summary>
+    [Test]
+    public void ACompressedFileIsUnpackedByteForByte() {
+        using VfsFileProvider files = Open(_files.Open(MadeUpGameFiles.Archive), _files.Open(MadeUpGameFiles.Mappings));
+        Assert.That(files[GameArchive.ConfigPath].CompressionMethod, Is.EqualTo(CompressionMethod.Oodle));
+        Assert.That(files.TrySaveAsset(GameArchive.ConfigPath, out byte[]? settings));
+        Assert.That(settings, Is.EqualTo(_files.Bytes(MadeUpGameFiles.Settings)));
     }
 
     /// <summary>

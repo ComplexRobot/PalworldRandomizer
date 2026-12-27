@@ -125,11 +125,12 @@ IDBFactory.prototype.open = () => {{
 # The name of the error of a browser without space left.
 FULL_ERROR = "QuotaExceededError"
 
-# Takes the memory of .NET in blocks from large to small until none of 1 MiB is left.
+# Takes all memory of .NET in blocks from large to small, down to 16 bytes. While more is left, chance decides which
+# request of .NET fails first, and a failed one of zlib for an icon ends only the loading.
 TAKE_MEMORY = """(() => {
     const { Module: runtime } = getDotnetRuntime(0);
 
-    for (let size = 2 ** 28; size >= 2 ** 20; size /= 2) {
+    for (let size = 2 ** 28; size >= 16; size /= 2) {
         while (runtime._malloc(size) !== 0) {
         }
     }

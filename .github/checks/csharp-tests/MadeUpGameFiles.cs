@@ -14,6 +14,9 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The mapping file that passes the test and the loading.</summary>
     public const string Mappings = "mappings.usmap";
 
+    /// <summary>The settings file that <see cref="Archive"/> holds compressed, before the compression.</summary>
+    public const string Settings = "settings.ini";
+
     /// <summary>The game version in the archive.</summary>
     public const string GameVersion = "1.2.3.4";
 
