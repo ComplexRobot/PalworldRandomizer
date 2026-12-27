@@ -38,8 +38,19 @@ LEFT_TEXT = "Docked at the left edge of the window"
 MOST_STEPS = 20
 WHEEL_STEP = 100
 
-# The seconds in which a step brings what the check looks for.
-STEP_SECONDS = 0.5
+# The element that had the focus before a key went down, which the page keeps meanwhile.
+FOCUSED_BEFORE = "globalThis.browserCheckFocusedBefore"
+
+# Ends once the open menu has scrolled no further for as many drawn frames.
+STILL_FRAMES = 5
+MENU_AT_REST = f"""new Promise(done => {{
+    const look = (before, frames) => requestAnimationFrame(() => {{
+        const down = {MENU}.scrollTop;
+        const still = down === before ? frames + 1 : 0;
+        still < {STILL_FRAMES} ? look(down, still) : done(true);
+    }});
+    look(null, 0);
+}})"""
 
 # How far inside a control its start and its end are looked for, in CSS pixels.
 END_DEPTH = 4
@@ -177,25 +188,45 @@ def open_by_finger(page):
     page.wait_for(f"{MENU} !== null && {MENU}.contains(document.activeElement)", True)
 
 
-# Repeats the step until the expression gives True, for MOST_STEPS steps at most. What follows fails when it never does.
+# Repeats the step until the expression gives True, for MOST_STEPS steps at most. Each step waits for its own effect, so
+# that no slow page gets one step too many. What follows fails when the expression never gives True.
 def repeat_until(page, expression, step):
     for _ in range(MOST_STEPS):
-        if page.waits_for(expression, True, STEP_SECONDS):
+        if page.value(expression):
             return
 
         step()
 
 
+# Presses the key, and waits until the focus is on another element.
+def press_to_next(page, key, modifiers=0):
+    page.value(f"void ({FOCUSED_BEFORE} = document.activeElement)")
+    page.press_key(key, modifiers)
+    page.wait_for(f"document.activeElement !== {FOCUSED_BEFORE}", True)
+
+
+# Scrolls the open menu in the way of the step until the row of the name is in reach. Each time the menu has to move and
+# then come to rest.
+def scroll_to_row(page, name, step):
+    # Takes the step, and waits for its end.
+    def scroll():
+        before = page.value(f"{MENU}.scrollTop")
+        step()
+        page.wait_for(f"{MENU}.scrollTop !== {before}", True)
+        page.value(MENU_AT_REST)
+
+    repeat_until(page, f"{AREA_IN_REACH}({row_of(name)}) !== null", scroll)
+
+
 # Turns the wheel over the open menu until the row of the name is in reach, and clicks the row.
 def click_row(page, name):
-    repeat_until(page, f"{AREA_IN_REACH}({row_of(name)}) !== null",
-        lambda: page.turn_wheel(page.area_of(MENU).center, WHEEL_STEP))
+    scroll_to_row(page, name, lambda: page.turn_wheel(page.area_of(MENU).center, WHEEL_STEP))
     page.click_element(row_of(name))
 
 
 # Scrolls the open menu by a finger until the row of the name is in reach, and taps the row.
 def tap_row(page, name):
-    repeat_until(page, f"{AREA_IN_REACH}({row_of(name)}) !== null", lambda: move_menu_up(page))
+    scroll_to_row(page, name, lambda: move_menu_up(page))
     page.tap_element(row_of(name))
 
 
@@ -222,7 +253,9 @@ FINGER = Hand(open_by_finger, tap_row, Page.tap_element)
 def press_row(page, name):
     page.press_key("F10", SHIFT)
     page.wait_for(FOCUSED_ROW, "New tab")
-    repeat_until(page, f"{FOCUSED_ROW} === {json.dumps(name)}", lambda: page.press_key("ArrowDown"))
+    repeat_until(page, f"document.activeElement.textContent === {json.dumps(name)}",
+        lambda: press_to_next(page, "ArrowDown"))
+    page.wait_for(FOCUSED_ROW, name)
     page.press_key("Enter")
 
 
@@ -251,7 +284,7 @@ def check_mouse(page, results, state):
 # the keyboard. In a small window, which shows the page in use alone, Enter first selects the docked tab.
 def check_keyboard(page, results, state, is_small=False):
     page.value(f"{BOX_OF}({tab_at(TABS - 1)}).focus()")
-    repeat_until(page, "document.activeElement.matches('.tab')", lambda: page.press_key("Tab", SHIFT))
+    repeat_until(page, "document.activeElement.matches('.tab')", lambda: press_to_next(page, "Tab", SHIFT))
     page.press_key("ArrowRight")
     results.check_value(page, f"Focus on the first tab by the keyboard {state}", is_focused(tab_at(0)), True)
     press_row(page, DOCK_LEFT)
@@ -262,12 +295,13 @@ def check_keyboard(page, results, state, is_small=False):
 
     if is_small:
         page.press_key("Enter")
+        page.area_of(f"{PAGE_OF}({tab_at(0)})")
         docked, middle = WHOLE, None
 
-    repeat_until(page, is_focused(f"{BOX_OF}({tab_at(0)})"), lambda: page.press_key("Tab"))
+    repeat_until(page, is_focused(f"{BOX_OF}({tab_at(0)})"), lambda: press_to_next(page, "Tab"))
     results.check_value(page, f"Docked page in use after the Tab key {state}", DOCKS,
         [["Left", docked, True, True], HIDDEN, [None, middle, False, False]])
-    repeat_until(page, "document.activeElement.matches('.tab')", lambda: page.press_key("Tab", SHIFT))
+    repeat_until(page, "document.activeElement.matches('.tab')", lambda: press_to_next(page, "Tab", SHIFT))
     press_row(page, UNDOCK)
     results.check_value(page, f"Tab brought back by the keyboard {state}", DOCKS,
         [[None, WHOLE, True, False], HIDDEN, HIDDEN])
@@ -283,7 +317,7 @@ def check_rows(page, results, state):
     seen = []
 
     for name in names:
-        seen.append(page.waits_for(FOCUSED_ROW, name, STEP_SECONDS))
+        seen.append(page.waits_for(FOCUSED_ROW, name))
         page.press_key("ArrowDown")
 
     results.check(f"Each row in reach of the keyboard {state}", len(names) == ROWS and all(seen),

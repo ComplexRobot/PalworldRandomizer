@@ -57,7 +57,7 @@ class PageBorderApp(SimulatedApp):
         if self._left_tab() is None:
             return root
 
-        border = Control(Role.OTHER, NEW_TAB, self._page_border.area, focused=self._page_border.has_keys)
+        border = Control(Role.SEPARATOR, NEW_TAB, self._page_border.area, focused=self._page_border.has_keys)
         return replace(root, children=(*root.children, border))
 
     # The state of the contents of the name, with the focus on the border while that has the keys.

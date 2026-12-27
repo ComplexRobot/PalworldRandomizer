@@ -12,9 +12,13 @@ from driver.step_failure import StepFailure
 PAGE_BORDER = "Dragging a border changes the sizes of the pages beside it"
 BORDER_CONTENTS = "Two pages keep their contents while the border between them moves"
 
+# The case of the border beside a panel.
+PANEL_BORDER = "Dragging a border changes the sizes of its neighbors"
+
 # The cases of the docked tabs.
 DOCKING_CASE = "The menu of a tab docks it and brings it back"
 DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
+DOCKED_HISTORY = "The shortcut for back acts on the docked page in use"
 
 # The cases of the drag that docks a tab.
 DRAG_CASE = "Dragging a tab docks it and brings it back"
@@ -108,6 +112,27 @@ PLANTED = (
     (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, SAFARI_ON_MAC, DOCKED_CONTENTS,
         "click 'Undock': expected the contents unchanged within 10.0 seconds; last observed "
         "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
+    (Fault.DOCK_ROW_DOES_NOTHING, CHROME_ON_LINUX, DOCKED_CONTENTS,
+        "click 'Dock left': expected the pages in the rows (('one', 'three'),) within 10.0 seconds; last observed "
+        "{'one': "),
+    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, SAFARI_ON_MAC, DOCKED_HISTORY,
+        "press Command+[ in the docked page: expected the category 'Setup' alone within 10.0 seconds; last observed "
+        "['Licenses']"),
+    (Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE, WINDOWS_DESKTOP, DOCKED_HISTORY,
+        "press Alt+Left in the docked page: expected the category 'Setup' alone within 10.0 seconds; last observed "
+        "['Licenses']"),
+    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, WINDOWS_DESKTOP, PANEL_BORDER,
+        "drag the border beside the panel: expected the neighbors of the border [272, 520] wide within 10.0 seconds; "
+        "last observed [0, 0]"),
+    (Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE, SAFARI_ON_MAC, PANEL_BORDER,
+        "drag the border beside the panel: expected the neighbors of the border [272] wide within 10.0 seconds; last "
+        "observed [0]"),
+    (Fault.SETTINGS_PAGE_HAS_NO_BORDER, FIREFOX_ON_WINDOWS, PANEL_BORDER,
+        "click the settings button: expected a border beside the panel 'Categories' within 10.0 seconds; last "
+        "observed 0"),
+    (Fault.MOVED_PANEL_IGNORES_A_DRAG, CHROME_ON_WINDOWS,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "release the panel at the left side: expected the panel there within"),
     (Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW, WINDOWS_DESKTOP,
         "A release over another window ends a tab drag",
         "move the pointer across the strip after the release: expected tab, tab*, tab, plus unchanged"),

@@ -11,9 +11,11 @@ CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_
     INTERFACES.UIA_NamePropertyId, INTERFACES.UIA_HasKeyboardFocusPropertyId, INTERFACES.UIA_IsOffscreenPropertyId,
     INTERFACES.UIA_IsTextPatternAvailablePropertyId, INTERFACES.UIA_ValueValuePropertyId,
     INTERFACES.UIA_SelectionItemIsSelectedPropertyId)
+# The role of a control by its type. WAI-ARIA maps a border to a thumb when it takes the keys, and else to a separator.
 ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_ButtonControlTypeId: Role.BUTTON,
     INTERFACES.UIA_TabControlTypeId: Role.TAB_LIST, INTERFACES.UIA_TabItemControlTypeId: Role.TAB,
-    INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX}
+    INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX,
+    INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR}
 # The roles of the controls with a value.
 VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
 WHOLE_TEXT = -1

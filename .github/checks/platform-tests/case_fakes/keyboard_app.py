@@ -69,7 +69,7 @@ class KeyboardApp(DockingApp):
             tabs = [control for control in controls if control.role is Role.TAB]
             focused = tabs[self._open_tabs().index(stop)]
         elif stop is not None:
-            focused = _named(controls, Role.OTHER if stop == FOUND_PANEL else Role.BUTTON, stop)
+            focused = _named(controls, Role.SEPARATOR if stop == FOUND_PANEL else Role.BUTTON, stop)
         else:
             return root
 
@@ -220,7 +220,7 @@ class KeyboardApp(DockingApp):
 
         border = Rectangle(right(hide), hide.top, BORDER_WIDTH, bottom(BOUNDS) - hide.top)
         rows = self._rows if self._rows == PLACE_ROWS else ()
-        return (*(() if self._selected.panel_move.is_right else (Control(Role.OTHER, FOUND_PANEL, border),)),
+        return (*(() if self._selected.panel_move.is_right else (Control(Role.SEPARATOR, FOUND_PANEL, border),)),
             *(Control(Role.OTHER, name, Rectangle(hide.left, bottom(hide) + place * ROW_HEIGHT, PLACE_ROW_WIDTH,
                 ROW_HEIGHT)) for place, name in enumerate(rows)))
 

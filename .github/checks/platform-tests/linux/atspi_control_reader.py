@@ -17,6 +17,7 @@ ROLES = {
     Atspi.Role.PAGE_TAB: Role.TAB,
     Atspi.Role.ENTRY: Role.TEXT_BOX,
     Atspi.Role.COMBO_BOX: Role.COMBO_BOX,
+    Atspi.Role.SEPARATOR: Role.SEPARATOR,
 }
 WHOLE_TEXT = (0, -1)
 

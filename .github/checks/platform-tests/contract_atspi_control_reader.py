@@ -83,6 +83,14 @@ class AtspiControlReaderTests(unittest.TestCase):
                 self.tab.states.add(state)
                 self.assertEqual([True, False], [control.selected for control in self.reader.read_controls().children])
 
+    # The border between two parts of a page is a separator, which tells it from the part of the same name.
+    def test_a_border_is_a_separator(self) -> None:
+        self.frame.add_child(FakeAccessible(Role.SECTION, "Categories"))
+        self.frame.add_child(FakeAccessible(Role.SEPARATOR, "Categories"))
+
+        self.assertEqual([ControlRole.OTHER, ControlRole.SEPARATOR],
+            [control.role for control in self.reader.read_controls().children[-2:]])
+
     # The value of a dropdown is the name of its selected choice, which the bus lists in a menu. The driver lists no
     # choices as controls.
     def test_a_dropdown_has_the_name_of_its_selected_choice_as_its_value(self) -> None:

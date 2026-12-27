@@ -46,6 +46,15 @@ DROPDOWN_ELEMENTS = {
     DROPDOWN: {ROLE: "AXPopUpButton", TITLE: "Language", VALUE: "Deutsch"},
 }
 
+# A window with a part of a page and the border beside it, which has the name of the part.
+PART = 9
+BORDER = 10
+BORDER_ELEMENTS = {
+    WINDOW: {ROLE: "AXWindow", TITLE: "App", CHILDREN: [PART, BORDER]},
+    PART: {ROLE: "AXGroup", TITLE: "Categories"},
+    BORDER: {ROLE: "AXSplitter", TITLE: "Categories"},
+}
+
 # A browser window with a page that has no title.
 PAGE = 7
 PAGE_ELEMENTS = {
@@ -106,6 +115,13 @@ class AccessibilityControlReaderTests(unittest.TestCase):
             page = self.reader.read_controls().children
 
         self.assertEqual([(Role.DOCUMENT, "")], [(control.role, control.name) for control in page])
+
+    # The driver lists the border between two parts of a page as a separator, which tells it from the part.
+    def test_a_border_is_a_separator(self) -> None:
+        with mock.patch.dict(ELEMENTS, BORDER_ELEMENTS):
+            controls = self.reader.read_controls().children
+
+        self.assertEqual([Role.OTHER, Role.SEPARATOR], [control.role for control in controls])
 
     # The driver gives a dropdown the name of its choice as its value.
     def test_the_value_of_a_dropdown_is_its_choice(self) -> None:

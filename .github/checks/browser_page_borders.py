@@ -46,9 +46,9 @@ COVERED_PAGES = f"""(borders => [...document.querySelectorAll('.page-place')].ma
     ({PAGE_BORDERS}.map(border => border.getBoundingClientRect()))"""
 
 # Whether the last tab is the selected one, whose page alone has the mark of the page in use.
-LAST_IN_USE = f"""{tab_at(TABS - 1)}.ariaSelected === 'true'
-    && [...document.querySelectorAll('.page-place[data-in-use="true"]')].map(page => page.firstElementChild)
-        .every(page => page === {PAGE_OF}({tab_at(TABS - 1)}))"""
+LAST_IN_USE = f"""{tab_at(TABS - 1)}.ariaSelected === 'true' && (([marked, ...others]) =>
+    others.length === 0 && marked?.firstElementChild === {PAGE_OF}({tab_at(TABS - 1)}))(
+    document.querySelectorAll('.page-place[data-in-use="true"]'))"""
 
 
 # The left and the width, or for a border in a column the top and the height, of the pages of the tabs at the places,

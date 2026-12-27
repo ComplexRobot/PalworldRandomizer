@@ -14,6 +14,7 @@ from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_tab import SimulatedTab
 from case_fakes.simulated_undo_item import SimulatedUndoItem
+from cases.category_cases import BACK, FORWARD
 from cases.contents_state import ContentsState
 from cases.drag_kind import DragKind
 from cases.geometry import bottom, contains, right
@@ -273,8 +274,8 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # InputDevice: presses the key, which runs a shortcut, moves the keys in the open language list, marks the text of
     # the search box, moves the caret, selects in the contents of the page, presses the button of a panel, marks or
     # takes a choice of the open dropdown or types into the focused text box. Notes in canceled_key whether the app
-    # canceled the key's default action: it does for each of its shortcuts but back and forward, since no page has a
-    # history.
+    # canceled the key's default action: it does for each of its shortcuts but back and forward, which the cases that
+    # read this press while no page has a history.
     def press_key(self, key: Key | str) -> None:
         self.canceled_key = False
 
@@ -656,6 +657,18 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
                 self._cycle(tabs, -1)
             case ShortcutAction.BACK | ShortcutAction.FORWARD if Fault.HISTORY_KEY_MOVES_THE_CARET in self._faults:
                 self._selected.caret = 0
+            case ShortcutAction.BACK | ShortcutAction.FORWARD:
+                self._go_through_categories(BACK if action is ShortcutAction.BACK else FORWARD)
+
+    # Goes through the opened categories of the page in use as the button of the name does. The matching fault takes the
+    # page in the middle instead.
+    def _go_through_categories(self, button: str) -> None:
+        tab = self._selected
+
+        if Fault.SHORTCUT_GOES_BACK_IN_THE_MIDDLE in self._faults:
+            tab = self._docks.middle(self._open_tabs()) or tab
+
+        tab.categories.go(button, self._faults)
 
     # Selects the tab one step on from the selected one, after the last the first and before the first the last. The
     # matching faults step the other way or stop at both ends.

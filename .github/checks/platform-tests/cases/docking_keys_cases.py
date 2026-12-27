@@ -154,7 +154,7 @@ def _button_keys(context: CaseContext, *modifiers: Key) -> Chord:
 
 # Whether the control is the border beside the panel, which has the name of the panel, as its strip does.
 def _is_border(control: Control) -> bool:
-    return control.name == FOUND_PANEL and control.role is Role.OTHER
+    return control.name == FOUND_PANEL and control.role is Role.SEPARATOR
 
 
 # Whether the first tab has the keys.

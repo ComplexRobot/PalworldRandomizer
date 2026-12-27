@@ -53,7 +53,7 @@ def _release_at_the_right(context: CaseContext) -> None:
 
 # A drag of the header of a panel from the left side of its page to the right side leaves it where it is while the
 # button is held, and the release moves it there. A drag back that Escape ends leaves the panel at the right side, also
-# after the release.
+# after the release. The same drag without Escape then moves the panel back, so the one before it had begun.
 def dragging_a_panel_moves_it(context: CaseContext) -> None:
     open_page_with_a_panel(context)
     middle = context.window().bounds.center.left
@@ -66,6 +66,10 @@ def dragging_a_panel_moves_it(context: CaseContext) -> None:
     context.actions.release()
     context.hold("press Escape during a drag to the left side", "the panel at the right side", lambda: _place(context),
         lambda place: place > middle)
+    _drag(context, LEFT_SIDE)
+    context.actions.release()
+    context.settle("release the panel at the left side", "the panel there", lambda: _place(context),
+        lambda place: place < middle)
 
 
 # A panel keeps the typed text, the selected text, the scroll position of a box inside it and the focus when a drag

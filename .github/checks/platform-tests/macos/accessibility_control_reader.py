@@ -25,6 +25,7 @@ ROLES = {
     "AXTextField": Role.TEXT_BOX,
     "AXTextArea": Role.TEXT_BOX,
     "AXPopUpButton": Role.COMBO_BOX,
+    "AXSplitter": Role.SEPARATOR,
 }
 # The roles of the controls with a value.
 VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)

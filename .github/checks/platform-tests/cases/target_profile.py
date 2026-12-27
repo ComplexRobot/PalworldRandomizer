@@ -24,6 +24,12 @@ class TargetProfile:
     def is_desktop(self) -> bool:
         return self.browser is None
 
+    # Whether WebKit draws the page of the target: in Safari, and in the desktop app on every system but Windows.
+    @property
+    def runs_webkit(self) -> bool:
+        return self.browser is Browser.SAFARI or (self.is_desktop
+            and self.operating_system is not OperatingSystem.WINDOWS)
+
     # Whether the driver of the target brings contents into a page, which that of the desktop app does not.
     @property
     def brings_contents(self) -> bool:

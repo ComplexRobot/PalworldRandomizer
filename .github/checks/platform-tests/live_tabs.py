@@ -4,11 +4,15 @@ import sys
 import unittest
 
 from cases.case_context import TAB_WORDS
-from cases.docking_cases import menu_docks_a_tab_and_brings_it_back
+from cases.category_cases import back_shortcut_acts_on_the_docked_page_in_use
+from cases.docking_cases import menu_docks_a_tab_and_brings_it_back, pick_in_tab_menu
 from cases.drag_cases import dragging_a_tab_docks_it_and_brings_it_back
 from cases.entry_kind import EntryKind
-from cases.geometry import bottom
+from cases.geometry import bottom, right
+from cases.new_tab_page import FOUND_PANEL
 from cases.page_border_cases import dragging_a_border_changes_the_sizes_of_the_pages
+from cases.panel_cases import HIDE_PANEL, open_panel
+from cases.panel_page import buttons_named
 from cases.search_cases import TYPED
 from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
@@ -16,12 +20,16 @@ from cases.tab_cases import (control_click_leaves_the_tab_open, double_click_on_
     drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, menu_of_a_tab_moves_it,
     middle_click_on_the_selected_tab_pastes_nothing, release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.window_cases import TOLERANCE, first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
-from desktop.window_steps import place
+from cases.window_edge import DOCK_ROWS, WindowEdge
+from desktop.limits import WAIT_SECONDS
+from desktop.window_steps import controls, place
 from desktop.window_test_case import DRAG, LEAST_SIZE, WindowTestCase
+from driver.control import Control
 from driver.point import Point
 from driver.rectangle import Rectangle
+from driver.role import Role
 from driver.session import Session
-from driver.systems import LINUX
+from driver.systems import LINUX, MAC
 
 # How many tabs a test adds so that their rows alone are higher than the least window.
 TABS_OVER_THE_WINDOW = 24
@@ -159,6 +167,44 @@ class TabTests(WindowTestCase):
             self.wait_for_search_box(session, f"type {TYPED!r} without a click", f"holding {TYPED!r}",
                 lambda box: box.value == TYPED)
 
+    # The least window has no room for a docked page beside another, nor for a panel beside the main part of its page.
+    # It shows the page in use alone, with a strip that opens the panel, and a click on the docked tab shows its page.
+    def test_the_least_window_shows_a_panel_and_a_docked_page(self) -> None:
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            steps.type_in_search(TYPED)
+            steps.add_tab()
+            open_panel(steps)
+            dock_left = DOCK_ROWS[WindowEdge.LEFT]
+            pick_in_tab_menu(steps, 0, dock_left)
+            steps.wait(f"click {dock_left!r}", "the page of tab 1 beside that of tab 2",
+                lambda: [box.value for box in controls(session, Role.TEXT_BOX)], lambda texts: texts == [TYPED])
+            self.shrink_window(session)
+            steps.wait("shrink the window", "the page of tab 2 alone", lambda: controls(session, Role.TEXT_BOX),
+                lambda boxes: not boxes)
+            strip = self.wait_for_button(session, "shrink the window", FOUND_PANEL)
+            session.actions.click(strip.bounds.center)
+            self.wait_for_button(session, "click the strip", HIDE_PANEL)
+            steps.click_tab(0)
+            window = session.read_window().bounds
+            self.wait_for_search_box(session, "click the docked tab", f"holding {TYPED!r} inside {window}",
+                lambda box: box.value == TYPED and lies_in(box.bounds, window))
+            self.assertEqual([], buttons_named(steps, FOUND_PANEL, HIDE_PANEL))
+
+    # Waits until the window holds exactly one button of the name, whole inside it, and returns the button.
+    def wait_for_button(self, session: Session, step: str, name: str) -> Control:
+        window = session.read_window().bounds
+        return session.waits.wait_until(step, f"one button {name!r} inside {window}",
+            lambda: [button for button in controls(session, Role.BUTTON) if button.name == name],
+            lambda buttons: len(buttons) == 1 and lies_in(buttons[0].bounds, window), WAIT_SECONDS)[0]
+
+    # The user docks a page with a history, clicks into it and goes back there by the shortcut for that, which leaves
+    # the docked page alone while another one is in use.
+    @unittest.skipIf(sys.platform == MAC, "macOS lists no page once the button Back is dimmed, see #644.")
+    def test_the_shortcut_for_back_acts_on_the_docked_page_in_use(self) -> None:
+        with self.session() as session:
+            back_shortcut_acts_on_the_docked_page_in_use(self.shared_steps(session))
+
     # Gives the window its least size, by a drag of its lower right corner where the system does not place it so.
     def shrink_window(self, session: Session) -> None:
         self.make_room(session, LEAST_SIZE)
@@ -177,3 +223,9 @@ class TabTests(WindowTestCase):
             left, right = self.frame.row_ends(session, self.scale)
             top, bottom = self.frame.row_height(session)
             first_row_ends_with_the_buttons(steps, "show the UI", Rectangle(left, top, right - left, bottom - top))
+
+
+# Whether the control lies whole inside the window, to within the rounding of its sides.
+def lies_in(control: Rectangle, window: Rectangle) -> bool:
+    return (window.left - control.left <= TOLERANCE and right(control) - right(window) <= TOLERANCE
+        and window.top - control.top <= TOLERANCE and bottom(control) - bottom(window) <= TOLERANCE)

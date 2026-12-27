@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { App } from "./App.tsx";
 import { AddAreaSizes } from "./Docking/TestAreaSize.ts";
-import { VisitEach } from "./History/TestHistory.ts";
+import { CurrentText, VisitEach } from "./History/TestHistory.ts";
 import { TestHost } from "./Host/TestHost.ts";
 import { PageOf, PercentsOf } from "./Pages/TestPages.ts";
 import { NewServices } from "./Pages/TestServices.ts";
@@ -211,7 +211,9 @@ await test("the back button acts on the page in use, and shows while another pag
     const back = screen.getByRole<HTMLButtonElement>("button", { name: "Back" });
     Assert.equal(back.disabled, true);
     await userEvent.click(BoxOf(1));
-    Assert.equal(back.disabled, false);
+    Assert.deepEqual([back.disabled, CurrentText(tabs)], [false, "Second"]);
+    await userEvent.click(back);
+    Assert.deepEqual([back.disabled, CurrentText(tabs), tabs.State.getState().SelectedId], [true, null, 1]);
 });
 
 await test("an undocked tab gives its page the focus after a click, and keeps it after a key", async () => {

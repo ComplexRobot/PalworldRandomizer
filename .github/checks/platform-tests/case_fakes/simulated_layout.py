@@ -136,7 +136,7 @@ class SimulatedLayout:
         window = tab.panel_move.page_from_the_panel(window, panel)
 
         if tab.shows_settings and SETUP not in tab.categories.shown:
-            return ()
+            return (Control(Role.OTHER, SETTINGS_PAGE, _below_strip(window)),)
 
         if tab.shows_settings:
             return (self._settings_page(window, tab, languages, dates),)
@@ -175,7 +175,7 @@ class SimulatedLayout:
     # with the dropdown of the language and the dates, all as far up as the page is scrolled down.
     def _settings_page(self, window: Rectangle, tab: SimulatedTab, languages: SimulatedLanguages,
         dates: SimulatedDates) -> Control:
-        page = Rectangle(window.left, window.top + PAGES_TOP, window.width, window.height - PAGES_TOP)
+        page = _below_strip(window)
         start = Rectangle(window.left, window.top - tab.settings_down, window.width, window.height)
         dropdown = _in_page(start, DROPDOWN)
         left, top = start.left + DATES.left, start.top + DATES.top
@@ -259,9 +259,14 @@ class SimulatedLayout:
 # page of the selected tab alone.
 def _shown_pages(window: Rectangle, entries: list[Entry], selected: SimulatedTab,
     docks: SimulatedDocks | None) -> Mapping[SimulatedTab, Rectangle]:
-    area = Rectangle(window.left, window.top + PAGES_TOP, window.width, window.height - PAGES_TOP)
+    area = _below_strip(window)
     tabs = [entry for entry in entries if isinstance(entry, SimulatedTab)]
     return {selected: area} if docks is None else docks.places(area, tabs)
+
+
+# The part of the window below the tab strip.
+def _below_strip(window: Rectangle) -> Rectangle:
+    return Rectangle(window.left, window.top + PAGES_TOP, window.width, window.height - PAGES_TOP)
 
 
 # The area that lies at the place in the page, whose sides a narrow page leaves nearer to it.

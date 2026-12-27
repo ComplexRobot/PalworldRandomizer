@@ -4,6 +4,9 @@ import type { IContentsState } from "./IContentsState.ts";
 const _boxHeight = 120;
 const _growingBoxRatio = 4;
 
+/** The height of the text box in CSS pixels, which leaves what lies below it at its place at every text size. */
+const _textBoxHeight = 24;
+
 /** The width and the height of what lies in the box below its text box, in CSS pixels, so that the box can scroll. */
 const _fillerSize = 3000;
 
@@ -87,6 +90,8 @@ export class PageContents {
         textBox.setAttribute("autocorrect", "off");
         textBox.autocomplete = "off";
         textBox.spellcheck = false;
+        textBox.style.display = "block";
+        textBox.style.height = `${String(_textBoxHeight)}px`;
         const filler = this._document.createElement("div");
         filler.style.width = `${String(_fillerSize)}px`;
         filler.style.height = `${String(_fillerSize)}px`;

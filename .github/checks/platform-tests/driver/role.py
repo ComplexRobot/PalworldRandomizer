@@ -9,4 +9,5 @@ class Role(Enum):
     TAB = "tab"
     TEXT_BOX = "textbox"
     COMBO_BOX = "combobox"
+    SEPARATOR = "separator"
     OTHER = "other"

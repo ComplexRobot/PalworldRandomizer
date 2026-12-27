@@ -1,12 +1,15 @@
+from itertools import pairwise
+
 from cases.case import Case
 from cases.case_context import FIRST_TAB, LAST_TAB, TAB_WORDS, CaseContext
-from cases.geometry import right
+from cases.geometry import bottom, right
 from cases.page_cases import CONTENTS, PAGE, use_contents
 from cases.search_cases import TYPED
 from cases.tab_cases import wait_menu_closed
 from cases.target_profile import TargetProfile
 from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
 from driver.mouse_button import MouseButton
+from driver.rectangle import Rectangle
 
 # The strip of prepare_tabs with the first tab selected, and with the last one, as StripView tells it.
 FIRST_SELECTED = "tab*, tab, tab, plus"
@@ -46,29 +49,49 @@ def menu_docks_a_tab_and_brings_it_back(context: CaseContext) -> None:
 
 # The page of the first tab keeps the typed text, the selected text, the scroll position of a box inside it and the
 # focus while its tab docks and moves to another edge, another tab docks and closes, and its tab comes back to the
-# middle.
+# middle. After each step, the pages stand where it puts them.
 def page_keeps_its_contents_around_docked_tabs(context: CaseContext) -> None:
     context.prepare_tabs()
     context.click_tab(FIRST_TAB)
+    first_word, middle_word, last_word = TAB_WORDS
     contents = context.page_contents("put contents into the page of tab 1")
     contents.put(PAGE, CONTENTS)
     before = use_contents(context, contents, CONTENTS)
 
-    # Requires that the step leaves the contents as they were before the first one.
-    def wait_unchanged(step: str) -> None:
+    # Requires that the step leaves the contents as they were before the first one, and the search boxes of the pages in
+    # the rows, from the top, each from the left.
+    def wait_unchanged(step: str, *rows: tuple[str, ...]) -> None:
         context.settle(step, "the contents unchanged", lambda: contents.read(CONTENTS), lambda state: state == before)
+        context.wait(step, f"the pages in the rows {rows}", lambda: _page_areas(context),
+            lambda areas: _stand_in_rows(areas, rows))
 
-    # Picks the row in the menu of the tab at the place, which leaves the contents unchanged.
-    def pick(index: int, name: str) -> None:
+    # Picks the row in the menu of the tab at the place, which leaves the contents unchanged and the pages in the rows.
+    def pick(index: int, name: str, *rows: tuple[str, ...]) -> None:
         pick_in_tab_menu(context, index, name)
-        wait_unchanged(f"click {name!r}")
+        wait_unchanged(f"click {name!r}", *rows)
 
-    pick(FIRST_TAB, DOCK_ROWS[WindowEdge.LEFT])
-    pick(FIRST_TAB, DOCK_ROWS[WindowEdge.RIGHT])
-    pick(LAST_TAB, DOCK_ROWS[WindowEdge.TOP])
+    pick(FIRST_TAB, DOCK_ROWS[WindowEdge.LEFT], (first_word, last_word))
+    pick(FIRST_TAB, DOCK_ROWS[WindowEdge.RIGHT], (last_word, first_word))
+    pick(LAST_TAB, DOCK_ROWS[WindowEdge.TOP], (last_word,), (middle_word, first_word))
     context.actions.click(context.strip().tab(LAST_TAB).bounds.center, MouseButton.MIDDLE)
-    wait_unchanged("close tab 3")
-    pick(FIRST_TAB, UNDOCK)
+    wait_unchanged("close tab 3", (middle_word, first_word))
+    pick(FIRST_TAB, UNDOCK, (first_word,))
+
+
+# The area of the search box of each page that shows, by its text. The text box of the contents is none of them.
+def _page_areas(context: CaseContext) -> dict[str, Rectangle]:
+    return {box.value: box.bounds for box in context.locators().search_boxes() if box.name != CONTENTS}
+
+
+# Whether the areas are those of the rows alone: each beside the one before it in its row, and the first one of each row
+# below that of the row before. A page can be scrolled down, so only the first one tells the height of its row.
+def _stand_in_rows(areas: dict[str, Rectangle], rows: tuple[tuple[str, ...], ...]) -> bool:
+    if areas.keys() != {word for row in rows for word in row}:
+        return False
+
+    beside = [right(areas[before]) <= areas[after].left for row in rows for before, after in pairwise(row)]
+    below = [bottom(areas[upper[0]]) <= areas[lower[0]].top for upper, lower in pairwise(rows)]
+    return all([*beside, *below])
 
 
 # Right-clicks the tab at the place, counting from 0, clicks the row of the name in its menu and waits until the menu is

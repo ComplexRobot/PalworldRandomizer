@@ -23,7 +23,9 @@ from browser_categories import check_categories
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
+from browser_docked_history import check_docked_history
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
+from browser_docking_sizes import check_docking_sizes
 from browser_docking_together import check_docking_together
 from browser_drag_contents import check_dragged_contents
 from browser_drag_slips import check_panel_slips, check_swipe_from_tab
@@ -55,6 +57,7 @@ from browser_phone import check_phone
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
+from browser_settings_panels import check_settings_panels
 from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER_TOAST, HOLD_LONG_TIMERS,
     NO_MEMORY_TOAST, RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet,
@@ -127,6 +130,9 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Resting borders case", check_resting_borders, chromium, servers.app),
         Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
             servers.reported),
+        Case("Docking sizes case", partial(check_docking_sizes, servers.page_contents), chromium, servers.reported),
+        Case("Docked history case", check_docked_history, chromium, servers.app),
+        Case("Settings panels case", check_settings_panels, chromium, servers.app),
         Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
             servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet), chromium, servers.held_dotnet,

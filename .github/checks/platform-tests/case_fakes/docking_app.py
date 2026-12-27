@@ -43,7 +43,7 @@ class DockingApp(BorderMovingApp):
         header = Rectangle(right(hide) - panel.width, hide.top, panel.width, hide.height)
 
         if contains(header, self._pointer) and not contains(hide, self._pointer):
-            self._selected.panel_move.press()
+            self._selected.panel_move.press(self._faults)
 
     # InputDevice: releases the button, which moves the dragged panel with the contents in it.
     def release_button(self, button: MouseButton) -> None:

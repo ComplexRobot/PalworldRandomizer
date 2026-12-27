@@ -3,8 +3,10 @@
 # at a large text size, where the panels show as strips. The checks fill the parts as those of browser_panels.py do, and
 # look after the moves whether the parts kept what the user did with them.
 import json
+from functools import partial
 
 from browser_app import LEAVE_OUT_POSITION_AREA, MENU, PLUS, SHOWN_PAGE, TOLERANCE, wait_for_start
+from browser_docked_tabs import NEXT_DRAWN
 from browser_panel_parts import (ABOVE_PLACE, FOCUSED, KEPT, MAIN, MAIN_PLACE, MARK_AND_SCROLL, RIGHT,
     RIGHT_PLACE, TYPED, box_in, check_kept, check_parts, hide_button, room_of, strip_of)
 from browser_panels import open_page
@@ -235,6 +237,31 @@ def check_finger(page, results):
     check_stands(page, results, "Panel dragged beside the main part by a finger", MAIN, "Right")
 
 
+# Opens the menu of the results by a press on its button, which lies in the header that starts a drag, and picks the row
+# of the text by another press. Checks that the results then stand at this side of the whole area.
+def check_pressed_menu(page, results, press, state, text, side):
+    press(MOVE_BUTTON)
+    results.check_value(page, f"Menu of a panel opened {state}", f"{ROWS}.includes({json.dumps(text)})", True)
+    page.value(NEXT_DRAWN)
+    press(f"[...{MENU}?.querySelectorAll('[role=\"menuitemradio\"]') ?? []]"
+        f".find(row => row.lastChild.textContent === {json.dumps(text)})")
+    page.wait_for(f"{MENU} === null", True)
+    check_stands(page, results, f"{text} picked {state}", None, side)
+
+
+# Taps the element where it is on a touch screen, whose wider borders move what lies beside them.
+def tap_on_touch_screen(page, element):
+    with page.touch_screen():
+        page.value(NEXT_DRAWN)
+        page.tap_element(element)
+
+
+# Moves the results by their menu to the left edge with the mouse alone, and back to the right edge with a finger alone.
+def check_menu_button(page, results):
+    check_pressed_menu(page, results, page.click_element, "by a click", "Left edge", "Left")
+    check_pressed_menu(page, results, partial(tap_on_touch_screen, page), "by a tap", FIRST_ROW, "Right")
+
+
 # Checks under the name that the highlighted area has a line in a color of the system, as a contrast theme needs.
 def check_highlight(page, results, name):
     results.check_value(page, name, HIGHLIGHT_LINE, [True, "solid", True])
@@ -363,5 +390,6 @@ def check_panel_moves(page, results):
     check_no_move(page, results)
     check_keyboard(page, results)
     check_finger(page, results)
+    check_menu_button(page, results)
     check_contrast_theme(page, results)
     check_small_page(page, results)

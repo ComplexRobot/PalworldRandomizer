@@ -17,6 +17,7 @@ class Role(enum.Enum):
     PAGE_TAB = enum.auto()
     ENTRY = enum.auto()
     COMBO_BOX = enum.auto()
+    SEPARATOR = enum.auto()
     MENU = enum.auto()
     MENU_ITEM = enum.auto()
 

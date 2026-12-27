@@ -43,13 +43,13 @@ class KeptChordsTests(unittest.TestCase):
     # A fault: the runner meets a difference. It fails the case and goes on with the others.
     def test_the_runner_fails_only_the_case_of_the_changed_key(self) -> None:
         simulated = SimulatedTarget(SAFARI_ON_MAC,
-            changed_reactions={(frozenset({Key.COMMAND}), "["): BrowserReaction.KEEP})
+            changed_reactions={(frozenset({Key.COMMAND}), "]"): BrowserReaction.KEEP})
 
         self.assertEqual(1, simulated.runner().run())
 
         failed = [line for line in simulated.output.getvalue().splitlines() if line.startswith("FAIL ")]
         self.assertEqual(1, len(failed))
-        self.assertIn("FAIL Command+[ and Command+] do nothing while no page has a history: press Command+[: expected "
+        self.assertIn("FAIL Command+[ and Command+] do nothing while no page has a history: press Command+]: expected "
             "the key delivered to the page in Safari 27.2 on macOS", failed[0])
 
     # Every browser target has an entry, and every entry a target.
