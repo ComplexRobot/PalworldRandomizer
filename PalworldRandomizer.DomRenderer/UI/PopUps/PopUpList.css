@@ -2,7 +2,9 @@
     A pop-up list opens below its button, lined up with the edge that data-alignment names, and lines up with the other
     edge where the page has no room for it. It is as high as its rows. When the room below the button is less, it takes
     that room and scrolls. A row wraps when it is wider than the window. The button stays lit while the list is open.
-    A list with data-may-open-upward opens above its button where that side has more room.
+    A list with data-may-open-upward opens above its button where that side has more room. MeasureButton.ts finds this
+    side at each opening. With position-try-order, the browser would keep the side of the last opening when the list
+    opens again, at another place, before the browser has drawn the page without it.
 
     A web view without position-area places the list by the distances from the edges of the window to those of the
     button, which MeasureButton.ts measures. The list then moves away from an edge of the window that it would pass, but
@@ -64,8 +66,10 @@
 
 @supports (position-area: bottom) {
     .pop-up[data-alignment] {
+        --side: bottom;
+
         position-anchor: --pop-up-button;
-        position-area: bottom span-right;
+        position-area: var(--side) span-right;
         position-try-fallbacks: flip-inline;
         inset: auto;
         max-height: calc(100% - var(--space-m));
@@ -73,12 +77,13 @@
     }
 
     .pop-up[data-alignment="Right"] {
-        position-area: bottom span-left;
+        position-area: var(--side) span-left;
     }
 
     .pop-up[data-may-open-upward="true"] {
-        position-try-order: most-height;
-        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+        --side: var(--roomier-side);
+
+        margin-block: var(--space-xs);
     }
 }
 
