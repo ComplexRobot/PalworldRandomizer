@@ -183,8 +183,8 @@ def check_focus_ring(page, results):
         f"the outline is {style} and {width} wide")
 
 
-# Checks that a click on the button of the found page, whose main part is empty, opens the page in the same tab, and that
-# the page below the strip is that of the selected tab.
+# Checks that a click on the button of the found page, whose main part is empty, opens the page in the same tab, and
+# that the page below the strip is that of the selected tab.
 def check_opened_page(page, results):
     page.click_element(page_button(FOUND_PAGE))
     check_state(page, results, "Page opened in the same tab", tabs=[FOUND_PAGE], selected=0,
