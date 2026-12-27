@@ -9,6 +9,7 @@ from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
 from cases.drag_kind import DragKind
+from cases.geometry import bottom
 from cases.locators import Locators
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import ENCODING, FILE_NAMES, keep_game_files
@@ -19,6 +20,8 @@ from driver.app_data import settings_path
 from driver.control import Control
 from driver.key import Key
 from driver.phases import UI_SHOWN
+from driver.point import Point
+from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.systems import MAC, WINDOWS
@@ -33,6 +36,9 @@ ARCHIVE, MAPPINGS = range(len(NAMES))
 EMPTY = "The app needs {0} to read the game data. Choose the file in its box on Setup."
 MISSING = "{0} is not at its place any more, or the path is wrong. Choose the file again."
 IS_FOLDER = "This is a folder. Choose the file {0} in it."
+
+# The name of the page that holds the boxes.
+PAGE = "Settings"
 
 # The names of the button that opens the dialog for a file, of the button that closes a message and of the switch on a
 # Mac, and the name that the dialog gives the type of the archive.
@@ -154,16 +160,32 @@ class GameFilesTests(WindowTestCase):
             lambda names: OTHER_FILE in names, DIALOG_SECONDS)
         dialog.pick(OTHER_FILE)
 
+    # Turns the wheel over the page until the page shows the whole box, and returns the middle of the box. Fails with
+    # the places of the page and the box when the page scrolls no further before that.
+    def show_box(self, session: Session, box: int) -> Point:
+        def read() -> tuple[Rectangle, Rectangle]:
+            return page_bounds(session), text_boxes(session)[box].bounds
+
+        page, area = read()
+
+        while area.top < page.top or bottom(area) > bottom(page):
+            session.actions.turn_wheel(Point(area.left, page.center.top), 1)
+            (page, area), _ = session.waits.wait_until(f"scroll to the box {NAMES[box]!r}",
+                f"the box, which was at {area}, higher and at rest", lambda: (read(), read()),
+                lambda found, last=area.top: found[0] == found[1] and found[0][1].top < last, WAIT_SECONDS)
+
+        return area.center
+
     # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it.
     def check_drops(self, session: Session, name: str) -> None:
         drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
         expected, _ = read_boxes(session)
 
         for box in (ARCHIVE, MAPPINGS, None):
-            place = Locators(session.read_controls()).strip().tab(0) if box is None else text_boxes(session)[box]
+            end = first_tab(session).bounds.center if box is None else self.show_box(session, box)
             file = self.folder / f"{name} {box}{OTHER_FILE}"
             file.write_text(OTHER_FILE, ENCODING)
-            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, place.bounds.center)
+            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, end)
 
             if box is not None:
                 expected[box] = str(file)
@@ -320,6 +342,17 @@ class GameFilesTests(WindowTestCase):
 # The controls of the role in the window, from the top.
 def from_the_top(session: Session, role: Role) -> list[Control]:
     return sorted(controls(session, role), key=lambda control: control.bounds.top)
+
+
+# The first tab.
+def first_tab(session: Session) -> Control:
+    return Locators(session.read_controls()).strip().tab(0)
+
+
+# The part of the window in which the page shows. The texts with the name of the page are lower than the page.
+def page_bounds(session: Session) -> Rectangle:
+    return max((control.bounds for control in controls(session, Role.OTHER) if control.name == PAGE),
+        key=lambda bounds: bounds.height)
 
 
 # The text boxes of the two files, which carry their names. Setup can hold others.

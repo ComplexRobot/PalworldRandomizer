@@ -1,12 +1,15 @@
 from abc import abstractmethod
 from pathlib import Path
 
+from cases.geometry import contains
 from driver.control import Control
 from driver.control_reader import ControlReader
 from driver.input_actions import InputActions
 from driver.input_device import InputDevice
 from driver.key import Key
+from driver.point import Point
 from driver.show_state import ShowState
+from driver.step_failure import StepFailure
 from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 
@@ -49,11 +52,27 @@ class FileDialog(WindowReader):
     def names(self) -> set[str]:
         return {text for control in self.read_controls().walk() for text in (control.name, control.value)}
 
-    # Clicks the file of the name in the list of the dialog, which must show it, and presses Enter.
+    # Clicks the file of the name, which the dialog must hold, in its list and presses Enter. Fails when the list does
+    # not show the file.
     def pick(self, name: str) -> None:
-        file = next(control for control in self.read_controls().walk() if name in (control.name, control.value))
-        self.actions.click(file.bounds.center)
+        self.actions.click(self.show_file(name))
         self.actions.press_keys(Key.ENTER)
+
+    # Brings the file of the name into the visible part of the list and returns its middle. Fails with its place when
+    # the dialog does not show it.
+    def show_file(self, name: str) -> Point:
+        dialog = self.read_controls()
+        place = self.place_of(name)
+
+        if not contains(dialog.bounds, place):
+            raise StepFailure(f"look for {name!r} in the dialog", f"the file within {dialog.bounds}", f"{place}")
+
+        return place
+
+    # The middle of the file of the name in the list, which can lie beside the part that shows.
+    def place_of(self, name: str) -> Point:
+        return next(control for control in self.read_controls().walk()
+            if name in (control.name, control.value)).bounds.center
 
     # Closes the dialog without a file.
     def cancel(self) -> None:
