@@ -4,6 +4,7 @@ from dataclasses import replace
 from math import inf
 from unittest import mock
 
+from browsers.small_window_launcher import HEIGHT, WIDTH, SmallWindowLauncher
 from browsers.tabbed_browser_launcher import (BLANK_PAGE, CLOSED_PAGE, CLOSED_TITLE, TAB_LIMIT_SECONDS,
     TabbedBrowserLauncher)
 from driver.control import Control
@@ -45,6 +46,15 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         self.assertEqual("2 browser tabs", self.launcher.describe_state())
         self.assertNotIn("activate", self.fake.events)
         self.assertEqual((1, 1), (self.fake.events.count("press 9"), self.fake.events.count("press w")))
+
+    # The window without tabs opens with the address and its size, and comes to the foreground without a key.
+    def test_a_window_without_tabs_holds_the_address_alone(self) -> None:
+        self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
+
+        SmallWindowLauncher(self.launcher).open(ADDRESS)
+
+        self.assertEqual([f"--app={ADDRESS}", f"--window-size={WIDTH},{HEIGHT}"], self.browser.names)
+        self.assertEqual(["activate"], [event for event in self.fake.events if event != "read window"])
 
     # A browser that selects the last of the opened tabs, as Safari does, ends in the same state.
     def test_a_browser_that_selects_the_last_opened_tab_ends_in_the_same_state(self) -> None:

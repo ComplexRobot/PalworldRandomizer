@@ -10,6 +10,7 @@ import { KeptHandles } from "./KeptHandles.ts";
 import { PageDotNet } from "./PageDotNet.ts";
 import { OfferPageFunctions } from "./PageFunctions.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
+import { ShowRefusals } from "./RefusalToast.ts";
 
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
 const _threadPoolSize = 16;
@@ -26,17 +27,20 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: DotNetParts): Promise<ITo
     try {
         const { StartUI: start, PageTexts: texts } = await import("./Assets/UI/StartUI.js");
         errors.EndWatch();
-        return await start({
+        const files = new BrowserGameFiles(window, new KeptHandles(window), texts);
+        const toasts = await start({
             Window: null,
             ...dotNet,
             Settings: null,
-            GameFiles: new BrowserGameFiles(window, new KeptHandles(window), texts),
+            GameFiles: files,
 
             /** Adds the text to the error log. */
             ReportError(text) {
                 errors.Add(text);
             },
         });
+        ShowRefusals(files, toasts);
+        return toasts;
     } catch (error: unknown) {
         FailStart(document, ErrorText(error));
         throw error;

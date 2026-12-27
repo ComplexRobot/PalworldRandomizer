@@ -7,6 +7,7 @@
 # Exits 0 when at least one case ran and every case and check passed, else 1.
 import sys
 from collections.abc import Callable
+from dataclasses import replace
 from pathlib import Path
 
 from browsers.browser_system import BrowserSystem
@@ -17,9 +18,11 @@ from browsers.file_dialog import FileDialog
 from browsers.game_data_checks import GameDataChecks
 from browsers.page_loads import PageLoads
 from browsers.reporting_handler import ReportingHandler
+from browsers.small_window_launcher import SmallWindowLauncher
 from browsers.start_checks import WORKER_SECONDS, StartChecks
 from browsers.this_browser_system import this_browser_system
 from cases.browser import Browser
+from cases.operating_system import OperatingSystem
 from cases.runner import CaseRunner
 from cases.shortcuts import TAB_MODIFIERS
 from cases.supplies import Supplies
@@ -56,6 +59,13 @@ def main(browser: Browser, pictures: Path) -> int:
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
         check_files(browser, system, target_of(plants_files=False), clock),
         check_game_data(browser, system, target_of(plants_files=False), clock)]
+
+    # Chrome alone opens no dialog in a small window, for the same reason on every system.
+    if browser == Browser.CHROME and system.operating_system == OperatingSystem.LINUX:
+        driver = system.driver(browser, False, clock, PillowCamera(pictures))
+        small = replace(driver, launcher=SmallWindowLauncher(driver.launcher))
+        passed.append(file_checks(system, browser_target(small, clock), clock).check_small_window())
+
     return 0 if all(passed) else 1
 
 
@@ -68,12 +78,17 @@ def supplies_of(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> S
         lambda session: loads.reload(session, reload_keys), target.page_contents)
 
 
+# The checks of the choice of the game files on the target.
+def file_checks(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> FileChecks:
+    supplies = supplies_of(system, target, clock)
+    return FileChecks(target, dialog_of(system, target, clock), supplies.foreign_drag, supplies.reload, clock,
+        sys.stdout)
+
+
 # Runs the check of the game files that fits the browser on its target, which starts without remembered files. Returns
 # whether it passed.
 def check_files(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
-    supplies = supplies_of(system, target, clock)
-    checks = FileChecks(target, dialog_of(system, target, clock), supplies.foreign_drag, supplies.reload, clock,
-        sys.stdout)
+    checks = file_checks(system, target, clock)
     return checks.check_remembered_files() if browser == Browser.CHROME else checks.check_files_of_one_visit()
 
 

@@ -87,6 +87,18 @@ await test("the dialog starts at the file of the last start, or at one that the 
     Assert.deepEqual(computer.Dialogs.map(dialog => dialog.at(-1)), [_path, "/old/Mappings.usmap"]);
 });
 
+await test("the dialog for an empty box starts at the other game file, and at nothing without one", async () => {
+    const computer = new PlannedFiles();
+    const files = NewGameFiles(computer);
+    await files.Choose("Mappings", false);
+    await files.Keep("Archive", files.FileAt(_path));
+    await files.Choose("Mappings", false);
+    await files.Keep("Archive", null);
+    await files.Keep("Mappings", files.FileAt("/games/Mappings.usmap"));
+    await files.Choose("Archive", false);
+    Assert.deepEqual(computer.Dialogs.map(dialog => dialog.at(-1)), [null, _path, "/games/Mappings.usmap"]);
+});
+
 await test("the dialog opens also when the system does not let the app read the settings", async () => {
     const refused = { ...MemoryStorage(), Read: () => Promise.reject(new Error("planted")) };
     const files = NewGameFiles(new PlannedFiles(), refused);

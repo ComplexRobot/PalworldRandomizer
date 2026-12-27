@@ -35,11 +35,15 @@ class FileDialog:
     # Has the function open the dialog, enters the path of the file and waits until the dialog has closed. Fails the
     # step when the dialog does not open or close in time.
     def choose(self, file: Path, open_dialog: Callable[[], None]) -> None:
-        losses = self._focus_losses()
+        losses = self.focus_losses()
         open_dialog()
-        self._wait_until("open the file dialog", "a page without the focus", lambda: self._focus_losses() > losses)
+        self._wait_until("open the file dialog", "a page without the focus", lambda: self.focus_losses() > losses)
         self._enter(file)
         self._wait_for_close(file)
+
+    # How often the page has lost the focus, as it does to each dialog.
+    def focus_losses(self) -> int:
+        return sum(report.kind == ReportKind.FOCUS_LOST for report in self._reports.all())
 
     # Enters the path of the file into the text box of the dialog, which the page has lost the focus to, and has the
     # dialog take it.
@@ -62,10 +66,6 @@ class FileDialog:
     def _wait_for_close(self, file: Path) -> None:
         self._wait_until(f"choose {file} in the file dialog", "the window of the browser alone in the foreground",
             self._is_alone)
-
-    # How often the page has lost the focus.
-    def _focus_losses(self) -> int:
-        return sum(report.kind == ReportKind.FOCUS_LOST for report in self._reports.all())
 
     # Presses the keys in order and releases them in reverse order.
     def _press(self, *keys: Key | str) -> None:

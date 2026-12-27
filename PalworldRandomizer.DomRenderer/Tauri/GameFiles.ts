@@ -1,3 +1,4 @@
+import { GameFileNames } from "../UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../UI/Host/GameFileName.js";
 import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
@@ -110,7 +111,10 @@ export class GameFiles implements IGameFiles {
         return this._files.FindFault(PathOf(file));
     }
 
-    /** Opens the dialog at the file in the box. Gives null at once while the dialog is open already. */
+    /**
+     * Opens the dialog at the file in the box, or for an empty box at the other game file. Gives null at once while the
+     * dialog is open already.
+     */
     public async Choose(name: GameFileName, showsAllFiles: boolean): Promise<IGameFile | null> {
         if (this._isChoosing) {
             return null;
@@ -119,9 +123,10 @@ export class GameFiles implements IGameFiles {
         this._isChoosing = true;
 
         try {
-            const present = this._present.get(name) ?? null;
+            const present = [name, ...GameFileNames].map(file => this._present.get(file) ?? null);
+            const nearest = present.find(path => path !== null) ?? null;
             const title = TextOf(this._texts(), _dialogs[name].Title);
-            const path = await this._files.Choose(title, this.TypesOf(name, showsAllFiles), present);
+            const path = await this._files.Choose(title, this.TypesOf(name, showsAllFiles), nearest);
             return path === null ? null : new GamePath(path);
         } finally {
             this._isChoosing = false;

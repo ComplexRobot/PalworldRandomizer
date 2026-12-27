@@ -111,6 +111,8 @@ DropFileHint: Choose the file, or drop it here
 ChooseFileButtonName: Choose file
 ChooseUnkeptFileButtonName: Choose from a blocked folder
 UnkeptFilesText: The browser blocks some folders. A file from one of them has to be chosen again on each visit.
+SmallWindowTitle: The window is too small for the dialog
+SmallWindowText: The browser opens no dialog in so small a window. Make the window larger, or drop the file on its box.
 ShowAllFilesSwitchName: Show all files in the dialog
 ArchiveDialogTitle: Choose Pal-Windows.pak
 MappingsDialogTitle: Choose Mappings.usmap

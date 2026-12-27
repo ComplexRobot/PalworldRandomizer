@@ -6,10 +6,14 @@ import type { IGameFiles } from "../UI/Host/IGameFiles.js";
 import { IsMac } from "../UI/Shared/System.ts";
 import { TextOf, type Texts } from "../UI/Texts/Texts.ts";
 import { BrowserFile } from "./BrowserFile.ts";
-import { ChooseFile, PickFile } from "./FileDialogs.ts";
+import { WatchDialog } from "./DialogWatch.ts";
+import { ChooseFile, IsRefusal, PickFile } from "./FileDialogs.ts";
 import { WatchFileDrags } from "./FileDrags.ts";
 import type { FilePicker } from "./FilePicker.js";
 import type { KeptHandles } from "./KeptHandles.ts";
+
+/** The parts of the window of the page that the choice of the files needs, with what the browser offers in it. */
+type FilePage = Parameters<typeof WatchDialog>[0] & Pick<Window, "showOpenFilePicker">;
 
 /** Whether the page runs on an iPhone or an iPad, whose browser can name itself after a Mac, which has no touch. */
 function IsPhoneOrPad(): boolean {
@@ -29,8 +33,8 @@ export function OwnFile(file: IGameFile): BrowserFile {
  * Lets the user choose a file for the name in the ordinary dialog of the browser. On an iPhone and an iPad, that dialog
  * can refuse every file when it shall show those of an ending that the system does not know, so it then shows all.
  */
-async function ChooseOrdinary(name: GameFileName): Promise<BrowserFile | null> {
-    const file = await ChooseFile(document, IsPhoneOrPad() ? null : EndingOf(name));
+async function ChooseOrdinary(page: Document, name: GameFileName): Promise<BrowserFile | null> {
+    const file = await ChooseFile(page, IsPhoneOrPad() ? null : EndingOf(name));
     return file && new BrowserFile(file.name, file);
 }
 
@@ -51,6 +55,9 @@ export class BrowserGameFiles implements IGameFiles {
     /** Has the browser ask for the permission to read the files that it remembered. */
     public readonly AskPermission: IGameFiles["AskPermission"];
 
+    /** The window of the page. */
+    private readonly _page: FilePage;
+
     /** The dialog whose files the browser can remember, or null where it has none. */
     private readonly _pick: FilePicker | null;
 
@@ -60,13 +67,19 @@ export class BrowserGameFiles implements IGameFiles {
     /** Gives the texts of the app in the present language. */
     private readonly _texts: () => Texts;
 
-    /** Takes what the browser offers in the window of the page, the kept handles and what gives the texts. */
-    public constructor(page: Pick<Window, "showOpenFilePicker">, kept: Pick<KeptHandles, "Read" | "Save">,
-        texts: () => Texts) {
+    /** Whether the dialog whose files the browser can remember is open. */
+    private _isPicking = false;
+
+    /** Learns after each dialog whether the window was too small for it, or null while nothing watches that. */
+    private _takeRefusal: ((isRefused: boolean) => void) | null = null;
+
+    /** Takes the window of the page, the kept handles and what gives the texts. */
+    public constructor(page: FilePage, kept: Pick<KeptHandles, "Read" | "Save">, texts: () => Texts) {
+        this._page = page;
         this._pick = page.showOpenFilePicker ?? null;
         this._kept = kept;
         this._texts = texts;
-        this.ChooseUnkept = this._pick && ChooseOrdinary;
+        this.ChooseUnkept = this._pick && (name => this.Watch(() => ChooseOrdinary(page.document, name)));
         this.AskPermission = this._pick && (async files => {
             await Promise.all(files.map(file => OwnFile(file).AskPermission()));
         });
@@ -100,18 +113,69 @@ export class BrowserGameFiles implements IGameFiles {
         return OwnFile(file).Check();
     }
 
-    /** Lets the user choose a file for the name in the dialog whose files the browser can remember, if it has one. */
+    /**
+     * Lets the user choose a file for the name in the dialog whose files the browser can remember, if it has one. Gives
+     * null at once while that dialog is open already.
+     */
     public async Choose(name: GameFileName): Promise<IGameFile | null> {
-        if (this._pick === null) {
-            return ChooseOrdinary(name);
+        const pick = this._pick;
+
+        if (pick === null) {
+            return ChooseOrdinary(this._page.document, name);
         }
 
-        const handle = await PickFile(this._pick, name, TextOf(this._texts(), `${name}TypeName`));
-        return handle && new BrowserFile(handle.name, handle);
+        return this._isPicking ? null : this.Watch(() => this.Pick(pick, name));
+    }
+
+    /**
+     * Tells changed after each dialog from now on whether Chromium refused it because its window is too small. No other
+     * browser refuses one.
+     */
+    public WatchRefusals(changed: (isRefused: boolean) => void): void {
+        this._takeRefusal = changed;
     }
 
     /** Hands each step of a drag with files to changed. */
     public WatchDrags(changed: Parameters<IGameFiles["WatchDrags"]>[0]): void {
         WatchFileDrags(document, changed);
+    }
+
+    /** Lets the user choose a file and tells whether the window was too small for the dialog. */
+    private async Watch(choose: () => Promise<BrowserFile | null>): Promise<BrowserFile | null> {
+        const endWatch = WatchDialog(this._page);
+
+        try {
+            return await choose();
+        } finally {
+            this._takeRefusal?.(endWatch());
+        }
+    }
+
+    /**
+     * Opens the dialog whose files the browser can remember, or the ordinary one when the browser does not let the page
+     * open that one. The refusal leaves the page the right to open a dialog that the click gave it.
+     */
+    private async Pick(pick: FilePicker, name: GameFileName): Promise<BrowserFile | null> {
+        try {
+            const handle = await this.PickHandle(pick, name);
+            return handle && new BrowserFile(handle.name, handle);
+        } catch (error: unknown) {
+            if (IsRefusal(error)) {
+                return ChooseOrdinary(this._page.document, name);
+            }
+
+            throw error;
+        }
+    }
+
+    /** Opens the dialog whose files the browser can remember, and notes that it is open. */
+    private async PickHandle(pick: FilePicker, name: GameFileName): Promise<FileSystemFileHandle | null> {
+        this._isPicking = true;
+
+        try {
+            return await PickFile(pick, name, TextOf(this._texts(), `${name}TypeName`));
+        } finally {
+            this._isPicking = false;
+        }
     }
 }

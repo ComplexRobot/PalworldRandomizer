@@ -60,6 +60,13 @@ class TabbedBrowserLauncher(BrowserLauncher):
         self._actions.press_keys(*self._close_chord)
         self._wait_for_tabs("close the tab", 2, 1)
 
+    # Opens the address alone in a window of the width and the height. The window has no tabs and can be smaller than
+    # one with tabs. Only Chrome has such windows.
+    def open_alone(self, address: str, width: int, height: int) -> None:
+        self._processes.start(f"--app={address}", f"--window-size={width},{height}")
+        wait_until(self._clock, "start the browser", "its window in the foreground", self._is_in_foreground,
+            lambda is_in_foreground: is_in_foreground, TAB_LIMIT_SECONDS, self._check_running)
+
     # BrowserLauncher: whether the browser still runs.
     def is_running(self) -> bool:
         return self._processes.is_running()
@@ -94,16 +101,18 @@ class TabbedBrowserLauncher(BrowserLauncher):
             lambda tabs: len(tabs) == count and tabs[index].selected and title in tabs[index].name, TAB_LIMIT_SECONDS,
             self._check_running)
 
-    # The browser's tabs when its window is in the foreground after they were read, else none. Asks for the foreground
-    # when another window has it.
+    # The browser's tabs when its window is in the foreground after they were read, else none.
     def _tabs_in_foreground(self) -> tuple[Control, ...]:
         tabs = self._tabs()
+        return tabs if self._is_in_foreground() else ()
 
+    # Whether the window of the browser is in the foreground. Asks for the foreground when another window has it.
+    def _is_in_foreground(self) -> bool:
         if self._window_reader.read_window().foreground:
-            return tabs
+            return True
 
         self._activate()
-        return ()
+        return False
 
     # The browser's own tabs in their order, without the tabs that the page shows.
     def _tabs(self) -> tuple[Control, ...]:

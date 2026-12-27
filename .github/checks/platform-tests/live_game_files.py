@@ -148,6 +148,11 @@ class GameFilesTests(WindowTestCase):
         dialog.choose(Path(path))
         self.wait_for_close(session, f"choose {path}", dialog)
 
+    # Waits until the list of the dialog shows the file of the box, whose folder is then the one of the dialog.
+    def wait_for_name(self, session: Session, box: int, dialog: FileDialog) -> None:
+        session.waits.wait_until("open the dialog", f"{NAMES[box]!r} in its list", dialog.names,
+            lambda names: NAMES[box] in names, DIALOG_SECONDS)
+
     # Picks OTHER_FILE in the list of the dialog, once it shows there.
     def pick_other_file(self, session: Session, dialog: FileDialog) -> None:
         session.waits.wait_until("look into the dialog", f"{OTHER_FILE!r} in the list", dialog.names,
@@ -230,7 +235,12 @@ class GameFilesTests(WindowTestCase):
         with self.new_user_session() as session:
             self.choose(session, ARCHIVE, archive)
             self.wait_for_boxes(session, "choose the archive", [archive, ""], [EMPTY.format(NAMES[MAPPINGS])])
-            self.choose(session, MAPPINGS, self.files[MAPPINGS])
+
+            # The dialog for an empty box starts in the folder of the other file.
+            dialog = self.open_dialog(session, MAPPINGS)
+            self.wait_for_name(session, MAPPINGS, dialog)
+            dialog.choose(Path(self.files[MAPPINGS]))
+            self.wait_for_close(session, "choose the mapping file", dialog)
             self.wait_for_boxes(session, "choose the mapping file", self.files, [])
 
     # After the user typed the path of a folder, the dialog opens in that folder and not in the one above it.
@@ -241,8 +251,7 @@ class GameFilesTests(WindowTestCase):
             session.waits.wait_until("type the path of a folder", f"{str(self.folder)!r} in the first box",
                 lambda: text_boxes(session)[ARCHIVE].value, lambda value: value == str(self.folder), WAIT_SECONDS)
             dialog = self.open_dialog(session, ARCHIVE)
-            session.waits.wait_until("open the dialog", f"{NAMES[ARCHIVE]!r} in its list", dialog.names,
-                lambda names: NAMES[ARCHIVE] in names, DIALOG_SECONDS)
+            self.wait_for_name(session, ARCHIVE, dialog)
             dialog.cancel()
             self.wait_for_close(session, "press Escape", dialog)
 

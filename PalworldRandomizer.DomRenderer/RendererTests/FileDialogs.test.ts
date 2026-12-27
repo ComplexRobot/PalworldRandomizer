@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
-import { ChooseFile, PickFile } from "../Browser/FileDialogs.ts";
+import { ChooseFile, IsRefusal, PickFile } from "../Browser/FileDialogs.ts";
 import type { FilePicker } from "../Browser/FilePicker.js";
 import { GameFileNames } from "../UI/GameFiles/GameFileNames.ts";
 import { NewWindow } from "./NewWindow.ts";
@@ -16,9 +16,8 @@ function PickWith(error: string): Promise<FileSystemFileHandle | null> {
     return PickFile(() => Promise.reject(new DOMException(error, error)), "Archive", _typeName);
 }
 
-await test("a dialog that the user or the browser closes, or that is open already, gives no file", async () => {
+await test("a dialog that the user or the browser closes gives no file", async () => {
     Assert.equal(await PickWith("AbortError"), null);
-    Assert.equal(await PickWith("NotAllowedError"), null);
 });
 
 await test("a dialog that the browser refuses before it knows of the click opens at the second request", async () => {
@@ -45,8 +44,9 @@ await test("the dialog whose files the browser can remember shows those with the
         [[[_typeName, [".pak"]]], [[_typeName, [".usmap"]]]]);
 });
 
-await test("a dialog that the browser does not open fails", async () => {
-    await Assert.rejects(PickWith("SecurityError"), /SecurityError/);
+await test("a dialog that the browser does not open fails, and tells whether the page may open it", async () => {
+    await Assert.rejects(PickWith("NotAllowedError"), IsRefusal);
+    await Assert.rejects(PickWith("SecurityError"), error => !IsRefusal(error));
 });
 
 await test("the ordinary dialog shows the files of the ending and leaves nothing in the page", async () => {

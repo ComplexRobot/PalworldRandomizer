@@ -9,6 +9,7 @@ from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
 from browsers.file_dialog import FileDialog
 from browsers.page_control_reader import controls_outside_page
+from browsers.page_toasts import page_toasts
 from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
 from cases.drag_kind import DragKind
@@ -47,6 +48,10 @@ HOLD_SECONDS = 2
 
 # What Setup says below the box of a file that the browser does not remember.
 UNKEPT_NOTE = "The app cannot remember {}. Choose the file again the next time you open the app."
+
+# The toast that tells that the browser opens no dialog.
+SMALL_WINDOW_TOAST = ["The window is too small for the dialog",
+    "The browser opens no dialog in so small a window. Make the window larger, or drop the file on its box."]
 
 # The button of the toast that asks for the permission to read the remembered files.
 ALLOW = "Allow access"
@@ -122,6 +127,26 @@ class FileChecks:
 
         return self._passes("the game files work for one visit", steps)
 
+    # Requires a click on the button of a file in a small window to bring a dialog, or else the toast that tells what
+    # the user can do. Chrome 157 to 159 open no dialog there. The browser of the target remembers both files at first,
+    # so that no other toast shows.
+    def check_small_window(self) -> bool:
+        # Opens Setup, clicks the button and returns what came.
+        def steps(session: Session) -> str:
+            locators = Locators(session.read_controls())
+            _, settings = locators.strip_end(locators.first_row())
+            session.actions.click(settings.bounds.center)
+            button = self._find_button(session, f"{CHOOSE} {ARCHIVE}")
+            losses = self._dialog.focus_losses()
+            session.actions.click(button.bounds.center)
+            has_dialog, _ = self._wait(session, "choose a file in a small window",
+                f"a page without the focus or the toast {SMALL_WINDOW_TOAST}",
+                lambda: (self._dialog.focus_losses() > losses, page_toasts(session.read_controls())),
+                lambda state: state[0] or state[1] == [SMALL_WINDOW_TOAST])
+            return "a dialog" if has_dialog else f"the toast {SMALL_WINDOW_TOAST}"
+
+        return self._passes("a click in a small window brings a dialog or a toast", steps)
+
     # Runs the steps in a session of the name.
     def _passes(self, name: str, steps: Callable[[Session], str]) -> bool:
         return passes(name, self._browser.target, self._clock, self._output, steps)
@@ -158,10 +183,13 @@ class FileChecks:
 
     # Clicks the button with the name beside the box of the file and chooses the file in the dialog.
     def _choose(self, session: Session, button: str, file: Path) -> None:
-        name = f"{button} {file.name}"
-        found = self._wait(session, f"find {name!r}", "one button", lambda: _named(session, name),
-            lambda buttons: len(buttons) == 1)[0]
+        found = self._find_button(session, f"{button} {file.name}")
         self._dialog.choose(file, lambda: session.actions.click(found.bounds.center))
+
+    # The one button of the page with the name, once it shows.
+    def _find_button(self, session: Session, name: str) -> Control:
+        return self._wait(session, f"find {name!r}", "one button", lambda: _named(session, name),
+            lambda buttons: len(buttons) == 1)[0]
 
     # Drops a page on the tab strip, where nothing may change, and on the empty box of the mapping file, which takes it.
     # The pointer comes from the other of the two places in one move, and the button is released without a further one.
