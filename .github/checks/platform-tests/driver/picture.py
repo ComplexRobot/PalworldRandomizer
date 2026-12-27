@@ -9,6 +9,12 @@ type Color = tuple[int, int, int]
 COLOR_BYTES = 3
 
 
+# The place of the first byte of an area's row in the content of a picture whose area holds it. The row counts from the
+# top of the picture.
+def row_start(picture: Rectangle, area: Rectangle, row: int) -> int:
+    return (row * int(picture.width) + int(area.left - picture.left)) * COLOR_BYTES
+
+
 # A picture of an area of the screen whose sides are whole pixels. The content holds the colors of the pixels, row by
 # row from the top.
 @dataclass(frozen=True)
@@ -28,6 +34,5 @@ class Picture:
     # The part of the picture that shows the area, which lies inside that of the picture.
     def cut(self, area: Rectangle) -> Picture:
         first_row = int(area.top - self.area.top)
-        starts = ((row * self.width + int(area.left - self.area.left)) * COLOR_BYTES
-            for row in range(first_row, first_row + int(area.height)))
+        starts = (row_start(self.area, area, row) for row in range(first_row, first_row + int(area.height)))
         return Picture(area, b"".join(self.content[start:start + int(area.width) * COLOR_BYTES] for start in starts))

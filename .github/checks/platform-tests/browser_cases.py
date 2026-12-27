@@ -53,14 +53,16 @@ def main(browser: Browser, pictures: Path) -> int:
         return browser_target(system.driver(browser, blocks_storage, clock, PillowCamera(pictures)), clock,
             worker_seconds=worker_seconds, plants_files=plants_files, handler=handler)
 
+    # Only Chrome gives the page what it needs to read a file again on a later visit.
+    keeps_files = browser == Browser.CHROME
     case_target = target_of()
     runner = CaseRunner(profile, case_target.target, clock, sys.stdout, supplies_of(system, case_target, clock))
     passed = [runner.run() == 0,
         StartChecks(target_of(worker_seconds=WORKER_SECONDS), clock, sys.stdout).check_hard_reload(),
         StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage(),
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
-        check_files(browser, system, target_of(plants_files=False), clock),
-        check_game_data(browser, system, target_of(plants_files=False), clock)]
+        check_files(keeps_files, system, target_of(plants_files=False), clock),
+        check_game_data(keeps_files, system, target_of(plants_files=False), clock)]
 
     # Chrome alone opens no dialog in a small window, for the same reason on every system.
     if browser == Browser.CHROME and system.operating_system == OperatingSystem.LINUX:
@@ -87,20 +89,20 @@ def file_checks(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> F
         sys.stdout)
 
 
-# Runs the check of the game files that fits the browser on its target, which starts without remembered files. Returns
-# whether it passed.
-def check_files(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
+# Runs the check of the game files that fits a browser which keeps files or not, on its target, which starts without
+# remembered files. Returns whether it passed.
+def check_files(keeps_files: bool, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
     checks = file_checks(system, target, clock)
-    return checks.check_remembered_files() if browser == Browser.CHROME else checks.check_files_of_one_visit()
+    return checks.check_remembered_files() if keeps_files else checks.check_files_of_one_visit()
 
 
-# Runs the check of the loading of the game data on the target, which starts without remembered files, and in Chrome,
-# which alone remembers files, that of a later visit as well. Returns whether they passed.
-def check_game_data(browser: Browser, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
+# Runs the check of the loading of the game data on the target, which starts without remembered files, and in a
+# browser that keeps files that of a later visit as well. Returns whether they passed.
+def check_game_data(keeps_files: bool, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
     dialog = dialog_of(system, target, clock)
-    passed = GameDataChecks(target, browser == Browser.CHROME, dialog, clock, sys.stdout).check_loading()
+    passed = GameDataChecks(target, keeps_files, dialog, clock, sys.stdout).check_loading()
 
-    if browser != Browser.CHROME:
+    if not keeps_files:
         return passed
 
     supplies = supplies_of(system, target, clock)

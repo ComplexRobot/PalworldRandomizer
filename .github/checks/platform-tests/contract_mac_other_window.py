@@ -11,9 +11,9 @@ from driver.driver_error import DriverError
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from fakes.fake_clock import FakeClock
+from fakes.lost_mac_requests import LostMacRequests
 from macos import mac_other_window
 from macos.accessibility_attributes import FRONTMOST
-from macos.no_answer import NoAnswer
 
 AREA = Rectangle(0, 0, 10, 10)
 APPLICATION = 1
@@ -25,9 +25,7 @@ class MacOtherWindowTests(unittest.TestCase):
     # Puts the stand-ins in place of the program, which shows its window at once, and of the calls.
     def setUp(self) -> None:
         self.clock = FakeClock()
-        self.lost: float = 0
-        self.fails_when_lost = True
-        self.asked = 0
+        self.requests = LostMacRequests(SILENCE)
         self.is_in_front = False
         accessibility = mock.Mock()
         accessibility.application.side_effect = lambda process_id: nullcontext(APPLICATION)
@@ -51,41 +49,39 @@ class MacOtherWindowTests(unittest.TestCase):
     # Brings the app to the front, unless macOS loses the request, which then fails or has no effect.
     def set_boolean(self, element: int, name: str, value: bool) -> None:
         self.assertEqual((APPLICATION, FRONTMOST, True), (element, name, value))
-        self.asked += 1
 
-        if self.asked > self.lost:
+        if self.requests.arrives():
             self.is_in_front = True
-        elif self.fails_when_lost:
-            raise NoAnswer(SILENCE)
 
     # A request that arrives goes out once.
     def test_a_request_that_arrives_goes_out_once(self) -> None:
         mac_other_window.MacOtherWindow().open_over(AREA)
 
-        self.assertEqual((True, 1), (self.is_in_front, self.asked))
+        self.assertEqual((True, 1), (self.is_in_front, self.requests.sent))
 
     # The app of the window gives no answer to the first request, or the request has no effect. The window asks again.
     def test_a_lost_request_is_repeated(self) -> None:
-        self.lost = 1
+        self.requests.lost = 1
 
         for fails_when_lost in (True, False):
             with self.subTest(fails_when_lost=fails_when_lost):
-                self.fails_when_lost = fails_when_lost
-                self.asked = 0
+                self.requests.fails_when_lost = fails_when_lost
+                self.requests.sent = 0
                 self.is_in_front = False
 
                 mac_other_window.MacOtherWindow().open_over(AREA)
 
-                self.assertEqual((True, 2), (self.is_in_front, self.asked))
+                self.assertEqual((True, 2), (self.is_in_front, self.requests.sent))
 
     # A fault: the app of the window never answers a request. The step fails with that at the limit.
     def test_an_app_that_never_answers_fails_the_step(self) -> None:
-        self.lost = inf
+        self.requests.lost = inf
 
         with self.assertRaisesRegex((StepFailure, DriverError), f"{SILENCE}$"):
             mac_other_window.MacOtherWindow().open_over(AREA)
 
-        self.assertGreater(self.asked, 1)
-        self.assertLess(self.asked, 100)
+        self.assertGreater(self.requests.sent, 1)
+        self.assertLessEqual(self.requests.sent,
+            mac_other_window.START_SECONDS / mac_other_window.FRONT_REPEAT_SECONDS + 1)
         self.assertGreaterEqual(self.clock.now(), mac_other_window.START_SECONDS)
         self.assertLess(self.clock.now(), mac_other_window.START_SECONDS + 1)

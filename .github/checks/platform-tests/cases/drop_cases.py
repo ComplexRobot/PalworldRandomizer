@@ -9,6 +9,9 @@ from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
 from driver.point import Point
 
+# The name of the case.
+DROP_CASE_NAME = "A drop changes nothing but the text of a text box"
+
 # What a user drops beside a file and the text TYPED: the address of a page on the internet.
 LINK = "https://example.com/"
 
@@ -44,4 +47,4 @@ def _drop(context: CaseContext, step: str, kind: DragKind, value: str, end: Poin
 
 
 # The case of the drops, the same on every target.
-DROP_CASES = (Case("A drop changes nothing but the text of a text box", drops_change_only_the_text_of_a_text_box),)
+DROP_CASES = (Case(DROP_CASE_NAME, drops_change_only_the_text_of_a_text_box),)

@@ -1,11 +1,17 @@
+from collections.abc import Mapping
+from types import MappingProxyType
+
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.dropdown import choose_in_dropdown
 from cases.focus_steps import go_to
-from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
-from cases.shortcuts import TAB_MODIFIERS
+from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page, wait_for_dropdown
+from cases.shortcuts import MARK_ALL, TAB_MODIFIERS
 from driver.key import Key
 from driver.role import Role
+
+# The name of the case.
+DATE_CASE_NAME = "A reload keeps the order of dates and drops a bad date format"
 
 # The label of the dropdown for the order of dates on Setup, the order of English, in which the app starts, and another
 # one that a test chooses.
@@ -26,7 +32,7 @@ CHOSEN_CLOCK = "24 hours"
 # The label of the example of a date, and the example in each of the two orders. Below them, the example in CHOSEN_ORDER
 # with CHOSEN_SEPARATOR, and the one with CHOSEN_CLOCK as well.
 EXAMPLE_LABEL = "Example"
-EXAMPLES = {FIRST_ORDER: "12/31/2026 5:08 PM", CHOSEN_ORDER: "31/12/2026 5:08 PM"}
+EXAMPLES: Mapping[str, str] = MappingProxyType({FIRST_ORDER: "12/31/2026 5:08 PM", CHOSEN_ORDER: "31/12/2026 5:08 PM"})
 HYPHEN_EXAMPLE = "31-12-2026 5:08 PM"
 CHOSEN_EXAMPLE = "31-12-2026 17:08"
 
@@ -40,9 +46,6 @@ FIRST_NAME = "12-31-26-17-08-09.csv"
 BAD_FORMAT = "HH:mm"
 WARNING = "Not every system allows the character : in a file name. Use another one, such as a hyphen."
 
-# The key that marks the whole text of a text box, beside the modifier of the tabs.
-MARK_ALL = "a"
-
 # More presses of the Tab key than lead from the start of the Settings page to any text box of Setup.
 MOST_PRESSES = 40
 
@@ -51,7 +54,7 @@ MOST_PRESSES = 40
 # example of a date shows each choice at once.
 def choose_date_form(context: CaseContext) -> None:
     open_settings_page(context)
-    _wait_for_order(context, FIRST_ORDER)
+    wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, ORDER_LABEL, FIRST_ORDER)
     _wait_for_text(context, "open Setup", EXAMPLE_LABEL, EXAMPLES[FIRST_ORDER])
     _choose(context, ORDER_LABEL, CHOSEN_ORDER, EXAMPLES[CHOSEN_ORDER])
     _choose(context, SEPARATOR_LABEL, CHOSEN_SEPARATOR, HYPHEN_EXAMPLE)
@@ -75,13 +78,14 @@ def type_bad_format(context: CaseContext) -> None:
 # Opens Setup in an app that started again, and requires the choices of choose_date_form with their example and the last
 # good date format.
 def require_date_form(context: CaseContext) -> None:
+    step = "open Setup again"
     open_settings_page(context)
-    _wait_for_order(context, CHOSEN_ORDER)
-    context.wait("open Setup again", f"the separator {CHOSEN_SEPARATOR!r} and the clock {CHOSEN_CLOCK!r}",
+    wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, ORDER_LABEL, CHOSEN_ORDER)
+    context.wait(step, f"the separator {CHOSEN_SEPARATOR!r} and the clock {CHOSEN_CLOCK!r}",
         lambda: tuple(context.locators().dropdown(label).value for label in (SEPARATOR_LABEL, CLOCK_LABEL)),
         lambda values: values == (CHOSEN_SEPARATOR, CHOSEN_CLOCK))
-    _wait_for_text(context, "open Setup again", EXAMPLE_LABEL, CHOSEN_EXAMPLE)
-    _wait_for_text(context, "open Setup again", FORMAT_LABEL, FIRST_FORMAT)
+    _wait_for_text(context, step, EXAMPLE_LABEL, CHOSEN_EXAMPLE)
+    _wait_for_text(context, step, FORMAT_LABEL, FIRST_FORMAT)
 
 
 # The user chooses an order, a separator and a clock for dates, each of which changes the example, and types a date
@@ -90,7 +94,7 @@ def require_date_form(context: CaseContext) -> None:
 def chosen_date_form_survives_a_reload(context: CaseContext) -> None:
     choose_date_form(context)
     type_bad_format(context)
-    context.reload("reload the page")
+    context.reload()
     require_date_form(context)
 
 
@@ -98,12 +102,6 @@ def chosen_date_form_survives_a_reload(context: CaseContext) -> None:
 def _choose(context: CaseContext, label: str, choice: str, example: str) -> None:
     choose_in_dropdown(context, label, choice)
     _wait_for_text(context, f"choose {choice!r}", EXAMPLE_LABEL, example)
-
-
-# Requires the dropdown for the order of dates with the order in it.
-def _wait_for_order(context: CaseContext, order: str) -> None:
-    context.wait(CLICK_SETTINGS_BUTTON, f"the dropdown {ORDER_LABEL!r} with {order!r}",
-        lambda: context.locators().dropdown(ORDER_LABEL).value, lambda value: value == order)
 
 
 # Requires that the step left the text box with the label holding the text.
@@ -122,5 +120,5 @@ def _go_to_text_box(context: CaseContext, label: str) -> None:
 # The case of the dates, the same in every browser. The live tests of the desktop app take its steps apart and start
 # the app again in the place of the reload.
 DATE_CASES = (
-    Case("A reload keeps the order of dates and drops a bad date format", chosen_date_form_survives_a_reload),
+    Case(DATE_CASE_NAME, chosen_date_form_survives_a_reload),
 )

@@ -6,7 +6,7 @@ import unittest
 from http.client import IncompleteRead
 
 from browsers.dotnet_fault import DotnetFault
-from browsers.faulty_dotnet_handler import FaultyDotnetHandler
+from browsers.faulty_dotnet_handler import SCRIPT, FaultyDotnetHandler
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.reporting_server import reporting_server
@@ -15,7 +15,6 @@ from fakes.fake_publication import FakePublication, request
 # The seconds after which a test releases the file of .NET.
 HELD_SECONDS = 0.5
 
-SCRIPT = "dotnet.js"
 WASM = "dotnet.native.1a2b.wasm"
 
 
@@ -41,7 +40,8 @@ class FaultyDotnetHandlerTests(unittest.TestCase):
         timer.start()
         return server.address
 
-    # Requires the answer to a request for the file to take HELD_SECONDS, and returns the answer.
+    # Requires the answer to a request for the file to take at least half of HELD_SECONDS, because the time to the
+    # release already runs before the request, and returns the answer.
     def held_answer(self, address: str) -> tuple[int, str | None, bytes]:
         start = time.monotonic()
         answer = request(address)

@@ -5,6 +5,7 @@ from cases.entry_kind import EntryKind
 from cases.geometry import point_in
 from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
+from cases.shortcuts import MARK_ALL
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from cases.tab_menu import MOVE_RIGHT, open_first_tab_menu, pick_row, require_menu_open, wait_menu_closed
@@ -44,11 +45,11 @@ def plus_adds_one_selected_tab(context: CaseContext) -> None:
 def middle_click_on_the_selected_tab_pastes_nothing(context: CaseContext) -> None:
     context.add_tab()
     context.type_in_search(TYPED)
-    context.actions.press_keys(Key.CONTROL, "a")
+    context.actions.press_keys(Key.CONTROL, MARK_ALL)
     context.actions.press_keys(Key.RIGHT)
     context.actions.click(context.locators().search_box().bounds.center, MouseButton.MIDDLE)
     context.wait_search_box("middle-click the search box", TYPED * 2, len(TYPED * 2))
-    context.actions.press_keys(Key.CONTROL, "a")
+    context.actions.press_keys(Key.CONTROL, MARK_ALL)
     context.middle_click_tab(context.strip().selected_index)
     context.wait_selected("middle-click tab 2", FIRST_TAB, "")
 

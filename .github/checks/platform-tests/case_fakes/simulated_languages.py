@@ -1,12 +1,13 @@
-from cases.language_cases import LANGUAGE
+from cases.language_cases import FIRST_LANGUAGE, LANGUAGE
 
 # The languages in the order of the list.
-LANGUAGE_NAMES = ("English", LANGUAGE, "Italiano")
+LANGUAGE_NAMES = (FIRST_LANGUAGE, LANGUAGE, "Italiano")
 
 
 # The languages of the simulated app: the place of the one that the language list marks as chosen, that of its row with
 # the keys while it is open, that of the language that the dropdown of the Settings page shows, and that of the choice
-# with the mark while this one is open. The places of the list or the dropdown are None while it is closed.
+# with the mark while this one is open. The place of the row with the keys is None while the list is closed, and that of
+# the choice with the mark while the dropdown is.
 class SimulatedLanguages:
     # Starts closed, with the first language chosen.
     def __init__(self) -> None:

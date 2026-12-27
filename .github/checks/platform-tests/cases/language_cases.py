@@ -5,7 +5,7 @@ from cases.case import Case
 from cases.case_context import CaseContext
 from cases.dropdown import choose_in_dropdown
 from cases.geometry import bottom
-from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
+from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page, wait_for_dropdown
 from driver.control import Control
 from driver.key import Key
 from driver.role import Role
@@ -13,7 +13,7 @@ from driver.role import Role
 # A language of the list that is neither its first nor its last one.
 LANGUAGE = "Deutsch"
 
-# The label of the dropdown on the Settings page.
+# The label of the dropdown of the language on the Settings page.
 LANGUAGE_LABEL = "Language"
 
 # The first language of the list, which the app has at a first start.
@@ -75,7 +75,7 @@ def require_language(context: CaseContext) -> None:
 def chosen_language_survives_a_reload(context: CaseContext) -> None:
     language_list_keeps_the_keys(context)
     choose_language(context)
-    context.reload("reload the page")
+    context.reload()
     require_language(context)
 
 
@@ -84,17 +84,11 @@ def chosen_language_survives_a_reload(context: CaseContext) -> None:
 # again.
 def dropdown_and_button_show_the_same_language(context: CaseContext) -> None:
     open_settings_page(context)
-    _wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, FIRST_LANGUAGE)
+    wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, LANGUAGE_LABEL, FIRST_LANGUAGE)
     choose_in_dropdown(context, LANGUAGE_LABEL, LANGUAGE)
     require_language(context)
     choose_language(context, FIRST_LANGUAGE)
-    _wait_for_dropdown(context, f"choose {FIRST_LANGUAGE!r} in the language list", FIRST_LANGUAGE)
-
-
-# Requires the dropdown of the language with the language in it.
-def _wait_for_dropdown(context: CaseContext, step: str, language: str) -> None:
-    context.wait(step, f"the dropdown {LANGUAGE_LABEL!r} with {language!r}",
-        lambda: context.locators().dropdown(LANGUAGE_LABEL).value, lambda value: value == language)
+    wait_for_dropdown(context, f"choose {FIRST_LANGUAGE!r} in the language list", LANGUAGE_LABEL, FIRST_LANGUAGE)
 
 
 # The cases of the language, the same in every browser. The live tests of the desktop app take the steps of the first

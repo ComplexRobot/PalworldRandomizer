@@ -17,6 +17,7 @@ from cases.panel_move_cases import dragging_a_panel_moves_it
 from cases.panel_page import CLICK_PAGE_BUTTON
 from cases.search_cases import TYPED, typing_needs_no_click
 from cases.settings_page import CLICK_SETTINGS_BUTTON
+from cases.shortcuts import COPY, MARK_ALL, PASTE
 from cases.supplies import Supplies
 from cases.window_button import WindowButton
 from desktop.desktop_test_case import DesktopTestCase
@@ -39,11 +40,8 @@ LETTER = "x"
 # The seconds in which the web view would act on those keys.
 BROWSER_KEYS_SECONDS = 1.5
 
-# The letters of the keys that select the whole text, cut, copy and paste.
-SELECT_ALL = "a"
+# The letter of the key that cuts a marked text.
 CUT = "x"
-COPY = "c"
-PASTE = "v"
 
 # The most characters of a control's line in the message of a failed step.
 LISTED_WIDTH = 200
@@ -66,11 +64,6 @@ class PageTests(DesktopTestCase):
     def wait_for_text(self, session: Session, step: str, text: str) -> None:
         self.wait_for_search_box(session, step, f"holding {text!r}", lambda box: box.value == text)
 
-    # Presses each letter in turn with the modifier of the system held.
-    def press_with_modifier(self, session: Session, *letters: str) -> None:
-        for letter in letters:
-            session.actions.press_keys(self.system.traits.modifier, letter)
-
     # Waits until the window lists a control that accept takes, and returns the first one. A failure names every control
     # that the system lists instead.
     def wait_for_control(self, session: Session, step: str, expected: str,
@@ -89,12 +82,12 @@ class PageTests(DesktopTestCase):
             self.click_search_box(session)
             session.actions.type_text(TYPED)
             self.wait_for_text(session, f"type {TYPED!r}", TYPED)
-            self.press_with_modifier(session, SELECT_ALL, CUT)
+            self.press_with_modifier(session, MARK_ALL, CUT)
             self.wait_for_text(session, "select and cut the text", "")
             self.press_with_modifier(session, PASTE)
             self.wait_for_text(session, "paste the cut text", TYPED)
             session.actions.type_text(LETTER)
-            self.press_with_modifier(session, SELECT_ALL, COPY, PASTE, PASTE)
+            self.press_with_modifier(session, MARK_ALL, COPY, PASTE, PASTE)
             self.wait_for_text(session, "copy the longer text and paste it twice", (TYPED + LETTER) * 2)
 
     # The New Tab page offers every page of the app. A search keeps the page whose name holds it, and a click on its
@@ -142,8 +135,7 @@ class PageTests(DesktopTestCase):
     def test_the_settings_page_shows_the_licenses(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
-            _, settings = self.strip_end(session)
-            session.actions.click(settings.bounds.center)
+            self.open_settings_page(session)
             category = self.wait_for_control(session, CLICK_SETTINGS_BUTTON, f"a category {LICENSES!r}",
                 lambda control: control.role is Role.BUTTON and control.name == LICENSES)
             session.actions.click(category.bounds.center)

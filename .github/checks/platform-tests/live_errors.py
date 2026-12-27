@@ -21,7 +21,6 @@ from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
-from desktop.setup_texts import CLOSE_MESSAGE
 from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
@@ -29,7 +28,7 @@ from driver.error_log import marked_error_log
 from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, SPLASH_SHOWN
 from driver.synchronizer import wait_until
-from driver.systems import LINUX, MAC, WINDOWS
+from driver.systems import MAC, WINDOWS
 
 # What the error log says when the page cannot read the folder with its .NET.
 NOT_READ = "failed to read directory"
@@ -37,8 +36,8 @@ NOT_READ = "failed to read directory"
 # What the error log says when a test ended the .NET program or that program crashed.
 KILLED = PROGRAM_ENDED + ("ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
 
-# What the toast about that shows: the button that closes it, and its title, which WebKitGTK does not list.
-TOAST = {CLOSE_MESSAGE, *([] if sys.platform == LINUX else ["The app cannot work on the game files"])}
+# The title of the toast about that.
+KILLED_TITLE = "The app cannot work on the game files"
 
 # What the error log says when the app cannot remove the file that a web view holds open, and the folder of that file in
 # the numbered folder of a web view.
@@ -94,8 +93,7 @@ class LoggedErrorTests(DesktopTestCase):
 
             # A toast tells of the end of the program, and the window still shows its tab.
             if KILLED in texts:
-                session.waits.wait_until(step, f"the controls {TOAST}",
-                    lambda: {control.name for control in session.read_controls().walk()}, TOAST.issubset, WAIT_SECONDS)
+                self.wait_for_messages(session, step, (KILLED_TITLE,))
                 self.assertEqual(1, self.tab_count(session))
 
     # Removes the folders of the web views. On Windows an app that ended just now can still use them for a moment.

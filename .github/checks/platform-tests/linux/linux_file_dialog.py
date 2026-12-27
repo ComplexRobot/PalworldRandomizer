@@ -11,22 +11,23 @@ from driver.synchronizer import wait_until
 from driver.window_owner import WindowOwner
 from driver.window_state import WindowState
 from linux.accessible_windows import AccessibleWindows
-from linux.app_windows import AppWindows
+from linux.app_windows import ACTIVE_WINDOW, AppWindows
 from linux.atspi import Atspi
 from linux.atspi_control_reader import AtspiControlReader
 from linux.x_server import XServer
 
-# The property that names the window to which a dialog belongs, and the one that names the window with the keys.
+# The property that names the window to which a dialog belongs.
 OWNER = "WM_TRANSIENT_FOR"
-ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
 
 
 # The dialog of GTK, a window of its own beside the one of the app. Its list of files has the keys at first, and a slash
 # typed there opens a box for a path.
 class LinuxFileDialog(FileDialog):
     # Finds the dialog among the windows of the app's process, and waits on the clock.
-    def __init__(self, server: XServer, app: WindowOwner, device: InputDevice, clock: Clock) -> None:
+    def __init__(self, server: XServer, app_windows: AppWindows, app: WindowOwner, device: InputDevice,
+        clock: Clock) -> None:
         self._server = server
+        self._app_windows = app_windows
         self._clock = clock
         self._windows = AccessibleWindows(Atspi.Role.FILE_CHOOSER)
         self._app = app
@@ -46,7 +47,7 @@ class LinuxFileDialog(FileDialog):
 
     # The windows of the process that belong to another one of it.
     def _owned_windows(self) -> list[int]:
-        windows = AppWindows(self._server).of_process(self._app.process_id)
+        windows = self._app_windows.of_process(self._app.process_id)
         return [window for window in windows
             if any(owner in windows for owner in self._server.values_unless_gone(OWNER, window) or ())]
 

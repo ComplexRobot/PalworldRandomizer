@@ -17,3 +17,7 @@ class FakeTarget:
         self.window_reader = FakeWindowReader(self.events)
         self.app = FakeAppProcess(self.events)
         self.target = Target(self.input_device, self.control_reader, self.window_reader, self.app)
+
+    # The events without the reads of the window, which are the input that a step sent.
+    def inputs(self) -> list[str]:
+        return [event for event in self.events if event != "read window"]

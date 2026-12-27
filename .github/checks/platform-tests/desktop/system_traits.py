@@ -33,6 +33,9 @@ class SystemTraits:
     # The libraries of a .NET that a test damages.
     damaged_libraries: tuple[str, ...] = (REMOVED_LIBRARY, EMPTIED_LIBRARY)
 
+    # Whether the system lists the texts of a message. Every system lists its buttons.
+    lists_messages: bool = True
+
     # What the desktop app of the system is to the shared cases.
     @property
     def profile(self) -> TargetProfile:

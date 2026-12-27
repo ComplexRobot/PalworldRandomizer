@@ -1,6 +1,5 @@
 # Contract tests of TabbedBrowserLauncher: the state in which it leaves a browser, and the faults of a start.
 import unittest
-from dataclasses import replace
 from math import inf
 from unittest import mock
 
@@ -34,7 +33,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
     # Brings the browser's window to the foreground.
     def activate(self) -> None:
         self.fake.events.append("activate")
-        self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=True)
+        self.fake.window_reader.set_foreground(True)
 
     # The browser holds a blank tab, then the address, and one closed tab that showed a page. Each key goes out once.
     def test_an_open_leaves_a_blank_tab_the_address_and_one_closed_tab(self) -> None:
@@ -49,12 +48,12 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
 
     # The window without tabs opens with the address and its size, and comes to the foreground without a key.
     def test_a_window_without_tabs_holds_the_address_alone(self) -> None:
-        self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
+        self.fake.window_reader.set_foreground(False)
 
         SmallWindowLauncher(self.launcher).open(ADDRESS)
 
         self.assertEqual([f"--app={ADDRESS}", f"--window-size={WIDTH},{HEIGHT}"], self.browser.names)
-        self.assertEqual(["activate"], [event for event in self.fake.events if event != "read window"])
+        self.assertEqual(["activate"], self.fake.inputs())
 
     # A browser that selects the last of the opened tabs, as Safari does, ends in the same state.
     def test_a_browser_that_selects_the_last_opened_tab_ends_in_the_same_state(self) -> None:
@@ -83,7 +82,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
 
     # Another window has the foreground when the browser starts. The launcher asks for it before it presses a key.
     def test_a_browser_in_the_background_is_brought_to_the_foreground(self) -> None:
-        self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
+        self.fake.window_reader.set_foreground(False)
 
         self.launcher.open(ADDRESS)
 
@@ -100,7 +99,7 @@ class TabbedBrowserLauncherTests(unittest.TestCase):
         def read_and_lose_the_foreground() -> Control:
             if self.browser.selected == 2 and not lost:
                 lost.append(self.browser.selected)
-                self.fake.window_reader.state = replace(self.fake.window_reader.state, foreground=False)
+                self.fake.window_reader.set_foreground(False)
 
             return read_controls()
 

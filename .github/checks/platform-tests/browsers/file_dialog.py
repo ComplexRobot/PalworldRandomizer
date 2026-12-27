@@ -8,14 +8,13 @@ from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.input_device import InputDevice
 from driver.key import Key
+from driver.limits import DIALOG_SECONDS
 from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 from driver.systems import MAC
 from driver.window_reader import WindowReader
 
-# The seconds for a dialog to open or to close, and those that an open one gets until its text box takes the keys, which
-# this step does not read.
-DIALOG_SECONDS = 20
+# The seconds that an open dialog gets until its text box takes the keys, which this step does not read.
 READY_SECONDS = 3
 
 # The keys with which a dialog of macOS asks for a path.

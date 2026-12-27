@@ -6,11 +6,9 @@ from driver.commands import run_command
 from driver.control import Control
 from driver.input_actions import InputActions
 from driver.key import Key
+from driver.limits import DIALOG_SECONDS
 from driver.synchronizer import wait_until
 from windows.powershell import POWERSHELL
-
-# The seconds for a dialog to open or to close, and for its box to take a path.
-DIALOG_SECONDS = 20
 
 # The seconds between the path and Enter. Firefox ignores an Enter in the first half second after its dialog has filled
 # the list of files.

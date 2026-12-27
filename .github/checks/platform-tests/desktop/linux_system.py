@@ -8,6 +8,7 @@ from desktop.desktop_system import DesktopSystem
 from desktop.system_traits import SystemTraits
 from driver.desktop_target import DesktopTarget
 from driver.rectangle import Rectangle
+from linux.app_windows import AppWindows
 from linux.linux_app_process import LinuxAppProcess
 from linux.linux_file_dialog import LinuxFileDialog
 from linux.linux_other_window import LinuxOtherWindow
@@ -24,10 +25,12 @@ PANEL_HEIGHTS = (40, 160)
 class LinuxSystem(DesktopSystem[LinuxAppProcess]):
     # DesktopSystem: the traits of Linux. The app hands a press on an edge to the window manager, which takes it only
     # when the pointer is still near. Mutter multiplies the width of a moved window by the part of it that lies left of
-    # the press, and drops the fraction of the difference to the place of the pointer.
+    # the press, and drops the fraction of the difference to the place of the pointer. WebKitGTK lists no text of a
+    # message.
     @property
     def traits(self) -> SystemTraits:
-        return SystemTraits(OperatingSystem.LINUX, "linux-x64", edge_hold=0.05, top_inset=1, move_error=1)
+        return SystemTraits(OperatingSystem.LINUX, "linux-x64", edge_hold=0.05, top_inset=1, move_error=1,
+            lists_messages=False)
 
     # DesktopSystem: the Linux driver.
     def new_target(self, executable: Path) -> DesktopTarget[LinuxAppProcess]:
@@ -35,7 +38,8 @@ class LinuxSystem(DesktopSystem[LinuxAppProcess]):
 
     # DesktopSystem: the dialog of GTK.
     def file_dialog(self, target: DesktopTarget[LinuxAppProcess]) -> LinuxFileDialog:
-        return LinuxFileDialog(XServer(), target.app, target.input_device, self._clock)
+        server = XServer()
+        return LinuxFileDialog(server, AppWindows(server), target.app, target.input_device, self._clock)
 
     # DesktopSystem: a plain window of the test process.
     def other_window(self) -> OtherWindow:

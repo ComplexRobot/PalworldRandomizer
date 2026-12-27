@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 
 from browsers.planted_files import GAME_VERSION, constant
+from desktop.setup_texts import READY
 
 ICONS_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/IconStore.ts").read_text(encoding="utf-8")
 
@@ -18,4 +19,4 @@ ICON_NAMES = ["InventoryItemIcon/T_itemicon_Weapon_Bat.png", "PalIcon/Human/T_Co
 
 # What Setup says once the data of the version is loaded.
 def ready(version: str = GAME_VERSION) -> str:
-    return f"Both files passed the test, and the game data is loaded. The game has the version {version}."
+    return READY.format(version)

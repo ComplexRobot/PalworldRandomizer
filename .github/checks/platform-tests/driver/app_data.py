@@ -6,6 +6,10 @@ from driver.systems import MAC, WINDOWS
 
 APP_FOLDER = "Palworld-Randomizer"
 
+# The folder of the settings in the folder of the app, and the file in it.
+CONFIG_FOLDER = "Config"
+SETTINGS_FILE = "Setup.json"
+
 # The title of the app, which its window and its page have.
 APP_TITLE = "Palworld Randomizer"
 
@@ -35,7 +39,7 @@ def error_log_path() -> Path:
 
 # The file in which the desktop app keeps its settings, among them the paths of the game files.
 def settings_path() -> Path:
-    return app_data_folder() / "Config" / "Setup.json"
+    return app_data_folder() / CONFIG_FOLDER / SETTINGS_FILE
 
 
 # The folder in which the app keeps the icons of the game as PNG files.

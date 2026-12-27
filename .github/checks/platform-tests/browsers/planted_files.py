@@ -6,11 +6,10 @@
 import base64
 import json
 import re
-import sys
 from pathlib import Path
 
-sys.path.append(str(Path(__file__).resolve().parents[2]))
 from browsers.settings_key import SETTINGS_KEY
+from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES
 from made_up_game_files import FILES, GAME_VERSION
 
 # The path below the subpath of the page that has the browser remember the files and then goes to the app in its place.
@@ -18,10 +17,10 @@ from made_up_game_files import FILES, GAME_VERSION
 PLANT_PATH = "plant-files"
 
 # The name of each file by the name under which the app keeps it.
-PLANTED_FILES = {"Archive": "Pal-Windows.pak", "Mappings": "Mappings.usmap"}
+PLANTED_FILES = FILE_NAMES
 
 # What each file holds, by the name under which the app keeps it.
-PLANTED_CONTENTS = {"Archive": FILES["archive.pak"](), "Mappings": FILES["mappings.usmap"]()}
+PLANTED_CONTENTS = {key: FILES[name]() for key, name in MADE_UP_NAMES.items()}
 ENCODED_CONTENTS = {key: base64.b64encode(content).decode() for key, content in PLANTED_CONTENTS.items()}
 
 # The settings of the app after a visit that loaded the files.
@@ -44,11 +43,17 @@ STORE = constant("_storeName")
 # The names under which the database holds a file, in a page in which the app has started and so made the database.
 KEPT_NAMES = f"""new Promise((resolve, reject) => {{
     const request = indexedDB.open({constant("_databaseName")});
-    request.onerror = () => reject(request.error);
+    request.onerror = () => {{
+        reject(request.error);
+    }};
     request.onsuccess = () => {{
         const names = request.result.transaction({STORE}).objectStore({STORE}).getAllKeys();
-        names.onerror = () => reject(names.error);
-        names.onsuccess = () => resolve(names.result);
+        names.onerror = () => {{
+            reject(names.error);
+        }};
+        names.onsuccess = () => {{
+            resolve(names.result);
+        }};
         request.result.close();
     }};
 }})"""
@@ -64,13 +69,15 @@ PLANT_PAGE = f"""<!doctype html>
         <script type="module">
             const settled = (target, end) => new Promise((resolve, reject) => {{
                 target.addEventListener(end, resolve);
-                ["error", "abort"].forEach(type => target.addEventListener(type, () => reject(target.error)));
+                ["error", "abort"].forEach(type => target.addEventListener(type, () => {{
+                    reject(target.error);
+                }}));
             }});
 
             try {{
                 localStorage[{json.dumps(SETTINGS_KEY)}] ??= {json.dumps(SETTINGS)};
                 const folder = await navigator.storage.getDirectory();
-                const names = {json.dumps(PLANTED_FILES)};
+                const names = {json.dumps(dict(PLANTED_FILES))};
                 const contents = {json.dumps(ENCODED_CONTENTS)};
                 const files = await Promise.all(Object.entries(names).map(async ([key, name]) => {{
                     const file = new File([Uint8Array.fromBase64(contents[key])], name);
@@ -81,7 +88,9 @@ PLANT_PAGE = f"""<!doctype html>
                     return [key, handle, file];
                 }}));
                 const request = indexedDB.open({constant("_databaseName")}, {constant("_databaseVersion")});
-                request.addEventListener("upgradeneeded", () => request.result.createObjectStore({STORE}));
+                request.addEventListener("upgradeneeded", () => {{
+                    request.result.createObjectStore({STORE});
+                }});
                 await settled(request, "success");
                 const transaction = request.result.transaction({STORE}, "readwrite");
                 const store = transaction.objectStore({STORE});

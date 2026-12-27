@@ -27,9 +27,11 @@ TAB_LIMIT_SECONDS = 60
 SELECT_REPEAT_SECONDS = 2
 
 
-# Starts a browser as a user has it and brings it into the state that BrowserLauncher names. One command opens every
-# tab, because Firefox may open a window in place of a tab for an address that a second command hands to it. The
-# browser's own keys then select and close the tab to close. It reads each step from the tabs that the browser shows.
+# Starts a browser as a user has it with a blank tab first, the address in the last tab, which is selected, and one
+# closed tab. The entries of KEPT_CHORDS hold in this state, and a key that the page fails to cancel then leaves the
+# page. One command opens every tab, because Firefox may open a window in place of a tab for an address that a second
+# command hands to it. The browser's own keys then select and close the tab to close. It reads each step from the tabs
+# that the browser shows.
 class TabbedBrowserLauncher(BrowserLauncher):
     # Runs the processes, reads the browser's window with the two readers, selects the last tab and closes a tab with
     # the chords through the actions, brings the window to the foreground with activate and waits on the clock. The

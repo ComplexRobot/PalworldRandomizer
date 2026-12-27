@@ -2,18 +2,12 @@
 import io
 import unittest
 
-from browsers.browser_driver import BrowserDriver
-from browsers.browser_target import browser_target
-from browsers.planted_files import PLANT_PATH
 from browsers.report_kind import ReportKind
 from browsers.start_checks import StartChecks
 from browsers.start_limits import RELOAD_SECONDS
 from driver.key import Key
 from fakes.controls import SEARCH_BOX, content
-from fakes.fake_browser_launcher import FakeBrowserLauncher
-from fakes.fake_camera import FakeCamera
-from fakes.fake_publication import FakePublication, request
-from fakes.fake_target import FakeTarget
+from fakes.fake_browser import FakeBrowser
 from fakes.page_messages import PageMessages
 
 
@@ -21,17 +15,11 @@ from fakes.page_messages import PageMessages
 class StartChecksTests(unittest.TestCase):
     # Builds the checks of a browser whose window holds the app's page with a text box.
     def setUp(self) -> None:
-        self.files = FakePublication()
-        self.addCleanup(self.files.remove)
-        self.fake = FakeTarget()
-        self.fake.control_reader.root = content(content(SEARCH_BOX))
-        self.launcher = FakeBrowserLauncher(self.fake.events)
+        self.browser = FakeBrowser(content(content(SEARCH_BOX)))
+        self.addCleanup(self.browser.files.remove)
+        self.fake = self.browser.fake
         self.output = io.StringIO()
-        self.address = ""
-        driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
-            self.fake.control_reader, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
-        self.checks = StartChecks(browser_target(driver, self.fake.clock, self.files.publication, self.files.scripts),
-            self.fake.clock, self.output)
+        self.checks = StartChecks(self.browser.target(), self.fake.clock, self.output)
 
     # Loads the page at the time, cross-origin isolated, and reports the kinds after its start.
     def load(self, time: float, *kinds: ReportKind) -> None:
@@ -39,7 +27,7 @@ class StartChecksTests(unittest.TestCase):
         texts = [messages.next(ReportKind.STARTED, Isolated=True), *map(messages.next, kinds)]
 
         for text in texts:
-            self.assertEqual(200, request(self.address + "page-reports/reports", text)[0])
+            self.assertEqual(200, self.browser.send(text))
 
     # Lets the browser load the page once with the kinds of reports, and again with those of the second load once the
     # seconds passed after a press of the last key.
@@ -48,7 +36,7 @@ class StartChecksTests(unittest.TestCase):
 
         # Notes the address of the app and loads the page.
         def show(address: str) -> None:
-            self.address = address.removesuffix(PLANT_PATH)
+            self.browser.go_to_app(address)
             self.load(1.5, *kinds)
 
         # Notes the press and has the page load again after the last key of the hard reload.
@@ -56,26 +44,10 @@ class StartChecksTests(unittest.TestCase):
             press_key(key)
 
             if key == "r":
-                self.reload_after(seconds, again)
+                self.fake.clock.act_at(self.fake.clock.now() + seconds, lambda: self.load(2.5, *again))
 
-        self.launcher.show = show
+        self.browser.launcher.show = show
         self.fake.input_device.press_key = press
-
-    # Loads the page again, with the kinds of reports after its start, once the seconds passed on the clock.
-    def reload_after(self, seconds: float, kinds: tuple[ReportKind, ...]) -> None:
-        sleep = self.fake.clock.sleep
-        loads_at = self.fake.clock.now() + seconds
-        loaded: list[float] = []
-
-        # Lets the seconds pass and loads the page once its time has come.
-        def sleep_and_load(waited: float) -> None:
-            sleep(waited)
-
-            if not loaded and self.fake.clock.now() >= loads_at:
-                loaded.append(self.fake.clock.now())
-                self.load(2.5, *kinds)
-
-        self.fake.clock.sleep = sleep_and_load
 
     # A page whose .NET has loaded gets the keys, and one more load whose .NET loads too passes the check.
     def test_a_page_that_loads_again_passes(self) -> None:

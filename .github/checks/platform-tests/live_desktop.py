@@ -8,9 +8,9 @@ from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
 from driver.systems import MAC, WINDOWS
 
-# The seconds after which the run counts as stuck. A healthy run on a Mac took 574 before the parts of issue 19 brought
-# tests that add about 315, and takes up to 10 % more or less from one Mac to the next. TEST_MINUTES in limits.py of
-# shared-mac ends the whole test of a pull request, of which this run is a part, after 45 minutes.
+# The seconds after which the run counts as stuck. A healthy run on a Mac takes about 890, and up to 10 % more or less
+# from one Mac to the next. TEST_MINUTES in limits.py of shared-mac ends the whole test of a pull request, of which this
+# run is a part.
 RUN_SECONDS = 1200
 
 # The files that every system runs, and those of one system alone.

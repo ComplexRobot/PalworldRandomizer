@@ -1,5 +1,6 @@
 # Contract tests of how the live tests give the app's window a place on macOS when the system loses the request. They
 # run on every system, on stand-ins for the free area and for the window.
+import re
 import unittest
 from math import inf
 from types import SimpleNamespace
@@ -15,7 +16,7 @@ from driver.window_state import WindowState
 from fakes.controls import APP_TITLE, APP_WINDOW
 from fakes.fake_app_process import FakeAppProcess
 from fakes.fake_clock import FakeClock
-from macos.no_answer import NoAnswer
+from fakes.lost_mac_requests import LostMacRequests
 
 FREE_AREA = Rectangle(0, 0, 1000, 800)
 SIZE = (400, 300)
@@ -28,9 +29,7 @@ MIDDLE = Rectangle(300, 250, 400, 300)
 class MacFrameTests(unittest.TestCase):
     # Builds the frame of a running app whose window is at APP_WINDOW.
     def setUp(self) -> None:
-        self.lost: float = 0
-        self.fails_when_lost = True
-        self.asked = 0
+        self.requests = LostMacRequests("the app gave no answer when asked to set AXSize")
         self.bounds = APP_WINDOW
         clock = FakeClock()
         app = FakeAppProcess([])
@@ -48,41 +47,39 @@ class MacFrameTests(unittest.TestCase):
 
     # Gives the window the bounds, unless the system loses the request, which then fails or has no effect.
     def place_window(self, bounds: Rectangle) -> None:
-        self.asked += 1
-
-        if self.asked > self.lost:
+        if self.requests.arrives():
             self.bounds = bounds
-        elif self.fails_when_lost:
-            raise NoAnswer("the app gave no answer when asked to set AXSize")
 
     # A request that arrives goes out once.
     def test_a_request_that_arrives_goes_out_once(self) -> None:
         self.frame.make_room(self.session, SIZE)
 
-        self.assertEqual((MIDDLE, 1), (self.bounds, self.asked))
+        self.assertEqual((MIDDLE, 1), (self.bounds, self.requests.sent))
 
     # The app gives no answer to the first request, or the request has no effect. The frame asks again.
     def test_a_lost_request_is_repeated(self) -> None:
-        self.lost = 1
+        self.requests.lost = 1
 
         for fails_when_lost in (True, False):
             with self.subTest(fails_when_lost=fails_when_lost):
-                self.fails_when_lost = fails_when_lost
-                self.asked = 0
+                self.requests.fails_when_lost = fails_when_lost
+                self.requests.sent = 0
                 self.bounds = APP_WINDOW
 
                 self.frame.make_room(self.session, SIZE)
 
-                self.assertEqual((MIDDLE, 2), (self.bounds, self.asked))
+                self.assertEqual((MIDDLE, 2), (self.bounds, self.requests.sent))
 
     # A fault: no request has an effect. The step fails at its limit with the state of the window.
     def test_a_window_that_keeps_its_place_fails_the_step(self) -> None:
-        self.lost = inf
-        self.fails_when_lost = False
+        self.requests.lost = inf
+        self.requests.fails_when_lost = False
 
-        with self.assertRaisesRegex(StepFailure, r"^place the window: expected the window at \(300, 250, 400, 300\) "
+        place = (MIDDLE.left, MIDDLE.top, MIDDLE.width, MIDDLE.height)
+
+        with self.assertRaisesRegex(StepFailure, f"^place the window: expected the window at {re.escape(f'{place}')} "
             rf"within {WAIT_SECONDS} seconds; last observed WindowState\(.*left=40, top=40"):
             self.frame.make_room(self.session, SIZE)
 
-        self.assertGreater(self.asked, 1)
-        self.assertLessEqual(self.asked, WAIT_SECONDS + 1)
+        self.assertGreater(self.requests.sent, 1)
+        self.assertLessEqual(self.requests.sent, WAIT_SECONDS + 1)

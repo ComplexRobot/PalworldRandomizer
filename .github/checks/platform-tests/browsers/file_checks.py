@@ -7,24 +7,25 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
+from browsers.file_buttons import CHOOSE, choose_file, find_button
 from browsers.file_dialog import FileDialog
-from browsers.game_data_checks import LOAD_SECONDS, wait_for_text
+from browsers.game_data_checks import wait_for_text
 from browsers.loaded_game_data import ready
 from browsers.page_control_reader import controls_outside_page
 from browsers.page_toasts import page_toasts
 from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
-from browsers.start_limits import DOTNET_SECONDS
+from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
 from browsers.written_files import write_files
 from cases.drag_kind import DragKind
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
-from desktop.setup_texts import GAME_FILES_SECTION
+from desktop.setup_texts import GAME_FILES_SECTION, section_controls
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
-from driver.refused_files import refusal_of
+from driver.refused_files import GameFileState, refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
@@ -35,31 +36,24 @@ ARCHIVE, MAPPINGS = PLANTED_FILES.values()
 # The name under which the app keeps each file.
 APP_NAMES = {file: name for name, file in PLANTED_FILES.items()}
 
-# The seconds for the page or the browser to show what a step brings about.
-STEP_SECONDS = 20
-
 # The seconds after which a question of Chrome takes a click. It ignores one in the first half second, which a user can
 # have meant for what was there before.
 GUARD_SECONDS = 1
 
-# The names of the buttons beside the box of a file, before the name of the file: the one for the first dialog, and in
-# Chrome the one for the ordinary dialog.
-CHOOSE = "Choose file"
+# How the name of the button starts that opens the ordinary dialog of Chrome for a file, before the name of the file.
 CHOOSE_UNKEPT = "Choose from a blocked folder"
 
 # The page that a user drops in a jump of the pointer. A browser that the app does not stop opens it.
 DROPPED_PAGE = "Dropped.html"
 
-# What the error log says once .NET refused that page as the mapping file, and the seconds until then, which can begin
-# with the start of .NET. The limit only ends a hang.
-PAGE_REFUSED = refusal_of("Passed", "Unreadable")
-REFUSAL_SECONDS = DOTNET_SECONDS + 60
+# What the error log says once .NET refused that page as the mapping file.
+PAGE_REFUSED = refusal_of(GameFileState.PASSED, GameFileState.UNREADABLE)
 
 # The step before a check loads the page again, so that no reload ends a loading. Safari reported an error at a reload
 # right after the last drop.
 LOAD_STEP = "load the game data of both files"
 
-# The seconds for which nothing may change after a drop beside the boxes.
+# The seconds for which nothing may change after a drop beside the boxes and on a page with allowed files.
 HOLD_SECONDS = 2
 
 # What Setup says below the box of a file that the browser does not remember.
@@ -136,7 +130,7 @@ class FileChecks:
         def steps(session: Session) -> str:
             with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
                 files = write_files(folder)
-                self._choose(session, CHOOSE, files[ARCHIVE])
+                choose_file(session, self._dialog, files[ARCHIVE])
                 self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
                 self._drop_after_jumps(session, folder, is_kept=False)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=False)
@@ -155,10 +149,8 @@ class FileChecks:
     def check_small_window(self) -> bool:
         # Opens Setup, clicks the button and returns what came.
         def steps(session: Session) -> str:
-            locators = Locators(session.read_controls())
-            _, settings = locators.strip_end(locators.first_row())
-            session.actions.click(settings.bounds.center)
-            button = self._find_button(session, f"{CHOOSE} {ARCHIVE}")
+            session.actions.click(Locators(session.read_controls()).settings_button().bounds.center)
+            button = find_button(session, f"{CHOOSE} {ARCHIVE}")
             losses = self._dialog.focus_losses()
             session.actions.click(button.bounds.center)
             has_dialog, _ = self._wait(session, "choose a file in a small window",
@@ -177,13 +169,13 @@ class FileChecks:
     # which takes it for this visit. Then chooses the other archive in the first dialog, which remembers it, drops the
     # one of the refused folder, which Chrome can read on this visit alone, and at last the other one again.
     def _use_refused_folder(self, session: Session, archive: Path, refused: Path) -> None:
-        self._choose(session, CHOOSE, refused)
+        choose_file(session, self._dialog, refused)
         self._click_in_browser(session, "end the refusal of the folder", CANCEL, REFUSAL)
         self._wait(session, "end the refusal of the folder", "an empty box", lambda: _box(session, ARCHIVE).value,
             lambda value: value == "")
-        self._choose(session, CHOOSE_UNKEPT, refused)
+        choose_file(session, self._dialog, refused, CHOOSE_UNKEPT)
         self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
-        self._choose(session, CHOOSE, archive)
+        choose_file(session, self._dialog, archive)
         self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=True)
         self._drop(session, ARCHIVE, refused, is_kept=False)
         self._drop(session, ARCHIVE, archive, is_kept=True)
@@ -196,9 +188,7 @@ class FileChecks:
 
         for load in range(1, MOST_LOADS + 1):
             self._reload(session)
-            locators = Locators(session.read_controls())
-            _, settings_button = locators.strip_end(locators.first_row())
-            session.actions.click(settings_button.bounds.center)
+            session.actions.click(Locators(session.read_controls()).settings_button().bounds.center)
             names = session.waits.wait_until(step, f"{ALLOW!r} or {ready()!r}",
                 lambda: {control.name for control in session.read_controls().walk()},
                 lambda names: ALLOW in names or ready() in names, LOAD_SECONDS)
@@ -221,18 +211,8 @@ class FileChecks:
         self._reload(session)
         session.waits.hold("load the page with allowed files", "the search box and no question",
             lambda: (Locators(session.read_controls()).search_box().value, _named(session, ALLOW)),
-            lambda state: state == ("", []), 2)
+            lambda state: state == ("", []), HOLD_SECONDS)
         return loads
-
-    # Clicks the button with the name beside the box of the file and chooses the file in the dialog.
-    def _choose(self, session: Session, button: str, file: Path) -> None:
-        found = self._find_button(session, f"{button} {file.name}")
-        self._dialog.choose(file, lambda: session.actions.click(found.bounds.center))
-
-    # The one button of the page with the name, once it shows.
-    def _find_button(self, session: Session, name: str) -> Control:
-        return self._wait(session, f"find {name!r}", "one button", lambda: _named(session, name),
-            lambda buttons: len(buttons) == 1)[0]
 
     # Drops a page on the tab strip, where nothing may change, and on the empty box of the mapping file, which takes it.
     # The pointer comes from the other of the two places in one move, and the button is released without a further one.
@@ -247,7 +227,7 @@ class FileChecks:
             lambda: _box(session, MAPPINGS).value, lambda value: value == "", HOLD_SECONDS)
         session.waits.expect_error(PAGE_REFUSED)
         self._drop(session, MAPPINGS, page, is_kept, jump_from=beside)
-        session.waits.wait_for_expected_errors("drop a page on the box of the mapping file", REFUSAL_SECONDS)
+        session.waits.wait_for_expected_errors("drop a page on the box of the mapping file", LOAD_SECONDS)
 
     # Drops the file on the box of the name and waits for it there. With jump_from, the pointer comes from there in one
     # move. Setup shows a file as remembered before the browser has saved it, so this then waits for its report.
@@ -258,8 +238,12 @@ class FileChecks:
         self._wait_for_box(session, name, file.name, is_kept)
 
         if is_kept:
-            self._wait(session, f"save {name} for the next visit", f"more than {saves} reports of a saved file",
-                lambda: self._saves_of(name), lambda count: count > saves)
+            self._wait_for_save(session, name, saves)
+
+    # Waits until the browser has saved the file of the name more often than before.
+    def _wait_for_save(self, session: Session, name: str, before: int) -> None:
+        self._wait(session, f"save {name} for the next visit", f"more than {before} reports of a saved file",
+            lambda: self._saves_of(name), lambda count: count > before)
 
     # How often the browser has saved the file of the name since the start of the app.
     def _saves_of(self, name: str) -> int:
@@ -299,13 +283,13 @@ class FileChecks:
 
 # The buttons of the page with the name.
 def _named(session: Session, name: str) -> list[Control]:
-    return [control for control in Locators(session.read_controls()).named(name) if control.role == Role.BUTTON]
+    return Locators(session.read_controls()).buttons(name)
 
 
 # The buttons with the name outside the section of Setup about the game files, which are those of toasts.
 def _toast_buttons(session: Session, name: str) -> list[Control]:
     page = session.read_controls()
-    inside = [held for section in Locators(page).named(GAME_FILES_SECTION) for held in section.walk()]
+    inside = list(section_controls(page, GAME_FILES_SECTION))
     return [button for button in Locators(page).buttons(name) if button not in inside]
 
 

@@ -4,10 +4,13 @@ from linux.x_server import XServer
 CLIENT_LIST = "_NET_CLIENT_LIST"
 PROCESS_ID = "_NET_WM_PID"
 
+# The property that names the window with the keys, and the message that asks for them.
+ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
+
 # The messages with which a taskbar asks the window manager to minimize a window and to show it again, each with its
 # value: the state of a minimized window, and that the message comes from a taskbar.
 MINIMIZE = ("WM_CHANGE_STATE", 3)
-RESTORE = ("_NET_ACTIVE_WINDOW", 2)
+RESTORE = (ACTIVE_WINDOW, 2)
 
 
 # Finds the top-level windows of a process among the windows the window manager manages, by the process id that the

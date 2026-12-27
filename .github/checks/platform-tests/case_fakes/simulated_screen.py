@@ -4,10 +4,11 @@ from case_fakes.fault import Fault
 from case_fakes.passing_input_device import PassingInputDevice
 from cases.date_cases import WARNING
 from cases.geometry import bottom, contains, grown, intersection
+from cases.shown_message import BORDER
 from driver.clock import Clock
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
-from driver.picture import COLOR_BYTES, Color, Picture
+from driver.picture import Color, Picture, row_start
 from driver.point import Point
 from driver.rectangle import Rectangle
 
@@ -52,8 +53,7 @@ class SimulatedScreen(PassingInputDevice):
 
     # The picture of the area as it is now. The message shows only inside the window.
     def picture(self, area: Rectangle) -> Picture:
-        width = int(area.width)
-        content = bytearray(bytes(PAGE) * width * int(area.height))
+        content = bytearray(bytes(PAGE) * int(area.width) * int(area.height))
         shown_area = intersection(area, self._app.read_controls().bounds)
 
         for part, color in self._message():
@@ -61,7 +61,7 @@ class SimulatedScreen(PassingInputDevice):
             row = bytes(color) * int(shown.width)
 
             for line in range(int(shown.top - area.top), int(bottom(shown) - area.top)):
-                start = (line * width + int(shown.left - area.left)) * COLOR_BYTES
+                start = row_start(area, shown, line)
                 content[start:start + len(row)] = row
 
         return Picture(area, bytes(content))
@@ -81,7 +81,7 @@ class SimulatedScreen(PassingInputDevice):
             else MESSAGE_HEIGHT
         opened = Rectangle(icon.left, bottom(icon), MESSAGE_WIDTH, height)
         box = self._at_rest(opened) if rests else opened
-        inside = grown(box, -1)
+        inside = grown(box, -BORDER)
         text_top = bottom(inside) - TEXT_HEIGHT if Fault.BOX_CUTS_OFF_THE_MESSAGE in self._faults \
             else box.top + PADDING
         text = Rectangle(box.left + PADDING, text_top, box.width - 2 * PADDING, TEXT_HEIGHT)

@@ -25,7 +25,7 @@ class PageLoads:
     # page before the press took from this call on.
     def reload(self, session: Session, keys: Chord) -> None:
         begun = self._clock.now()
-        self._wait_for_dotnet(session, "load .NET")
+        self.wait_for_dotnet(session, "load .NET")
         print(f"Before {chord_text(keys)}, .NET had loaded {self._clock.now() - begun:.1f} s after the tests began to "
             "wait for it in the started app.", flush=True)
         before = self._isolated_loads()
@@ -36,12 +36,12 @@ class PageLoads:
             lambda: (self._isolated_loads(), shows_text_box(session.read_controls())),
             lambda state: state == (before + 1, True), RELOAD_SECONDS)
         shown = self._clock.now()
-        self._wait_for_dotnet(session, f"load .NET after {chord_text(keys)}")
+        self.wait_for_dotnet(session, f"load .NET after {chord_text(keys)}")
         print(f"The app started again {shown - pressed:.1f} s after {chord_text(keys)}, and its .NET had loaded "
             f"{self._clock.now() - shown:.1f} s later.", flush=True)
 
     # Waits until the .NET of the newest load has loaded.
-    def _wait_for_dotnet(self, session: Session, step: str) -> None:
+    def wait_for_dotnet(self, session: Session, step: str) -> None:
         session.waits.wait_until(step, "a page whose .NET has loaded", self._newest_has_dotnet, lambda loaded: loaded,
             DOTNET_SECONDS)
 

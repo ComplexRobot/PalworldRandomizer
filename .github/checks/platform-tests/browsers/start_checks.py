@@ -2,6 +2,7 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
+from browsers.game_data_checks import wait_for_text
 from browsers.page_loads import PageLoads
 from browsers.start_limits import START_SECONDS
 from driver.clock import Clock
@@ -39,9 +40,7 @@ class StartChecks:
         # Waits for the toast, and returns the loads and its title.
         def steps(session: Session) -> str:
             title = self._browser.driver.blocked_storage_title
-            session.waits.wait_until("start with blocked storage", f"the toast {title!r}",
-                lambda: [control.name for control in session.read_controls().walk()],
-                lambda names: title in names, START_SECONDS)
+            wait_for_text(session, "start with blocked storage", title, START_SECONDS)
             return f"{self._loads}; the toast {title!r}"
 
         return passes("the app starts with blocked storage", self._browser.target, self._clock, self._output, steps)

@@ -24,7 +24,7 @@ class WindowsFileDialog(FileDialog):
     def __init__(self, belongs: Callable[[int], bool], device: InputDevice, clock: Clock) -> None:
         super().__init__(WindowsControlReader(self._handle), device)
         self._belongs = belongs
-        self.box = PathBox(self._name_box, self.actions, clock)
+        self._box = PathBox(self._name_box, self.actions, clock)
 
     # FileDialog: whether one of the windows is a visible dialog.
     def is_open(self) -> bool:
@@ -32,7 +32,11 @@ class WindowsFileDialog(FileDialog):
 
     # FileDialog: enters the path in the box.
     def choose(self, path: Path) -> None:
-        self.box.enter(path)
+        self._box.enter(path)
+
+    # Waits until no dialog is open after the choice of the file at the path.
+    def wait_for_close(self, path: Path) -> None:
+        self._box.wait_for_close(path)
 
     # FileDialog: goes to the list, opens it and takes the row after the first one.
     def show_all_files(self, type_name: str) -> None:

@@ -355,9 +355,15 @@ def is_down(virtual_key: int) -> bool:
     return bool(_get_async_key_state(virtual_key) & KEY_DOWN_BIT)
 
 
-# Whether a process has the file open. Opens the file without sharing it, which the system refuses then.
+# Opens the file without sharing it, which the system refuses while a process has it open. Returns the handle, or
+# INVALID_HANDLE after a refusal.
+def _open_alone(path: Path) -> int:
+    return _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+
+
+# Whether a process has the file open.
 def is_open(path: Path) -> bool:
-    handle = _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+    handle = _open_alone(path)
 
     if handle != INVALID_HANDLE:
         _close_handle(handle)
@@ -372,7 +378,7 @@ def is_open(path: Path) -> bool:
 # Holds the file open in the block and shares it with no other program.
 @contextmanager
 def held_file(path: Path) -> Iterator[None]:
-    handle = _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+    handle = _open_alone(path)
 
     if handle == INVALID_HANDLE:
         raise _fail("CreateFileW")

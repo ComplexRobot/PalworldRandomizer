@@ -10,8 +10,12 @@ from browsers.reporting_handler import REPORT_ADDRESS
 
 ICONS_TAG = f"""<script type="module">
     const settled = request => new Promise((resolve, reject) => {{
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
+        request.onsuccess = () => {{
+            resolve(request.result);
+        }};
+        request.onerror = () => {{
+            reject(request.error);
+        }};
     }});
 
     const readNames = async () => {{

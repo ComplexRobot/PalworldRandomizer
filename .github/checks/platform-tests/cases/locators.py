@@ -78,6 +78,10 @@ class Locators:
 
         return buttons[-2], buttons[-1]
 
+    # The settings button, at the end of the first row of the strip.
+    def settings_button(self) -> Control:
+        return self.strip_end(self.first_row())[1]
+
     # The controls with the keys that hold no other control with the keys.
     def focused(self) -> list[Control]:
         return [control for control in self._root.walk()
@@ -90,6 +94,10 @@ class Locators:
     # The buttons that have one of the names.
     def buttons(self, *names: str) -> list[Control]:
         return [control for name in names for control in self.named(name) if control.role is Role.BUTTON]
+
+    # The button with the name. Fails the step unless the tree holds exactly one.
+    def button(self, name: str) -> Control:
+        return self._labeled(Role.BUTTON, "button", name)
 
     # The dropdown with the label. Fails the step unless the tree holds exactly one.
     def dropdown(self, label: str) -> Control:
@@ -180,23 +188,14 @@ class Locators:
     # The one control of the role, which kind puts into words, with the label. Fails the step unless the tree holds
     # exactly one.
     def _labeled(self, role: Role, kind: str, label: str) -> Control:
-        found = [control for control in self.named(label) if control.role is role]
-
-        if len(found) != 1:
-            raise StepFailure(f"find the {kind} {label!r}", f"exactly one {kind} with the label", f"{len(found)}")
-
-        return found[0]
+        return only([control for control in self.named(label) if control.role is role],
+            f"find the {kind} {label!r}", f"exactly one {kind} with the label")
 
     # The control that holds the buttons of the strip. Fails the step unless exactly one has the name of the tab strip.
     def _strip_buttons(self) -> Control:
         name = self.tab_list().name
-        found = [control for control in self._root.walk() if control.role == Role.OTHER and control.name == name]
-
-        if len(found) != 1:
-            raise StepFailure("find the buttons of the tab strip", f"exactly one control {name!r} beside the tab list",
-                f"{len(found)}")
-
-        return found[0]
+        return only([control for control in self.named(name) if control.role is Role.OTHER],
+            "find the buttons of the tab strip", f"exactly one control {name!r} beside the tab list")
 
     # Every control outside the tab strip, depth first.
     def _outside_strip(self) -> Iterator[Control]:
@@ -204,13 +203,16 @@ class Locators:
 
     # The one control with the role. Fails the step unless the tree holds exactly one.
     def _only(self, role: Role, description: str) -> Control:
-        found = [control for control in self._root.walk() if control.role == role]
+        return only([control for control in self._root.walk() if control.role is role], f"find {description}",
+            f"exactly one control with the role {role.value}")
 
-        if len(found) != 1:
-            raise StepFailure(f"find {description}", f"exactly one control with the role {role.value}",
-                f"{len(found)}")
 
-        return found[0]
+# The one control among those found. Fails the step with their number unless it is exactly one.
+def only(found: list[Control], step: str, expected: str) -> Control:
+    if len(found) != 1:
+        raise StepFailure(step, expected, f"{len(found)}")
+
+    return found[0]
 
 
 # The controls of the role that the control holds, depth first.

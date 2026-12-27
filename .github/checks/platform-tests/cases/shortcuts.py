@@ -15,6 +15,9 @@ TAB_MODIFIER_ACTIONS = frozenset({ShortcutAction.NEW_TAB, ShortcutAction.CLOSE_T
 TAB_MODIFIERS = {OperatingSystem.WINDOWS: Key.CONTROL, OperatingSystem.LINUX: Key.CONTROL,
     OperatingSystem.MACOS: Key.COMMAND}
 
+# The keys that mark the whole text of a text box, copy a marked text and paste it, beside the modifier of the tabs.
+MARK_ALL, COPY, PASTE = "a", "c", "v"
+
 # The shortcuts every system shares: next and previous tab on Control+Tab and Control+Shift+Tab.
 SHARED_SHORTCUTS = (Shortcut((Key.CONTROL, Key.TAB), ShortcutAction.NEXT_TAB),
     Shortcut((Key.CONTROL, Key.SHIFT, Key.TAB), ShortcutAction.PREVIOUS_TAB))

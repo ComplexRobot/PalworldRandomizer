@@ -5,9 +5,8 @@ from collections.abc import Mapping
 # Starts and stops one browser on one system, as a user has it: headed and with its normal toolbar. The app finds no
 # data of an earlier start in it.
 class BrowserLauncher(ABC):
-    # Starts the browser with a blank tab first, the address in the last tab, which is selected, and one closed tab, and
-    # returns once its window is in the foreground. The entries of KEPT_CHORDS hold in this state, and a key that the
-    # page fails to cancel then leaves the page. Fails with DriverError when the browser does not start.
+    # Starts the browser with the address in the selected tab or alone in its window, and returns once that window is in
+    # the foreground. Fails with DriverError when the browser does not start.
     @abstractmethod
     def open(self, address: str) -> None:
         pass

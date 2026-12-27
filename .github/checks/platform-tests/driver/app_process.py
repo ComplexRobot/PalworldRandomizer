@@ -15,7 +15,7 @@ class AppProcess(ABC):
         pass
 
     # Every uncaught error the app reported since start, oldest first, such as a new entry in its error log or an
-    # uncaught error in its page.
+    # uncaught error in its page. Leaves out those that the target expects.
     @abstractmethod
     def new_errors(self) -> tuple[str, ...]:
         pass

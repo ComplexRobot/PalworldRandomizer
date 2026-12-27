@@ -2,7 +2,6 @@
 # user, a later version of the game, damaged files and the end of .NET. live_dotnet.py tests what Setup says while .NET
 # is missing. live_desktop.py runs them.
 import json
-import sys
 import tempfile
 from pathlib import Path
 
@@ -13,24 +12,20 @@ from cases.locators import Locators
 from desktop.app_processes import dotnet_programs
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
-from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES, keep_game_files
+from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES, keep_game_files, paths_in
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import (CLOSE_MESSAGE, LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE,
-    READY, STOPPED, holds_each, other_texts)
-from driver.app_data import images_folder, settings_path
-from driver.phases import UI_SHOWN
-from driver.refused_files import refusal_of
+from desktop.setup_texts import (EMPTY_TITLE, LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE,
+    PASSED_TITLE, READY, STOPPED, TEST_AGAIN, other_texts)
+from driver.app_data import CLOSE_MESSAGE, images_folder, settings_path
+from driver.refused_files import GameFileState, refusal_of
 from driver.session import Session
-from driver.systems import LINUX
 from made_up_game_files import ASSETS, FILES, GAME_VERSION, LATER_VERSION, PAL_ICON, WEAPON_ICON
 from text_files import ENCODING
 
 # The names of the two files on the disk.
 ARCHIVE, MAPPINGS = FILE_NAMES.values()
 
-# The titles of the messages.
-EMPTY_TITLE = "{0} is missing"
-PASSED_TITLE = "The game files work"
+# The titles of the messages about files that did not pass and about a new version.
 REFUSED_TITLE = "The game files did not pass the test"
 VERSION_TITLE = "The game has a new version"
 
@@ -40,8 +35,6 @@ VERSION_TEXT = "The game now has the version {0}."
 ARCHIVE_DAMAGED = f"{ARCHIVE} is damaged or not the game's archive."
 MAPPINGS_DAMAGED = f"{MAPPINGS} is damaged or no mapping file."
 WORKS = "{0} works."
-
-TEST_AGAIN = "Test again"
 
 # The made-up archive that passes the test and fails at the loading, and the table that it lacks, which the error names.
 ARCHIVE_WITHOUT_TABLE = "archive_without_cages.pak"
@@ -86,10 +79,9 @@ class GameDataTests(DesktopTestCase):
     def move_files(self, before: Path, after: Path) -> None:
         before.rename(after)
         settings = json.loads(settings_path().read_text(ENCODING))
-        self.assertEqual({name: str(before / file_name) for name, file_name in FILE_NAMES.items()},
-            {name: settings.get(name) for name in FILE_NAMES})
+        self.assertEqual(paths_in(before), {name: settings.get(name) for name in FILE_NAMES})
         self.assertEqual(GAME_VERSION, settings["GameVersion"])
-        settings.update({name: str(after / file_name) for name, file_name in FILE_NAMES.items()})
+        settings.update(paths_in(after))
         settings_path().write_text(json.dumps(settings), ENCODING)
 
     # Puts the made-up file in the place of the one at the path in one step, as another program does.
@@ -98,27 +90,10 @@ class GameDataTests(DesktopTestCase):
         draft.write_bytes(FILES[made_up_name]())
         draft.replace(path)
 
-    # Waits until as many messages show as titles are given, with those titles and the other texts. WebKitGTK lists no
-    # text of a message, so on Linux only the number of the buttons that close one tells of them.
-    def wait_for_messages(self, session: Session, step: str, titles: tuple[str, ...], *texts: str) -> None:
-        listed = () if sys.platform == LINUX else (*titles, *texts)
-        session.waits.wait_until(step, f"{len(titles)} messages with {(*titles, *texts)}",
-            lambda: other_texts(session.read_controls()),
-            lambda names: names.count(CLOSE_MESSAGE) == len(titles) and holds_each(names, listed), START_SECONDS)
-
-    # Closes each message, because messages can cover the buttons of Setup.
-    def close_messages(self, session: Session) -> None:
-        while messages := Locators(session.read_controls()).named(CLOSE_MESSAGE):
-            session.actions.click(messages[0].bounds.center)
-            session.waits.wait_until("close a message", f"fewer than {len(messages)} messages",
-                lambda: len(Locators(session.read_controls()).named(CLOSE_MESSAGE)),
-                lambda count: count < len(messages), WAIT_SECONDS)
-
     # Closes the messages and tests the files again.
     def try_again(self, session: Session) -> None:
         self.close_messages(session)
-        button, = Locators(session.read_controls()).named(TEST_AGAIN)
-        session.actions.click(button.bounds.center)
+        session.actions.click(Locators(session.read_controls()).button(TEST_AGAIN).bounds.center)
 
     # Waits until the New tab button is highlighted or no longer is.
     def wait_for_highlight(self, session: Session, step: str, highlighted: bool) -> None:
@@ -150,11 +125,13 @@ class GameDataTests(DesktopTestCase):
         folder = self.folder / KEPT_FOLDER
         self.move_files(typed_folder, folder)
 
+        step = "start with the files"
+
         with self.session() as session:
             self.wait_for_ui(session)
-            self.open_setup(session)
-            self.wait_for_setup(session, "start with the files", START_SECONDS, READY.format(GAME_VERSION))
-            session.waits.hold("start with the files", "no message",
+            self.open_settings_page(session)
+            self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
+            session.waits.hold(step, "no message",
                 lambda: other_texts(session.read_controls()).count(CLOSE_MESSAGE), lambda count: count == 0,
                 HOLD_SECONDS)
             self.check_changes(session, folder)
@@ -162,11 +139,11 @@ class GameDataTests(DesktopTestCase):
 
     # Chooses both files in the folder as a new user, and checks what the app shows and saves.
     def check_first_files(self, session: Session, folder: Path) -> None:
-        self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
-        self.wait_for_messages(session, "start without files", (EMPTY_TITLE.format(ARCHIVE),
-            EMPTY_TITLE.format(MAPPINGS)))
+        start, click = "start without files", "click the New tab button"
+        self.wait_for_shown(session)
+        self.wait_for_messages(session, start, (EMPTY_TITLE.format(ARCHIVE), EMPTY_TITLE.format(MAPPINGS)))
         self.close_messages(session)
-        self.wait_for_highlight(session, "start without files", False)
+        self.wait_for_highlight(session, start, False)
         self.enter_path(session, ARCHIVE, str(folder / ARCHIVE))
         self.enter_path(session, MAPPINGS, str(folder / MAPPINGS))
         self.check_new_files(session, "type both paths")
@@ -175,8 +152,8 @@ class GameDataTests(DesktopTestCase):
         self.enter_path(session, ARCHIVE, str(folder / ARCHIVE))
         self.check_new_files(session, "type the path of the first archive again")
         session.actions.click(Locators(session.read_controls()).strip().plus.bounds.center)
-        self.wait_for_tab_count(session, "click the New tab button", 2)
-        self.wait_for_highlight(session, "click the New tab button", False)
+        self.wait_for_tab_count(session, click, 2)
+        self.wait_for_highlight(session, click, False)
 
     # Requires a message, Setup and the New tab button to tell that the files that the user chose work.
     def check_new_files(self, session: Session, step: str) -> None:
@@ -198,21 +175,22 @@ class GameDataTests(DesktopTestCase):
 
     # Replaces the files in the folder while the app shows Setup, and tests them again after each time.
     def check_changes(self, session: Session, folder: Path) -> None:
+        step = "replace the archive"
         self.replace_file(folder / ARCHIVE, "archive_later_version.pak")
         self.try_again(session)
-        self.wait_for_messages(session, "replace the archive", (PASSED_TITLE, VERSION_TITLE),
-            VERSION_TEXT.format(LATER_VERSION))
-        self.wait_for_setup(session, "replace the archive", START_SECONDS, READY.format(LATER_VERSION))
+        self.wait_for_messages(session, step, (PASSED_TITLE, VERSION_TITLE), VERSION_TEXT.format(LATER_VERSION))
+        self.wait_for_setup(session, step, START_SECONDS, READY.format(LATER_VERSION))
         self.replace_file(folder / MAPPINGS, "mappings_damaged.usmap")
-        self.check_refusal(session, "damage the mapping file", refusal_of("Passed", "Unreadable"),
-            REFUSED_TITLE, WORKS.format(ARCHIVE), MAPPINGS_DAMAGED)
+        self.check_refusal(session, "damage the mapping file",
+            refusal_of(GameFileState.PASSED, GameFileState.UNREADABLE), REFUSED_TITLE, WORKS.format(ARCHIVE),
+            MAPPINGS_DAMAGED)
         self.replace_file(folder / MAPPINGS, "mappings_old.usmap")
-        self.check_refusal(session, "replace the mapping file by an old one", refusal_of("Passed", "OutOfDate"),
-            OLD_MAPPINGS_TITLE, OLD_MAPPINGS)
+        self.check_refusal(session, "replace the mapping file by an old one",
+            refusal_of(GameFileState.PASSED, GameFileState.OUT_OF_DATE), OLD_MAPPINGS_TITLE, OLD_MAPPINGS)
         self.replace_file(folder / MAPPINGS, MADE_UP_NAMES["Mappings"])
         self.replace_file(folder / ARCHIVE, "archive_cut_short.pak")
-        self.check_refusal(session, "damage the archive", refusal_of("Unreadable", "NotTested"),
-            REFUSED_TITLE, ARCHIVE_DAMAGED)
+        self.check_refusal(session, "damage the archive",
+            refusal_of(GameFileState.UNREADABLE, GameFileState.NOT_TESTED), REFUSED_TITLE, ARCHIVE_DAMAGED)
 
     # Tests the files again, and requires the app to tell of the file at fault, with the error in the error log.
     def check_refusal(self, session: Session, step: str, error: str, title: str, *texts: str) -> None:
@@ -229,11 +207,12 @@ class GameDataTests(DesktopTestCase):
 
     # Ends the .NET program, and requires Setup to say that .NET has stopped.
     def check_program_end(self, session: Session) -> None:
+        step = "end the .NET program"
         session.waits.expect_error(PROGRAM_ENDED)
         program, = dotnet_programs(psutil.Process(self.target.app.process_id))
         program.kill()
-        self.wait_for_setup(session, "end the .NET program", START_SECONDS, STOPPED)
-        session.waits.wait_for_expected_errors("end the .NET program", WAIT_SECONDS)
+        self.wait_for_setup(session, step, START_SECONDS, STOPPED)
+        session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
 
 
 # A picture of the New tab button as the screen shows it.

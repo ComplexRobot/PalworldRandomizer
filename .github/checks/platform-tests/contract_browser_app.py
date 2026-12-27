@@ -3,18 +3,14 @@
 import io
 import unittest
 
-from browsers.browser_driver import BrowserDriver
-from browsers.browser_target import browser_target
 from browsers.planted_files import PLANT_PATH
 from browsers.report_kind import ReportKind
 from driver.driver_error import DriverError
 from driver.session import Session
 from driver.step_failure import StepFailure
 from fakes.controls import SEARCH_BOX, button, content
-from fakes.fake_browser_launcher import FakeBrowserLauncher
-from fakes.fake_camera import FakeCamera
-from fakes.fake_publication import FakePublication, request
-from fakes.fake_target import FakeTarget
+from fakes.fake_browser import FakeBrowser
+from fakes.fake_publication import request
 from fakes.leaving_control_reader import LeavingControlReader
 from fakes.page_messages import PageMessages
 
@@ -23,29 +19,25 @@ from fakes.page_messages import PageMessages
 class BrowserAppTests(unittest.TestCase):
     # Builds a target whose browser window holds a toolbar and the app's page with a text box.
     def setUp(self) -> None:
-        self.files = FakePublication()
-        self.addCleanup(self.files.remove)
-        self.fake = FakeTarget()
-        self.fake.control_reader.root = content(button("Reload"), content(SEARCH_BOX))
-        self.launcher = FakeBrowserLauncher(self.fake.events)
+        self.browser = FakeBrowser(content(button("Reload"), content(SEARCH_BOX)))
+        self.addCleanup(self.browser.files.remove)
+        self.fake = self.browser.fake
+        self.launcher = self.browser.launcher
         self.output = io.StringIO()
-        self.address = ""
         self.messages = PageMessages()
         self.launcher.show = self.load
         self.window_controls = LeavingControlReader(self.fake.control_reader, 0)
-        self.driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
-            self.window_controls, FakeCamera(self.fake.events), lambda: "1 browser tab", frozenset())
-        self.target = browser_target(self.driver, self.fake.clock, self.files.publication, self.files.scripts).target
+        self.target = self.browser.target(self.window_controls).target
 
     # Loads the page at the address and then the app, whose report script starts.
     def load(self, address: str) -> None:
         self.assertEqual(200, request(address)[0])
-        self.address = address.removesuffix(PLANT_PATH)
+        self.browser.go_to_app(address)
         self.send(ReportKind.STARTED, Isolated=True)
 
     # Sends the server the page's next message.
     def send(self, kind: ReportKind, **fields: object) -> None:
-        self.assertEqual(200, request(self.address + "page-reports/reports", self.messages.next(kind, **fields))[0])
+        self.assertEqual(200, self.browser.send(self.messages.next(kind, **fields)))
 
     # A session for a case on the target.
     def session(self) -> Session:
@@ -61,7 +53,7 @@ class BrowserAppTests(unittest.TestCase):
         self.assertEqual("", self.output.getvalue())
 
         with self.assertRaises(OSError):
-            request(self.address)
+            request(self.browser.address)
 
     # The browser opens the page that has it remember the game files, or the app itself when it shall remember none.
     def test_the_browser_remembers_the_game_files_unless_told_otherwise(self) -> None:
@@ -75,13 +67,12 @@ class BrowserAppTests(unittest.TestCase):
         self.launcher.show = show
 
         with self.session():
-            self.assertEqual([self.address + PLANT_PATH], opened)
+            self.assertEqual([self.browser.address + PLANT_PATH], opened)
 
-        self.target = browser_target(self.driver, self.fake.clock, self.files.publication, self.files.scripts,
-            plants_files=False).target
+        self.target = self.browser.target(self.window_controls, plants_files=False).target
 
         with self.session():
-            self.assertEqual(self.address, opened[-1])
+            self.assertEqual(self.browser.address, opened[-1])
 
     # A control leaves the window while the app's start, before the Session reads, looks for the text box. The start
     # reads again.
@@ -153,4 +144,4 @@ class BrowserAppTests(unittest.TestCase):
                 pass
 
         with self.assertRaises(OSError):
-            request(self.address)
+            request(self.browser.address)

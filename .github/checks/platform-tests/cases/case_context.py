@@ -85,8 +85,8 @@ class CaseContext:
 
     # Has the browser load the page again, and returns once the app shows. Fails the step when the driver supplies no
     # way to do so.
-    def reload(self, step: str) -> None:
-        supplied(self._supplies.reload, step, "a reload of the page")(self._session)
+    def reload(self) -> None:
+        supplied(self._supplies.reload, "reload the page", "a reload of the page")(self._session)
 
     # Runs the callback when the case ends, before the cleanups added earlier.
     def defer(self, callback: Callable[[], object]) -> None:

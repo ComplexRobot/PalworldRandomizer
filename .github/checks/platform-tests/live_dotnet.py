@@ -8,19 +8,20 @@ from contextlib import contextmanager
 from pathlib import Path
 from unittest import mock
 
+from cases.case_context import CaseContext
+from cases.focus_steps import go_to
 from cases.geometry import bottom
 from cases.window_cases import TOLERANCE
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import CLOSE_MESSAGE, READY, WAITING
+from desktop.setup_texts import READY, WAITING, section_controls
 from desktop.system_traits import EMPTIED_LIBRARY
-from driver.app_data import DOTNET_VERSION, dotnet_folder
+from driver.app_data import CLOSE_MESSAGE, DOTNET_VERSION, dotnet_folder
 from driver.control import Control
 from driver.key import Key
 from driver.phases import APP_ANSWERED
-from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.session import Session
 from driver.synchronizer import wait_until
@@ -52,7 +53,11 @@ TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
 
 # The name of the section about .NET on Setup, the first category of the Settings page.
-SETUP_SECTION = ".NET"
+DOTNET_SECTION = ".NET"
+
+# The two places of a button for another try, which a failed step names.
+IN_TOAST = "in a toast"
+ON_SETUP = "on Setup"
 
 # The number of buttons of the toast about a failed installation: its two ways out and its X.
 TOAST_BUTTONS = 3
@@ -109,34 +114,15 @@ class DotnetTests(DesktopTestCase):
 
     # The button for another try on Setup, or None while Setup has none.
     def setup_button(self, session: Session) -> Control | None:
-        return next(iter(_named(_setup_buttons(session.read_controls()), TRY_AGAIN)), None)
-
-    # What has the focus, and the place of each button for another try on Setup, which a failed step names.
-    def focus_on_setup(self, session: Session) -> tuple[list[tuple[Role, str, Rectangle]], list[Rectangle]]:
-        root = session.read_controls()
-        return _focus(root), [button.bounds for button in _named(_setup_buttons(root), TRY_AGAIN)]
-
-    # Presses the Tab key, and waits until another control has the focus. The key alone reaches the buttons on macOS
-    # too, while Option and Tab pass over them there.
-    def go_to_next_control(self, session: Session) -> None:
-        before, _ = self.focus_on_setup(session)
-        session.actions.press_keys(Key.TAB)
-        session.waits.wait_until(f"press Tab on the way to {TRY_AGAIN!r}",
-            f"the focus on another control, listed before the place of {TRY_AGAIN!r}",
-            lambda: self.focus_on_setup(session), lambda found: found[0] not in ([], before), WAIT_SECONDS)
+        return next(iter(_named(_dotnet_buttons(session.read_controls()), TRY_AGAIN)), None)
 
     # Goes from control to control with the Tab key until the button for another try on Setup has the focus, for which
-    # the app scrolls to it. Returns the button once it lies in the window in its whole height, because a system can
-    # report a control beyond the edge as lower than it is.
-    def scroll_to_try_again(self, session: Session, height: float) -> Control:
-        for _ in range(MOST_PRESSES):
-            button = self.setup_button(session)
-
-            if button is not None and button.focused:
-                break
-
-            self.go_to_next_control(session)
-
+    # the app scrolls to it. The key alone reaches the buttons on macOS too, while Option and Tab pass over them there.
+    # Returns the button once it lies in the window in its whole height, because a system can report a control beyond
+    # the edge as lower than it is.
+    def scroll_to_try_again(self, session: Session, steps: CaseContext, height: float) -> Control:
+        go_to(steps, (Key.TAB,), f"the button {TRY_AGAIN!r} on Setup",
+            lambda control: (control.role, control.name) == (Role.BUTTON, TRY_AGAIN), MOST_PRESSES)
         window = session.read_window().bounds
         return session.waits.wait_until(f"go to {TRY_AGAIN!r} on Setup",
             f"the button with the focus, {height} high inside {window}", lambda: self.setup_button(session),
@@ -163,13 +149,15 @@ class DotnetTests(DesktopTestCase):
     # .NET, and tries again there. The button on Setup is as high as the one of the toast and can lie below the edge of
     # the window.
     def try_again_on_setup(self, session: Session) -> None:
+        steps = self.shared_steps(session)
+        step = "open Setup"
         in_toast, = _named(_toast_buttons(session.read_controls()), TRY_AGAIN)
         self.click_in_toast(session, CLOSE_MESSAGE)
-        self.wait_for_try_again(session, "click the X of the toast", "in a toast", _toast_buttons, False, WAIT_SECONDS)
-        self.open_setup(session)
-        self.wait_for_try_again(session, "open Setup", "on Setup", _setup_buttons, True, WAIT_SECONDS)
-        self.wait_for_setup(session, "open Setup", WAIT_SECONDS, WAITING)
-        button = self.scroll_to_try_again(session, in_toast.bounds.height)
+        self.wait_for_try_again(session, "click the X of the toast", IN_TOAST, _toast_buttons, False, WAIT_SECONDS)
+        self.open_settings_page(session)
+        self.wait_for_try_again(session, step, ON_SETUP, _dotnet_buttons, True, WAIT_SECONDS)
+        self.wait_for_setup(session, step, WAIT_SECONDS, WAITING)
+        button = self.scroll_to_try_again(session, steps, in_toast.bounds.height)
         session.actions.click(button.bounds.center)
 
     # Without .NET and the internet, the app offers another try and Microsoft's page in a toast, and its UI works. Once
@@ -186,7 +174,7 @@ class DotnetTests(DesktopTestCase):
             with mock.patch.dict(os.environ, environment), self.session() as session:
                 session.waits.expect_error(NOT_INSTALLED)
                 self.wait_for_ui(session)
-                self.wait_for_try_again(session, "start without .NET and the internet", "in a toast", _toast_buttons,
+                self.wait_for_try_again(session, "start without .NET and the internet", IN_TOAST, _toast_buttons,
                     True, START_SECONDS)
 
                 if sys.platform == LINUX:
@@ -200,10 +188,9 @@ class DotnetTests(DesktopTestCase):
 
                 self.try_again_on_setup(session)
                 self.wait_for_answer(session, "try again with a .NET installed by hand", WAIT_SECONDS)
-                self.wait_for_try_again(session, "run on the .NET installed by hand", "on Setup", _setup_buttons, False,
-                    WAIT_SECONDS)
-                self.wait_for_setup(session, "run on the .NET installed by hand", WAIT_SECONDS,
-                    READY.format(GAME_VERSION))
+                step = "run on the .NET installed by hand"
+                self.wait_for_try_again(session, step, ON_SETUP, _dotnet_buttons, False, WAIT_SECONDS)
+                self.wait_for_setup(session, step, WAIT_SECONDS, READY.format(GAME_VERSION))
                 self.assertFalse(dotnet_folder().exists())
 
     # Whether the library of the .NET in the folder is damaged now: gone, or empty for EMPTIED_LIBRARY. Windows keeps a
@@ -271,31 +258,22 @@ class DotnetTests(DesktopTestCase):
                 self.wait_for_removal(session, "remove the older patch", older)
 
 
-# The buttons that the control holds, in their order.
-def _buttons(control: Control) -> list[Control]:
-    return [held for held in control.walk() if held.role is Role.BUTTON]
-
-
 # The buttons of the name among the buttons.
 def _named(buttons: list[Control], name: str) -> list[Control]:
     return [button for button in buttons if button.name == name]
 
 
 # The buttons of the section about .NET on Setup in the window, none while the section does not show.
-def _setup_buttons(root: Control) -> list[Control]:
-    return [button for control in root.walk() if control.name == SETUP_SECTION for button in _buttons(control)]
-
-
-# The role, the name and the place of each control with the focus.
-def _focus(root: Control) -> list[tuple[Role, str, Rectangle]]:
-    return [(control.role, control.name, control.bounds) for control in root.walk() if control.focused]
+def _dotnet_buttons(root: Control) -> list[Control]:
+    return [control for control in section_controls(root, DOTNET_SECTION) if control.role is Role.BUTTON]
 
 
 # The buttons of the toast about the failed installation in the window, of which the one for another try is the first,
 # none while that toast does not show.
 def _toast_buttons(root: Control) -> list[Control]:
-    on_setup = _setup_buttons(root)
-    others = [button for button in _buttons(root) if all(button is not held for held in on_setup)]
+    on_setup = _dotnet_buttons(root)
+    others = [button for button in root.walk() if button.role is Role.BUTTON
+        and all(button is not held for held in on_setup)]
     names = [button.name for button in others]
 
     if TRY_AGAIN not in names:

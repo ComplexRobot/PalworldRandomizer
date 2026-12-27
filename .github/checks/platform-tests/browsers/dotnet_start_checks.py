@@ -8,11 +8,12 @@ from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
 from browsers.dotnet_fault import DotnetFault
 from browsers.faulty_dotnet_handler import FaultyDotnetHandler
+from browsers.page_loads import PageLoads
 from browsers.page_toasts import LATE_TOAST, NOT_LOADED_TOAST, page_toasts
-from browsers.report_kind import ReportKind
-from browsers.start_limits import DOTNET_SECONDS
+from browsers.start_limits import STEP_SECONDS
 from driver.app_process import AppProcess
 from driver.clock import Clock
+from driver.error_log import ENTRY_END
 from driver.session import Session
 
 # The seconds after the start of the app in which it shows no toast about a late .NET, and those after them in which it
@@ -20,14 +21,8 @@ from driver.session import Session
 EARLY_SECONDS = 40
 LATE_SECONDS = 40
 
-# The seconds for the page to show or to report what a step brings about.
-STEP_SECONDS = 20
-
 # The seconds in which a second toast about the same failure would come.
 HOLD_SECONDS = 5
-
-# The empty line that ends an entry of the error log, which can report several at once.
-ENTRY_END = "\n\n"
 
 
 # The checks of what the app tells the user when its .NET does not start, in one real browser, each in a session of its
@@ -62,16 +57,15 @@ class DotnetStartChecks:
 
         # Waits for the toast, lets .NET start and waits until the toast is gone.
         def steps(session: Session) -> str:
+            start = "let .NET start late"
             begun = self._clock.now()
             session.waits.hold("hold back .NET", "no toast", lambda: page_toasts(session.read_controls()),
                 lambda toasts: toasts == [], EARLY_SECONDS)
             self._wait_for_toasts(session, "hold back .NET for a minute", [LATE_TOAST], LATE_SECONDS)
             shown = self._clock.now() - begun
             released.set()
-            session.waits.wait_until("let .NET start late", "a page whose .NET has loaded",
-                lambda: any(report.kind == ReportKind.DOTNET_LOADED for report in browser.reports.all()),
-                lambda loaded: loaded, DOTNET_SECONDS)
-            self._wait_for_toasts(session, "let .NET start late", [], STEP_SECONDS)
+            PageLoads(browser.reports, self._clock).wait_for_dotnet(session, start)
+            self._wait_for_toasts(session, start, [], STEP_SECONDS)
             return f"the toast {LATE_TOAST} {shown:.1f} s after the start of the app, and none once .NET ran"
 
         return passes("the app tells of a late .NET until it runs", browser.target, self._clock, self._output, steps)
@@ -119,7 +113,7 @@ class _FailingStart(AppProcess):
     def is_running(self) -> bool:
         return self._app.is_running()
 
-    # AppProcess: no error.
+    # AppProcess: no error, because this app expects each of them.
     def new_errors(self) -> tuple[str, ...]:
         return ()
 

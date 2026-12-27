@@ -19,7 +19,7 @@ from desktop.least_window import START_SIZE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
-from driver.app_data import APP_TITLE, app_data_folder
+from driver.app_data import APP_TITLE, settings_path
 from driver.driver_error import DriverError
 from driver.key import Key
 from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
@@ -27,6 +27,7 @@ from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
 from driver.systems import LINUX, MAC, WINDOWS
+from text_files import ENCODING
 
 REOPENED_SECONDS = 3
 
@@ -42,11 +43,9 @@ SPLASH_POLL_SECONDS = 0.01
 # The environment variable from which GTK takes the scale of the display on X, and the scale of the test.
 DISPLAY_SCALE = {"GDK_SCALE": "2"}
 
-# The text of a file without settings, and the seconds for which a test holds the settings back from the page. WebKitGTK
-# has drawn the few frames that a page outside of the window gets by then.
-NO_SETTINGS = "{}"
+# The seconds for which a test holds the settings back from the page. WebKitGTK has drawn the few frames that a page
+# outside of the window gets by then.
 HELD_SECONDS = 1
-ENCODING = "utf-8"
 
 
 # Opens the pipe for writing and returns its file descriptor, or None while no program reads the pipe.
@@ -161,11 +160,10 @@ class StartTests(WindowTestCase):
     # Puts a pipe in the place of the file with the settings of the app until the end of the test, and returns the pipe
     # and what the file held.
     def settings_pipe(self) -> tuple[Path, str]:
-        settings = app_data_folder() / "Config" / "Setup.json"
-        text = settings.read_text(ENCODING) if settings.exists() else NO_SETTINGS
+        settings = settings_path()
+        text = settings.read_text(ENCODING)
         self.addCleanup(settings.write_text, text, ENCODING)
-        settings.parent.mkdir(parents=True, exist_ok=True)
-        settings.unlink(missing_ok=True)
+        settings.unlink()
         os.mkfifo(settings)
         self.addCleanup(settings.unlink)
         return settings, text

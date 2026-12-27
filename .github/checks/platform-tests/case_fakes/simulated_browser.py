@@ -21,8 +21,8 @@ UNSEEN_DIGITS = "23456789"
 
 # A simulated browser around the simulated app's page, for the tests of the cases: it keeps some chords, depending on
 # its own closed tabs for the restore key, and measures each press as a browser driver's KeyObserver does. Each start of
-# the app starts the browser afresh as BrowserLauncher does: a blank tab, then the page's tab, which is selected, and
-# the closed tabs. Its chords are written for these tests after the probes' reads; no live result counts on it.
+# the app starts the browser afresh as TabbedBrowserLauncher does: a blank tab, then the page's tab, which is selected,
+# and the closed tabs. Its chords are written for these tests after the probes' reads; no live result counts on it.
 class SimulatedBrowser(PassingInputDevice, KeyObserver):
     # Holds the app's page in the browser on the system, with as many closed tabs at each start as told. The changed
     # reactions replace those of its table, as in a browser that keeps another chord.

@@ -1,7 +1,7 @@
 from collections import Counter
 from dataclasses import replace
 
-from cases.geometry import grown, intersection
+from cases.geometry import bottom, grown, intersection, lies_in, right
 from driver.picture import COLOR_BYTES, Color, Picture
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
@@ -34,8 +34,7 @@ def read_message(step: str, before: Picture, after: Picture) -> Rectangle:
     message = grown(box, BORDER)
     seen_at = _on_screen(box, after)
 
-    if min(message.left, message.top, after.area.width - message.left - message.width,
-        after.area.height - message.top - message.height) < 0:
+    if not lies_in(message, Rectangle(0, 0, after.area.width, after.area.height), 0):
         raise StepFailure(step, WHOLE_MESSAGE, f"a box that the end of the window cuts off at {seen_at}")
 
     if not all(_is_line(old, new, side) for side in _sides(message, after.width)):
@@ -76,12 +75,12 @@ def _is_line(old: tuple[Color, ...], new: tuple[Color, ...], places: list[int]) 
 def _sides(box: Rectangle, width: int) -> tuple[list[int], ...]:
     lying = Rectangle(box.left + CORNER, box.top, box.width - 2 * CORNER, 1)
     standing = Rectangle(box.left, box.top + CORNER, 1, box.height - 2 * CORNER)
-    lower = replace(lying, top=box.top + box.height - 1)
-    right = replace(standing, left=box.left + box.width - 1)
-    return tuple(_places(side, width) for side in (lying, lower, standing, right))
+    lower = replace(lying, top=bottom(box) - 1)
+    farther = replace(standing, left=right(box) - 1)
+    return tuple(_places(side, width) for side in (lying, lower, standing, farther))
 
 
 # The places of the pixels of the box in a picture of the width.
 def _places(box: Rectangle, width: int) -> list[int]:
-    return [row * width + column for row in range(int(box.top), int(box.top + box.height))
-        for column in range(int(box.left), int(box.left + box.width))]
+    return [row * width + column for row in range(int(box.top), int(bottom(box)))
+        for column in range(int(box.left), int(right(box)))]

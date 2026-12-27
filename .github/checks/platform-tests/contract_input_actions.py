@@ -1,5 +1,4 @@
 # Contract tests of InputActions, the input a case sends through a driver's InputDevice.
-import dataclasses
 import unittest
 
 from driver.driver_error import DriverError
@@ -62,7 +61,7 @@ class InputActionsTests(unittest.TestCase):
 
     # A fault: another window is in the foreground. No key is sent and the step names the window's state.
     def test_no_key_is_sent_while_another_window_is_in_the_foreground(self) -> None:
-        self.fake.window_reader.state = dataclasses.replace(self.fake.window_reader.state, foreground=False)
+        self.fake.window_reader.set_foreground(False)
 
         with self.assertRaises(StepFailure) as raised:
             self.actions.press_keys(Key.CONTROL, "t")
@@ -73,7 +72,7 @@ class InputActionsTests(unittest.TestCase):
 
     # A fault: another window is in the foreground. No text is typed.
     def test_no_text_is_typed_while_another_window_is_in_the_foreground(self) -> None:
-        self.fake.window_reader.state = dataclasses.replace(self.fake.window_reader.state, foreground=False)
+        self.fake.window_reader.set_foreground(False)
 
         with self.assertRaises(StepFailure):
             self.actions.type_text("pal")

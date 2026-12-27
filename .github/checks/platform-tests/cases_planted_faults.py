@@ -11,9 +11,11 @@ from cases.border_cases import PANEL_BORDER_CASE_NAME
 from cases.category_cases import CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME, HISTORY_KEYS_CASE_NAME
 from cases.contents_state import ContentsState
 from cases.contents_steps import CONTENTS, SELECTED_WORD, TYPED_WORDS
+from cases.date_cases import DATE_CASE_NAME
 from cases.docking_cases import DOCKED_CONTENTS_CASE_NAME, DOCKING_CASE_NAME
 from cases.docking_keys_cases import KEYBOARD_CASE_NAME
 from cases.drag_cases import DRAG_CASE_NAME, DRAGGED_CONTENTS_CASE_NAME
+from cases.drop_cases import DROP_CASE_NAME
 from cases.new_tab_page import NEW_TAB
 from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME, PAGE_BORDER_CASE_NAME
 from cases.page_cases import KEPT_CONTENTS_CASE_NAME
@@ -181,15 +183,13 @@ PLANTED = (
         "start the app: expected the search box with the keys, holding '' with the caret at 0 within"),
     (Fault.SHOWN_TAB_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "Typed text goes into the search box without a click",
         "add a tab: expected the search box with the keys, holding '' with the caret at 0 within"),
-    (Fault.DROPPED_ADDRESS_REPLACES_THE_APP, CHROME_ON_WINDOWS, "A drop changes nothing but the text of a text box",
+    (Fault.DROPPED_ADDRESS_REPLACES_THE_APP, CHROME_ON_WINDOWS, DROP_CASE_NAME,
         "drop a file on the page: expected one tab, its search box holding '' within"),
-    (Fault.DROPPED_ADDRESS_GOES_INTO_THE_SEARCH_BOX, FIREFOX_ON_LINUX,
-        "A drop changes nothing but the text of a text box",
+    (Fault.DROPPED_ADDRESS_GOES_INTO_THE_SEARCH_BOX, FIREFOX_ON_LINUX, DROP_CASE_NAME,
         "drop a file on the search box: expected one tab, its search box holding '' within"),
-    (Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT, SAFARI_ON_MAC, "A drop changes nothing but the text of a text box",
+    (Fault.SEARCH_BOX_REFUSES_A_DROPPED_TEXT, SAFARI_ON_MAC, DROP_CASE_NAME,
         "drop a text on the search box: expected one tab, its search box holding 'pal' within"),
-    (Fault.HOST_LEAVES_A_DROPPED_TEXT_TO_THE_PAGE, WINDOWS_DESKTOP,
-        "A drop changes nothing but the text of a text box",
+    (Fault.HOST_LEAVES_A_DROPPED_TEXT_TO_THE_PAGE, WINDOWS_DESKTOP, DROP_CASE_NAME,
         "drop a text on the search box: expected one tab, its search box holding '' "),
     (Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST, CHROME_ON_LINUX,
         "The language list keeps the keys, and a reload the chosen language",
@@ -229,45 +229,34 @@ PLANTED = (
         "within 10.0 seconds; last observed a box that the end of the window cuts off at"),
     (Fault.BOX_CUTS_OFF_THE_MESSAGE, FIREFOX_ON_WINDOWS, WARNING_CASE_NAME,
         "within 10.0 seconds; last observed a text that touches a side of the box at"),
-    (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.WHEEL_LEAVES_THE_SETTINGS_PAGE, CHROME_ON_WINDOWS, DATE_CASE_NAME,
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
         "Rectangle(left=100, top=160, width=800, height=510), or further up than before within 10.0 seconds; "
         "last observed Rectangle(left=400, top=720, width=200, height=30)"),
-    (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.SETTINGS_PAGE_OPENS_SCROLLED_DOWN, SAFARI_ON_MAC, DATE_CASE_NAME,
         "scroll to the dropdown 'Order of day, month and year': expected the whole dropdown inside "
         "Rectangle(left=100, top=160, width=800, height=510); last observed Rectangle(left=400, top=120, width=200, "
         "height=30)"),
-    (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.DATE_EXAMPLE_IGNORES_THE_ORDER, WINDOWS_DESKTOP, DATE_CASE_NAME,
         "choose 'Day, month, year': expected the text box 'Example' with '31/12/2026 5:08 PM' within"),
-    (Fault.DATE_EXAMPLE_IGNORES_THE_SEPARATOR, CHROME_ON_LINUX,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.DATE_EXAMPLE_IGNORES_THE_SEPARATOR, CHROME_ON_LINUX, DATE_CASE_NAME,
         "choose 'Hyphen (-)': expected the text box 'Example' with '31-12-2026 5:08 PM' within"),
-    (Fault.DATE_EXAMPLE_IGNORES_THE_CLOCK, MAC_DESKTOP,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.DATE_EXAMPLE_IGNORES_THE_CLOCK, MAC_DESKTOP, DATE_CASE_NAME,
         "choose '24 hours': expected the text box 'Example' with '31-12-2026 17:08' within"),
-    (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC, DATE_CASE_NAME,
         "type 'HH:mm' and press Enter: expected one button 'Not every system allows the character : in a file name."),
-    (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX, DATE_CASE_NAME,
         "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' "
         "within"),
-    (Fault.RELOAD_FORGETS_THE_DATE_ORDER, CHROME_ON_WINDOWS,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.RELOAD_FORGETS_THE_DATE_ORDER, CHROME_ON_WINDOWS, DATE_CASE_NAME,
         "click the settings button: expected the dropdown 'Order of day, month and year' with 'Day, month, year' "
         "within"),
-    (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP, DATE_CASE_NAME,
         "open Setup again: expected the text box 'Date format for file names' with 'MM-dd-yy-HH-mm-ss' within"),
-    (Fault.RELOAD_FORGETS_THE_DATE_SEPARATOR, FIREFOX_ON_WINDOWS,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.RELOAD_FORGETS_THE_DATE_SEPARATOR, FIREFOX_ON_WINDOWS, DATE_CASE_NAME,
         "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
         "observed ('Slash (/)', '24 hours')"),
-    (Fault.RELOAD_FORGETS_THE_CLOCK, SAFARI_ON_MAC,
-        "A reload keeps the order of dates and drops a bad date format",
+    (Fault.RELOAD_FORGETS_THE_CLOCK, SAFARI_ON_MAC, DATE_CASE_NAME,
         "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
         "observed ('Hyphen (-)', '12 hours')"),
     (Fault.STRIP_END_FOLLOWS_WRAPPED_TABS, FIREFOX_ON_WINDOWS,

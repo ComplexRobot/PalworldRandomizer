@@ -23,6 +23,7 @@ EDGE_MOVE = 1
 # How many pixels around the message the later looks reach, so that they still find one that moved.
 REACH = 8
 
+# The step in which the pointer rests on the icon.
 REST = "rest the pointer on the icon of the warning"
 
 

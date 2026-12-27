@@ -7,15 +7,16 @@ from pathlib import Path
 
 from cases.case_context import CaseContext
 from cases.locators import Locators
+from cases.shortcuts import MARK_ALL
 from cases.supplies import Supplies
 from desktop.app_state import save_app_state
 from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import holds_each, setup_texts
+from desktop.setup_texts import holds_each, other_texts, setup_texts
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
 from desktop.window_steps import controls
-from driver.app_data import program_folder
+from driver.app_data import CLOSE_MESSAGE, program_folder
 from driver.clock import Clock
 from driver.control import Control
 from driver.desktop_executable import desktop_executable
@@ -73,10 +74,14 @@ class DesktopTestCase(unittest.TestCase):
         session.waits.wait_until(step, f"the line {start!r} in the app's output", self.output,
             lambda output: start in output, limit_seconds)
 
+    # Waits until the app wrote that its whole UI shows, on whichever page it opened.
+    def wait_for_shown(self, session: Session) -> None:
+        self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
+
     # Waits until the app wrote that its whole UI shows and the accessibility interface lists its search box, which
     # WebKit does only after the first read, and returns the window's state then.
     def wait_for_ui(self, session: Session) -> WindowState:
-        self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
+        self.wait_for_shown(session)
         started = self.clock.now()
         self.wait_for_search_box(session, "find the search box", "without text", lambda box: box.value == "")
         print(f"The driver found the search box {self.clock.now() - started:.2f} s after the UI showed.")
@@ -138,8 +143,29 @@ class DesktopTestCase(unittest.TestCase):
         first_row = replace(session.read_window().bounds, height=ROW_HEIGHT * scale)
         return Locators(session.read_controls()).strip_end(first_row)
 
-    # Clicks the settings button, which opens Setup.
-    def open_setup(self, session: Session) -> None:
+    # Presses each letter in turn with the modifier of the system held.
+    def press_with_modifier(self, session: Session, *letters: str) -> None:
+        for letter in letters:
+            session.actions.press_keys(self.system.traits.modifier, letter)
+
+    # Waits until as many messages show as titles are given, with those titles and the other texts. Where the system
+    # lists no text of a message, only the number of the buttons that close one tells of them.
+    def wait_for_messages(self, session: Session, step: str, titles: tuple[str, ...], *texts: str) -> None:
+        listed = (*titles, *texts) if self.system.traits.lists_messages else ()
+        session.waits.wait_until(step, f"{len(titles)} messages with {(*titles, *texts)}",
+            lambda: other_texts(session.read_controls()),
+            lambda names: names.count(CLOSE_MESSAGE) == len(titles) and holds_each(names, listed), START_SECONDS)
+
+    # Closes each message, because messages can cover the buttons of Setup.
+    def close_messages(self, session: Session) -> None:
+        while messages := Locators(session.read_controls()).named(CLOSE_MESSAGE):
+            session.actions.click(messages[0].bounds.center)
+            session.waits.wait_until("close a message", f"fewer than {len(messages)} messages",
+                lambda: len(Locators(session.read_controls()).named(CLOSE_MESSAGE)),
+                lambda count: count < len(messages), WAIT_SECONDS)
+
+    # Clicks the settings button, which shows the Settings page, with Setup as its first category.
+    def open_settings_page(self, session: Session) -> None:
         _, settings = self.strip_end(session)
         session.actions.click(settings.bounds.center)
 
@@ -155,8 +181,12 @@ class DesktopTestCase(unittest.TestCase):
 
     # Types the path in the place of the one in the box of the game file on Setup.
     def write_path(self, session: Session, name: str, path: str) -> None:
-        session.actions.click(Locators(session.read_controls()).text_box(name).bounds.center)
-        session.waits.wait_until(f"click the box of {name}", "the box with the keys",
-            lambda: Locators(session.read_controls()).text_box(name).focused, bool, WAIT_SECONDS)
-        session.actions.press_keys(self.system.traits.modifier, "a")
+        self.mark_text(session, name)
         session.actions.type_text(path)
+
+    # Clicks the text box of the name and marks its whole text.
+    def mark_text(self, session: Session, name: str) -> None:
+        session.actions.click(Locators(session.read_controls()).text_box(name).bounds.center)
+        session.waits.wait_until(f"click the text box {name!r}", "the box with the keys",
+            lambda: Locators(session.read_controls()).text_box(name).focused, bool, WAIT_SECONDS)
+        self.press_with_modifier(session, MARK_ALL)

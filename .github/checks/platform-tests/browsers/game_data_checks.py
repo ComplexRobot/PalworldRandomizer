@@ -6,33 +6,30 @@ from typing import NamedTuple, TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
+from browsers.file_buttons import choose_file
 from browsers.file_dialog import FileDialog
 from browsers.loaded_game_data import ICON_NAMES, ready
-from browsers.planted_files import PLANTED_CONTENTS, PLANTED_FILES
+from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
-from browsers.start_limits import DOTNET_SECONDS
+from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
+from browsers.written_files import write_files
 from cases.category_cases import SETUP
 from cases.geometry import bottom
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
+from cases.settings_page import shows_whole
+from desktop.setup_texts import PASSED_TITLE, TEST_AGAIN
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
 from driver.rectangle import Rectangle
-from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
 from made_up_game_files import made_up_archive
 
 ARCHIVE = PLANTED_FILES["Archive"]
 
-# How the name of the button starts that opens the dialog for a file, before the name of the file.
-CHOOSE = "Choose file"
-
-# The button that tests the files again, the title of the toast about files that passed, and the warning about an
-# archive that changed in a browser that does not keep it.
-TEST_AGAIN = "Test again"
-PASSED_TITLE = "The game files work"
+# The warning about an archive that changed in a browser that does not keep it.
 CHANGED = f"{ARCHIVE} has changed since you chose it. Choose the file again now."
 
 # The game version of the archive that replaces the first one. It is longer than that of the first, so that the archive
@@ -44,11 +41,6 @@ EDGE = 40
 
 # How often the page may scroll on the way to a button. The limit only ends a hang.
 MOST_SCROLLS = 100
-
-# The seconds for Setup to show the button of a file and for the page to tell its icons, and those for Setup to say that
-# the game data is loaded, which can begin with the start of .NET. The limits only end a hang.
-STEP_SECONDS = 20
-LOAD_SECONDS = DOTNET_SECONDS + 60
 
 
 # The places of one look at Setup: the part of the page that shows, the button of the category Setup and the button to
@@ -80,18 +72,16 @@ class GameDataChecks:
         # Chooses both files, replaces one and tests them again.
         def steps(session: Session) -> str:
             with tempfile.TemporaryDirectory(dir=Path.home()) as name:
-                folder = Path(name).resolve()
+                files = write_files(name)
 
-                for key, file_name in PLANTED_FILES.items():
-                    file = folder / file_name
-                    file.write_bytes(PLANTED_CONTENTS[key])
-                    self._choose(session, file)
-                    self._wait_for_box(session, file_name)
+                for file in files.values():
+                    choose_file(session, self._dialog, file)
+                    self._wait_for_box(session, file.name)
 
                 wait_for_text(session, "load the game data", ready(), LOAD_SECONDS)
                 session.waits.wait_until("save the icons", f"a report of the page with the icons {ICON_NAMES}",
                     self._told_icons, lambda told: told == [ICON_NAMES], STEP_SECONDS)
-                (folder / ARCHIVE).write_bytes(made_up_archive(CHANGED_VERSION))
+                files[ARCHIVE].write_bytes(made_up_archive(CHANGED_VERSION))
                 answer = ready(CHANGED_VERSION) if self._keeps_files else CHANGED
                 _test_again(session)
                 wait_for_text(session, "test the changed archive", answer, LOAD_SECONDS)
@@ -105,27 +95,10 @@ class GameDataChecks:
     def _told_icons(self) -> list[Sequence[str]]:
         return [report.names for report in self._browser.reports.all() if report.kind == ReportKind.ICONS]
 
-    # Clicks the first button for the file and chooses the file in the dialog.
-    def _choose(self, session: Session, file: Path) -> None:
-        name = f"{CHOOSE} {file.name}"
-        button = session.waits.wait_until(f"find {name!r}", "one button",
-            lambda: _button(session.read_controls(), name), lambda _: True, STEP_SECONDS)
-        self._dialog.choose(file, lambda: session.actions.click(button.bounds.center))
-
     # Waits until the box of the file holds it. The note that comes below the box with it moves the buttons after it.
     def _wait_for_box(self, session: Session, name: str) -> None:
         session.waits.wait_until(f"fill the box of {name}", name,
             lambda: Locators(session.read_controls()).text_box(name).value, lambda value: value == name, STEP_SECONDS)
-
-
-# The button of the page with the name. Fails the step unless the page has exactly one.
-def _button(page: Control, name: str) -> Control:
-    found = [control for control in Locators(page).named(name) if control.role == Role.BUTTON]
-
-    if len(found) != 1:
-        raise StepFailure(f"find {name!r}", "one button", f"{len(found)}")
-
-    return found[0]
 
 
 # The names of everything on the page, which are the texts and the names of the controls.
@@ -142,7 +115,7 @@ def wait_for_text(session: Session, step: str, text: str, seconds: float) -> Non
 def _test_again(session: Session) -> None:
     session.waits.wait_until("wait for the end of the toast", f"no text {PASSED_TITLE!r}", lambda: _names(session),
         lambda names: PASSED_TITLE not in names, STEP_SECONDS)
-    button = scroll_to_button(session, TEST_AGAIN, lambda page: _button(page, TEST_AGAIN))
+    button = scroll_to_button(session, TEST_AGAIN, lambda page: Locators(page).button(TEST_AGAIN))
     session.actions.click(button.center)
 
 
@@ -161,7 +134,7 @@ def scroll_to_button(session: Session, name: str, find: Callable[[Control], Cont
     look = read_at_rest(None)
 
     for _ in range(MOST_SCROLLS):
-        if look.shown.top < look.button.top and bottom(look.button) < bottom(look.shown):
+        if shows_whole(look.shown, look.button):
             return look.button
 
         if look.button.top <= look.shown.top:
@@ -178,6 +151,7 @@ def scroll_to_button(session: Session, name: str, find: Callable[[Control], Cont
 # part ends EDGE above the end of the page.
 def _look(session: Session, find: Callable[[Control], Control]) -> _Look:
     page = session.read_controls()
-    area = Locators(page).page_area(SETTINGS_PAGE)
-    return _Look(replace(area, height=bottom(page.bounds) - EDGE - area.top), _button(page, SETUP).bounds,
+    locators = Locators(page)
+    area = locators.page_area(SETTINGS_PAGE)
+    return _Look(replace(area, height=bottom(page.bounds) - EDGE - area.top), locators.button(SETUP).bounds,
         find(page).bounds)

@@ -8,24 +8,20 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
+from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
-from cases.geometry import bottom
 from cases.locators import Locators
-from cases.new_tab_page import SETTINGS_PAGE
-from cases.settings_page import CLICK_SETTINGS_BUTTON
+from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import CLOSE_MESSAGE
 from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
-from driver.app_data import settings_path
+from driver.app_data import CLOSE_MESSAGE, settings_path
 from driver.control import Control
 from driver.key import Key
-from driver.phases import UI_SHOWN
-from driver.point import Point
-from driver.rectangle import Rectangle
-from driver.refused_files import refusal_of
+from driver.limits import DIALOG_SECONDS
+from driver.refused_files import GameFileState, refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.systems import MAC, WINDOWS
@@ -58,13 +54,13 @@ UNANSWERED_FILE = r"\\192.0.2.1\share\Pal-Windows.pak"
 SOON_SECONDS = 10
 
 # A file with the ending of no game file, which no program of the system knows, and what the error log says once .NET
-# refused it as the archive beside a mapping file that passes.
+# refused it as the archive beside a mapping file that passes. Below them, the step in which a test picks it.
 OTHER_FILE = "Other.unknown"
-OTHER_REFUSED = refusal_of("Unreadable", "NotTested")
+OTHER_REFUSED = refusal_of(GameFileState.UNREADABLE, GameFileState.NOT_TESTED)
+PICK_OTHER_FILE = "pick a file of no type"
 
-# The seconds in which the dialog has to open or close, and those for which it stays open. In these the host asks the
-# page more than once whether it still answers, and would ask the user about a restart after 10 seconds without one.
-DIALOG_SECONDS = 20
+# The seconds for which the dialog stays open. In these the host asks the page more than once whether it still answers,
+# and would ask the user about a restart after 10 seconds without one.
 OPEN_SECONDS = 30
 
 # The seconds for which nothing may change after a drop, and for which a dialog that refuses a file has to stay open.
@@ -91,30 +87,27 @@ class GameFilesTests(WindowTestCase):
         session.waits.wait_until(step, f"the boxes with {values} and the warnings {warnings}",
             lambda: read_boxes(session), lambda found: found == (values, warnings), WAIT_SECONDS)
 
-    # Waits until the window holds as many buttons of the name, and returns them from the top.
+    # Waits until the window holds as many buttons of the name, and returns them.
     def wait_for_buttons(self, session: Session, step: str, name: str, count: int) -> list[Control]:
         return session.waits.wait_until(step, f"{count} buttons {name!r}",
-            lambda: [button for button in from_the_top(session, Role.BUTTON) if button.name == name],
-            lambda found: len(found) == count, WAIT_SECONDS)
+            lambda: Locators(session.read_controls()).buttons(name), lambda found: len(found) == count, WAIT_SECONDS)
 
     # A session of an app that opens Setup at its start, whose boxes then have the values and the warnings, and whose
     # error log gets one entry with each of the errors. Closes the message about each file, because the messages can
     # cover the buttons.
     @contextmanager
     def setup_session(self, values: list[str], warnings: list[str], *errors: str) -> Iterator[Session]:
+        step = "start the app"
+
         with self.session() as session:
             for error in errors:
                 session.waits.expect_error(error)
 
-            self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
-            self.wait_for_boxes(session, "start the app", values, warnings)
-
-            for count in range(len(warnings), 0, -1):
-                message, *_ = self.wait_for_buttons(session, "look for the messages", CLOSE_MESSAGE, count)
-                session.actions.click(message.bounds.center)
-
-            self.wait_for_buttons(session, "close the messages", CLOSE_MESSAGE, 0)
-            session.waits.wait_for_expected_errors("start the app", WAIT_SECONDS)
+            self.wait_for_shown(session)
+            self.wait_for_boxes(session, step, values, warnings)
+            self.wait_for_buttons(session, "look for the messages", CLOSE_MESSAGE, len(warnings))
+            self.close_messages(session)
+            session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
             yield session
 
     # A session of an app that starts as for a new user, who chose no file yet and has no folder of the settings.
@@ -124,9 +117,9 @@ class GameFilesTests(WindowTestCase):
 
     # Opens Setup in an app that started with the New Tab page, and waits until its boxes hold the files and each of
     # them has its button for the dialog.
-    def open_setup(self, session: Session) -> None:
+    def open_setup_with_files(self, session: Session) -> None:
         self.wait_for_ui(session)
-        super().open_setup(session)
+        self.open_settings_page(session)
         self.wait_for_boxes(session, CLICK_SETTINGS_BUTTON, self.files, [])
 
         for box in (ARCHIVE, MAPPINGS):
@@ -154,57 +147,54 @@ class GameFilesTests(WindowTestCase):
         session.waits.wait_until(step, "no dialog", dialog.is_open, lambda is_open: not is_open, DIALOG_SECONDS)
         wait_for_window(session, step, "the app window in the foreground", lambda window: window.foreground)
 
+    # Closes the dialog with Escape.
+    def cancel(self, session: Session, dialog: FileDialog) -> None:
+        dialog.cancel()
+        self.wait_for_close(session, "press Escape", dialog)
+
     # Chooses the file in the dialog of the box.
     def choose(self, session: Session, box: int, path: str) -> None:
         dialog = self.open_dialog(session, box)
         dialog.choose(Path(path))
         self.wait_for_close(session, f"choose {path}", dialog)
 
-    # Waits until the list of the dialog shows the file of the box, whose folder is then the one of the dialog.
-    def wait_for_name(self, session: Session, box: int, dialog: FileDialog) -> None:
-        session.waits.wait_until("open the dialog", f"{NAMES[box]!r} in its list", dialog.names,
-            lambda names: NAMES[box] in names, DIALOG_SECONDS)
+    # Waits until the list of the dialog shows the name of the file, whose folder is then the one of the dialog.
+    def wait_for_name(self, session: Session, dialog: FileDialog, name: str) -> None:
+        session.waits.wait_until("look into the dialog", f"{name!r} in its list", dialog.names,
+            lambda names: name in names, DIALOG_SECONDS)
 
     # Picks OTHER_FILE in the list of the dialog, once it shows there.
     def pick_other_file(self, session: Session, dialog: FileDialog) -> None:
-        session.waits.wait_until("look into the dialog", f"{OTHER_FILE!r} in the list", dialog.names,
-            lambda names: OTHER_FILE in names, DIALOG_SECONDS)
+        self.wait_for_name(session, dialog, OTHER_FILE)
         dialog.pick(OTHER_FILE)
 
-    # Turns the wheel over the page until the page shows the whole box, and returns the middle of the box. Fails with
-    # the places of the page and the box when the page scrolls no further before that.
-    def show_box(self, session: Session, box: int) -> Point:
-        # The places of the page and the box.
-        def read() -> tuple[Rectangle, Rectangle]:
-            return page_bounds(session), text_boxes(session)[box].bounds
-
-        page, area = read()
-
-        while area.top < page.top or bottom(area) > bottom(page):
-            session.actions.turn_wheel(Point(area.left, page.center.top), 1)
-            (page, area), _ = session.waits.wait_until(f"scroll to the box {NAMES[box]!r}",
-                f"the box, which was at {area}, higher and at rest", lambda: (read(), read()),
-                lambda found, last=area.top: found[0] == found[1] and found[0][1].top < last, WAIT_SECONDS)
-
-        return area.center
+    # Picks OTHER_FILE in the dialog of the archive, which takes it, and waits until its box holds the file and the
+    # error log tells that .NET refused it.
+    def choose_other_file(self, session: Session, dialog: FileDialog) -> None:
+        session.waits.expect_error(OTHER_REFUSED)
+        self.pick_other_file(session, dialog)
+        self.wait_for_close(session, PICK_OTHER_FILE, dialog)
+        self.wait_for_boxes(session, PICK_OTHER_FILE, [str(self.other), self.files[MAPPINGS]], [])
+        session.waits.wait_for_expected_errors(PICK_OTHER_FILE, START_SECONDS)
 
     # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it
     # and that the error log tells once that .NET refused the files.
-    def check_drops(self, session: Session, name: str) -> None:
+    def check_drops(self, session: Session, steps: CaseContext, name: str) -> None:
         drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
         expected, _ = read_boxes(session)
 
         for box in (ARCHIVE, MAPPINGS, None):
-            end = first_tab(session).bounds.center if box is None else self.show_box(session, box)
+            target = first_tab(session) if box is None else scroll_back_to_text_box(steps, NAMES[box])
             file = self.folder / f"{name} {box}{OTHER_FILE}"
             file.write_text(OTHER_FILE, ENCODING)
 
             if box is not None:
                 expected[box] = str(file)
-                mappings_state = "NotTested" if expected[MAPPINGS] == self.files[MAPPINGS] else "Unreadable"
-                session.waits.expect_error(refusal_of("Unreadable", mappings_state))
+                mappings_state = (GameFileState.NOT_TESTED if expected[MAPPINGS] == self.files[MAPPINGS]
+                    else GameFileState.UNREADABLE)
+                session.waits.expect_error(refusal_of(GameFileState.UNREADABLE, mappings_state))
 
-            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, end)
+            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, target.bounds.center)
             step = f"drop {file.name!r}"
             self.wait_for_boxes(session, step, expected, [])
             session.waits.hold(step, f"the boxes with {expected}", lambda: read_boxes(session)[0],
@@ -214,12 +204,13 @@ class GameFilesTests(WindowTestCase):
     # Checks the drops on a page of each scale of SCALE_KEYS.
     def check_drops_at_each_scale(self) -> None:
         with self.session() as session:
-            self.open_setup(session)
+            steps = self.shared_steps(session)
+            self.open_setup_with_files(session)
             width = self.plus_width(session)
 
             for key, presses, scale in SCALE_KEYS:
                 self.scale_page(session, key, presses, scale, width)
-                self.check_drops(session, f"{scale}")
+                self.check_drops(session, steps, f"{scale}")
 
     # A new user types a path that leads nowhere, one that leads to a folder and then those of the files. The next start
     # has the files and opens the New Tab page.
@@ -242,7 +233,7 @@ class GameFilesTests(WindowTestCase):
                 lambda paths: paths == self.files, WAIT_SECONDS)
 
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
 
     # The Tab key after a typed path goes on to the button of the next box, although the warning that lay between them
     # goes.
@@ -269,22 +260,22 @@ class GameFilesTests(WindowTestCase):
 
             # The dialog for an empty box starts in the folder of the other file.
             dialog = self.open_dialog(session, MAPPINGS)
-            self.wait_for_name(session, MAPPINGS, dialog)
+            step = "choose the mapping file"
+            self.wait_for_name(session, dialog, NAMES[MAPPINGS])
             dialog.choose(Path(self.files[MAPPINGS]))
-            self.wait_for_close(session, "choose the mapping file", dialog)
-            self.wait_for_boxes(session, "choose the mapping file", self.files, [])
+            self.wait_for_close(session, step, dialog)
+            self.wait_for_boxes(session, step, self.files, [])
 
     # After the user typed the path of a folder, the dialog opens in that folder and not in the one above it.
     def test_the_dialog_opens_in_a_typed_folder(self) -> None:
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
             self.type_path(session, ARCHIVE, str(self.folder))
             session.waits.wait_until("type the path of a folder", f"{str(self.folder)!r} in the first box",
                 lambda: text_boxes(session)[ARCHIVE].value, lambda value: value == str(self.folder), WAIT_SECONDS)
             dialog = self.open_dialog(session, ARCHIVE)
-            self.wait_for_name(session, ARCHIVE, dialog)
-            dialog.cancel()
-            self.wait_for_close(session, "press Escape", dialog)
+            self.wait_for_name(session, dialog, NAMES[ARCHIVE])
+            self.cancel(session, dialog)
 
     # The dialog opens soon although the server of the present file does not answer.
     @unittest.skipUnless(sys.platform == WINDOWS, "Only Windows waits for the folder before it shows a dialog.")
@@ -293,22 +284,20 @@ class GameFilesTests(WindowTestCase):
         settings_path().write_text(json.dumps(dict(zip(FILE_NAMES, self.files, strict=True))), ENCODING)
 
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
             started = self.clock.now()
             dialog = self.open_dialog(session, ARCHIVE)
             self.assertLess(self.clock.now() - started, SOON_SECONDS, "seconds until the dialog opened")
-            dialog.cancel()
-            self.wait_for_close(session, "press Escape", dialog)
+            self.cancel(session, dialog)
 
     # A dialog that stays open for long brings up no question about a restart, which would add an entry to the error
     # log. Escape then closes it and leaves the files as they were.
     def test_a_dialog_can_stay_open_and_be_canceled(self) -> None:
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
             dialog = self.open_dialog(session, ARCHIVE)
             session.waits.hold("leave the dialog open", "the dialog open", dialog.is_open, bool, OPEN_SECONDS)
-            dialog.cancel()
-            self.wait_for_close(session, "press Escape", dialog)
+            self.cancel(session, dialog)
             self.wait_for_boxes(session, "cancel the dialog", self.files, [])
 
     # The dialog opens in the folder of the present file and shows the files of its type alone until the user switches
@@ -316,7 +305,7 @@ class GameFilesTests(WindowTestCase):
     @unittest.skipIf(sys.platform == MAC, "The dialog of macOS has no list with types of files.")
     def test_the_dialog_switches_to_all_files(self) -> None:
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
             dialog = self.open_dialog(session, ARCHIVE)
             files = {*NAMES, OTHER_FILE}
             session.waits.wait_until("open the dialog", f"{NAMES[ARCHIVE]} alone of {files}",
@@ -324,31 +313,22 @@ class GameFilesTests(WindowTestCase):
             dialog.show_all_files(ARCHIVE_TYPE)
             session.waits.wait_until("switch to all files", f"{files}", lambda: files & dialog.names(),
                 lambda found: found == files, DIALOG_SECONDS)
-            session.waits.expect_error(OTHER_REFUSED)
-            dialog.pick(OTHER_FILE)
-            self.wait_for_close(session, "pick a file of no type", dialog)
-            self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
-            session.waits.wait_for_expected_errors("pick a file of no type", START_SECONDS)
+            self.choose_other_file(session, dialog)
 
     # The dialog of macOS lists every file, but takes a click on one of another type only after the user turned the
     # switch of Setup on. Its box for a path takes any file.
     @unittest.skipUnless(sys.platform == MAC, "The other systems have the switch in their dialogs.")
     def test_setup_switches_the_dialog_to_all_files(self) -> None:
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
             dialog = self.open_dialog(session, ARCHIVE)
             self.pick_other_file(session, dialog)
-            session.waits.hold("pick a file of no type", "the dialog open", dialog.is_open, bool, HOLD_SECONDS)
-            dialog.cancel()
-            self.wait_for_close(session, "press Escape", dialog)
+            session.waits.hold(PICK_OTHER_FILE, "the dialog open", dialog.is_open, bool, HOLD_SECONDS)
+            self.cancel(session, dialog)
             switch, *_ = Locators(session.read_controls()).named(ALL_FILES_SWITCH)
             session.actions.click(switch.bounds.center)
             dialog = self.open_dialog(session, ARCHIVE)
-            session.waits.expect_error(OTHER_REFUSED)
-            self.pick_other_file(session, dialog)
-            self.wait_for_close(session, "pick a file of no type", dialog)
-            self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
-            session.waits.wait_for_expected_errors("pick a file of no type", START_SECONDS)
+            self.choose_other_file(session, dialog)
 
     # A file that the user drops from another program goes into the box under the pointer, at each scale of the page. A
     # file beside the boxes changes nothing.
@@ -375,7 +355,7 @@ class GameFilesTests(WindowTestCase):
         mappings.write_bytes(content)
 
         with self.session() as session:
-            self.open_setup(session)
+            self.open_setup_with_files(session)
 
     # A start with a file that the system does not let the app read opens Setup with a warning and a message about it.
     # The error log gets the error of the system.
@@ -397,12 +377,6 @@ def from_the_top(session: Session, role: Role) -> list[Control]:
 # The first tab.
 def first_tab(session: Session) -> Control:
     return Locators(session.read_controls()).strip().tab(0)
-
-
-# The part of the window in which the page shows. The texts with the name of the page are lower than the page.
-def page_bounds(session: Session) -> Rectangle:
-    return max((control.bounds for control in controls(session, Role.OTHER) if control.name == SETTINGS_PAGE),
-        key=lambda bounds: bounds.height)
 
 
 # The text boxes of the two files, which carry their names. Setup can hold others.
