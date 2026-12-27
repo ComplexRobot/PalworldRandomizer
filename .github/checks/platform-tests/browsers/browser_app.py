@@ -1,4 +1,4 @@
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack
 from pathlib import Path
 
@@ -7,6 +7,7 @@ from browsers.page_control_reader import shows_text_box
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.publication_server import PublicationServer
+from browsers.reporting_handler import ReportingHandler
 from browsers.reporting_server import reporting_server
 from browsers.start_limits import START_SECONDS
 from driver.app_process import AppProcess
@@ -20,8 +21,10 @@ from driver.synchronizer import Synchronizer
 class BrowserApp(AppProcess):
     # Serves the publication with the report scripts, the script of the service worker only after worker_seconds, opens
     # it with the launcher, reads the page's controls and reports, gives the page the orders and waits on the clock.
+    # The server answers through the handler.
     def __init__(self, launcher: BrowserLauncher, page_controls: ControlReader, reports: PageReports,
-        orders: PageOrders, clock: Clock, publication: Path, scripts: Path, worker_seconds: float) -> None:
+        orders: PageOrders, clock: Clock, publication: Path, scripts: Path, worker_seconds: float,
+        handler: Callable[..., ReportingHandler]) -> None:
         self._launcher = launcher
         self._page_controls = page_controls
         self._reports = reports
@@ -30,6 +33,7 @@ class BrowserApp(AppProcess):
         self._publication = publication
         self._scripts = scripts
         self._worker_seconds = worker_seconds
+        self._handler = handler
         self._server: PublicationServer | None = None
 
     # AppProcess: starts the server and the browser, and waits until the page's report script runs and the page shows a
@@ -38,7 +42,7 @@ class BrowserApp(AppProcess):
     def start(self) -> None:
         self._reports.clear()
         self._server = reporting_server(self._publication, self._scripts, self._reports, self._orders,
-            self._worker_seconds)
+            self._worker_seconds, self._handler)
         begun = self._clock.now()
         self._launcher.open(self._server.address)
         opened = self._clock.now()

@@ -7,7 +7,7 @@ from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button
     open_language_list, require_language)
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from driver.app_data import app_data_folder
+from driver.app_data import CLOSE_MESSAGE, app_data_folder
 from driver.session import Session
 from driver.systems import LINUX
 
@@ -19,9 +19,8 @@ SETTINGS_FILE = "Setup.json"
 # The code of the language that the tests choose.
 LANGUAGE_CODE = '"de"'
 
-# A text that holds no settings, and the name of the button that closes the message about it.
+# A text that holds no settings.
 DAMAGED_SETTINGS = "{"
-CLOSE_MESSAGE = "Close notification"
 
 
 # The settings.

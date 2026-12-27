@@ -1,8 +1,8 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
 # context of its own. The file of each case says at its top what the case checks. Then every request that reached a
-# server or left a page lies under the subpath, and no page but those of a file that does not load threw an uncaught
-# error.
+# server or left a page lies under the subpath, and no page but those of a file that does not load or of a .NET that
+# does not start threw an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -40,15 +40,17 @@ from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_results import Results
-from browser_servers import UI_FILES, Servers
+from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_small_text import check_small_text
-from browser_starts import (COUNT_REFUSED_WRITES, RECORD_LOADS, check_blocked_storage, check_failed_dotnet,
-    check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet)
+from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, HOLD_LONG_TIMERS, NO_MEMORY_TOAST, RECORD_LOADS,
+    REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet, check_failed_registration, check_full_storage,
+    check_reload_limit, check_user_reloads, check_without_dotnet, refuse_memory)
 from browser_strip import check_strip
 from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
+from browsers.page_toasts import NOT_LOADED_TOAST
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from driver.step_failure import StepFailure
@@ -66,7 +68,7 @@ class Case:
 
 
 # The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
-# in the one that blocks the storage of every site.
+# of a .NET that does not start, or in the one that blocks the storage of every site.
 def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
@@ -93,8 +95,15 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
             servers.reported),
         Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
             servers.reported),
-        Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
-        Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
+        Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet,
+            HOLD_LONG_TIMERS),
+        Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet),
+        Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,
+            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_assembly),
+        *(Case(f"Refused memory case of {browser}", partial(check_failed_dotnet, f"memory refused as in {browser}",
+            "memory", 1, NO_MEMORY_TOAST), failed_file_chromium, servers.app, refuse_memory(message))
+            for browser, message in REFUSED_MEMORY.items()),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])
             for name in UI_FILES),
         Case("Languages case", check_languages, chromium, servers.app),

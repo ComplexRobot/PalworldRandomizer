@@ -9,6 +9,9 @@ APP_FOLDER = "Palworld-Randomizer"
 # The title of the app, which its window and its page have.
 APP_TITLE = "Palworld Randomizer"
 
+# The name of the button that closes a toast.
+CLOSE_MESSAGE = "Close notification"
+
 # The version of .NET that the app needs.
 DOTNET_VERSION = "11.0"
 
