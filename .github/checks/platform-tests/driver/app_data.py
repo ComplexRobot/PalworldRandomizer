@@ -30,6 +30,11 @@ def error_log_path() -> Path:
     return app_data_folder() / "Logs" / "errors.log"
 
 
+# The file in which the desktop app keeps its settings, among them the paths of the game files.
+def settings_path() -> Path:
+    return app_data_folder() / "Config" / "Setup.json"
+
+
 # The folder in which the app gives each web view a numbered folder of its own.
 def web_views_folder() -> Path:
     return app_data_folder() / "WebView"

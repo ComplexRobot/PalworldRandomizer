@@ -12,9 +12,9 @@ from driver.driver_error import DriverError
 from driver.point import Point
 from driver.systems import LINUX, MAC, WINDOWS
 
-# The width and the height of the window, and how far from its lower left corner a drag starts. The first step of a drag
-# up or to the right ends in the window, because Mutter breaks a drag off when the pointer has left the window before
-# Mutter takes the drag over from it, which took more than half a second at times.
+# The width and the height of the window, and how far from one of its lower corners a drag starts. The first step of a
+# drag up or to the other side ends in the window, because Mutter breaks a drag off when the pointer has left the window
+# before Mutter takes the drag over from it, which took more than half a second at times.
 SIZE = 400
 START_INSET = 10
 
@@ -34,7 +34,10 @@ LEFT = "DRAG_LEFT"
 TOP = "DRAG_TOP"
 SIDE = "DRAG_SIZE"
 
+# Windows gives a program that does not know the scale of the display other places than the pointer has.
 WINDOWS_PROGRAM = r"""
+$call = '[DllImport("user32.dll")] public static extern bool SetProcessDPIAware();'
+[void](Add-Type -Name Display -Namespace Drag -MemberDefinition $call -PassThru)::SetProcessDPIAware()
 Add-Type -AssemblyName System.Windows.Forms
 $data = New-Object System.Windows.Forms.DataObject
 $value = $env:DRAG_VALUE
@@ -166,17 +169,21 @@ COMMANDS = {
 
 # The window, a square over all other windows that shows while the with statement runs.
 class DragSource:
-    # Offers the value of the kind to each drag that starts in the window with this upper left corner.
-    def __init__(self, kind: DragKind, value: str, corner: Point) -> None:
+    # Offers the value of the kind to each drag that starts in the window with this upper left corner and ends at the
+    # point, which lies beside or above the window.
+    def __init__(self, kind: DragKind, value: str, corner: Point, end: Point) -> None:
         self._corner = corner
+        self._end = end
         self._variables = {KIND: kind.value, VALUE: value, LEFT: str(round(corner.left)), TOP: str(round(corner.top)),
             SIDE: str(SIZE)}
         self._process: subprocess.Popen[str] | None = None
 
-    # Where a drag starts.
+    # Where a drag starts: at the lower corner that is farther from its end.
     @property
     def start(self) -> Point:
-        return Point(self._corner.left + START_INSET, self._corner.top + SIZE - START_INSET)
+        is_left = self._end.left >= self._corner.left + SIZE / 2
+        inset = START_INSET if is_left else SIZE - START_INSET
+        return Point(self._corner.left + inset, self._corner.top + SIZE - START_INSET)
 
     # Starts the program and waits until its window shows. Fails with its output when it ends first or takes too long.
     def __enter__(self) -> Self:

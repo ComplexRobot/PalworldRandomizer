@@ -17,6 +17,7 @@ import psutil
 from desktop.app_messages import OK, app_messages
 from desktop.app_processes import (BROWSER_LOCK, FOLDER_ARGUMENT, app_processes, browser_processes, dotnet_programs,
     page_folders, page_processes)
+from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
@@ -58,8 +59,9 @@ MORE_PAGES_SECONDS = 1
 
 # A test that starts the desktop app once or more, waits for what the apps write and ends them all.
 class StartedAppsTestCase(unittest.TestCase):
-    # Notes how long the error log is.
+    # Lets the app start with two game files that the user chose before, and notes how long the error log is.
     def setUp(self) -> None:
+        keep_game_files()
         self.clock = Clock()
         self.executable = desktop_executable()
         self.apps: list[LaunchedProcess] = []

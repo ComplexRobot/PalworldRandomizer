@@ -13,3 +13,4 @@ class Key(Enum):
     RIGHT = "Right"
     ESCAPE = "Escape"
     ENTER = "Enter"
+    DOWN = "Down"

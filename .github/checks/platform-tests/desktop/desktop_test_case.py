@@ -9,6 +9,7 @@ from cases.case_context import CaseContext
 from cases.locators import Locators
 from cases.supplies import Supplies
 from desktop.app_state import save_app_state
+from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.this_system import this_system
 from desktop.window_frame import ROW_HEIGHT
@@ -29,8 +30,9 @@ from driver.window_state import WindowState
 # DESKTOP_APP names once or more, waits until the whole UI shows, which is after the splash closed, sends real input
 # and judges what the system reports: the window's state and the controls that the accessibility interface lists.
 class DesktopTestCase(unittest.TestCase):
-    # Builds the target.
+    # Builds the target, whose app starts with two game files that the user chose before.
     def setUp(self) -> None:
+        keep_game_files()
         self.clock = Clock()
         self.system = this_system(self.clock)
         self.target = self.new_target()

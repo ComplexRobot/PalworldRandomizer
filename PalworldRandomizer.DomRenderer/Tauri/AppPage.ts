@@ -6,22 +6,29 @@ import { CancelContextMenus } from "../UI/Shared/ContextMenus.ts";
 import { StartUI } from "../UI/StartUI.tsx";
 import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { DraftedFile } from "./DraftedFile.ts";
+import type { FileDrags } from "./FileDrags.ts";
+import { GameFiles } from "./GameFiles.ts";
 import { LogError } from "./HostLog.ts";
+import { KeptPaths } from "./KeptPaths.ts";
+import { PageTexts } from "./PageTexts.ts";
 import { SettingsFile } from "./SettingsFile.ts";
+import { SystemFiles } from "./SystemFiles.ts";
 
 /**
- * Draws the UI, which controls the window, shows the installation of .NET and logs each error of the page. A change of
- * the size of the window closes each open list and menu, because the page gets no press on an edge of the window, and
- * on Windows none on the maximize button.
+ * Draws the UI, which controls the window, shows the installation of .NET, lets the user choose the game files, also
+ * with a drag, and logs each error of the page. A change of the size of the window closes each open list and menu,
+ * because the page gets no press on an edge of the window, and on Windows none on the maximize button.
  */
-export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow): Promise<IToastCommands> {
+export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow,
+    drags: FileDrags): Promise<IToastCommands> {
+    const settings = new SettingsFile(new DraftedFile("Config", SettingsName), LogError);
     CancelContextMenus(document);
     window.addEventListener("resize", ClosePopUps);
     return StartUI({
         Window: frame,
         DotNet: dotNet,
-        Settings: new SettingsFile(new DraftedFile("Config", SettingsName), LogError),
-        GameFiles: null,
+        Settings: settings,
+        GameFiles: new GameFiles(new SystemFiles(), new KeptPaths(settings), drags, PageTexts),
         GameData: null,
         ReportError: LogError,
     });

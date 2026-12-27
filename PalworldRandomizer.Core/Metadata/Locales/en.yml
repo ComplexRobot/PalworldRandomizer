@@ -86,6 +86,11 @@ ChooseFileButtonName: Choose file
 ChooseUnkeptFileButtonName: Choose in a blocked folder
 UnkeptFilesText: The browser blocks some folders. A file from one of them has to be chosen again on each visit.
 ShowAllFilesSwitchName: Show all files in the dialog
+ArchiveDialogTitle: Choose Pal-Windows.pak
+MappingsDialogTitle: Choose Mappings.usmap
+ArchiveTypeName: Archives
+MappingsTypeName: Mapping files
+AllFilesTypeName: All files
 FileEmptyTitle: "{0} is missing"
 FileNotOpenTitle: "{0} cannot be opened"
 FileEmptyText: "The app needs {0} to read the game data. Choose the file in its box on Setup."

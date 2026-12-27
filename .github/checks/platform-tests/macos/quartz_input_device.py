@@ -43,6 +43,7 @@ KEY_CODES = {
     Key.RIGHT: _KeyCode(124),
     Key.ESCAPE: _KeyCode(53),
     Key.ENTER: _KeyCode(36),
+    Key.DOWN: _KeyCode(125),
 }
 # The key code of the key that types each character without Shift on the US keyboard layout the runner uses.
 CHARACTER_CODES = {

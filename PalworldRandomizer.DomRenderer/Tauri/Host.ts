@@ -6,6 +6,7 @@ import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { ShowEnd, ShowFailedStart, ShowProgramFault } from "./AppEnd.ts";
 import { StartAppPage } from "./AppPage.ts";
 import { AppProcess } from "./AppProcess.ts";
+import { FileDrags } from "./FileDrags.ts";
 import { LogError, LogPhase } from "./HostLog.ts";
 import { AnswerHost, PageHidden } from "./HostWatch.ts";
 import { HostWindow } from "./HostWindow.ts";
@@ -23,8 +24,9 @@ import { UpdateDotNet } from "./UpdateDotNet.ts";
 import { SetUpWindow } from "./WindowSetup.ts";
 
 /** Draws the UI beside the splash of the host and then puts it over the splash. */
-async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<IToastCommands> {
-    const [, toasts] = await Promise.all([view.StepAside(), StartAppPage(dotNet, frame)]);
+async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
+    drags: FileDrags): Promise<IToastCommands> {
+    const [, toasts] = await Promise.all([view.StepAside(), StartAppPage(dotNet, frame, drags)]);
     await view.Cover();
     return toasts;
 }
@@ -33,8 +35,9 @@ async function CoverSplash(dotNet: IDotNetSetup, frame: HostWindow, view: PageVi
  * Shows the UI. From then on the page answers the host, also after an error, because the page can still show that. A
  * hidden page answers before its UI shows, which can take until the user restores the window.
  */
-async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView): Promise<IToastCommands> {
-    const shown = CoverSplash(dotNet, frame, view);
+async function ShowUI(dotNet: IDotNetSetup, frame: HostWindow, view: PageView,
+    drags: FileDrags): Promise<IToastCommands> {
+    const shown = CoverSplash(dotNet, frame, view, drags);
 
     try {
         await Promise.race([shown, PageHidden()]);
@@ -60,6 +63,8 @@ async function Run(): Promise<void> {
     const webView = getCurrentWebview();
     const view = new PageView(webView, window);
     const frame = new HostWindow(window, LogError);
+    const zoom = new PageZoom(webView, document);
+    const drags = new FileDrags(webView, () => zoom.Scale, LogError);
     const message = new Message(view, frame, PageTexts, LogError);
     let toasts: IToastCommands | null = null;
 
@@ -82,9 +87,9 @@ async function Run(): Promise<void> {
     }).catch(ShowFailure);
 
     try {
-        toasts = await ShowUI(dotNet, frame, view);
+        toasts = await ShowUI(dotNet, frame, view, drags);
         LogPhase("UIShown");
-        new PageZoom(webView, document).Attach(LogError);
+        zoom.Attach(LogError);
         AskForKeys(webView, window, LogError);
         // The UI logs an error that reaches the window and shows it in a toast.
         await Promise.all([app.Start(), view.Attach().catch(reportError), SetUpWindow(window).catch(reportError),

@@ -30,6 +30,10 @@ class MacAppProcess(LaunchedDesktopApp):
         wait_until(self._clock, "bring the app to the front", "its window in the foreground", self._bring_to_front,
             lambda state: state[0], FRONT_LIMIT_SECONDS, self._process.require_running)
 
+    # RunningOwner: fails once the process ended.
+    def require_running(self) -> None:
+        self._process.require_running()
+
     # Gives the app's window the bounds.
     def place_window(self, bounds: Rectangle) -> None:
         self._window.set_bounds(bounds)

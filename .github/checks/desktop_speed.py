@@ -21,6 +21,7 @@ from pathlib import Path
 import psutil
 from scipy import stats
 
+from desktop.kept_files import keep_game_files
 from driver.phases import SPLASH_SHOWN, UI_SHOWN
 from driver.processes import end_processes
 from driver.systems import MAC
@@ -192,8 +193,10 @@ def judge(rounds, commit, system):
         sys.exit(1)
 
 
-# Compares the app of the base, which the commit names, with the changed one, prints their times and judges them.
+# Compares the app of the base, which the commit names, with the changed one, prints their times and judges them. Both
+# start with two game files that the user chose before, and so open the same page.
 def main(base_executable, commit, changed_executable):
+    keep_game_files()
     base, changed = (App(name, [Path(executable).resolve()])
         for name, executable in ((BASE, base_executable), (CHANGED, changed_executable)))
     print("The number after each phase is its end in milliseconds after the launch.")

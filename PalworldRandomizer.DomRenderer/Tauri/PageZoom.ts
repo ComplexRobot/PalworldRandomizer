@@ -37,6 +37,11 @@ export class PageZoom {
         this._page = page;
     }
 
+    /** The scale at which the web view draws the page. */
+    public get Scale(): number {
+        return this._toldScale ?? NormalScale;
+    }
+
     /**
      * Gives the page its normal size, because a web view that loads its page again keeps the scale, and then follows
      * the keys. Leaves out a key that did something else. Hands fail each error of the web view.
