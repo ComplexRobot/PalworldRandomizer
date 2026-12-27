@@ -47,6 +47,15 @@ MoveTabLeftRowName: Move left
 MoveTabRightRowName: Move right
 MoveTabToStartRowName: Move to start
 MoveTabToEndRowName: Move to end
+DockTabLeftRowName: Dock left
+DockTabRightRowName: Dock right
+DockTabTopRowName: Dock top
+DockTabBottomRowName: Dock bottom
+UndockTabRowName: Undock
+DockedTabLeftText: Docked at the left edge of the window
+DockedTabRightText: Docked at the right edge of the window
+DockedTabTopText: Docked at the top edge of the window
+DockedTabBottomText: Docked at the bottom edge of the window
 CloseOtherTabsRowName: Close other tabs
 CloseTabsToTheRightRowName: Close tabs to the right
 ReopenClosedTabRowName: Reopen closed tab

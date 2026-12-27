@@ -17,6 +17,8 @@ from functools import partial
 from browser_borders import check_borders
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
+from browser_docked_contents import check_docked_contents
+from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_failed_ui import check_failed_ui
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
 from browser_game_files import (BLOCK_DATABASE, RECORD_MAIN, check_blocked_database, check_full_database,
@@ -64,6 +66,10 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
+        Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
+        Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
+        Case("Docked contents case", partial(check_docked_contents, servers.page_contents), chromium,
+            servers.reported),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),

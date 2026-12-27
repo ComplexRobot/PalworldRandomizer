@@ -3,6 +3,7 @@ import { useStore } from "zustand";
 import { PageSymbol } from "../Pages/PageSymbol.ts";
 import { PageTitle } from "../Pages/PageTexts.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { DockedEdge } from "./DockedTabs.ts";
 import { TabPressHandler } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import { TabOf } from "./SelectedTab.ts";
@@ -33,9 +34,11 @@ export function OpenTab(properties: IOpenTabProperties): ReactNode {
     const { Id: id, Tabs: tabs, Texts: texts } = properties;
     const page = useStore(tabs.State, state => TabOf(state, id).Page.Name);
     const isSelected = useStore(tabs.State, state => state.SelectedId === id);
+    const edge = useStore(tabs.State, state => DockedEdge(state, id));
     const title = PageTitle(page, texts);
     return <Tab ElementId={TabElementId(id)} Title={title} Symbol={PageSymbol(page)} CloseId={CloseElementId(id)}
         CloseName={`${TextOf(texts, "CloseTabButtonName")} ${title}`} IsSelected={isSelected}
+        Docked={edge === null ? null : { Edge: edge, Text: TextOf(texts, `DockedTab${edge}Text`) }}
         OnFocusedLeave={properties.OnFocusedLeave}
         OnPointer={TabPressHandler(properties.Drag, id)}
         OnSelect={isByPointer => {

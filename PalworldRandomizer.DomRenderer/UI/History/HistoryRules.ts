@@ -16,6 +16,11 @@ export function CanGoForward(history: IHistory): boolean {
     return history.Ahead.length > 0;
 }
 
+/** Whether the history holds an entry beside the current one. */
+export function HasOtherEntry(history: IHistory): boolean {
+    return CanGoBack(history) || CanGoForward(history);
+}
+
 /** Puts the new entry after the current one and makes it current. The entries that were ahead leave the history. */
 export function Visit(history: IHistory, entry: IHistoryEntry): IHistory {
     return { Behind: [history.Current, ...history.Behind], Current: entry, Ahead: [] };

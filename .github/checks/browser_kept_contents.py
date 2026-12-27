@@ -26,10 +26,8 @@ def check_used(contents, results, name):
     results.check(name, state == USED, f"the contents are {state}, expected {USED}")
 
 
-# Runs every check of this file on the page once the app runs.
-def check_kept_contents(contents, page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+# Puts contents into the page of the selected tab, the only one that shows, and brings them into the state USED.
+def fill_page(contents, page):
     contents.put(PAGE, CONTENTS)
     page.click_element(TEXT_BOX)
     page.type_text(TYPED_WORDS)
@@ -39,6 +37,13 @@ def check_kept_contents(contents, page, results):
 
     page.turn_wheel(page.area_of(TEXT_BOX).center, WHEEL_PIXELS)
     page.wait_for(DOWN, WHEEL_PIXELS)
+
+
+# Runs every check of this file on the page once the app runs.
+def check_kept_contents(contents, page, results):
+    wait_for_start(page)
+    page.emulate_focus()
+    fill_page(contents, page)
     check_used(contents, results, "Contents of a page that the user typed, selected and scrolled in")
     page.click_element(PLUS)
     hidden = contents.read(CONTENTS)

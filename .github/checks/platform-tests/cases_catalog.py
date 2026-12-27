@@ -17,6 +17,8 @@ from cases.target_profile import TargetProfile
 OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     "A middle click on the selected tab pastes nothing":
         lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
+    "A page keeps its contents while tabs dock, close and come back":
+        lambda profile: not profile.is_desktop,
     "A page keeps its text, selection, scroll position and focus in another tab":
         lambda profile: not profile.is_desktop,
     "A moved panel keeps its text, selection, scroll position and focus": lambda profile: not profile.is_desktop,
