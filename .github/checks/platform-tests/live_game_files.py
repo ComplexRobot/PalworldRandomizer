@@ -34,10 +34,9 @@ EMPTY = "The app needs {0} to read the game data. Choose the file in its box on 
 MISSING = "{0} is not at its place any more, or the path is wrong. Choose the file again."
 IS_FOLDER = "This is a folder. Choose the file {0} in it."
 
-# How the name of the button that opens a dialog starts, the names of the button that closes a message and of the switch
-# on a Mac, and the name that the dialog gives the type of the archive. The name of the file ends that of the first
-# button, but WebKitGTK leaves it out when Setup opens after the start.
-CHOOSE = "Choose file"
+# The names of the button that opens the dialog for a file, of the button that closes a message and of the switch on a
+# Mac, and the name that the dialog gives the type of the archive.
+CHOOSE = "Choose file {0}"
 CLOSE_MESSAGE = "Close notification"
 ALL_FILES_SWITCH = "Show all files in the dialog"
 ARCHIVE_TYPE = "Archives"
@@ -74,10 +73,10 @@ class GameFilesTests(WindowTestCase):
         session.waits.wait_until(step, f"the boxes with {values} and the warnings {warnings}",
             lambda: read_boxes(session), lambda found: found == (values, warnings), WAIT_SECONDS)
 
-    # Waits until the window holds as many buttons whose names start with the name, and returns them from the top.
+    # Waits until the window holds as many buttons of the name, and returns them from the top.
     def wait_for_buttons(self, session: Session, step: str, name: str, count: int) -> list[Control]:
         return session.waits.wait_until(step, f"{count} buttons {name!r}",
-            lambda: [button for button in from_the_top(session, Role.BUTTON) if button.name.startswith(name)],
+            lambda: [button for button in from_the_top(session, Role.BUTTON) if button.name == name],
             lambda found: len(found) == count, WAIT_SECONDS)
 
     # A session of an app that opens Setup at its start, whose boxes then have the values and the warnings. Closes the
@@ -100,12 +99,21 @@ class GameFilesTests(WindowTestCase):
         settings_path().unlink()
         return self.setup_session(["", ""], [EMPTY.format(name) for name in NAMES])
 
-    # Opens Setup in an app that started with the New Tab page, and waits until its boxes hold the files.
+    # Opens Setup in an app that started with the New Tab page, and waits until its boxes hold the files and each of
+    # them has its button for the dialog.
     def open_setup(self, session: Session) -> None:
         self.wait_for_ui(session)
         _, settings = self.strip_end(session)
         session.actions.click(settings.bounds.center)
         self.wait_for_boxes(session, "click the settings button", self.files, [])
+
+        for box in (ARCHIVE, MAPPINGS):
+            self.dialog_button(session, box)
+
+    # The button of the box that opens the dialog, by its name, which holds that of the file.
+    def dialog_button(self, session: Session, box: int) -> Control:
+        button, = self.wait_for_buttons(session, "look for the button of the box", CHOOSE.format(NAMES[box]), 1)
+        return button
 
     # Types the text in the place of the one in the box, and presses Enter.
     def type_path(self, session: Session, box: int, text: str) -> None:
@@ -118,8 +126,7 @@ class GameFilesTests(WindowTestCase):
 
     # Opens the dialog of the box, and waits until it has the keys.
     def open_dialog(self, session: Session, box: int) -> FileDialog:
-        buttons = self.wait_for_buttons(session, "look for the buttons of the boxes", CHOOSE, len(NAMES))
-        session.actions.click(buttons[box].bounds.center)
+        session.actions.click(self.dialog_button(session, box).bounds.center)
         dialog = self.system.file_dialog(self.target)
         session.waits.wait_until("click the button of the box", "a dialog of the app's window with the keys",
             lambda: dialog.is_open() and dialog.read_window().foreground, bool, DIALOG_SECONDS)
