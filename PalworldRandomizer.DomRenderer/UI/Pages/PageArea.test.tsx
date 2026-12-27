@@ -139,7 +139,7 @@ await test("a click on a page button opens its page in the same tab, with no way
     Assert.equal(state.SelectedId, 1);
     Assert.equal(SelectedTab(state).Page.Name, "SpawnEditor");
     Assert.deepEqual(SelectedTab(state).Page.History.Behind, []);
-    Assert.equal(screen.getByRole("tabpanel").textContent, "");
+    Assert.ok(screen.getByRole("region", { name: "Spawn areas" }));
     Assert.ok(screen.queryByRole("textbox") === null);
 });
 

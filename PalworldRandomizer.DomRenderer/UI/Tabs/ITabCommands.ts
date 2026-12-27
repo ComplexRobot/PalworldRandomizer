@@ -1,3 +1,4 @@
+import type { ArrangementChange } from "../Docking/ArrangementChange.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import type { FollowedState } from "../Shared/FollowedState.ts";
@@ -52,4 +53,7 @@ export interface ITabCommands {
 
     /** Changes the history of the page in the tab of the number. */
     ChangeHistory(id: number, change: HistoryChange): void;
+
+    /** Changes the arrangement of the page in the tab of the number, with which the page then opens in other tabs. */
+    ChangeArrangement(id: number, change: ArrangementChange): void;
 }
