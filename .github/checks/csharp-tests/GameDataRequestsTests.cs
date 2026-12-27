@@ -78,17 +78,19 @@ public sealed class GameDataRequestsTests {
     }
 
     /// <summary>
-    /// A pair that does not pass gives the state of each file and the game version, or null for a version that the
-    /// archive did not give.
+    /// A pair that does not pass gives the state of each file, the game version, or null for a version that the archive
+    /// did not give, and the text of the exception with its cause.
     /// </summary>
     [TestCase("archive_updated.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5"}""")]
+        """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"OutOfDate","GameVersion":"1.2.4.5",""",
+        " ---> ")]
     [TestCase("archive_cut_short.pak", MadeUpGameFiles.Mappings,
-        """{"Kind":"Refused","Request":1,"Archive":"Unreadable","Mappings":"NotTested","GameVersion":null}""")]
-    public void APairThatDoesNotPassIsRefused(string archive, string mappings, string state) {
+        """{"Kind":"Refused","Request":1,"Archive":"Unreadable","Mappings":"NotTested","GameVersion":null,""",
+        "The archive holds nothing that can be mounted.")]
+    public void APairThatDoesNotPassIsRefused(string archive, string mappings, string state, string cause) {
         _requests.Load(1, "", () => _files.Open(archive), () => _files.Open(mappings));
         AssertTesting(1);
-        Assert.That(NextState(), Is.EqualTo(state));
+        AssertRefused(state, cause);
         Assert.That(_requests.GameData, Is.Null);
     }
 
@@ -97,10 +99,25 @@ public sealed class GameDataRequestsTests {
     /// </summary>
     [Test]
     public void AFileThatDoesNotOpenIsRefused() {
-        _requests.Load(1, "", () => throw new FileNotFoundException(), () => _files.Open(MadeUpGameFiles.Mappings));
+        _requests.Load(1, "", () => throw new FileNotFoundException("A made-up gap."),
+            () => _files.Open(MadeUpGameFiles.Mappings));
         AssertTesting(1);
-        Assert.That(NextState(), Is.EqualTo(
-            """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null}"""));
+        AssertRefused(
+            """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"NotTested","GameVersion":null,""",
+            "A made-up gap.");
+    }
+
+    /// <summary>
+    /// The error of a refusal names the failure of each file.
+    /// </summary>
+    [Test]
+    public void ARefusalNamesTheFailureOfEachFile() {
+        _requests.Load(1, "", () => throw new IOException("A made-up failure of the archive."),
+            () => throw new IOException("A made-up failure of the mapping file."));
+        AssertTesting(1);
+        AssertRefused(
+            """{"Kind":"Refused","Request":1,"Archive":"Unopened","Mappings":"Unopened","GameVersion":null,""",
+            "A made-up failure of the archive.", "A made-up failure of the mapping file.");
     }
 
     /// <summary>
@@ -109,13 +126,35 @@ public sealed class GameDataRequestsTests {
     [Test]
     public void AMappingFileWhoseReadIsDeniedIsRefused() {
         GameFileStream mappings = new(_files.Bytes(MadeUpGameFiles.Mappings)) {
-            BeforeRead = _ => Task.FromException(new UnauthorizedAccessException()),
+            BeforeRead = _ => Task.FromException(new UnauthorizedAccessException("A made-up refusal.")),
         };
         _requests.Load(1, "", () => _files.Open(MadeUpGameFiles.Archive), () => mappings);
         AssertTesting(1);
-        Assert.That(NextState(), Is.EqualTo(
-            """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4"}"""));
+        AssertRefused(
+            """{"Kind":"Refused","Request":1,"Archive":"Passed","Mappings":"Unopened","GameVersion":"1.2.3.4",""",
+            "A made-up refusal.");
         Assert.That(mappings.IsClosed);
+    }
+
+    /// <summary>
+    /// Icons that the system does not save leave the loading as it is. Each loading tells the first of them and no
+    /// other one, and the icons of another folder are saved.
+    /// </summary>
+    [Test]
+    public void IconsThatAreNotSavedDoNotEndTheLoading() {
+        string blocked = Path.Combine(_icons, "PalIcon");
+        File.WriteAllText(blocked, "");
+        List<Exception> lost = [];
+        _requests.IconLost += lost.Add;
+        LoadPassing(1);
+        AssertReady(1);
+        Assert.That(lost, Has.Count.EqualTo(1));
+        Assert.That(lost[0].Message, Does.Contain(blocked));
+        Assert.That(Directory.GetFiles(_icons, "*", SearchOption.AllDirectories).Select(Path.GetFileName),
+            Is.EquivalentTo(["PalIcon", "T_itemicon_Weapon_Bat.png"]));
+        LoadPassing(2);
+        AssertReady(2);
+        Assert.That(lost, Has.Count.EqualTo(2));
     }
 
     /// <summary>
@@ -313,6 +352,19 @@ public sealed class GameDataRequestsTests {
     /// </summary>
     private void AssertLoading(int request) =>
         Assert.That(NextState(), Is.EqualTo($$"""{"Kind":"Loading","Request":{{request}},"GameVersion":"1.2.3.4"}"""));
+
+    /// <summary>
+    /// Takes the state Refused, which has to stand on one line, begin with <paramref name="start"/> and name each of
+    /// <paramref name="causes"/> in its error, its last field.
+    /// </summary>
+    private void AssertRefused(string start, params string[] causes) {
+        string state = NextState();
+        using var json = JsonDocument.Parse(state);
+        string? error = json.RootElement.GetProperty("Error").GetString();
+        Assert.That(state, Does.StartWith($"{start}\"Error\":").And.Not.Contain('\n'));
+        Assert.That(causes.Where(cause => error?.Contains(cause, StringComparison.Ordinal) != true), Is.Empty,
+            $"The error is {error}");
+    }
 
     /// <summary>
     /// Takes the state LoadingFailed, which has to stand on one line and name <paramref name="cause"/> in its error.

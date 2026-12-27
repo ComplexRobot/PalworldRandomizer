@@ -3,15 +3,30 @@ import { test } from "node:test";
 import { BrowserFile } from "../Browser/BrowserFile.ts";
 import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
 
+/** What the check of a file tells the user, and the text of its error for the error log, or null without one. */
+type Told = readonly [GameFileObstacle | null, string | null];
+
 /** The name of each file. */
 const _name = "Pal-Windows.pak";
 
-/** Each error with which a browser refuses the file of a handle, and what it means for the user. */
-const _refusals: readonly (readonly [string, GameFileObstacle])[] = [
-    ["NotFoundError", "Missing"],
-    ["NotAllowedError", "Unopened"],
-    ["SecurityError", "Unopened"],
+/** Each error with which a browser refuses the file of a handle, and what the check then tells. */
+const _refusals: readonly (readonly [string, Told])[] = [
+    ["NotFoundError", ["Missing", null]],
+    ["NotAllowedError", ["Unopened", "The app cannot read Pal-Windows.pak: NotAllowedError: planted"]],
+    ["SecurityError", ["Unopened", "The app cannot read Pal-Windows.pak: SecurityError: planted"]],
 ];
+
+/** Each error with which a browser refuses a file without a handle that has changed, and what the check then tells. */
+const _changes: typeof _refusals = [
+    ["NotFoundError", ["Changed", null]],
+    ["NotReadableError", ["Changed", "The app cannot read Pal-Windows.pak: NotReadableError: planted"]],
+];
+
+/** What the check of the file tells. */
+async function LookAt(file: BrowserFile): Promise<Told> {
+    const answer = await file.Check();
+    return answer !== null && typeof answer === "object" ? [answer.Obstacle, answer.Error.message] : [answer, null];
+}
 
 /** Fails with an error that no browser gives. */
 function Refuse(): Promise<never> {
@@ -54,9 +69,9 @@ await test("a question that the browser refuses before it knows of the click com
 });
 
 await test("the error of the browser tells why it refuses the file of a handle", async () => {
-    const found = await Promise.all(_refusals.map(([error]) => new BrowserFile(_name,
-        HandleOf("granted", () => Promise.reject(new DOMException("", error)))).Check()));
-    Assert.deepEqual(found, _refusals.map(([, obstacle]) => obstacle));
+    const found = await Promise.all(_refusals.map(([error]) => LookAt(new BrowserFile(_name,
+        HandleOf("granted", () => Promise.reject(new DOMException("planted", error)))))));
+    Assert.deepEqual(found, _refusals.map(([, told]) => told));
 });
 
 await test("an error that is none of the browser fails the check", async () => {
@@ -64,14 +79,23 @@ await test("an error that is none of the browser fails the check", async () => {
 });
 
 await test("a file without a handle has changed when it can no longer be read, whatever the error", async context => {
+    for (const [error, told] of _changes) {
+        const source = new File(["first"], _name);
+        const file = new BrowserFile(_name, source);
+        Assert.equal(await file.Check(), null);
+        context.mock.method(source, "slice", () => {
+            throw new DOMException("planted", error);
+        });
+        Assert.deepEqual(await LookAt(file), told);
+    }
+});
+
+await test("a file without a handle that no look could read before is missing", async context => {
     const source = new File(["first"], _name);
-    const file = new BrowserFile(_name, source);
-    Assert.equal(await file.Check(), null);
     context.mock.method(source, "slice", () => {
-        throw new DOMException("", "NotFoundError");
+        throw new DOMException("planted", "NotFoundError");
     });
-    Assert.equal(await file.Check(), "Changed");
-    Assert.equal(await new BrowserFile(_name, source).Check(), "Missing");
+    Assert.deepEqual(await LookAt(new BrowserFile(_name, source)), ["Missing", null]);
 });
 
 await test("a file without a handle has changed when the browser gives other bytes at its end", async context => {

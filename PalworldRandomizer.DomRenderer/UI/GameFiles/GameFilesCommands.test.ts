@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as NextTurn } from "node:timers/promises";
+import type { IGameFiles } from "../Host/IGameFiles.js";
 import { TestGameData, TestGameFiles } from "../Host/TestHost.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { GameFilesCommands } from "./GameFilesCommands.ts";
@@ -57,4 +58,33 @@ await test("a dialog that cannot open is an error that the user sees", async () 
     files.Choose("Archive", false);
     await NextTurn();
     Assert.deepEqual(shown.map(String), ["Error: no dialog"]);
+});
+
+await test("the error of a file that cannot be opened is logged once until the file opens or has another", async () => {
+    const logged: unknown[] = [];
+    const answers: (() => ReturnType<IGameFiles["Check"]>)[] = [
+        () => Promise.resolve({ Obstacle: "Changed", Error: new Error("first") }),
+        () => Promise.reject(new Error("first")),
+        () => Promise.reject(new Error("second")),
+        () => Promise.resolve("Missing"),
+        () => Promise.reject(new Error("second")),
+    ];
+    const host = TestGameFiles({
+        ReadKept: name => Promise.resolve(name === "Archive" ? { Text: "/a.pak" } : null),
+        Check: () => answers.shift()?.() ?? Promise.resolve(null),
+    });
+    const files = new GameFilesCommands(host, null, NewSettings("en"),
+        { Log: error => logged.push(error), Show: Fail });
+    files.Start();
+    await NextTurn();
+    const problems = [files.State.getState().Boxes.Archive.Problem];
+
+    while (answers.length > 0) {
+        files.Test();
+        await NextTurn();
+        problems.push(files.State.getState().Boxes.Archive.Problem);
+    }
+
+    Assert.deepEqual(problems, ["Changed", "Unopened", "Unopened", "Missing", "Unopened"]);
+    Assert.deepEqual(logged.map(String), ["Error: first", "Error: second", "Error: second"]);
 });

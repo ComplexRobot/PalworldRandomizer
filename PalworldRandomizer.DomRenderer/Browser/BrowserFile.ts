@@ -1,4 +1,5 @@
 import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
+import type { IFileFailure } from "../UI/Host/IFileFailure.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
 import { AskTwice } from "./AskTwice.ts";
 import { IsFileHandle } from "./IsFileHandle.ts";
@@ -53,9 +54,10 @@ export class BrowserFile implements IGameFile {
 
     /**
      * Reads the end of the file, because only that proves that the page can read it. Gives null, or why the app cannot
-     * use the file. One without a handle has to end as at the first look, because Firefox also reads a changed one.
+     * use the file, with the error of the browser unless that does not find the file. One without a handle has to end
+     * as at the first look, because Firefox also reads a changed one.
      */
-    public async Check(): Promise<GameFileObstacle | null> {
+    public async Check(): Promise<GameFileObstacle | IFileFailure | null> {
         if (this._file === null && this.Handle === null) {
             return "Folder";
         }
@@ -69,7 +71,7 @@ export class BrowserFile implements IGameFile {
             const end = new Uint8Array(await file.slice(-_endLength).arrayBuffer());
             return this.HasChanged(end) ? "Changed" : null;
         } catch (error: unknown) {
-            return this.ObstacleOf(error);
+            return this.FailureOf(error);
         }
     }
 
@@ -90,19 +92,24 @@ export class BrowserFile implements IGameFile {
     }
 
     /**
-     * Why the browser did not let the page read the file. A file without a handle that the page has read before is one
-     * that has changed since, for which each browser has an error of its own: Safari says that it does not find the
-     * file. Throws an error that does not come from the browser.
+     * Why the browser did not let the page read the file, with its error unless it does not find the file. A file
+     * without a handle that the page has read before is one that has changed since, for which each browser has an error
+     * of its own: Safari says that it does not find the file. Throws an error that does not come from the browser.
      */
-    private ObstacleOf(error: unknown): GameFileObstacle {
+    private FailureOf(error: unknown): GameFileObstacle | IFileFailure {
         if (!(error instanceof DOMException)) {
             throw error;
         }
 
-        if (this._end !== null) {
-            return "Changed";
+        const hasChanged = this._end !== null;
+
+        if (error.name === _missingError) {
+            return hasChanged ? "Changed" : "Missing";
         }
 
-        return error.name === _missingError ? "Missing" : "Unopened";
+        return {
+            Obstacle: hasChanged ? "Changed" : "Unopened",
+            Error: new Error(`The app cannot read ${this.Text}: ${String(error)}`, { cause: error }),
+        };
     }
 }

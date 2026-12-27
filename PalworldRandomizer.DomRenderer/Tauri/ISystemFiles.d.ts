@@ -11,6 +11,9 @@ export interface ISystemFiles {
      */
     Choose(title: string, types: readonly FileType[], present: string | null): Promise<string | null>;
 
-    /** Tells why the app cannot open and read the file with the path, or null when it can. */
+    /**
+     * Tells why the app cannot open and read the file with the path, or null when it can. Rejects with the error of the
+     * system for a file that is there and that the system does not let the app read.
+     */
     FindFault(path: string): Promise<GameFileObstacle | null>;
 }

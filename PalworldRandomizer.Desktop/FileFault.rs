@@ -8,17 +8,17 @@ pub(crate) enum FileFault {
     /// The path leads to a folder.
     Folder,
 
-    /// The system does not let the app open or read what is at the path.
-    Unopened,
+    /// The system does not let the app open or read what is at the path. Holds the text for the error log.
+    Unopened(String),
 }
 
 impl FileFault {
-    /// The name by which the page knows the fault.
-    pub(crate) fn Name(&self) -> &'static str {
+    /// The name by which the page knows the fault, or the text for the error log as an error.
+    pub(crate) fn Name(self) -> Result<&'static str, String> {
         match self {
-            Self::Missing => "Missing",
-            Self::Folder => "Folder",
-            Self::Unopened => "Unopened",
+            Self::Missing => Ok("Missing"),
+            Self::Folder => Ok("Folder"),
+            Self::Unopened(reason) => Err(reason),
         }
     }
 }

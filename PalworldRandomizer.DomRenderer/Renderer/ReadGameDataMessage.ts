@@ -73,6 +73,7 @@ function StateIn(fields: Fields): GameDataState {
                 Archive: ValueOf(fields, "Archive", IsFileState),
                 Mappings: ValueOf(fields, "Mappings", IsFileState),
                 GameVersion: ValueOf(fields, "GameVersion", IsTextOrNull),
+                Error: ValueOf(fields, "Error", IsText),
             };
         case "Loading":
             return { Kind: "Loading", GameVersion: ValueOf(fields, "GameVersion", IsText) };

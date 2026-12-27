@@ -47,6 +47,9 @@ export class GameFilesCommands implements IGameFilesCommands {
     /** The files of the last session of which the app does not know yet whether it can open them. */
     private readonly _unseen = new Set<GameFileName>(GameFileNames);
 
+    /** The text of the last error of each file that the app could not open, which the error log holds already. */
+    private readonly _loggedErrors = new WeakMap<IGameFile, string>();
+
     /** What caused the test that begins as soon as the app can open both files, or null when none is due. */
     private _dueTest: "Start" | "User" | null = "Start";
 
@@ -253,13 +256,31 @@ export class GameFilesCommands implements IGameFilesCommands {
         }
     }
 
-    /** Why the app cannot open the file, or null when it can. */
+    /** Why the app cannot open the file, or null when it can. Logs the error of the host, if any. */
     private async ProblemOf(file: IGameFile): Promise<FileProblem | null> {
         try {
-            return await this._host.Check(file);
+            const answer = await this._host.Check(file);
+
+            if (answer !== null && typeof answer === "object") {
+                this.LogOnce(file, answer.Error);
+                return answer.Obstacle;
+            }
+
+            this._loggedErrors.delete(file);
+            return answer;
         } catch (error: unknown) {
-            this._errors.Log(error);
+            this.LogOnce(file, error);
             return "Unopened";
+        }
+    }
+
+    /** Logs the error of the file, unless the last look at the file met the same one. */
+    private LogOnce(file: IGameFile, error: unknown): void {
+        const text = String(error);
+
+        if (this._loggedErrors.get(file) !== text) {
+            this._loggedErrors.set(file, text);
+            this._errors.Log(error);
         }
     }
 
@@ -282,14 +303,14 @@ export class GameFilesCommands implements IGameFilesCommands {
         });
     }
 
-    /** Takes how far the test is, saves the version of the game after a loading and logs why one failed. */
+    /** Takes how far the test is, saves the version of the game after a loading and logs the error of a failure. */
     private TakeProgress(progress: GameDataState): void {
         this._store.setState(state => WithProgress(state, progress));
 
         if (progress.Kind === "Ready") {
             this._hasNewFile = false;
             this._settings.NoteGameVersion(progress.GameVersion);
-        } else if (progress.Kind === "LoadingFailed") {
+        } else if ("Error" in progress && progress.Error !== null) {
             this._errors.Log(progress.Error);
         }
     }

@@ -1,8 +1,10 @@
 # Serves the published browser app from .publish/Browser/wwwroot under the subpath /PalworldRandomizer/ of web servers
 # on 127.0.0.1, which browser_servers.py starts, and runs the cases of cases_of in headless Chromium, each in a browser
 # context of its own. The file of each case says at its top what the case checks. .NET runs on the page of each case at
-# its end, unless the case prevents that. Then every request that reached a server or left a page lies under the
-# subpath, and no page but those of a file that does not load or of a .NET that does not start threw an uncaught error.
+# its end, unless the case prevents that. One more page with a running .NET stays open during all cases, so that an
+# error or a request that comes minutes after a start counts too. Then every request that reached a server or left a
+# page lies under the subpath, and no page but those of a file that does not load or of a .NET that does not start threw
+# an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -72,7 +74,7 @@ from browsers.page_toasts import MISSING_TITLE, NOT_LOADED_TOAST
 from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
-from browsers.start_limits import DOTNET_SECONDS
+from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
 from driver.step_failure import StepFailure
 
 
@@ -197,6 +199,9 @@ def game_data_cases(chromium, failed_file_chromium, servers):
 FAILED_START = f"{TOASTS}.some(([title]) => title === {json.dumps(MISSING_TITLE)})"
 DOTNET_STATE = f"[{MAIN_ENDED}, {FAILED_START}]"
 
+# The name of the visit whose page stays open during all cases.
+LONG_VISIT = "Long visit"
+
 # The seconds that a page stays open after its case and the start of its .NET, so that an error of its end still counts.
 END_SECONDS = 0.5
 
@@ -218,6 +223,24 @@ def run_case(case, results):
                 page.save_screenshot(case.name.replace(" ", "-"))
     except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
         results.check(case.name, False, f"the case could not run: {error!r}")
+
+
+# Opens the page of the long visit, waits until its .NET runs, runs the cases meanwhile, and checks that .NET still runs
+# there. A page that does not come so far fails the long visit by its name.
+def run_cases(cases, chromium, server, results):
+    visit = Case(LONG_VISIT, lambda page, results: None, chromium, server)
+
+    try:
+        with closing(Page(chromium, RECORD_MAIN)) as page:
+            page.open(server.address, visit.path)
+            page.wait_for(MAIN_ENDED, True, START_SECONDS + DOTNET_SECONDS)
+
+            for case in cases:
+                run_case(case, results)
+
+            wait_for_end(visit, page, results)
+    except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
+        results.check(visit.name, False, f"the page did not stay open: {error!r}")
 
 
 # Runs the checks of the case on its page. A step that does not come about and an expression that fails in the page end
@@ -290,9 +313,8 @@ def main():
     results = Results()
 
     try:
-        for case in cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
-            run_case(case, results)
-
+        cases = cases_of(chromium, failed_file_chromium, blocked_chromium, servers)
+        run_cases(cases, chromium, servers.app, results)
         check_requests(chromiums, servers.all, results)
     finally:
         servers.release_dotnet()

@@ -22,6 +22,9 @@ export type GameDataState = {
 
     /** The version of the game, or null when the archive gave none. */
     readonly GameVersion: string | null;
+
+    /** The text of the error for the error log, or null when the host logged the error itself. */
+    readonly Error: string | null;
 } | {
     /** Both files passed, and the loading has begun. */
     readonly Kind: "Loading";

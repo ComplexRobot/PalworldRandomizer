@@ -1,6 +1,7 @@
 import { EndingOf } from "../UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../UI/Host/GameFileName.js";
 import type { GameFileObstacle } from "../UI/Host/GameFileObstacle.js";
+import type { IFileFailure } from "../UI/Host/IFileFailure.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
 import type { IGameFiles } from "../UI/Host/IGameFiles.js";
 import { IsMac } from "../UI/Shared/System.ts";
@@ -96,7 +97,7 @@ export class BrowserGameFiles implements IGameFiles {
     }
 
     /** Why the page cannot read the file at this moment, or null when it can. */
-    public Check(file: IGameFile): Promise<GameFileObstacle | null> {
+    public Check(file: IGameFile): Promise<GameFileObstacle | IFileFailure | null> {
         return OwnFile(file).Check();
     }
 

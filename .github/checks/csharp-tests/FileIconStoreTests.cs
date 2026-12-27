@@ -1,3 +1,4 @@
+using System.Runtime.Versioning;
 using NUnit.Framework;
 using PalworldRandomizer.Core.Serializer;
 
@@ -57,7 +58,43 @@ public sealed class FileIconStoreTests {
     [Test]
     public void AnIconThatCannotGetItsNameFails() {
         _ = Directory.CreateDirectory(Path.Combine(_folder, _name));
-        Assert.That(() => new FileIconStore(_folder).Write(_name, [1]), Throws.InstanceOf<SystemException>());
+        Assert.That(FailureOf(_name).Message, Does.Contain(Path.Combine(_folder, _name)));
         Assert.That(Directory.GetFiles(_folder), Is.Empty);
     }
+
+    /// <summary>
+    /// A write that fails deletes the older icon of the same name. The draft of a name as long as this one has a name
+    /// that is too long for the system.
+    /// </summary>
+    [Test]
+    public void AnIconThatCannotBeSavedLeavesNoOlderOne() {
+        string name = new('a', 250);
+        File.WriteAllBytes(Path.Combine(_folder, name), [1]);
+        Assert.That(FailureOf(name).Message, Does.Not.Contain("an older one"));
+        Assert.That(new FileIconStore(_folder).Exists(name), Is.False);
+    }
+
+    /// <summary>
+    /// A write that fails tells when the system does not delete the older icon either, as in a folder in which the user
+    /// may change nothing.
+    /// </summary>
+    [Test]
+    [SupportedOSPlatform("linux")]
+    public void AnOlderIconThatStaysIsTold() {
+        File.WriteAllBytes(Path.Combine(_folder, _name), [1]);
+        UnixFileMode mode = File.GetUnixFileMode(_folder);
+        File.SetUnixFileMode(_folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+
+        try {
+            Assert.That(FailureOf(_name).Message, Does.Contain("an older one stays there"));
+        } finally {
+            File.SetUnixFileMode(_folder, mode);
+        }
+    }
+
+    /// <summary>
+    /// Has a store write the icon named <paramref name="name"/>, which has to fail, and returns the failure.
+    /// </summary>
+    private IOException FailureOf(string name) =>
+        Assert.Throws<IOException>(() => new FileIconStore(_folder).Write(name, [2]))!;
 }

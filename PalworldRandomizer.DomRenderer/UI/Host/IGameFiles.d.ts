@@ -1,6 +1,7 @@
 import type { FileDrag } from "./FileDrag.js";
 import type { GameFileName } from "./GameFileName.js";
 import type { GameFileObstacle } from "./GameFileObstacle.js";
+import type { IFileFailure } from "./IFileFailure.js";
 import type { IGameFile } from "./IGameFile.js";
 
 /** The choice of the two game files by a host. */
@@ -21,10 +22,11 @@ export interface IGameFiles {
     Keep(name: GameFileName, file: IGameFile | null): Promise<boolean>;
 
     /**
-     * Why the app cannot open the file at this moment, or null when it can. The answer can take any time, and can stay
-     * away, as for a drive that does not answer.
+     * Why the app cannot open the file at this moment, or null when it can. The UI logs the error in the answer. It
+     * also logs one with which this fails, and takes that for the obstacle Unopened. The answer can take any time, and
+     * can stay away, as for a drive that does not answer.
      */
-    Check(file: IGameFile): Promise<GameFileObstacle | null>;
+    Check(file: IGameFile): Promise<GameFileObstacle | IFileFailure | null>;
 
     /**
      * Opens the dialog for the file of the name, with files of its type or with all files. Settles with the chosen

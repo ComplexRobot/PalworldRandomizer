@@ -18,6 +18,7 @@ from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.setup_texts import CLOSE_MESSAGE, READY, STOPPED, holds_each, other_texts
 from driver.app_data import images_folder, settings_path
 from driver.phases import UI_SHOWN
+from driver.refused_files import refusal_of
 from driver.session import Session
 from driver.systems import LINUX
 from made_up_game_files import ASSETS, FILES, GAME_VERSION, LATER_VERSION, PAL_ICON, WEAPON_ICON
@@ -178,16 +179,20 @@ class GameDataTests(DesktopTestCase):
             VERSION_TEXT.format(LATER_VERSION))
         self.wait_for_setup(session, "replace the archive", START_SECONDS, READY.format(LATER_VERSION))
         self.replace_file(folder / MAPPINGS, "mappings_damaged.usmap")
-        self.check_refusal(session, "damage the mapping file", WORKS.format(ARCHIVE), MAPPINGS_DAMAGED)
+        self.check_refusal(session, "damage the mapping file", refusal_of("Passed", "Unreadable"),
+            WORKS.format(ARCHIVE), MAPPINGS_DAMAGED)
         self.replace_file(folder / MAPPINGS, MADE_UP_NAMES["Mappings"])
         self.replace_file(folder / ARCHIVE, "archive_cut_short.pak")
-        self.check_refusal(session, "damage the archive", ARCHIVE_DAMAGED)
+        self.check_refusal(session, "damage the archive", refusal_of("Unreadable", "NotTested"), ARCHIVE_DAMAGED)
 
-    # Tests the files again, and requires a message and Setup to say the texts about the file at fault.
-    def check_refusal(self, session: Session, step: str, *texts: str) -> None:
+    # Tests the files again, and requires a message and Setup to say the texts about the file at fault, and one entry of
+    # the error log to hold the error.
+    def check_refusal(self, session: Session, step: str, error: str, *texts: str) -> None:
+        session.waits.expect_error(error)
         self.try_again(session)
         self.wait_for_setup(session, step, START_SECONDS, *texts)
         self.wait_for_messages(session, step, (REFUSED_TITLE,), *texts)
+        session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
 
     # Ends the .NET program, and requires Setup to say that .NET has stopped.
     def check_program_end(self, session: Session) -> None:

@@ -11,6 +11,8 @@ from browsers.file_dialog import FileDialog
 from browsers.page_control_reader import controls_outside_page
 from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
+from browsers.start_limits import DOTNET_SECONDS
+from browsers.written_files import write_files
 from cases.drag_kind import DragKind
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
@@ -18,6 +20,7 @@ from cases.new_tab_page import SETTINGS_PAGE
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
+from driver.refused_files import refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.systems import WINDOWS
@@ -41,6 +44,11 @@ CHOOSE_UNKEPT = "Choose from a blocked folder"
 
 # The page that a user drops in a jump of the pointer. A browser that the app does not stop opens it.
 DROPPED_PAGE = "Dropped.html"
+
+# What the error log says once .NET refused that page as the mapping file, and the seconds until then, which can begin
+# with the start of .NET. The limit only ends a hang.
+PAGE_REFUSED = refusal_of("Passed", "Unreadable")
+REFUSAL_SECONDS = DOTNET_SECONDS + 60
 
 # The seconds for which nothing may change after a drop beside the boxes.
 HOLD_SECONDS = 2
@@ -90,8 +98,8 @@ class FileChecks:
         def steps(session: Session) -> str:
             with (tempfile.TemporaryDirectory(dir=Path.home()) as folder,
                 tempfile.TemporaryDirectory(dir=refused_folder()) as refused):
-                files = _write_files(folder)
-                self._use_refused_folder(session, files[ARCHIVE], _write_files(refused)[ARCHIVE])
+                files = write_files(folder)
+                self._use_refused_folder(session, files[ARCHIVE], write_files(refused)[ARCHIVE])
                 self._drop_after_jumps(session, folder, is_kept=True)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=True)
                 self._allow_every_visit(session)
@@ -109,7 +117,7 @@ class FileChecks:
         # Chooses, drops and loads the page again.
         def steps(session: Session) -> str:
             with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
-                files = _write_files(folder)
+                files = write_files(folder)
                 self._choose(session, CHOOSE, files[ARCHIVE])
                 self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
                 self._drop_after_jumps(session, folder, is_kept=False)
@@ -165,6 +173,7 @@ class FileChecks:
 
     # Drops a page on the tab strip, where nothing may change, and on the empty box of the mapping file, which takes it.
     # The pointer comes from the other of the two places in one move, and the button is released without a further one.
+    # Then waits until the error log tells that .NET refused the page.
     def _drop_after_jumps(self, session: Session, folder: str, is_kept: bool) -> None:
         page = Path(folder).resolve() / DROPPED_PAGE
         page.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
@@ -173,7 +182,9 @@ class FileChecks:
             jump_from=_place_of_drop(session, MAPPINGS))
         session.waits.hold("drop a page beside the boxes after a jump", "an empty box",
             lambda: _box(session, MAPPINGS).value, lambda value: value == "", HOLD_SECONDS)
+        session.waits.expect_error(PAGE_REFUSED)
         self._drop(session, MAPPINGS, page, is_kept, jump_from=beside)
+        session.waits.wait_for_expected_errors("drop a page on the box of the mapping file", REFUSAL_SECONDS)
 
     # Drops the file on the box of the name and waits for it there. With jump_from, the pointer comes from there in one
     # move. Setup shows a file as remembered before the browser has saved it, so this then waits for its report.
@@ -221,16 +232,6 @@ class FileChecks:
     def _wait[Value](self, session: Session, step: str, expected: str, read: Callable[[], Value],
         accept: Callable[[Value], bool]) -> Value:
         return session.waits.wait_until(step, expected, read, accept, STEP_SECONDS)
-
-
-# Writes a file with the name of each game file into the folder and returns their paths by their names.
-def _write_files(folder: str) -> dict[str, Path]:
-    files = {name: Path(folder).resolve() / name for name in (ARCHIVE, MAPPINGS)}
-
-    for name, file in files.items():
-        file.write_text(f"The checks of the browsers choose this file as {name}.")
-
-    return files
 
 
 # The buttons of the page with the name.

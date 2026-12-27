@@ -23,6 +23,7 @@ from driver.control import Control
 from driver.phases import UI_SHOWN
 from driver.point import Point
 from driver.rectangle import Rectangle
+from driver.refused_files import refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.systems import MAC, WINDOWS
@@ -40,6 +41,9 @@ MISSING = "{0} is not at its place anymore, or the path is wrong. Choose the fil
 IS_FOLDER = "You chose a folder. Choose the file {0} in it."
 UNREADABLE = "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
 
+# What the error log says about such a file, before the error of the system.
+NOT_READ = "The app cannot read {0}: "
+
 # The names of the button that opens the dialog for a file and of the switch on a Mac, and the name that the dialog
 # gives the type of the archive.
 CHOOSE = "Choose file {0}"
@@ -51,8 +55,10 @@ ARCHIVE_TYPE = "Archives"
 UNANSWERED_FILE = r"\\192.0.2.1\share\Pal-Windows.pak"
 SOON_SECONDS = 10
 
-# A file with the ending of no game file, which no program of the system knows.
+# A file with the ending of no game file, which no program of the system knows, and what the error log says once .NET
+# refused it as the archive beside a mapping file that passes.
 OTHER_FILE = "Other.unknown"
+OTHER_REFUSED = refusal_of("Unreadable", "NotTested")
 
 # The seconds in which the dialog has to open or close, and those for which it stays open. In these the host asks the
 # page more than once whether it still answers, and would ask the user about a restart after 10 seconds without one.
@@ -89,11 +95,15 @@ class GameFilesTests(WindowTestCase):
             lambda: [button for button in from_the_top(session, Role.BUTTON) if button.name == name],
             lambda found: len(found) == count, WAIT_SECONDS)
 
-    # A session of an app that opens Setup at its start, whose boxes then have the values and the warnings. Closes the
-    # message about each file, because the messages can cover the buttons.
+    # A session of an app that opens Setup at its start, whose boxes then have the values and the warnings, and whose
+    # error log gets one entry with each of the errors. Closes the message about each file, because the messages can
+    # cover the buttons.
     @contextmanager
-    def setup_session(self, values: list[str], warnings: list[str]) -> Iterator[Session]:
+    def setup_session(self, values: list[str], warnings: list[str], *errors: str) -> Iterator[Session]:
         with self.session() as session:
+            for error in errors:
+                session.waits.expect_error(error)
+
             self.wait_for_output(session, "show the UI", UI_SHOWN, START_SECONDS)
             self.wait_for_boxes(session, "start the app", values, warnings)
 
@@ -102,6 +112,7 @@ class GameFilesTests(WindowTestCase):
                 session.actions.click(message.bounds.center)
 
             self.wait_for_buttons(session, "close the messages", CLOSE_MESSAGE, 0)
+            session.waits.wait_for_expected_errors("start the app", WAIT_SECONDS)
             yield session
 
     # A session of an app that starts as for a new user, who chose no file yet and has no folder of the settings.
@@ -170,7 +181,8 @@ class GameFilesTests(WindowTestCase):
 
         return area.center
 
-    # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it.
+    # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it
+    # and that the error log tells once that .NET refused the files.
     def check_drops(self, session: Session, name: str) -> None:
         drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
         expected, _ = read_boxes(session)
@@ -179,15 +191,18 @@ class GameFilesTests(WindowTestCase):
             end = first_tab(session).bounds.center if box is None else self.show_box(session, box)
             file = self.folder / f"{name} {box}{OTHER_FILE}"
             file.write_text(OTHER_FILE, ENCODING)
-            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, end)
 
             if box is not None:
                 expected[box] = str(file)
+                mappings_state = "NotTested" if expected[MAPPINGS] == self.files[MAPPINGS] else "Unreadable"
+                session.waits.expect_error(refusal_of("Unreadable", mappings_state))
 
+            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, end)
             step = f"drop {file.name!r}"
             self.wait_for_boxes(session, step, expected, [])
             session.waits.hold(step, f"the boxes with {expected}", lambda: read_boxes(session)[0],
                 lambda values: values == expected, HOLD_SECONDS)
+            session.waits.wait_for_expected_errors(step, START_SECONDS)
 
     # Checks the drops on a page of each scale of SCALE_KEYS.
     def check_drops_at_each_scale(self) -> None:
@@ -283,9 +298,11 @@ class GameFilesTests(WindowTestCase):
             dialog.show_all_files(ARCHIVE_TYPE)
             session.waits.wait_until("switch to all files", f"{files}", lambda: files & dialog.names(),
                 lambda found: found == files, DIALOG_SECONDS)
+            session.waits.expect_error(OTHER_REFUSED)
             dialog.pick(OTHER_FILE)
             self.wait_for_close(session, "pick a file of no type", dialog)
             self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
+            session.waits.wait_for_expected_errors("pick a file of no type", START_SECONDS)
 
     # The dialog of macOS lists every file, but takes a click on one of another type only after the user turned the
     # switch of Setup on. Its box for a path takes any file.
@@ -301,9 +318,11 @@ class GameFilesTests(WindowTestCase):
             switch, *_ = Locators(session.read_controls()).named(ALL_FILES_SWITCH)
             session.actions.click(switch.bounds.center)
             dialog = self.open_dialog(session, ARCHIVE)
+            session.waits.expect_error(OTHER_REFUSED)
             self.pick_other_file(session, dialog)
             self.wait_for_close(session, "pick a file of no type", dialog)
             self.wait_for_boxes(session, "pick a file of no type", [str(self.other), self.files[MAPPINGS]], [])
+            session.waits.wait_for_expected_errors("pick a file of no type", START_SECONDS)
 
     # A file that the user drops from another program goes into the box under the pointer, at each scale of the page. A
     # file beside the boxes changes nothing.
@@ -333,13 +352,14 @@ class GameFilesTests(WindowTestCase):
             self.open_setup(session)
 
     # A start with a file that the system does not let the app read opens Setup with a warning and a message about it.
+    # The error log gets the error of the system.
     def test_a_start_with_an_unreadable_file_opens_setup(self) -> None:
         archive = Path(self.files[ARCHIVE])
 
         with self.system.unreadable(archive):
             self.assertRaises(PermissionError, archive.read_bytes)
 
-            with self.setup_session(self.files, [UNREADABLE.format(NAMES[ARCHIVE])]):
+            with self.setup_session(self.files, [UNREADABLE.format(NAMES[ARCHIVE])], NOT_READ.format(archive)):
                 pass
 
 

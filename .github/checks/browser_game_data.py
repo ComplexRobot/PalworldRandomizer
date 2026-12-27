@@ -21,6 +21,7 @@ from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, read
 from browsers.planted_files import PLANTED_FILES, constant
 from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS
+from driver.refused_files import refusal_of
 from made_up_game_files import GAME_VERSION, LATER_VERSION, write_files
 
 # The seconds to wait for the end of a loading, which can begin with the start of .NET. The limit only ends a hang.
@@ -342,6 +343,7 @@ def check_other_files(page, results):
         broken = f"{BROKEN_ARCHIVE}\n{UNTESTED.format(MAPPINGS)}"
         check_drop(page, results, "a damaged archive", (ARCHIVE, folder / "archive_cut_short.pak"), broken,
             [[REFUSED_TITLE, broken]], False)
+        check_refusal_logged(page, results, "a damaged archive", "Unreadable", "NotTested")
         check_failed_loading(page, results, folder)
         check_drop(page, results, "an archive of a later version", (ARCHIVE, folder / "archive_later_version.pak"),
             ready(LATER_VERSION), [PASSED_TOAST, VERSION_TOAST], True, TOASTS_WITHOUT_ADVICE)
@@ -350,8 +352,15 @@ def check_other_files(page, results):
         broken = f"{WORKS.format(ARCHIVE)}\n{BROKEN_MAPPINGS}"
         check_drop(page, results, "a damaged mapping file", (MAPPINGS, folder / "mappings_damaged.usmap"), broken,
             [[REFUSED_TITLE, broken]], False)
+        check_refusal_logged(page, results, "a damaged mapping file", "Passed", "Unreadable")
         check_drop(page, results, "an old mapping file", (MAPPINGS, folder / "mappings_old.usmap"), OLD_MAPPINGS,
             [OLD_MAPPINGS_TOAST], False)
+        check_refusal_logged(page, results, "an old mapping file", "Passed", "OutOfDate")
+
+
+# Checks that one entry of the error log holds the exception with which .NET refused the files, by their states.
+def check_refusal_logged(page, results, name, archive, mappings):
+    check_log_entries(page, results, f"Log entry of {name}", refusal_of(archive, mappings), 1)
 
 
 # Checks that the toast about a later version of the game advises a new mapping file when the present one does not fit.

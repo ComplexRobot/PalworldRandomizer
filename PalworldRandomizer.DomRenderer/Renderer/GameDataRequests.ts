@@ -146,7 +146,7 @@ export class GameDataRequests<OpenFile> implements IGameData {
             }
         });
         request.Changed({
-            Kind: "Refused", Archive: StateOf(archive), Mappings: StateOf(mappings), GameVersion: null,
+            Kind: "Refused", Archive: StateOf(archive), Mappings: StateOf(mappings), GameVersion: null, Error: null,
         });
     }
 

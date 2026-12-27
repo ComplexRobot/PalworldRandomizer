@@ -144,10 +144,10 @@ def loaded(request):
         state("Ready", request, GameVersion=GAME_VERSION)]
 
 
-# The states of a request at which a file does not pass.
+# The states of a request at which a file does not pass, the last one with an error.
 def refused(request, archive, mappings, version=GAME_VERSION):
     return [state("Testing", request),
-        state("Refused", request, Archive=archive, Mappings=mappings, GameVersion=version)]
+        state("Refused", request, Archive=archive, Mappings=mappings, GameVersion=version, Error=True)]
 
 
 # The expression that gives the picked file of the name, or the one that gives it as a held file.

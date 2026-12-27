@@ -11,8 +11,8 @@ from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
-from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWN_PAGE, TOASTS, meet_error, restarts,
-    wait_for_start)
+from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWN_PAGE, TOASTS, check_logged, meet_error,
+    restarts, wait_for_start)
 from browser_category_parts import DROPDOWN
 from browser_chromium import TEMP
 from browser_page import AREA
@@ -247,8 +247,13 @@ def check_drops(page, results, folder):
     check_marks(page, results, "No mark on boxes with good files", UNMARKED, UNMARKED)
 
 
-# Checks that Setup names a remembered file that is gone at the next visit.
+# Checks that Setup names a remembered file at the next visit that the system does not let the browser read, with the
+# error of the browser in the error log, and one that is gone.
 def check_missing_file(page, results, folder):
+    (folder / ARCHIVE).chmod(0)
+    restarts(page)
+    check_boxes(page, results, "Remembered file that nobody may read", [ARCHIVE, True, False], kept(MAPPINGS))
+    check_logged(page, results, "Error log entry of a file that nobody may read", f"The app cannot read {ARCHIVE}: ")
     (folder / ARCHIVE).unlink()
     restarts(page)
     check_boxes(page, results, "Remembered file that is gone", [ARCHIVE, True, False], kept(MAPPINGS))
