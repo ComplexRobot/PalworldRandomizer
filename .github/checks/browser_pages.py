@@ -54,8 +54,9 @@ SHOWS_LICENSES = f"""(box => box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.te
 SYMBOLS = dict(zip((NEW_TAB, *PAGES), ("\uF462", "\uF587", "\uEF36", "\uF2EF", "\uF6A9"), strict=True))
 SYMBOL_FONT = "FluentSystemIcons-Regular"
 
-# The lines of FOUND_PAGE, which holds only a panel so far: its title and the symbol of the button that hides it.
-FOUND_LINES = [FOUND_PANEL, "\uEBD0"]
+# The lines of FOUND_PAGE, which holds only a panel so far: the symbol before its title, the title and the symbols of
+# the buttons that move and hide it.
+FOUND_LINES = ["\uE9F8", FOUND_PANEL, "\uE824", "\uEBD0"]
 
 # The symbols of the strip and of the buttons at its end, without those of the closed language list.
 STRIP_SYMBOLS = ".tab-strip .symbol, .strip-end button > .symbol"
@@ -198,8 +199,9 @@ def check_opened_page(page, results):
         page_name=FOUND_PAGE, page_lines=FOUND_LINES, pages=[], page_below_strip=True)
 
 
-# Checks that each error of the page shows a toast over the page, that a selection of the whole page holds the title of
-# the panel, the texts of the toasts and nothing of a button, and that the X of the first toast closes it alone.
+# Checks that each error of the page shows a toast over the page, that a selection of the whole page holds the texts of
+# the toasts and nothing of a button or of the header by which the user drags the panel, and that the X of the first
+# toast closes it alone.
 def check_toasts(page, results):
     page.value(meet_error(FIRST_ERROR))
     page.value(meet_error(SECOND_ERROR))
@@ -207,7 +209,7 @@ def check_toasts(page, results):
         toasts=[[ERROR_TITLE, FIRST_ERROR], [ERROR_TITLE, SECOND_ERROR]], toasts_over_page=2)
     page.save_screenshot("Toasts")
     results.check_value(page, "Selection without the buttons", SELECTED_LINES,
-        [FOUND_PANEL, ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
+        [ERROR_TITLE, FIRST_ERROR, ERROR_TITLE, SECOND_ERROR])
     page.click_element(CLOSE_TOAST)
     check_state(page, results, "Toast closed by its X", toasts=[[ERROR_TITLE, SECOND_ERROR]], toasts_over_page=1)
 
