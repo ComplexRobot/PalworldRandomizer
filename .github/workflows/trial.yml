@@ -1,0 +1,32 @@
+name: Trial
+on:
+  push:
+    branches: [trial/19-file-boxes]
+defaults:
+  run:
+    shell: bash
+jobs:
+  healthy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - run: node --version && npm ci --ignore-scripts --no-audit --no-fund
+        working-directory: PalworldRandomizer.DomRenderer
+      - name: Compile
+        if: ${{ !cancelled() }}
+        run: |
+          for project in tsconfig.json $(git ls-files 'Browser/*tsconfig.json'); do
+            node node_modules/typescript-7/bin/tsc --pretty false --outDir "$RUNNER_TEMP/out/$project" -p "$project"
+          done
+        working-directory: PalworldRandomizer.DomRenderer
+      - name: Lint
+        if: ${{ !cancelled() }}
+        run: node node_modules/eslint/bin/eslint.js --max-warnings 0 --format visualstudio .
+        working-directory: PalworldRandomizer.DomRenderer
+      - name: Unused
+        if: ${{ !cancelled() }}
+        run: node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
+        working-directory: PalworldRandomizer.DomRenderer
+      - name: Tests
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/typescript_tests.sh UI
