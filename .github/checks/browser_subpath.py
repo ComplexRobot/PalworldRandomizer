@@ -14,6 +14,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import partial
 
+from browser_borders import check_borders
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_failed_ui import check_failed_ui
@@ -66,6 +67,7 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
         Case("Panels case", check_panels, chromium, servers.app),
         Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
+        Case("Borders case", check_borders, chromium, servers.app),
         Case("Start without .NET", partial(check_without_dotnet, servers), chromium, servers.held_dotnet),
         Case("Failed .NET case", check_failed_dotnet, failed_file_chromium, servers.refused_dotnet),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name])

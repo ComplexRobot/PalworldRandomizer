@@ -15,15 +15,19 @@ RIGHT = "Results"
 # The places of the parts in the order of the document.
 ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE = range(3)
 
-# The width of a strip in the text size of the browser, which is the size of the root element.
+# The width of a strip and the least width and height of a part with its border, in the text size of the browser, which
+# is the size of the root element.
 STRIP_SIZE = 2
+LEAST_WIDTH = 20
+LEAST_HEIGHT = 10
 
 # The list of the elements that hold the parts and scroll them, in the order of the document.
 PARTS = f"[...{SHOWN_PAGE}.querySelectorAll('.docked-part, .panel-body')]"
 
-# The width and the height of the page and the width of a strip, in CSS pixels.
-ROOM = f"""(page => [page.clientWidth, page.clientHeight,
-    {STRIP_SIZE} * Number.parseFloat(getComputedStyle(document.documentElement).fontSize)])({SHOWN_PAGE})"""
+# The width and the height of the page, the text size and the width of a border, in CSS pixels.
+ROOM = f"""((page, root) => [page.clientWidth, page.clientHeight,
+    ...[root.fontSize, root.getPropertyValue('--docked-border-width')].map(Number.parseFloat)])(
+    {SHOWN_PAGE}, getComputedStyle(document.documentElement))"""
 
 # The function that gives what is wrong with the parts that the page shows, compared with the left, the top, the width
 # and the height in the page of each part that it should show. An open panel goes by its title, and a strip by how it
@@ -91,26 +95,39 @@ FOCUSED = """(focused => focused === document.body ? null : focused.ariaLabel ??
     document.activeElement)"""
 
 
-# The size of a page and the width of a strip in it, with the areas of the parts of PAGE in each of its arrangements.
+# The size of a page, its text size and the width of a border in it, with the areas of the parts of PAGE in each of its
+# arrangements. A part ends before the border at its right side or its bottom.
 @dataclass(frozen=True)
 class PageRoom:
     width: float
     height: float
-    strip: float
+    text_size: float
+    border: float
+
+    # The width of an upright strip, which is the height of a low one.
+    @property
+    def strip(self):
+        return STRIP_SIZE * self.text_size
+
+    # Where the panel at the right starts, which has a quarter of the width or the least width.
+    @property
+    def right_start(self):
+        return self.width - max(self.width / 4, LEAST_WIDTH * self.text_size)
 
     # Both panels are open.
     @property
     def all_open(self):
-        left, low = self.width * 3 / 4, self.height / 4
-        return {MAIN: [0, low, left, self.height - low], ABOVE: [0, 0, left, low],
+        left, low = self.right_start, max(self.height / 4, LEAST_HEIGHT * self.text_size)
+        return {MAIN: [0, low, left - self.border, self.height - low],
+            ABOVE: [0, 0, left - self.border, low - self.border],
             RIGHT: [left, 0, self.width - left, self.height]}
 
     # The panel above the main part is hidden.
     @property
     def above_hidden(self):
-        left = self.width * 3 / 4
-        return {MAIN: [0, self.strip, left, self.height - self.strip], f"Low strip {ABOVE}": [0, 0, left, self.strip],
-            RIGHT: [left, 0, self.width - left, self.height]}
+        left = self.right_start
+        return {MAIN: [0, self.strip, left - self.border, self.height - self.strip],
+            f"Low strip {ABOVE}": [0, 0, left, self.strip], RIGHT: [left, 0, self.width - left, self.height]}
 
     # Both panels are hidden, as at first in a small page.
     @property

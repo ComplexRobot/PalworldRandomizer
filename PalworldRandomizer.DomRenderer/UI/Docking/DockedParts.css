@@ -3,6 +3,7 @@
     position: absolute;
     inset: 0;
     overflow: hidden;
+    isolation: isolate;
 }
 
 /* Each part lies at the place that PlaceStyle.ts gives it. */
@@ -58,8 +59,12 @@
     min-height: 0;
 }
 
-/* The title of a strip starts at its left end, or at its top end when the strip is upright. */
+/*
+    The title of a strip starts at its left end, or at its top end when the strip is upright. A strip lies above the end
+    of a border that runs past it.
+*/
 .panel-strip {
+    z-index: 1;
     display: flex;
     align-items: center;
     padding: 0 var(--space-m);

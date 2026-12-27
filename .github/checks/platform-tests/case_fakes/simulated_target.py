@@ -2,6 +2,7 @@ import io
 from collections.abc import Callable, Mapping
 from types import MappingProxyType
 
+from case_fakes.border_moving_app import BorderMovingApp
 from case_fakes.browser_reaction import BrowserReaction
 from case_fakes.desktop_steps import DESKTOP_STEPS
 from case_fakes.fault import Fault
@@ -48,7 +49,7 @@ class SimulatedTarget:
         observe: Observation = observed_by_the_browser) -> None:
         self.profile = profile
         self.clock = FakeClock()
-        self.app = SimulatedApp(profile, self.clock, faults)
+        self.app = BorderMovingApp(profile, self.clock, faults)
         device: InputDevice = self.app
         observer: KeyObserver | None = None
 

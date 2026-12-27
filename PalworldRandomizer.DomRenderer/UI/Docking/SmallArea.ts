@@ -1,9 +1,7 @@
+import { LeastPart } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames, SetHidden, WithoutPart } from "./ArrangementRules.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
-
-/** The least size at which a part is of use beside others. */
-const _leastPart: IAreaSize = { Width: 20, Height: 10 };
 
 /** The sum of the numbers. */
 function Sum(numbers: readonly number[]): number {
@@ -13,7 +11,7 @@ function Sum(numbers: readonly number[]): number {
 /** The least size at which the arrangement holds all its parts, each open, whatever their shares are. */
 function LeastSize(arrangement: Arrangement): IAreaSize {
     if (arrangement.Kind === "Part") {
-        return _leastPart;
+        return LeastPart;
     }
 
     const sizes = arrangement.Areas.map(LeastSize);

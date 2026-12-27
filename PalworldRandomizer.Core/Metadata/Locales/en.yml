@@ -27,6 +27,7 @@ GenerationStatusPanelName: Generation status
 ResultsPanelName: Results
 SpawnAreasPanelName: Spawn areas
 HidePanelButtonName: "Hide {0}"
+MainPartName: the main part
 SearchPagesHint: Search pages
 UndoClosedTab: Undo
 TabListName: Open tabs
