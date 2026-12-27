@@ -45,17 +45,18 @@ public sealed class GameDataRequests(IGameFileLoader loader) {
 
     /// <summary>
     /// Ends the work on the request before and tests both files in the background, then loads the game data from them
-    /// when both pass. Returns at once.
+    /// when both pass. Returns at once, with a task that ends once the request reads neither file any more.
     /// </summary>
     /// <param name="request">The number of the request, which each of its states carries.</param>
     /// <param name="savedGameVersion">The game version of the last loading, empty before the first.</param>
     /// <param name="archive">Opens the archive, as <see cref="IGameFileLoader.Open"/> says.</param>
     /// <param name="mappings">Opens the mapping file, as <see cref="IGameFileLoader.Open"/> says.</param>
-    public void Load(int request, string savedGameVersion, Func<Stream> archive, Func<Stream> mappings) {
+    public Task Load(int request, string savedGameVersion, Func<Stream> archive, Func<Stream> mappings) {
         lock (_lock) {
             _newest?.Stop.Cancel();
             _newest = new(request, savedGameVersion);
             _work = Work(_work, _newest, archive, mappings);
+            return _work;
         }
     }
 
