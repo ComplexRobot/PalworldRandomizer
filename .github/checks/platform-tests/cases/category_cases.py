@@ -1,4 +1,5 @@
 import math
+from collections.abc import Callable
 
 from cases.case import Case
 from cases.case_context import CaseContext
@@ -17,10 +18,13 @@ BACK = "Back"
 FORWARD = "Forward"
 
 
-# Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again.
-def go_back_and_forward(context: CaseContext) -> None:
-    _click_to(context, BACK, SETUP)
-    _click_to(context, FORWARD, LICENSES)
+# Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again. Calls after_click
+# between each click and the look at the page.
+def go_back_and_forward(context: CaseContext, after_click: Callable[[], None] = lambda: None) -> None:
+    for name, category in ((BACK, SETUP), (FORWARD, LICENSES)):
+        _click(context, name)
+        after_click()
+        _wait_for_category(context, f"click {name!r}", category)
 
 
 # The Settings page opens with Setup. Once the user opened Licenses in the list of the categories, the buttons of the
@@ -28,16 +32,16 @@ def go_back_and_forward(context: CaseContext) -> None:
 def buttons_go_through_the_categories(context: CaseContext) -> None:
     open_settings_page(context)
     _wait_for_category(context, "click the settings button", SETUP)
-    _click_to(context, LICENSES, LICENSES)
+    _click(context, LICENSES)
+    _wait_for_category(context, f"click {LICENSES!r}", LICENSES)
     go_back_and_forward(context)
 
 
-# Clicks the button of the name, and requires that the page then shows the category.
-def _click_to(context: CaseContext, name: str, category: str) -> None:
+# Clicks the button of the name once it shows.
+def _click(context: CaseContext, name: str) -> None:
     button, = context.wait(f"look for {name!r}", f"one button {name!r}", lambda: buttons_named(context, name),
         lambda buttons: len(buttons) == 1)
     context.actions.click(button.bounds.center)
-    _wait_for_category(context, f"click {name!r}", category)
 
 
 # Requires that the step left the page with the category alone, and that it stays. The page moves down once the user

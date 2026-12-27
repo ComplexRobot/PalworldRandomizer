@@ -1,10 +1,12 @@
 # Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, the
 # licenses, the borders of a page, docking by the keys alone, the keys that a web view would act on itself and what a
 # user drops on the page. live_desktop.py runs them.
+import sys
 from collections.abc import Callable
 
 from cases.border_cases import dragging_a_border_changes_the_sizes
-from cases.category_cases import LICENSES
+from cases.case_context import FIRST_TAB, CaseContext
+from cases.category_cases import LICENSES, go_back_and_forward
 from cases.docking_keys_cases import keys_alone_dock
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom, right
@@ -22,10 +24,14 @@ from driver.app_data import APP_TITLE
 from driver.control import Control
 from driver.role import Role
 from driver.session import Session
+from driver.systems import MAC
 from system_drag import SystemDrag
 
 # The start of the line of a crate in the licenses.
 LICENSED_CRATE = "\ntauri 2."
+
+# The place of the tab that the settings button opens beside the first one, counting from 0.
+SETTINGS_TAB = 1
 
 # The letters of the keys that reload, print and search the page in a browser, and a letter that a test types.
 BROWSER_KEYS = "rpf"
@@ -119,11 +125,19 @@ class PageTests(DesktopTestCase):
         with self.session() as session:
             dragging_a_panel_moves_it(self.shared_steps(session))
 
+    # On a Mac, selects the first tab and then the Settings tab again. macOS drops the page from its list of controls
+    # after a click on Back, although the page still shows, and lists it again once its tab was selected anew.
+    def list_page_again(self, steps: CaseContext) -> None:
+        if sys.platform == MAC:
+            steps.click_tab(FIRST_TAB)
+            steps.click_tab(SETTINGS_TAB)
+
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
-    # category and the section in it, which lies at the right of the list of the categories.
+    # category and the section in it, which lies at the right of the list of the categories. The buttons of the app then
+    # go back to Setup and forward to the licenses.
     def test_the_settings_page_shows_the_licenses(self) -> None:
         with self.session() as session:
-            self.wait_for_ui(session)
+            steps = self.shared_steps(session)
             _, settings = self.strip_end(session)
             session.actions.click(settings.bounds.center)
             category = self.wait_for_control(session, "click the settings button", f"a category {LICENSES!r}",
@@ -134,6 +148,7 @@ class PageTests(DesktopTestCase):
             session.actions.click(section.bounds.center)
             self.wait_for_control(session, "open the licenses", f"a text box holding {LICENSED_CRATE!r}",
                 lambda control: control.role is Role.TEXT_BOX and LICENSED_CRATE in control.value)
+            go_back_and_forward(steps, lambda: self.list_page_again(steps))
 
     # A drag of the border beside a panel changes the sizes of the panel and the main part, and Escape brings them back.
     def test_dragging_a_border_changes_the_sizes_of_its_neighbors(self) -> None:
