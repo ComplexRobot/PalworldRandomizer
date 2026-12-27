@@ -1,8 +1,9 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useRef } from "react";
 import { PartNames } from "../Docking/ArrangementRules.ts";
 import type { ChangeHandler } from "../Docking/ChangeHandler.ts";
 import { DockedParts } from "../Docking/DockedParts.tsx";
 import type { IDockedPart } from "../Docking/IDockedPart.ts";
+import { useNewValue } from "../Shared/NewValue.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IPage } from "./IPage.ts";
 import { FirstArrangement, MainPartName } from "./PageArrangement.ts";
@@ -34,17 +35,20 @@ interface IPagePartsProperties {
 export function PageParts(properties: IPagePartsProperties): ReactNode {
     const { Page: page, Texts: texts } = properties;
     const entry = page.History.Current;
-    const main = useRef<HTMLDivElement>(null);
-    const shownEntry = useRef(entry);
-    useLayoutEffect(() => {
-        if (main.current !== null && shownEntry.current !== entry) {
-            shownEntry.current = entry;
-            ShowFromTop(main.current);
+    const scroller = useRef<HTMLDivElement>(null);
+    useNewValue(entry, () => {
+        if (scroller.current !== null) {
+            ShowFromTop(scroller.current);
         }
-    }, [entry]);
+    });
     const contents: Readonly<Record<string, ReactNode>> = properties.Panels;
     const parts = PartNames(FirstArrangement(page.Name)).map((name): IDockedPart => name === MainPartName
-        ? { Name: name, Title: null, Content: <div className="main-part" ref={main}>{properties.children}</div> }
+        ? {
+            Name: name,
+            Title: null,
+            Content: <div className="main-part">{properties.children}</div>,
+            Scroller: scroller,
+        }
         : { Name: name, Title: TextOf(texts, `${name}PanelName`), Content: contents[name] ?? null });
     return <DockedParts Arrangement={page.Arrangement} Parts={parts} MainSubject={entry} Texts={texts}
         OnChange={properties.OnChange} />;

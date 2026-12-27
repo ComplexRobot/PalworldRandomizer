@@ -5,6 +5,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import type { DotNetStartFailure } from "../Host/DotNetStartFailure.js";
 import type { DotNetStartState } from "../Host/DotNetStartState.js";
 import type { IDotNetStart } from "../Host/IDotNetStart.js";
+import { CloseButton } from "../Toasts/TestToasts.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import { ShowDotNetStart } from "./DotNetStartToasts.ts";
@@ -80,7 +81,7 @@ function Titles(): readonly (string | undefined)[] {
 /** Closes the one toast that shows. */
 function CloseToast(): void {
     act(() => {
-        screen.getByRole("button", { name: "Close notification" }).click();
+        CloseButton().click();
     });
 }
 

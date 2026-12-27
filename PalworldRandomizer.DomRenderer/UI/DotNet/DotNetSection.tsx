@@ -1,6 +1,7 @@
-import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
+import { SetupSection } from "../Setup/SetupSection.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
 import { ToastExtras } from "../Toasts/ToastExtras.tsx";
@@ -34,15 +35,13 @@ interface IStateSectionProperties {
  */
 function StateSection(properties: IStateSectionProperties): ReactNode {
     const { Content: content, Focus: focus, Texts: texts } = properties;
-    const headingId = useId();
     const section = useRef<HTMLElement>(null);
     useLayoutEffect(() => section.current === null ? undefined : focus.Enter(section.current), [focus]);
-    return <section className="setup-section" aria-labelledby={headingId} tabIndex={-1} ref={section}>
-        <h2 id={headingId}>{TextOf(texts, "DotNetSectionName")}</h2>
+    return <SetupSection Name={TextOf(texts, "DotNetSectionName")} tabIndex={-1} ref={section}>
         <p className="dotnet-title">{content.Title(texts)}</p>
         <p className="dotnet-text">{content.Text(texts)}</p>
         <ToastExtras Content={content} Texts={texts} />
-    </section>;
+    </SetupSection>;
 }
 
 /**

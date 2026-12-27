@@ -28,9 +28,8 @@ await test("settings that are not saved have their first values, and saved ones 
 await test("each value that the app does not know gives the first one and is reported alone", () => {
     const unknown = [["DateOrder", "DayYearMonth"], ["Clock", 24], ["DateSeparator", "."], ["FileDateFormat", "MM/dd"],
         ["FileDateFormat", ""], ["FileDateFormat", 1], ["Clock", null]] as const;
-
-    for (const [name, value] of unknown) {
+    unknown.forEach(([name, value]) => {
         Assert.deepEqual(Read({ ..._chosen, [name]: value }), [{ ..._chosen, [name]: FirstDateSettings[name] },
             [`Error: ${SettingsName} holds an unknown ${name}: ${JSON.stringify(value)}.`]]);
-    }
+    });
 });

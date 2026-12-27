@@ -10,6 +10,7 @@ import { BackButton } from "./Shared/MouseButtons.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { AddPageElements } from "./Shared/TestPage.ts";
 import { StartUI } from "./StartUI.tsx";
+import { Plus } from "./Tabs/TestStrip.ts";
 
 /**
  * Starts the UI in the page as the browser's host does, with French as the saved language, and returns the list of the
@@ -80,7 +81,7 @@ async function TestInput(context: TestContext): Promise<void> {
 
     await context.test("a held Enter on the plus adds one tab", async () => {
         const count = TabCount();
-        screen.getByRole("button", { name: "New tab" }).focus();
+        Plus().focus();
         await userEvent.keyboard("{Enter>3/}");
         Assert.equal(TabCount(), count + 1);
     });

@@ -4,7 +4,7 @@ import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
 import { NamedToasts } from "../Toasts/NamedToasts.ts";
 import type { FileProblem } from "./FileProblem.ts";
-import { NamesWithoutPermission } from "./FileRules.ts";
+import { NeedsPermission } from "./FileRules.ts";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
 import { IsOutOfDate, ProblemText, RefusalText } from "./GameFileTexts.ts";
 import type { IFileBox } from "./IFileBox.ts";
@@ -164,11 +164,10 @@ export function ShowGameFileToasts(files: IGameFilesCommands, toasts: IToastComm
         GameFileNames.filter(name => state.Boxes[name] !== before.Boxes[name]).forEach(name => {
             FollowBox(shown, name, state.Boxes[name], before.Boxes[name]);
         });
-        const needsPermission = NamesWithoutPermission(state.Boxes).length > 0;
 
-        if (!needsPermission) {
+        if (!NeedsPermission(state.Boxes)) {
             shown.Close("Permission");
-        } else if (NamesWithoutPermission(before.Boxes).length === 0) {
+        } else if (!NeedsPermission(before.Boxes)) {
             shown.Show("Permission", MissingPermission(files));
         }
 

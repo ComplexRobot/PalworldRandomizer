@@ -1,4 +1,5 @@
 import { type DOMAttributes, useEffect, useEffectEvent } from "react";
+import { EnterKey } from "./EnterKey.ts";
 
 /** The handlers of a text box that tell when its text counts. */
 type CountingHandlers = Required<Pick<DOMAttributes<HTMLElement>, "onKeyDown" | "onBlur">>;
@@ -16,7 +17,7 @@ export function useCountedText(takeText: () => void): CountingHandlers {
     return {
         /** Takes the text at Enter, but not at the one that ends the input of a character by several keys. */
         onKeyDown(event) {
-            if (event.key === "Enter" && !event.nativeEvent.isComposing) {
+            if (event.key === EnterKey && !event.nativeEvent.isComposing) {
                 event.preventDefault();
                 takeText();
             }

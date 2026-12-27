@@ -13,9 +13,9 @@ const _marks = [
 const _line = /^\s*(?:outline|border): \S+ (?:solid|dashed) Highlight;/;
 
 await test("the style sheets give each mark of the game files a line in a contrast theme", async () => {
-    for (const [sheet, selector] of _marks) {
+    await Promise.all(_marks.map(async ([sheet, selector]) => {
         const text = await readFile(new URL(sheet, import.meta.url), "utf8");
         const [, contrast] = text.split("@media (forced-colors: active) {");
         Assert.match(contrast?.split(`${selector} {`)[1] ?? "", _line, selector);
-    }
+    }));
 });

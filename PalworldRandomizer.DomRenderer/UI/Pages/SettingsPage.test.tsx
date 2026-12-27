@@ -6,6 +6,7 @@ import type { ReactNode } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { HistoryButtons } from "../History/HistoryButtons.tsx";
+import { OpenTitles, RightClick } from "../History/TestHistoryList.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
@@ -13,6 +14,15 @@ import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { AppPage } from "./AppPage.ts";
 import { TestPageArea } from "./TestPageArea.tsx";
+
+/** What Shown gives while Setup shows. */
+const _setupShown: readonly string[] = ["Setup*", "Licenses", ".setup"];
+
+/** What Shown gives while the licenses show. */
+const _licensesShown: readonly string[] = ["Setup", "Licenses*", ".licenses"];
+
+/** The name of the panel with the list of the categories. */
+const _panelName = "Categories";
 
 /** The page area with the tabs under the history buttons. */
 function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
@@ -62,32 +72,21 @@ function Scroller(): Element {
     return part;
 }
 
-/** Clicks the right mouse button on the back button, and returns the titles in its list. */
-async function BackTitles(): Promise<readonly (string | null)[]> {
-    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Back" }) });
-    return OpenTitles();
-}
-
-/** The titles in the open list of the history. */
-function OpenTitles(): readonly (string | null)[] {
-    return screen.getAllByRole("menuitem").map(row => row.textContent);
-}
-
 AddLayout();
 AddPopovers();
 afterEach(cleanup);
 
 await test("the Settings page opens with Setup, and a click in the list shows the licenses in its place", async () => {
     DrawPage("Settings");
-    Assert.deepEqual(Shown(), ["Setup*", "Licenses", ".setup"]);
-    Assert.ok(within(screen.getByRole("region", { name: "Categories" })).getByRole("list"));
+    Assert.deepEqual(Shown(), _setupShown);
+    Assert.ok(within(screen.getByRole("region", { name: _panelName })).getByRole("list"));
     await userEvent.click(CategoryButton("Licenses"));
-    Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
+    Assert.deepEqual(Shown(), _licensesShown);
 });
 
 await test("the panel of Randomizer Settings holds no list", () => {
     DrawPage("RandomizerSettings");
-    Assert.ok(screen.getByRole("region", { name: "Categories" }));
+    Assert.ok(screen.getByRole("region", { name: _panelName }));
     Assert.ok(screen.queryByRole("list") === null);
 });
 
@@ -98,7 +97,7 @@ await test("the keyboard alone opens a category, whose button keeps the focus", 
     Assert.ok(HasFocus(CategoryButton("Setup")));
     await userEvent.tab();
     await userEvent.keyboard("{Enter}");
-    Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
+    Assert.deepEqual(Shown(), _licensesShown);
     Assert.ok(HasFocus(CategoryButton("Licenses")));
 });
 
@@ -108,10 +107,10 @@ await test("back and forward go through the opened categories of the tab", async
     await userEvent.click(CategoryButton("Licenses"));
     await userEvent.click(CategoryButton("Licenses"));
     await userEvent.click(screen.getByRole("button", { name: "Back" }));
-    Assert.deepEqual(Shown(), ["Setup*", "Licenses", ".setup"]);
+    Assert.deepEqual(Shown(), _setupShown);
     Assert.equal(screen.getByRole("button", { name: "Back" }).ariaDisabled, "true");
     await userEvent.click(screen.getByRole("button", { name: "Forward" }));
-    Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
+    Assert.deepEqual(Shown(), _licensesShown);
     act(() => {
         tabs.Add();
         tabs.OpenPage(2, "Settings");
@@ -124,7 +123,8 @@ await test("the list of the history names the categories in the language of the 
     const page = DrawPage("Settings");
     await userEvent.click(CategoryButton("Licenses"));
     await userEvent.click(CategoryButton("Setup"));
-    Assert.deepEqual(await BackTitles(), ["Licenses", "Setup"]);
+    await RightClick("Back");
+    Assert.deepEqual(OpenTitles(), ["Licenses", "Setup"]);
     page.DrawIn({ ...EnglishTexts, SetupCategoryName: "Einrichtung", LicensesCategoryName: "Lizenzen" });
     Assert.deepEqual(OpenTitles(), ["Lizenzen", "Einrichtung"]);
 });
@@ -163,13 +163,11 @@ await test("in a small page a category from the list comes out from under it, al
     reportSize(30, 50);
 
     for (const [title, content] of [["Setup", ".setup"], ["Licenses", ".licenses"]] as const) {
-        await userEvent.click(screen.getByRole("button", { name: "Categories" }));
+        await userEvent.click(screen.getByRole("button", { name: _panelName }));
         Assert.equal(getComputedStyle(Scroller()).visibility, "hidden");
         await userEvent.click(CategoryButton(title));
         Assert.equal(getComputedStyle(Scroller()).visibility, "visible");
         Assert.ok(Scroller().querySelector(content));
-        Assert.ok(HasFocus(screen.getByRole("button", { name: "Categories" })));
+        Assert.ok(HasFocus(screen.getByRole("button", { name: _panelName })));
     }
-
-    AddLayout();
 });

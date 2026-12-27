@@ -1,15 +1,13 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
 import type { FileDrag } from "../Host/FileDrag.js";
-import type { GameDataState } from "../Host/GameDataState.js";
 import type { GameFileName } from "../Host/GameFileName.js";
 import type { IGameData } from "../Host/IGameData.js";
 import type { IGameFile } from "../Host/IGameFile.js";
 import type { IGameFiles } from "../Host/IGameFiles.js";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import type { FileProblem } from "./FileProblem.ts";
-import {
-    AfterLook, DroppedFiles, FirstState, NamesWithoutPermission, OpenPair, WithBox, WithProgress,
-} from "./FileRules.ts";
+import { AfterLook, DroppedFiles, FirstState, NamesWithoutPermission, WithBox } from "./FileRules.ts";
+import { FileTests } from "./FileTests.ts";
 import { GameFileNames } from "./GameFileNames.ts";
 import type { IErrorTakers } from "./IErrorTakers.ts";
 import type { IFileBox } from "./IFileBox.ts";
@@ -32,11 +30,8 @@ export class GameFilesCommands implements IGameFilesCommands {
     /** The files of the next session. */
     private readonly _kept: KeptFiles;
 
-    /** Tests the files, or null where the host offers no test. */
-    private readonly _data: IGameData | null;
-
-    /** The settings, which hold the version of the game. */
-    private readonly _settings: ISettingsCommands;
+    /** The tests of the files. */
+    private readonly _tests: FileTests;
 
     /** What takes the errors of the host. */
     private readonly _errors: IErrorTakers;
@@ -50,18 +45,6 @@ export class GameFilesCommands implements IGameFilesCommands {
     /** The text of the last error of each file that the app could not open, which the error log holds already. */
     private readonly _loggedErrors = new WeakMap<IGameFile, string>();
 
-    /** What caused the test that begins as soon as the app can open both files, or null when none is due. */
-    private _dueTest: "Start" | "User" | null = "Start";
-
-    /** Whether the user sees the page, before which no test begins. */
-    private _isPageShown = false;
-
-    /** Whether the user chose a file from which no game data was loaded yet. */
-    private _hasNewFile = false;
-
-    /** Ends the present request for a test, after which it tells nothing more, or null without one. */
-    private _endRequest: (() => void) | null = null;
-
     /** Keeps the host, the settings and what takes the errors. */
     public constructor(host: IGameFiles, data: IGameData | null, settings: ISettingsCommands, errors: IErrorTakers) {
         this.Offers = {
@@ -72,8 +55,7 @@ export class GameFilesCommands implements IGameFilesCommands {
         };
         this._host = host;
         this._kept = new KeptFiles(host, errors.Log);
-        this._data = data;
-        this._settings = settings;
+        this._tests = new FileTests(this._store, data, settings, errors.Log);
         this._errors = errors;
     }
 
@@ -91,8 +73,7 @@ export class GameFilesCommands implements IGameFilesCommands {
 
     /** Notes that the user sees the page, and tests the files when the app can open both already. */
     public ShowPage(): void {
-        this._isPageShown = true;
-        this.TestWhenOpen();
+        this._tests.ShowPage();
     }
 
     /** Opens the dialog for the file and puts the chosen one into its box. Has to run during a click. */
@@ -139,7 +120,7 @@ export class GameFilesCommands implements IGameFilesCommands {
     public AskPermission(): void {
         const { Boxes: boxes } = this._store.getState();
         const files = NamesWithoutPermission(boxes).flatMap(name => boxes[name].File ?? []);
-        this._dueTest = "User";
+        this._tests.Ask();
         this._host.AskPermission?.(files).catch(this._errors.Log).then(() => {
             NamesWithoutPermission(this._store.getState().Boxes).forEach(name => {
                 this.LookAt(name);
@@ -149,8 +130,8 @@ export class GameFilesCommands implements IGameFilesCommands {
 
     /** Looks at the files in the boxes again and tests them. */
     public Test(): void {
-        this.EndTest();
-        this._dueTest = "User";
+        this._tests.End();
+        this._tests.Ask();
         GameFileNames.forEach(name => {
             this.LookAt(name);
         });
@@ -178,13 +159,6 @@ export class GameFilesCommands implements IGameFilesCommands {
         this._store.setState(state => WithBox(state, name, change));
     }
 
-    /** Ends the test, which is about other files or an older look at them. */
-    private EndTest(): void {
-        this._endRequest?.();
-        this._endRequest = null;
-        this._store.setState({ Test: null });
-    }
-
     /** Puts the file of the last session into the box, unless the user was faster. */
     private async BringBack(name: GameFileName): Promise<void> {
         const file = await this._kept.Read(name);
@@ -210,10 +184,14 @@ export class GameFilesCommands implements IGameFilesCommands {
      * warning until the look at the new file, because the Tab key that ends a typed path gives the warning the focus.
      */
     private Put(name: GameFileName, file: IGameFile | null): void {
-        this.EndTest();
+        this._tests.End();
         this._unseen.delete(name);
-        this._dueTest = "User";
-        this._hasNewFile = this._hasNewFile || file !== null;
+        this._tests.Ask();
+
+        if (file !== null) {
+            this._tests.NoteNewFile();
+        }
+
         this.ChangeBox(name, { File: file, IsKept: true });
         this._kept.Keep(name, file).then(isKept => {
             if (file !== null && this.Box(name).File === file) {
@@ -253,7 +231,7 @@ export class GameFilesCommands implements IGameFilesCommands {
                 this._unseen.delete(name);
             }
 
-            this.TestWhenOpen();
+            this._tests.TestWhenOpen();
         }
     }
 
@@ -282,37 +260,6 @@ export class GameFilesCommands implements IGameFilesCommands {
         if (this._loggedErrors.get(file) !== text) {
             this._loggedErrors.set(file, text);
             this._errors.Log(error);
-        }
-    }
-
-    /** Begins the test that is due once the user sees the page and the app can open both files. */
-    private TestWhenOpen(): void {
-        const files = OpenPair(this._store.getState().Boxes);
-
-        if (this._data === null || this._dueTest === null || !this._isPageShown || files === null) {
-            return;
-        }
-
-        const { GameVersion: lastVersion } = this._settings.State.getState();
-        const isAsked = this._dueTest === "User";
-        this._store.setState({
-            Test: { State: null, IsAsked: isAsked, HasNewFile: this._hasNewFile, LastVersion: lastVersion },
-        });
-        this._dueTest = null;
-        this._endRequest = this._data.Load(files, lastVersion, state => {
-            this.TakeProgress(state);
-        });
-    }
-
-    /** Takes how far the test is, saves the version of the game after a loading and logs the error of a failure. */
-    private TakeProgress(progress: GameDataState): void {
-        this._store.setState(state => WithProgress(state, progress));
-
-        if (progress.Kind === "Ready") {
-            this._hasNewFile = false;
-            this._settings.NoteGameVersion(progress.GameVersion);
-        } else if ("Error" in progress && progress.Error !== null) {
-            this._errors.Log(progress.Error);
         }
     }
 }

@@ -6,14 +6,17 @@ import type { PageName } from "../Pages/PageName.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { SettingsCategories, type SettingsCategory } from "./SettingsCategory.ts";
 
+/** The category that the Settings page shows until the user chooses one. */
+const _firstCategory: SettingsCategory = SettingsCategories[0];
+
 /** The first entry in the history of the page. That of the Settings page shows the first category. */
 export function FirstEntry(page: PageName): IHistoryEntry {
-    return page === "Settings" ? { Text: null, Category: SettingsCategories[0] } : { Text: null };
+    return page === "Settings" ? { Text: null, Category: _firstCategory } : { Text: null };
 }
 
 /** The category that the Settings page with the history shows, which is the first one when its entry names none. */
 export function CurrentCategory(history: IHistory): SettingsCategory {
-    return history.Current.Category ?? SettingsCategories[0];
+    return history.Current.Category ?? _firstCategory;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { type HTMLAttributes, type ReactNode, useId } from "react";
+import { SettingTexts } from "./SettingTexts.tsx";
 
 /** The attributes that give a control the label and the description of its row. */
 type LabeledControl = Pick<HTMLAttributes<HTMLElement>, "id" | "aria-describedby">;
@@ -21,8 +22,8 @@ export function SettingRow(properties: ISettingRowProperties): ReactNode {
     const descriptionId = useId();
     return <div className="setting-row">
         <div className="setting-texts">
-            <label className="setting-label" htmlFor={controlId}>{properties.Label}</label>
-            <p className="setting-description" id={descriptionId}>{properties.Description}</p>
+            <SettingTexts ControlId={controlId} DescriptionId={descriptionId} Label={properties.Label}
+                Description={properties.Description} />
         </div>
         <div className="setting-control">
             {properties.children({ id: controlId, "aria-describedby": descriptionId })}

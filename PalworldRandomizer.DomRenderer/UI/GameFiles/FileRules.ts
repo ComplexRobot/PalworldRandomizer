@@ -48,6 +48,11 @@ export function NamesWithoutPermission(boxes: Boxes): readonly GameFileName[] {
     return GameFileNames.filter(name => boxes[name].Problem === "NeedsPermission");
 }
 
+/** Whether a file waits for the permission of the user. */
+export function NeedsPermission(boxes: Boxes): boolean {
+    return NamesWithoutPermission(boxes).length > 0;
+}
+
 /** Both files, or null unless the app can open both. */
 export function OpenPair(boxes: Boxes): GameFilePair | null {
     const { Archive: archive, Mappings: mappings } = boxes;
@@ -84,14 +89,11 @@ export function DroppedFiles(files: readonly IGameFile[],
     });
 }
 
-/** The boxes after a refusal. A file that .NET could not open is as one that the app could not open itself. */
-function AfterRefusal(boxes: Boxes, refusal: Refusal, isAsked: boolean): Boxes {
-    const { Archive: archive, Mappings: mappings } = boxes;
+/** The state after a refusal. A file that .NET could not open is as one that the app could not open itself. */
+function AfterRefusal(state: IGameFilesState, refusal: Refusal, isAsked: boolean): IGameFilesState {
     const unopened = AfterLook("Unopened", !isAsked);
-    return {
-        Archive: refusal.Archive === "Unopened" ? { ...archive, ...unopened } : archive,
-        Mappings: refusal.Mappings === "Unopened" ? { ...mappings, ...unopened } : mappings,
-    };
+    return GameFileNames.filter(name => refusal[name] === "Unopened")
+        .reduce((changed, name) => WithBox(changed, name, unopened), state);
 }
 
 /**
@@ -107,7 +109,7 @@ export function WithProgress(state: IGameFilesState, progress: GameDataState): I
 
     switch (progress.Kind) {
         case "Refused":
-            return { ...told, IsNewTabNext: false, Boxes: AfterRefusal(state.Boxes, progress, state.Test.IsAsked) };
+            return AfterRefusal({ ...told, IsNewTabNext: false }, progress, state.Test.IsAsked);
         case "LoadingFailed":
             return { ...told, IsNewTabNext: false };
         case "Loading":

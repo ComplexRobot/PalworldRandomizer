@@ -1,6 +1,7 @@
-import { FirstDateSettings } from "../Dates/FirstDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
+import { FirstSettings } from "./FirstSettings.ts";
+import type { ISettings } from "./ISettings.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
 import { ChangedText } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
@@ -33,11 +34,13 @@ export function LanguagesOf(...codes: readonly string[]): readonly ILanguage[] {
     return codes.map((code): ILanguage => ({ code, country: code.toUpperCase(), name: `Language ${code}` }));
 }
 
-/**
- * Settings of an app that starts with the saved language of the code, which offers English, French and German, and that
- * loaded the version of the game last, or none.
- */
-export function NewSettings(code: string, gameVersion = ""): ISettingsCommands {
-    return new SettingsCommands({ Language: code, GameVersion: gameVersion, ...FirstDateSettings }, MemoryStorage(),
-        LanguagesOf("en", "fr", "de"), Fail);
+/** The languages that the app of a test offers: English, French, German, Japanese and Korean. */
+export function TestLanguages(): readonly ILanguage[] {
+    return LanguagesOf("en", "fr", "de", "ja", "ko");
+}
+
+/** Settings of an app that starts with the saved language of the code, one of TestLanguages, and the saved others. */
+export function NewSettings(code: string, others: Partial<ISettings> = {}): ISettingsCommands {
+    return new SettingsCommands({ ...FirstSettings, ...others, Language: code }, MemoryStorage(), TestLanguages(),
+        Fail);
 }

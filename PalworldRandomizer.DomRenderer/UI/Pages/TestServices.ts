@@ -1,5 +1,5 @@
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
-import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
+import { NewSettings, TestLanguages } from "../Settings/TestSettings.ts";
 import type { IPageServices } from "./IPageServices.ts";
 
 /**
@@ -9,7 +9,7 @@ export function NewServices(changes: Partial<IPageServices> = {}): IPageServices
     return {
         Licenses: NewLicenses(),
         Settings: NewSettings("en"),
-        Languages: LanguagesOf("en", "fr", "de"),
+        Languages: TestLanguages(),
         GameFiles: null,
         DotNet: null,
         ...changes,

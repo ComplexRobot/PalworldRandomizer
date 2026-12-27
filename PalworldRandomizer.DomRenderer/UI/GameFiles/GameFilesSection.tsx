@@ -1,7 +1,9 @@
-import { type ReactNode, useId, useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
+import { SetupSection } from "../Setup/SetupSection.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
-import { HasBothFiles, NamesWithoutPermission } from "./FileRules.ts";
+import { HasBothFiles, NeedsPermission } from "./FileRules.ts";
+import { FramedButton } from "./FramedButton.tsx";
 import { GameFileBox } from "./GameFileBox.tsx";
 import { GameFileNames } from "./GameFileNames.ts";
 import { StatusText } from "./GameFileTexts.ts";
@@ -29,11 +31,10 @@ function NextButton(button: HTMLElement): HTMLElement | null {
  */
 function AskButton(properties: IGameFilesSectionProperties): ReactNode {
     const { Files: files, Texts: texts } = properties;
-    const button = usePassingFocus<HTMLButtonElement>(
-        () => NamesWithoutPermission(files.State.getState().Boxes).length === 0, NextButton);
-    return <button type="button" className="flat-button framed-button" ref={button} onClick={() => {
+    const button = usePassingFocus<HTMLButtonElement>(() => !NeedsPermission(files.State.getState().Boxes), NextButton);
+    return <FramedButton ref={button} onClick={() => {
         files.AskPermission();
-    }}>{TextOf(texts, "AskPermissionButtonName")}</button>;
+    }}>{TextOf(texts, "AskPermissionButtonName")}</FramedButton>;
 }
 
 /**
@@ -43,14 +44,12 @@ function AskButton(properties: IGameFilesSectionProperties): ReactNode {
 function FilesStatus(properties: IGameFilesSectionProperties): ReactNode {
     const { Files: files, Texts: texts } = properties;
     const state = useStore(files.State);
-    const needsPermission = NamesWithoutPermission(state.Boxes).length !== 0;
     return <div className="files-status">
         {files.Offers.Tests && <p role="status">{StatusText(state, texts)}</p>}
-        {needsPermission && <AskButton {...properties} />}
-        {files.Offers.Tests && <button type="button" className="flat-button framed-button"
-            disabled={!HasBothFiles(state.Boxes)} onClick={() => {
-                files.Test();
-            }}>{TextOf(texts, "TestFilesButtonName")}</button>}
+        {NeedsPermission(state.Boxes) && <AskButton {...properties} />}
+        {files.Offers.Tests && <FramedButton disabled={!HasBothFiles(state.Boxes)} onClick={() => {
+            files.Test();
+        }}>{TextOf(texts, "TestFilesButtonName")}</FramedButton>}
     </div>;
 }
 
@@ -59,9 +58,7 @@ export function GameFilesSection(properties: IGameFilesSectionProperties): React
     const { Files: files, Texts: texts } = properties;
     const { AllFilesSwitch: hasSwitch, UnkeptFiles: hasUnkept } = files.Offers;
     const [showsAllFiles, setShowsAllFiles] = useState(false);
-    const titleId = useId();
-    return <section className="setup-section" aria-labelledby={titleId}>
-        <h2 id={titleId}>{TextOf(texts, "GameFilesSectionName")}</h2>
+    return <SetupSection Name={TextOf(texts, "GameFilesSectionName")}>
         {GameFileNames.map(name => <GameFileBox key={name} Name={name} Files={files} ShowsAllFiles={showsAllFiles}
             Texts={texts} />)}
         {hasUnkept && <p className="setting-description">{TextOf(texts, "UnkeptFilesText")}</p>}
@@ -72,5 +69,5 @@ export function GameFilesSection(properties: IGameFilesSectionProperties): React
             {TextOf(texts, "ShowAllFilesSwitchName")}
         </label>}
         <FilesStatus {...properties} />
-    </section>;
+    </SetupSection>;
 }

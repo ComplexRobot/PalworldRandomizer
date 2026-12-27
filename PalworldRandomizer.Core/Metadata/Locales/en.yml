@@ -62,7 +62,7 @@ ReopenClosedTabRowName: Reopen closed tab
 CloseWindowRowName: Close window
 ControlKeyName: Ctrl
 ShiftKeyName: Shift
-LanguageButtonName: Language
+LanguageName: Language
 BackButtonName: Back
 ForwardButtonName: Forward
 CloseToastButtonName: Close notification

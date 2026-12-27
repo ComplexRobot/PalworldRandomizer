@@ -2,11 +2,13 @@ import { type ReactNode, useId } from "react";
 import { useStore } from "zustand";
 import type { GameFileName } from "../Host/GameFileName.js";
 import { WarningMark } from "../PopUps/WarningMark.tsx";
+import { SettingTexts } from "../Settings/SettingTexts.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { FileTextBox } from "./FileTextBox.tsx";
+import { FramedButton } from "./FramedButton.tsx";
 import { DiskName } from "./GameFileNames.ts";
-import { NoteText, ProblemText } from "./GameFileTexts.ts";
+import { NoteText, ProblemText, SpokenReason } from "./GameFileTexts.ts";
 import type { IFileBox } from "./IFileBox.ts";
 import type { IGameFilesCommands } from "./IGameFilesCommands.ts";
 import { NextControl, usePassingFocus } from "./PassingFocus.tsx";
@@ -50,7 +52,7 @@ interface IDialogButtonProperties {
     readonly Text: string;
 
     /** The name of the file. */
-    readonly File: GameFileName;
+    readonly Name: GameFileName;
 
     /** Opens the dialog. */
     readonly OnClick: () => void;
@@ -62,11 +64,10 @@ interface IDialogButtonProperties {
  */
 function DialogButton(properties: IDialogButtonProperties): ReactNode {
     const { Text: text } = properties;
-    return <button type="button" className="flat-button framed-button"
-        aria-label={`${text} ${DiskName(properties.File)}`} onClick={properties.OnClick}>
+    return <FramedButton aria-label={`${text} ${DiskName(properties.Name)}`} onClick={properties.OnClick}>
         {properties.children}
         {text}
-    </button>;
+    </FramedButton>;
 }
 
 /**
@@ -84,15 +85,14 @@ function FileWarning(properties: IFileWarningProperties): ReactNode {
 
 /**
  * The note below the box of a file, which a screen reader tells at each change and at the text box. It also tells the
- * screen reader why the app cannot open the file, which the page shows in the message of the warning. That text goes
- * while the app looks at the file, so that the screen reader tells the same reason again for another file.
+ * screen reader why the app cannot open the file, which the page shows in the message of the warning.
  */
 function FileNote(properties: IFileNoteProperties): ReactNode {
     const { Name: name, Box: box, Texts: texts } = properties;
     const note = NoteText(box, name, texts);
-    const reason = box.Problem === null || box.IsLooking ? null : ProblemText(box.Problem, name, texts);
+    const reason = SpokenReason(box, name, texts);
     return <p className="file-note" id={properties.Id} aria-live="polite">
-        {reason !== null && reason !== note && <span className="spoken-reason">{reason}</span>}
+        {reason !== null && <span className="spoken-reason">{reason}</span>}
         {note !== null && <span className="shown-note">{note}</span>}
     </p>;
 }
@@ -111,10 +111,10 @@ export function GameFileBox(properties: IGameFileBoxProperties): ReactNode {
     const descriptionId = `${id}description`;
     const noteId = `${id}note`;
     return <div className="game-file">
-        <label className="setting-label" htmlFor={id}>{DiskName(name)}</label>
-        <p className="setting-description" id={descriptionId}>{TextOf(texts, `${name}Description`)}</p>
+        <SettingTexts ControlId={id} DescriptionId={descriptionId} Label={DiskName(name)}
+            Description={TextOf(texts, `${name}Description`)} />
         <div className="file-box" data-game-file={name} data-needed={box.IsNeeded} data-dragged-over={isDraggedOver}>
-            <DialogButton Text={TextOf(texts, "ChooseFileButtonName")} File={name} OnClick={() => {
+            <DialogButton Text={TextOf(texts, "ChooseFileButtonName")} Name={name} OnClick={() => {
                 files.Choose(name, properties.ShowsAllFiles);
             }}>
                 <SymbolText Name="Folder" />
@@ -129,7 +129,7 @@ export function GameFileBox(properties: IGameFileBoxProperties): ReactNode {
                 {box.Problem !== null && <FileWarning Name={name} Files={files}
                     Text={ProblemText(box.Problem, name, texts)} />}
             </div>
-            {hasUnkept && <DialogButton Text={TextOf(texts, "ChooseUnkeptFileButtonName")} File={name} OnClick={() => {
+            {hasUnkept && <DialogButton Text={TextOf(texts, "ChooseUnkeptFileButtonName")} Name={name} OnClick={() => {
                 files.ChooseUnkept(name);
             }} />}
         </div>

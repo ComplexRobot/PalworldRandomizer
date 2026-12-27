@@ -20,10 +20,6 @@
     }
 }
 
-.format-in-use {
-    margin: 0;
-}
-
 /* The empty text takes no gap of the section, but stays there for a screen reader. */
 .format-in-use:empty {
     position: absolute;

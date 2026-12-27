@@ -24,7 +24,7 @@
     no warning, so that nothing on the page moves when a warning comes or goes.
 */
 .file-text {
-    flex: 1 1 16rem;
+    flex: 1 1 var(--text-beside-width);
     display: grid;
     grid-template-columns: minmax(0, 1fr) calc(var(--symbol-size) + 2 * (var(--space-m) + var(--line-width)));
     align-items: center;
@@ -92,7 +92,7 @@
 }
 
 .files-status > p {
-    flex: 1 1 16rem;
+    flex: 1 1 var(--text-beside-width);
     min-width: 0;
     white-space: pre-line;
 }

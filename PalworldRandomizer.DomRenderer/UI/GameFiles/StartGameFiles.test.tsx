@@ -7,11 +7,16 @@ import type { IGameFile } from "../Host/IGameFile.js";
 import type { IGameFiles } from "../Host/IGameFiles.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { TabTitles } from "../Tabs/TestStrip.ts";
+import { CloseToast, ToastText, ToastTitles } from "../Toasts/TestToasts.ts";
 import {
-    CloseToast, Marked, Status, TabTitles, TextBox, ToastText, ToastTitles, TypePath, Warning,
+    AllowButtonName, Marked, ShowSetup, Status, TextBox, TypeBothPaths, TypePath, Warning,
 } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
+
+/** The milliseconds after which each toast that closes by itself is gone. */
+const _longestToast = 60_000;
 
 /** A host that kept both files, and whose look at a file ends as given. */
 function WithKeptFiles(check: (file: IGameFile) => Promise<GameFileObstacle | null>): Partial<IGameFiles> {
@@ -86,11 +91,11 @@ await test("files that wait for the permission keep the New Tab page, and one cl
         },
     });
     act(() => {
-        context.mock.timers.tick(60_000);
+        context.mock.timers.tick(_longestToast);
     });
     Assert.deepEqual([...TabTitles(), ...ToastTitles()], ["New Tab*", "The browser needs your permission"]);
     act(() => {
-        screen.getByRole("button", { name: "Allow access" }).click();
+        screen.getByRole("button", { name: AllowButtonName }).click();
     });
     Assert.deepEqual(asked, [["Kept.Archive", "Kept.Mappings"]]);
     await Settle();
@@ -114,12 +119,10 @@ await test("Setup offers the permission too, and a refusal leaves the files as t
         },
     });
     await CloseToast("The browser needs your permission");
-    act(() => {
-        tabs.OpenSettings();
-    });
+    ShowSetup(tabs);
     Assert.deepEqual(ToastTitles(), []);
     Assert.equal(Status(), "The test starts once you allow the app to read the files.");
-    await userEvent.click(screen.getByRole("button", { name: "Allow access" }));
+    await userEvent.click(screen.getByRole("button", { name: AllowButtonName }));
     await Settle();
     Assert.equal(count, 1);
     Assert.deepEqual(Marked("data-needed"), []);
@@ -145,12 +148,9 @@ await test("a look that never ends holds up neither the start nor another choice
         Files: WithKeptFiles(file =>
             file.Text.startsWith("Kept") ? new Promise(() => undefined) : Promise.resolve(null)),
     });
-    act(() => {
-        tabs.OpenSettings();
-    });
+    ShowSetup(tabs);
     Assert.equal(Status(), "Checking whether the app can open the files.");
-    await TypePath("Archive", "/a.pak");
-    await TypePath("Mappings", "/m.usmap");
+    await TypeBothPaths();
     Assert.equal(Status(), "Testing the files.");
     Assert.equal(requests.length, 1);
 });
@@ -160,9 +160,7 @@ await test("the end of an old look changes nothing after the user chose another 
     const { Tabs: tabs } = await StartApp({
         Files: WithKeptFiles(file => file.Text === "Kept.Archive" ? look : Promise.resolve(null)),
     });
-    act(() => {
-        tabs.OpenSettings();
-    });
+    ShowSetup(tabs);
     await TypePath("Archive", "/a.pak");
     endLook("Missing");
     await Settle();

@@ -12,10 +12,11 @@ import { LocalizedApp } from "./LocalizedApp.tsx";
 import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
-import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
+import { NewSettings, TestLanguages } from "./Settings/TestSettings.ts";
 import { HasFocus } from "./Shared/TestFocus.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
+import { Plus, TabTitles } from "./Tabs/TestStrip.ts";
 import type { Texts } from "./Texts/Texts.ts";
 import { ToastCommands } from "./Toasts/ToastCommands.ts";
 
@@ -46,7 +47,7 @@ function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
     const tabs = new TabCommands();
     const settings = NewSettings("en");
     render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()} GameFiles={null}
-        Toasts={new ToastCommands()} Settings={settings} Languages={LanguagesOf("en", "fr", "de")}
+        Toasts={new ToastCommands()} Settings={settings} Languages={TestLanguages()}
         LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };
 }
@@ -76,12 +77,6 @@ async function ClickGear(): Promise<void> {
     await userEvent.click(gear);
 }
 
-/** The name of each tab, with a star after that of the selected one. */
-function TabNames(): readonly string[] {
-    return screen.getAllByRole("tab")
-        .map(tab => `${tab.querySelector(".tab-title")?.textContent ?? ""}${tab.ariaSelected === "true" ? "*" : ""}`);
-}
-
 /** The texts of the rows of the open menu of the strip, or none while it is closed. */
 function MenuTitles(): readonly (string | null)[] {
     return screen.queryAllByRole("menu", { name: "Tab strip menu" })
@@ -99,9 +94,9 @@ afterEach(cleanup);
 
 await test("a choice in the language list changes every text at once, and English fills the gaps", async () => {
     DrawApp();
-    Assert.deepEqual([TabNames(), SearchBoxName()], [["New Tab*"], "Search pages"]);
+    Assert.deepEqual([TabTitles(), SearchBoxName()], [["New Tab*"], "Search pages"]);
     await userEvent.click(screen.getByText("Language de"));
-    Assert.deepEqual([TabNames(), SearchBoxName()], [["Neuer Tab*"], "Seiten suchen"]);
+    Assert.deepEqual([TabTitles(), SearchBoxName()], [["Neuer Tab*"], "Seiten suchen"]);
     Assert.ok(screen.getByRole("tabpanel", { name: "Neuer Tab" }));
     Assert.ok(screen.getByRole("button", { name: "Pal Spawn Editor" }));
 });
@@ -121,14 +116,14 @@ await test("the page states the language of its texts from the start and after e
 await test("the settings button opens one tab with the Settings page and then selects it again", async () => {
     DrawApp();
     await ClickGear();
-    Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
+    Assert.deepEqual(TabTitles(), ["New Tab", "Settings*"]);
     Assert.ok(screen.getByRole("tabpanel", { name: "Settings" }));
     Assert.ok(screen.queryByRole("textbox", { name: "Search pages" }) === null);
-    await userEvent.click(screen.getByRole("button", { name: "New tab" }));
-    Assert.deepEqual(TabNames(), ["New Tab", "Settings", "New Tab*"]);
+    await userEvent.click(Plus());
+    Assert.deepEqual(TabTitles(), ["New Tab", "Settings", "New Tab*"]);
     Assert.ok(screen.getByRole("tabpanel", { name: "New Tab" }));
     await ClickGear();
-    Assert.deepEqual(TabNames(), ["New Tab", "Settings*", "New Tab"]);
+    Assert.deepEqual(TabTitles(), ["New Tab", "Settings*", "New Tab"]);
 });
 
 await test("the settings button gives its page the focus, and a tab that Enter selects keeps it", async () => {
@@ -136,12 +131,12 @@ await test("the settings button gives its page the focus, and a tab that Enter s
     await userEvent.click(screen.getByRole("tab"));
     EndButtons().at(-1)?.focus();
     await userEvent.keyboard("{Enter}");
-    Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
+    Assert.deepEqual(TabTitles(), ["New Tab", "Settings*"]);
     Assert.ok(HasFocus(screen.getByRole("tabpanel", { name: "Settings" })));
     const [first] = screen.getAllByRole("tab");
     first?.focus();
     await userEvent.keyboard("{Enter}");
-    Assert.deepEqual(TabNames(), ["New Tab*", "Settings"]);
+    Assert.deepEqual(TabTitles(), ["New Tab*", "Settings"]);
     Assert.ok(HasFocus(first));
 });
 
@@ -181,11 +176,11 @@ await test("a tab that came back follows the language after the time of its Undo
         tabs.Restore(1);
         context.mock.timers.tick(30_000);
     });
-    Assert.deepEqual(TabNames(), ["New Tab*", "New Tab"]);
+    Assert.deepEqual(TabTitles(), ["New Tab*", "New Tab"]);
     act(() => {
         settings.ChooseLanguage("de");
     });
-    Assert.deepEqual(TabNames(), ["Neuer Tab*", "Neuer Tab"]);
+    Assert.deepEqual(TabTitles(), ["Neuer Tab*", "Neuer Tab"]);
 });
 
 await test("a change of the language renames the window buttons, the history buttons and the X of a tab", () => {
@@ -223,11 +218,11 @@ await test("a right-click on a tab opens its menu without selecting it, also fro
         await userEvent.pointer({ keys: "[MouseRight]", target });
         Assert.equal(MenuTitles().length, _openTabRows);
         Assert.ok(target.closest(".strip-entry[data-menu-open]"));
-        Assert.deepEqual(TabNames(), ["New Tab", "New Tab*"]);
+        Assert.deepEqual(TabTitles(), ["New Tab", "New Tab*"]);
     }
 
     await userEvent.click(screen.getByText("Close other tabs"));
-    Assert.deepEqual([MenuTitles(), TabNames()], [[], ["New Tab*"]]);
+    Assert.deepEqual([MenuTitles(), TabTitles()], [[], ["New Tab*"]]);
 });
 
 await test("the menu of a focused tab marks no row after a right-click, and the first after the menu key", async () => {
@@ -281,7 +276,7 @@ await test("the menu on the empty space also acts on the window, and that on the
             return () => undefined;
         },
     }));
-    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "New tab" }) });
+    await userEvent.pointer({ keys: "[MouseRight]", target: Plus() });
     Assert.deepEqual(MenuTitles(), ["New tabCtrl+T", "Reopen closed tabCtrl+Shift+T"]);
     await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("tablist") });
     Assert.deepEqual(MenuTitles().slice(2), ["Minimize", "Restore", "Close window"]);

@@ -6,7 +6,10 @@ function Padded(value: number, digits: number): string {
     return value.toString().padStart(digits, "0");
 }
 
-/** The text of each group of letters that a date format can hold, for the date. */
+/**
+ * The text of each group of letters that a date format can hold, for the date. A group comes before each shorter one
+ * with which it begins.
+ */
 function GroupTexts(date: Date): ReadonlyMap<string, string> {
     const year = date.getFullYear();
     const hour = date.getHours();
@@ -17,8 +20,8 @@ function GroupTexts(date: Date): ReadonlyMap<string, string> {
         ["yyyy", Padded(year, 4)],
         ["yy", Padded(year % 100, 2)],
         ["tt", hour < _halfDay ? "AM" : "PM"],
-        ...numbers.map(([letter, value]) => [letter, value.toString()] as const),
         ...numbers.map(([letter, value]) => [letter.repeat(2), Padded(value, 2)] as const),
+        ...numbers.map(([letter, value]) => [letter, value.toString()] as const),
     ]);
 }
 
@@ -28,5 +31,5 @@ function GroupTexts(date: Date): ReadonlyMap<string, string> {
  */
 export function FormattedDate(format: string, date: Date): string {
     const texts = GroupTexts(date);
-    return format.replace(/yyyy|yy|tt|MM?|dd?|HH?|hh?|mm?|ss?/g, group => texts.get(group) ?? group);
+    return format.replace(new RegExp([...texts.keys()].join("|"), "g"), group => texts.get(group) ?? group);
 }

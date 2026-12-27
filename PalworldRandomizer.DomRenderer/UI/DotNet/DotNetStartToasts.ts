@@ -4,6 +4,10 @@ import type { IDotNetStart } from "../Host/IDotNetStart.js";
 import { TextOf } from "../Texts/Texts.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
+import { NamedToasts } from "../Toasts/NamedToasts.ts";
+
+/** The name of the toast. */
+const _name = "Start";
 
 /** The seconds after which a start of .NET that has not ended takes too long. */
 const _startSeconds = 60;
@@ -30,24 +34,21 @@ function FailureContent(reason: DotNetStartFailure): IToastContent {
  * new one in its place, so that the user sees it also after closing the one before.
  */
 export function ShowDotNetStart(start: IDotNetStart, toasts: IToastCommands): void {
-    let shown: number | null = null;
-
-    /** Shows the content in place of the toast that shows, or none. */
-    function ShowOnly(content: IToastContent | null): void {
-        if (shown !== null) {
-            toasts.Close(shown);
-        }
-
-        shown = content === null ? null : toasts.Show(content);
-    }
-
+    const shown = new NamedToasts<typeof _name>(toasts);
     const timer = setTimeout(() => {
-        ShowOnly(_lateContent);
+        shown.Show(_name, _lateContent);
     }, _startSeconds * MillisecondsPerSecond);
     start.Watch(state => {
-        if (state.Kind !== "Starting") {
-            clearTimeout(timer);
-            ShowOnly(state.Kind === "Failed" ? FailureContent(state.Reason) : null);
+        if (state.Kind === "Starting") {
+            return;
+        }
+
+        clearTimeout(timer);
+
+        if (state.Kind === "Failed") {
+            shown.Show(_name, FailureContent(state.Reason));
+        } else {
+            shown.Close(_name);
         }
     });
 }

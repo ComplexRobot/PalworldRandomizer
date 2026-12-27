@@ -2,6 +2,7 @@ import { type ReactNode, useCallback, useLayoutEffect, useRef, useState } from "
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { WatchWindow } from "../Shared/WatchWindow.ts";
 import { MeasureButton } from "./MeasureButton.ts";
+import { ClosedState, CloseKey, IsOutside } from "./PopUpClosing.ts";
 
 /** What a warning mark shows. */
 interface IWarningMarkProperties {
@@ -15,16 +16,9 @@ interface IWarningMessageProperties extends IWarningMarkProperties {
     readonly OnClose: () => void;
 }
 
-/** The state of a popover that closes. */
-const _closedState = "closed";
-
-/** The key that closes the message. */
-const _closeKey = "Escape";
-
 /** Whether the event is a press of the key that closes the message, or a press of a pointer outside the mark. */
 function Closes(event: Event, mark: Element | null | undefined): boolean {
-    return event instanceof KeyboardEvent ? event.key === _closeKey
-        : event.target instanceof Node && mark?.contains(event.target) !== true;
+    return event instanceof KeyboardEvent ? event.key === CloseKey : IsOutside(event, mark);
 }
 
 /**
@@ -54,9 +48,9 @@ function WarningMessage(properties: IWarningMessageProperties): ReactNode {
             onClose();
         }
     }), [onClose]);
-    return <div className="warning-message" popover="manual" aria-hidden="true" ref={message}
+    return <div className="raised-box warning-message" popover="manual" aria-hidden="true" ref={message}
         onBeforeToggle={event => {
-            if (event.newState === _closedState) {
+            if (event.newState === ClosedState) {
                 onClose();
             }
         }}>

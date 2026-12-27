@@ -1,0 +1,8 @@
+/* A box that lies above the page, such as a menu or a message. */
+.raised-box {
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-raised);
+    box-shadow: var(--shadow);
+    color: var(--color-text);
+}

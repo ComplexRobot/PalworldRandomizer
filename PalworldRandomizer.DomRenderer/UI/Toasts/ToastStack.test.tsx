@@ -6,6 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { FocusedBox, HasFocus } from "../Shared/TestFocus.ts";
 import { TextOf } from "../Texts/Texts.ts";
 import type { IToastAction } from "./IToastAction.ts";
+import { CloseButton } from "./TestToasts.ts";
 import { ToastCommands } from "./ToastCommands.ts";
 import { ToastStack } from "./ToastStack.tsx";
 
@@ -37,6 +38,13 @@ function ToastTexts(): readonly (readonly string[])[] {
         Array.from(toast.querySelectorAll(".toast-title, .toast-text, .close-toast"), part => part.textContent));
 }
 
+/** The X of the first toast that shows. */
+function FirstCloseButton(): HTMLElement {
+    const [toast] = screen.getAllByRole("alert");
+    Assert.ok(toast);
+    return CloseButton(toast);
+}
+
 afterEach(cleanup);
 
 await test("a toast shows its title, its text and an X", () => {
@@ -46,8 +54,7 @@ await test("a toast shows its title, its text and an X", () => {
 
 await test("the X of the first of two toasts closes it alone", async () => {
     DrawToasts("First", "Second");
-    const [first] = screen.getAllByRole("button", { name: "Close notification" });
-    Assert.ok(first);
+    const first = FirstCloseButton();
     await userEvent.click(first);
     Assert.deepEqual(ToastTexts(), [["Second", "Second text", _closeSymbol]]);
 });
@@ -85,8 +92,7 @@ await test("a toast that shows follows the language", () => {
 
 await test("the stack takes the focus from a toast that goes with it, and leaves it elsewhere otherwise", async () => {
     const toasts = DrawToasts("First", "Second", "Third");
-    const [first] = screen.getAllByRole("button", { name: "Close notification" });
-    Assert.ok(first);
+    const first = FirstCloseButton();
     first.focus();
     act(() => {
         toasts.Close(2);

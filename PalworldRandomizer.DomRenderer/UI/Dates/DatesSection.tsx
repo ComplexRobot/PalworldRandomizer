@@ -1,7 +1,8 @@
-import { type ReactNode, useId } from "react";
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { ChoiceRow } from "../Settings/ChoiceRow.tsx";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
+import { SetupSection } from "../Setup/SetupSection.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { Clocks } from "./Clock.ts";
 import { ClockOf, DateOrderOf, DateTimeFormat } from "./DateForm.ts";
@@ -24,15 +25,13 @@ interface IDatesSectionProperties {
 export function DatesSection(properties: IDatesSectionProperties): ReactNode {
     const { Settings: settings, Texts: texts } = properties;
     const state = useStore(settings.State);
-    const titleId = useId();
 
     /** The name of the choice in a dropdown. */
     function NameOf(choice: string): string {
         return TextOf(texts, `${choice}Name`);
     }
 
-    return <section className="setup-section dates" aria-labelledby={titleId}>
-        <h2 id={titleId}>{TextOf(texts, "DatesSectionName")}</h2>
+    return <SetupSection className="dates" Name={TextOf(texts, "DatesSectionName")}>
         <ChoiceRow Label={TextOf(texts, "DateOrderName")} Description={TextOf(texts, "DateOrderDescription")}
             Choices={DateOrders} Current={DateOrderOf(state, state.Language)} NameOf={NameOf} OnChoose={order => {
                 settings.ChooseDates({ DateOrder: order });
@@ -48,5 +47,5 @@ export function DatesSection(properties: IDatesSectionProperties): ReactNode {
         <ExampleRow Label={TextOf(texts, "DateExampleName")} Description={TextOf(texts, "DateExampleDescription")}
             Example={ExampleDate(DateTimeFormat(state, state.Language))} />
         <FileDateFormatRows Settings={settings} Texts={texts} />
-    </section>;
+    </SetupSection>;
 }

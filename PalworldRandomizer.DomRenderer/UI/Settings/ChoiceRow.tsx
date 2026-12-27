@@ -18,6 +18,9 @@ interface IChoiceRowProperties<Choice extends string> {
     /** The name of a choice, as the user reads it. */
     readonly NameOf: (choice: Choice) => string;
 
+    /** The language of the name of a choice, for a dropdown whose names are not in that of the app. */
+    readonly LanguageOf?: (choice: Choice) => string;
+
     /** Takes the choice of the user. */
     readonly OnChoose: (choice: Choice) => void;
 }
@@ -29,7 +32,9 @@ export function ChoiceRow<Choice extends string>(properties: IChoiceRowPropertie
         {attributes => <select {...attributes} className="select-box" value={properties.Current} onChange={event => {
             choices.filter(choice => choice === event.target.value).forEach(onChoose);
         }}>
-            {choices.map(choice => <option key={choice} value={choice}>{properties.NameOf(choice)}</option>)}
+            {choices.map(choice => <option key={choice} value={choice} lang={properties.LanguageOf?.(choice)}>
+                {properties.NameOf(choice)}
+            </option>)}
         </select>}
     </SettingRow>;
 }

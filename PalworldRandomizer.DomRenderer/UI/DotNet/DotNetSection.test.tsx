@@ -2,11 +2,10 @@ import Assert from "node:assert/strict";
 import { afterEach, test, type TestContext } from "node:test";
 import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IUIHost } from "../Host/IUIHost.js";
 import { TestHost } from "../Host/TestHost.ts";
-import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
+import { EnglishAlone } from "../Languages/TestLanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
@@ -14,13 +13,10 @@ import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
-import type { Texts } from "../Texts/Texts.ts";
+import { CloseButton } from "../Toasts/TestToasts.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ShowDotNetSetup } from "./DotNetToasts.ts";
 import { TestDotNetSetup } from "./TestDotNetSetup.ts";
-
-/** The texts of the language of the tests. */
-const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([["en", EnglishTexts]]);
 
 /** The state of a failed installation. */
 const _failed: DotNetState = { Kind: "Failed", Reason: "NoConnection" };
@@ -54,7 +50,7 @@ function DrawSetup(context: TestContext, dotNet: IUIHost["DotNet"], count = 1): 
     }
 
     render(<LocalizedApp Host={TestHost({ DotNet: dotNet })} Tabs={tabs} Licenses={NewLicenses()} Toasts={toasts}
-        GameFiles={null} Settings={NewSettings("en")} Languages={LanguagesOf("en")} LanguageTexts={_languageTexts} />);
+        GameFiles={null} Settings={NewSettings("en")} Languages={LanguagesOf("en")} LanguageTexts={EnglishAlone} />);
     context.after(() => {
         act(() => {
             toasts.State.getState().Toasts.forEach(toast => {
@@ -141,12 +137,12 @@ await test("the buttons of the section try again and open Microsoft's page", asy
 });
 
 await test("no section shows in the browser version, or when the app's program fails", context => {
-    for (const dotNet of [null, "Blocked", "NotIsolated"] as const) {
+    ([null, "Blocked", "NotIsolated"] as const).forEach(dotNet => {
         DrawSetup(context, dotNet);
         Assert.ok(document.querySelector(".setup"));
         Assert.equal(HasSection(), false);
         cleanup();
-    }
+    });
 
     const setup = new TestDotNetSetup();
     DrawSetup(context, setup);
@@ -159,15 +155,14 @@ await test("no section shows in the browser version, or when the app's program f
 await test("the toast and Setup in each of two tabs show the same state, also after a change", context => {
     const setup = new TestDotNetSetup();
     const tabs = DrawSetup(context, setup, 2);
-
-    for (const state of _openStates) {
+    _openStates.forEach(state => {
         setup.Change(state);
         CheckSameState();
         SelectAt(tabs, 1);
         CheckSameState();
         SelectAt(tabs, 0);
         CheckSameState();
-    }
+    });
 
     setup.Change({ Kind: "Installed" });
     Assert.equal(HasSection(), false);
@@ -179,7 +174,7 @@ await test("after the X of the toast, a new toast tells that another try from Se
     const setup = new TestDotNetSetup();
     DrawSetup(context, setup);
     setup.Change(_failed);
-    await userEvent.click(within(Toast()).getByRole("button", { name: "Close notification" }));
+    await userEvent.click(CloseButton(Toast()));
     Assert.ok(document.querySelector(".toast") === null);
     await userEvent.click(TryAgain());
     Assert.equal(setup.Retries, 1);
@@ -226,8 +221,7 @@ await test("a tab that comes back has the focus on the button, or on its page wh
 await test("only the toast tells a screen reader the state, and the section is named .NET alone", context => {
     const setup = new TestDotNetSetup();
     DrawSetup(context, setup);
-
-    for (const state of _openStates) {
+    _openStates.forEach(state => {
         setup.Change(state);
         const live = "[aria-live], [role=alert], [role=status], [role=log], output";
         Assert.ok(Toast().closest(live));
@@ -236,5 +230,5 @@ await test("only the toast tells a screen reader the state, and the section is n
         const name = document.getElementById(Section().getAttribute("aria-labelledby") ?? "");
         Assert.equal(name?.textContent, ".NET");
         Assert.equal(Section().hasAttribute("aria-describedby"), false);
-    }
+    });
 });

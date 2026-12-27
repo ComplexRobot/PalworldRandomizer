@@ -45,7 +45,10 @@ interface IGuidingPlusProperties extends Omit<IPlusProperties, "IsNext"> {
     readonly GameFiles: IGameFilesCommands;
 }
 
-/** The plus that is highlighted after game files that the user chose have passed, until a press of it. */
+/**
+ * The plus that is highlighted after game files that the user chose have passed, until a press of it or a test that
+ * fails.
+ */
 function GuidingPlus(properties: IGuidingPlusProperties): ReactNode {
     const { GameFiles: files, OnPress: onPress } = properties;
     const isNext = useStore(files.State, state => state.IsNewTabNext);

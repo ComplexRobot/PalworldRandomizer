@@ -5,6 +5,7 @@ import type { IGameFiles } from "../Host/IGameFiles.js";
 import { TestGameData, TestGameFiles } from "../Host/TestHost.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { GameFilesCommands } from "./GameFilesCommands.ts";
+import { WithBothKept } from "./TestFiles.ts";
 
 /** Throws the error, which the test does not expect. */
 function Fail(error: unknown): void {
@@ -13,7 +14,7 @@ function Fail(error: unknown): void {
 
 await test("no test begins before the user sees the page, and one begins then", async () => {
     const data = TestGameData();
-    const host = TestGameFiles({ ReadKept: name => Promise.resolve({ Text: name }) });
+    const host = TestGameFiles(WithBothKept());
     const files = new GameFilesCommands(host, data, NewSettings("en"), { Log: Fail, Show: Fail });
     files.Start();
     await NextTurn();

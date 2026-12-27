@@ -29,7 +29,7 @@ function RowRole(row: IPopUpRow): Pick<HTMLAttributes<HTMLElement>, "role" | "ar
  */
 export function PopUpRows(properties: IPopUpRowsProperties): ReactNode {
     const { Rows: rows, OnClose: onClose, onKeyDown, tabIndex, ...attributes } = properties;
-    return <div {...attributes} className="pop-up" role="menu" tabIndex={tabIndex} onKeyDown={event => {
+    return <div {...attributes} className="raised-box pop-up" role="menu" tabIndex={tabIndex} onKeyDown={event => {
         onKeyDown?.(event);
         const buttons = RowButtons(event.currentTarget);
         const next = RowAfterKey(event, buttons.findIndex(row => row === event.target), buttons.length);

@@ -1,7 +1,7 @@
-import { ErrorText } from "../../Renderer/ErrorText.ts";
 import { IsSecurityError } from "../../Renderer/IsSecurityError.ts";
 import type { IUIHost } from "../Host/IUIHost.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
+import { LogError } from "../Shared/LogError.ts";
 import { TextOf, TextWith } from "../Texts/Texts.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
@@ -36,20 +36,17 @@ export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     const storage = host.Settings ?? PageStorage(window);
     const unread: unknown[] = [];
 
-    /** Hands the host the text of the error. */
-    function LogError(error: unknown): void {
-        host.ReportError(ErrorText(error));
-    }
-
     const settings = await ReadSettings(storage, languages, error => unread.push(error));
-    unread.forEach(LogError);
+    unread.forEach(error => {
+        LogError(host, error);
+    });
 
     if (unread.some(error => !IsBlocked(host, error))) {
         ShowMessage(toasts, "UnreadableSettingsTitle", "UnreadableSettingsText");
     }
 
     return new SettingsCommands(settings, storage, languages, error => {
-        LogError(error);
+        LogError(host, error);
         ShowMessage(toasts, "UnsavedSettingsTitle", "UnsavedSettingsText");
     });
 }

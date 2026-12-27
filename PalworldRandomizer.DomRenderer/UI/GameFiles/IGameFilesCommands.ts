@@ -1,4 +1,3 @@
-import type { FileDrag } from "../Host/FileDrag.js";
 import type { GameFileName } from "../Host/GameFileName.js";
 import type { FollowedState } from "../Shared/FollowedState.ts";
 import type { IFileOffers } from "./IFileOffers.ts";
@@ -20,12 +19,6 @@ export interface IGameFilesCommands {
 
     /** Puts the file at the typed path into the box, or empties the box for an empty text. */
     Type(name: GameFileName, text: string): void;
-
-    /**
-     * Takes a step of a drag with files over the box of the name, or null beside the boxes. Returns whether a drop
-     * there does something.
-     */
-    TakeDrag(drag: FileDrag, name: GameFileName | null): boolean;
 
     /** Has the browser ask for the permission to read each file that waits for it. Has to run during a click. */
     AskPermission(): void;

@@ -1,9 +1,16 @@
 import Assert from "node:assert/strict";
-import { screen, within } from "@testing-library/react";
+import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { GameFileName } from "../Host/GameFileName.js";
+import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
 import { Settle } from "./TestSettle.ts";
+
+/** The name of the button that has the browser ask for the permission to read the files. */
+export const AllowButtonName = "Allow access";
+
+/** The name of the button that tests the files in the boxes again. */
+export const TestButtonName = "Test again";
 
 /** The text box of the file on the page that shows. */
 export function TextBox(name: GameFileName): HTMLTextAreaElement {
@@ -29,6 +36,17 @@ export async function TypePath(name: GameFileName, path: string): Promise<void> 
     await Settle();
 }
 
+/** Types the path /a.pak into the box of the archive and /m.usmap into that of the mapping file. */
+export async function TypeBothPaths(): Promise<void> {
+    await TypePath("Archive", "/a.pak");
+    await TypePath("Mappings", "/m.usmap");
+}
+
+/** The button with the text that opens a dialog for the file. */
+export function DialogButton(name: GameFileName, text = "Choose file"): HTMLElement {
+    return screen.getByRole("button", { name: `${text} ${DiskName(name)}` });
+}
+
 /** The text of the warning in the box, or null while the box has none. */
 export function Warning(name: GameFileName): string | null {
     return Box(name).querySelector(".warning-button")?.getAttribute("aria-label") ?? null;
@@ -39,31 +57,9 @@ export function Status(): string | null {
     return screen.queryByRole("status")?.textContent ?? null;
 }
 
-/** The titles of the toasts that show, from the top. */
-export function ToastTitles(): readonly string[] {
-    return Array.from(document.querySelectorAll(".toast-title"), title => title.textContent);
-}
-
-/** The toast with the title. */
-function Toast(title: string): HTMLElement {
-    const toast = Array.from(document.querySelectorAll<HTMLElement>(".toast"))
-        .find(shown => shown.querySelector(".toast-title")?.textContent === title);
-    Assert.ok(toast);
-    return toast;
-}
-
-/** The text of the toast with the title. */
-export function ToastText(title: string): string | null | undefined {
-    return Toast(title).querySelector(".toast-text")?.textContent;
-}
-
-/** Closes the toast with the title. */
-export async function CloseToast(title: string): Promise<void> {
-    await userEvent.click(within(Toast(title)).getByRole("button", { name: "Close notification" }));
-}
-
-/** The titles of the open tabs, with a star after that of the selected one. */
-export function TabTitles(): readonly string[] {
-    return screen.getAllByRole("tab")
-        .map(tab => `${tab.querySelector(".tab-title")?.textContent ?? ""}${tab.ariaSelected === "true" ? "*" : ""}`);
+/** Shows Setup, whose page holds the boxes. */
+export function ShowSetup(tabs: ITabCommands): void {
+    act(() => {
+        tabs.OpenSettings();
+    });
 }

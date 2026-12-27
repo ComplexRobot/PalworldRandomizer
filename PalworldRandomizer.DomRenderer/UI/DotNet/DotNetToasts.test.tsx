@@ -11,6 +11,7 @@ import { type LanguageTexts, TextsIn } from "../Languages/LanguageTexts.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import type { Texts } from "../Texts/Texts.ts";
+import { CloseButton, ToastTitles } from "../Toasts/TestToasts.ts";
 import { MostToasts, ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import { ShowDotNetSetup } from "./DotNetToasts.ts";
@@ -20,6 +21,12 @@ import { TestDotNetSetup } from "./TestDotNetSetup.ts";
 const _reasons: readonly DotNetFailure[] = [
     "NoConnection", "BadAnswer", "WrongHash", "FullDisk", "NotSaved", "Unusable",
 ];
+
+/** The state of a failed installation. */
+const _failed: DotNetState = { Kind: "Failed", Reason: "NoConnection" };
+
+/** The title of the toast of a failed installation. */
+const _failedTitle = ".NET could not be installed";
 
 /** The texts of the languages of the tests, of which German lacks most. */
 const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([
@@ -59,22 +66,12 @@ function ShowManyToasts(toasts: ToastCommands): void {
     });
 }
 
-/** Closes the only toast with its X. */
-async function CloseToast(): Promise<void> {
-    await userEvent.click(screen.getByRole("button", { name: "Close notification" }));
-}
-
-/** The titles of the toasts that show, from the top. */
-function Titles(): readonly string[] {
-    return Array.from(document.querySelectorAll(".toast-title"), title => title.textContent);
-}
-
 afterEach(cleanup);
 
 await test("one toast shows how far the download is, and stays without interrupting a screen reader", context => {
     context.mock.timers.enable({ apis: ["setTimeout"] });
     const setup = DrawSetup();
-    Assert.deepEqual(Titles(), []);
+    Assert.deepEqual(ToastTitles(), []);
     setup.Change({ Kind: "Installing", Percent: null });
     const bar = screen.getByRole<HTMLProgressElement>("progressbar", { name: "Installing .NET" });
     Assert.equal(bar.hasAttribute("value"), false);
@@ -83,7 +80,7 @@ await test("one toast shows how far the download is, and stays without interrupt
     Assert.equal(bar.getAttribute("value"), "42");
     Assert.equal(bar.max, 100);
     Assert.ok(screen.queryByRole("alert") === null);
-    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    Assert.deepEqual(ToastTitles(), ["Installing .NET"]);
 });
 
 await test("the end of the installation takes the place of its progress and then leaves", context => {
@@ -91,20 +88,20 @@ await test("the end of the installation takes the place of its progress and then
     const setup = DrawSetup();
     setup.Change({ Kind: "Installing", Percent: 100 });
     setup.Change({ Kind: "Installed" });
-    Assert.deepEqual(Titles(), [".NET is installed"]);
+    Assert.deepEqual(ToastTitles(), [".NET is installed"]);
     Assert.ok(screen.queryByRole("progressbar") === null);
     act(() => {
         context.mock.timers.tick(60_000);
     });
-    Assert.deepEqual(Titles(), []);
+    Assert.deepEqual(ToastTitles(), []);
 });
 
 await test("a program that does not start or ends takes the toast of the installation away", () => {
     const setup = DrawSetup();
     setup.Change({ Kind: "Installing", Percent: null });
-    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    Assert.deepEqual(ToastTitles(), ["Installing .NET"]);
     setup.Change({ Kind: "ProgramFailed" });
-    Assert.deepEqual(Titles(), []);
+    Assert.deepEqual(ToastTitles(), []);
 });
 
 await test("each failure has a text of its own", () => {
@@ -115,20 +112,20 @@ await test("each failure has a text of its own", () => {
         return screen.getByRole("alert").querySelector(".toast-text")?.textContent;
     });
     Assert.equal(new Set(shown).size, _reasons.length);
-    Assert.deepEqual(Titles(), [".NET could not be installed"]);
+    Assert.deepEqual(ToastTitles(), [_failedTitle]);
 });
 
 await test("a failure shows also after the user closed the progress, and its button tries again", async () => {
     const setup = DrawSetup();
     setup.Change({ Kind: "Installing", Percent: 10 });
-    await CloseToast();
+    await userEvent.click(CloseButton());
     setup.Change({ Kind: "Installing", Percent: 11 });
-    Assert.deepEqual(Titles(), []);
-    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+    Assert.deepEqual(ToastTitles(), []);
+    setup.Change(_failed);
     await userEvent.click(screen.getByRole("button", { name: "Try again" }));
     Assert.equal(setup.Retries, 1);
     setup.Change({ Kind: "Installing", Percent: null });
-    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    Assert.deepEqual(ToastTitles(), ["Installing .NET"]);
 });
 
 await test("newer toasts leave a failure with its ways out until the app installs again or .NET works", context => {
@@ -137,7 +134,7 @@ await test("newer toasts leave a failure with its ways out until the app install
     states.forEach(state => {
         const toasts = new ToastCommands();
         const setup = DrawSetup(NewSettings("en"), toasts);
-        setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+        setup.Change(_failed);
         ShowManyToasts(toasts);
         const failure = screen.getAllByRole("alert").find(toast => toast.textContent.startsWith(".NET"));
         Assert.ok(failure);
@@ -145,56 +142,56 @@ await test("newer toasts leave a failure with its ways out until the app install
             .map(button => button.getAttribute("aria-label") ?? button.textContent);
         Assert.deepEqual(names, ["Try again", "Open download page", "Close notification"]);
         setup.Change(state);
-        Assert.equal(Titles().includes(".NET could not be installed"), false);
+        Assert.equal(ToastTitles().includes(_failedTitle), false);
         cleanup();
     });
 });
 
 await test("the X closes a failure, and the failure of the next try shows again", async () => {
     const setup = DrawSetup();
-    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
-    await CloseToast();
-    Assert.deepEqual(Titles(), []);
+    setup.Change(_failed);
+    await userEvent.click(CloseButton());
+    Assert.deepEqual(ToastTitles(), []);
     setup.Change({ Kind: "Installing", Percent: null });
-    Assert.deepEqual(Titles(), ["Installing .NET"]);
-    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
-    Assert.deepEqual(Titles(), [".NET could not be installed"]);
+    Assert.deepEqual(ToastTitles(), ["Installing .NET"]);
+    setup.Change(_failed);
+    Assert.deepEqual(ToastTitles(), [_failedTitle]);
 });
 
 await test("a failure offers Microsoft's page for a download by hand, also as text", async () => {
     const setup = DrawSetup();
-    setup.Change({ Kind: "Failed", Reason: "NoConnection" });
+    setup.Change(_failed);
     Assert.match(screen.getByRole("alert").querySelector(".toast-text")?.textContent ?? "",
         /could not be reached.*\n.*https:\/\/example\.com\/dotnet by hand/);
     await userEvent.click(screen.getByRole("button", { name: "Open download page" }));
     Assert.deepEqual([setup.PagesOpened, setup.Retries], [1, 0]);
-    Assert.deepEqual(Titles(), [".NET could not be installed"]);
+    Assert.deepEqual(ToastTitles(), [_failedTitle]);
 });
 
 await test("the toast takes the chosen language, also when it changes while the toast stands", () => {
     const settings = NewSettings("de");
     const setup = DrawSetup(settings);
     setup.Change({ Kind: "Installing", Percent: 42 });
-    Assert.deepEqual(Titles(), [".NET wird installiert"]);
+    Assert.deepEqual(ToastTitles(), [".NET wird installiert"]);
     act(() => {
         settings.ChooseLanguage("en");
     });
-    Assert.deepEqual(Titles(), ["Installing .NET"]);
+    Assert.deepEqual(ToastTitles(), ["Installing .NET"]);
     Assert.equal(screen.getByRole("progressbar").getAttribute("value"), "42");
     setup.Change({ Kind: "Failed", Reason: "FullDisk" });
     act(() => {
         settings.ChooseLanguage("de");
     });
     Assert.ok(screen.getByRole("button", { name: "Erneut versuchen" }));
-    Assert.deepEqual(Titles(), [".NET could not be installed"]);
+    Assert.deepEqual(ToastTitles(), [_failedTitle]);
 });
 
 await test("a closed toast stays closed when the language changes", async () => {
     const settings = NewSettings("en");
     DrawSetup(settings).Change({ Kind: "Installing", Percent: null });
-    await CloseToast();
+    await userEvent.click(CloseButton());
     act(() => {
         settings.ChooseLanguage("de");
     });
-    Assert.deepEqual(Titles(), []);
+    Assert.deepEqual(ToastTitles(), []);
 });

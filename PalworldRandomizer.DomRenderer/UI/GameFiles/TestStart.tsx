@@ -1,22 +1,17 @@
 import Assert from "node:assert/strict";
 import { act, render } from "@testing-library/react";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import type { GameDataState } from "../Host/GameDataState.js";
 import type { IGameFiles } from "../Host/IGameFiles.js";
 import { TestGameData, TestGameFiles, TestHost } from "../Host/TestHost.ts";
-import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
+import { EnglishAlone } from "../Languages/TestLanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
-import type { Texts } from "../Texts/Texts.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { StartGameFiles } from "./StartGameFiles.ts";
 import { Settle } from "./TestSettle.ts";
-
-/** The texts of the UI, in English alone. */
-const _languageTexts: LanguageTexts = Object.fromEntries<Texts>([["en", EnglishTexts]]);
 
 /** What a test plans for the start of the app. */
 interface IPlannedStart {
@@ -59,12 +54,12 @@ export async function StartApp(plan: IPlannedStart = {}): Promise<IStartedApp> {
     const errors: unknown[] = [];
     const tabs = new TabCommands();
     const toasts = new ToastCommands();
-    const settings = NewSettings("en", plan.GameVersion);
+    const settings = NewSettings("en", { GameVersion: plan.GameVersion ?? "" });
     const files = StartGameFiles(host, settings, tabs, toasts,
         { Log: error => errors.push(error), Show: error => errors.push(error) });
     Assert.ok(files);
     render(<LocalizedApp Host={host} Tabs={tabs} Licenses={NewLicenses()} GameFiles={files} Toasts={toasts}
-        Settings={settings} Languages={LanguagesOf("en", "de")} LanguageTexts={_languageTexts} />);
+        Settings={settings} Languages={LanguagesOf("en", "de")} LanguageTexts={EnglishAlone} />);
     await Settle();
     act(() => {
         files.ShowPage();

@@ -1,22 +1,16 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { GameFileName } from "../Host/GameFileName.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { DiskName } from "./GameFileNames.ts";
-import { TextBox, TypePath, Warning } from "./TestBoxes.ts";
+import { DialogButton, TextBox, TypePath, Warning } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
 
 /** What Setup says about a file that is not at its place. */
 const _missing = /^Pal-Windows\.pak is not at its place/;
-
-/** The button that opens the dialog for the file. */
-function DialogButton(name: GameFileName): HTMLElement {
-    return screen.getByRole("button", { name: `Choose file ${DiskName(name)}` });
-}
 
 /** The elements that describe the text box of the archive to a screen reader. */
 function Descriptions(): readonly (HTMLElement | null)[] {
@@ -35,7 +29,7 @@ await test("the Tab key after a typed path goes on to the next control when the 
     await userEvent.tab();
     await Settle();
     Assert.equal(Warning("Archive"), null);
-    Assert.ok(document.activeElement === DialogButton("Mappings"));
+    Assert.ok(HasFocus(DialogButton("Mappings")));
 });
 
 await test("the Tab key after a typed path goes to a warning that stays", async () => {

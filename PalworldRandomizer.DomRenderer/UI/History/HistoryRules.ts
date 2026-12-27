@@ -1,8 +1,8 @@
 import type { IHistory } from "./IHistory.ts";
 import type { IHistoryEntry } from "./IHistoryEntry.ts";
 
-/** The history of a page that opens: the one entry, which by default goes by the title of the page. */
-export function NewHistory(entry: IHistoryEntry = { Text: null }): IHistory {
+/** The history of a page that opens, which holds the one entry. */
+export function NewHistory(entry: IHistoryEntry): IHistory {
     return { Behind: [], Current: entry, Ahead: [] };
 }
 

@@ -41,7 +41,7 @@ function Flag(properties: IFlagProperties): ReactNode {
  */
 export function LanguageButton(properties: ILanguageButtonProperties): ReactNode {
     const { Languages: languages, Settings: settings } = properties;
-    const name = TextOf(properties.Texts, "LanguageButtonName");
+    const name = TextOf(properties.Texts, "LanguageName");
     const listId = useId();
     const { Language: code } = useStore(settings.State);
     const current = CurrentLanguage(languages, code);

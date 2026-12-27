@@ -2,15 +2,13 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IHistory } from "../History/IHistory.ts";
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
+import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import { OpenSetup } from "./OpenSetup.ts";
 
 /** The history of the page in the selected tab. */
 function SelectedHistory(tabs: TabCommands): IHistory {
-    const { Tabs: all, SelectedId: id } = tabs.State.getState();
-    const selected = all.find(tab => tab.Id === id);
-    Assert.ok(selected);
-    return selected.Page.History;
+    return SelectedTab(tabs.State.getState()).Page.History;
 }
 
 await test("Setup stays as it is in the selected tab, and comes in the place of another category", () => {

@@ -1,5 +1,6 @@
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
+import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { OpenTabs } from "../Tabs/TabRules.ts";
 
 /**
@@ -10,9 +11,9 @@ import { OpenTabs } from "../Tabs/TabRules.ts";
 export function OpenSetup(tabs: ITabCommands): void {
     const state = tabs.State.getState();
     const [first, ...others] = OpenTabs(state);
-    const selected = state.Tabs.find(tab => tab.Id === state.SelectedId)?.Page;
+    const { Page: selected } = SelectedTab(state);
 
-    if (selected?.Name === "Settings" && CurrentCategory(selected.History) === "Setup") {
+    if (selected.Name === "Settings" && CurrentCategory(selected.History) === "Setup") {
         return;
     }
 

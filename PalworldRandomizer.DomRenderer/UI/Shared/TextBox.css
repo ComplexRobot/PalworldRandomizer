@@ -14,7 +14,7 @@
 
 /* A copy of the text, which does not show, makes the place as high as the lines that the text box needs for it. */
 .wrapped-text {
-    flex: 1 1 16rem;
+    flex: 1 1 var(--text-beside-width);
     display: grid;
     min-width: 0;
 }

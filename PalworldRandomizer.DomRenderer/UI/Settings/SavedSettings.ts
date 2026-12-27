@@ -1,13 +1,10 @@
-import { FirstDateSettings } from "../Dates/FirstDateSettings.ts";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
-import { English } from "../Languages/LanguageTexts.ts";
 import type { ISettings } from "./ISettings.ts";
+import type { KnownValue } from "./KnownValue.ts";
 import { DateSettingsIn } from "./SavedDates.ts";
+import { SavedValue } from "./SavedValue.ts";
 import { SettingsName } from "./SettingsName.ts";
-
-/** The settings of a first start. */
-const _defaults: ISettings = { Language: English, GameVersion: "", ...FirstDateSettings };
 
 /** The number of spaces before each setting in the saved text. */
 const _indentation = 4;
@@ -33,38 +30,23 @@ async function ReadAll(storage: ISettingsStorage, report: (error: unknown) => vo
     }
 }
 
-/** The saved language, or the default one when none is saved. Reports a saved one that is not listed. */
-function LanguageIn(saved: object, languages: readonly ILanguage[], report: (error: unknown) => void): string {
-    const code = "Language" in saved ? saved.Language : _defaults.Language;
-    const language = languages.find(listed => listed.code === code);
-
-    if (language === undefined) {
-        report(new Error(`${SettingsName} names a language that is not listed: ${JSON.stringify(code)}.`));
-        return _defaults.Language;
-    }
-
-    return language.code;
+/** Whether the saved value is a text. */
+function IsText(value: unknown): value is string {
+    return typeof value === "string";
 }
 
-/** The saved version of the game, or an empty one when none is saved. Reports a saved one that is no text. */
-function GameVersionIn(saved: object, report: (error: unknown) => void): string {
-    const version = "GameVersion" in saved ? saved.GameVersion : _defaults.GameVersion;
-
-    if (typeof version !== "string") {
-        report(new Error(`${SettingsName} holds a game version that is no text: ${JSON.stringify(version)}.`));
-        return _defaults.GameVersion;
-    }
-
-    return version;
+/** The check that a saved value is the code of one of the languages. */
+function IsCodeIn(languages: readonly ILanguage[]): KnownValue<string> {
+    return (value): value is string => languages.some(language => language.code === value);
 }
 
-/** Reads the settings. Reports each error, and gives every setting that cannot be read its default value. */
+/** Reads the settings. Reports each error, and gives every setting that cannot be read its first value. */
 export async function ReadSettings(storage: ISettingsStorage, languages: readonly ILanguage[],
     report: (error: unknown) => void): Promise<ISettings> {
     const saved = await ReadAll(storage, report);
     return {
-        Language: LanguageIn(saved, languages, report),
-        GameVersion: GameVersionIn(saved, report),
+        Language: SavedValue(saved, "Language", IsCodeIn(languages), report),
+        GameVersion: SavedValue(saved, "GameVersion", IsText, report),
         ...DateSettingsIn(saved, report),
     };
 }

@@ -3,12 +3,14 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { FileDrag } from "../Host/FileDrag.js";
-import type { GameFileName } from "../Host/GameFileName.js";
 import type { IGameFile } from "../Host/IGameFile.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { DiskName, GameFileNames } from "./GameFileNames.ts";
-import { Box, Marked, Status, TextBox, TypePath, Warning } from "./TestBoxes.ts";
+import { GameFileNames } from "./GameFileNames.ts";
+import {
+    Box, DialogButton, Marked, Status, TestButtonName, TextBox, TypeBothPaths, TypePath, Warning,
+} from "./TestBoxes.ts";
+import { RequestedPaths } from "./TestFiles.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
 
@@ -44,11 +46,6 @@ function Drag(files: Pick<Awaited<ReturnType<typeof StartApp>>["Files"], "Drag">
     return isTaken;
 }
 
-/** The button that opens the dialog for the file. */
-function DialogButton(name: GameFileName, text = "Choose file"): HTMLElement {
-    return screen.getByRole("button", { name: `${text} ${DiskName(name)}` });
-}
-
 /** The texts of both boxes. */
 function BoxTexts(): readonly string[] {
     return [TextBox("Archive").value, TextBox("Mappings").value];
@@ -69,16 +66,14 @@ await test("a typed path counts on Enter and when the user leaves the box, and i
     await Settle();
     Assert.deepEqual(files.Asked.slice(1), ["Keep Mappings /games/Mappings.usmap"]);
     Assert.deepEqual(BoxTexts(), ["/games/Pal-Windows.pak", "/games/Mappings.usmap"]);
-    Assert.deepEqual(requests.map(request => [request.Files.Archive.Text, request.Files.Mappings.Text]),
-        [["/games/Pal-Windows.pak", "/games/Mappings.usmap"]]);
+    Assert.deepEqual(RequestedPaths(requests), [["/games/Pal-Windows.pak", "/games/Mappings.usmap"]]);
     await userEvent.type(TextBox("Archive"), "{Enter}");
     Assert.equal(files.Asked.length, 2);
 });
 
 await test("an emptied box during a test ends the test, forgets the file and has a warning", async () => {
     const { Files: files, Requests: requests, Tell: tell } = await StartApp();
-    await TypePath("Archive", "/a.pak");
-    await TypePath("Mappings", "/m.usmap");
+    await TypeBothPaths();
     tell({ Kind: "Testing" });
     Assert.equal(Status(), "Testing the files.");
     await userEvent.clear(TextBox("Archive"));
@@ -89,7 +84,7 @@ await test("an emptied box during a test ends the test, forgets the file and has
     Assert.match(Warning("Archive") ?? "", /^The app needs Pal-Windows\.pak/);
     Assert.equal(Warning("Mappings"), null);
     Assert.equal(Status(), "The test starts once the app can open both files.");
-    Assert.ok(screen.getByRole<HTMLButtonElement>("button", { name: "Test again" }).disabled);
+    Assert.ok(screen.getByRole<HTMLButtonElement>("button", { name: TestButtonName }).disabled);
 });
 
 await test("the button opens the dialog, whose file goes into the box, and a cancel changes nothing", async () => {
@@ -140,7 +135,7 @@ await test("a host without typed paths and without a test has boxes to read, and
     Assert.ok(TextBox("Archive").readOnly);
     Assert.equal(TextBox("Archive").placeholder, "Choose the file, or drop it here");
     Assert.equal(Status(), null);
-    Assert.ok(screen.queryByRole("button", { name: "Test again" }) === null);
+    Assert.ok(screen.queryByRole("button", { name: TestButtonName }) === null);
 });
 
 await test("the box under the dragged files shows that it takes them, and the host learns it", async () => {

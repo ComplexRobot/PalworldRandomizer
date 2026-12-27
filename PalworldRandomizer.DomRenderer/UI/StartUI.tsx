@@ -3,7 +3,6 @@ import { createRoot } from "react-dom/client";
 import Languages from "../../PalworldRandomizer.Core/Metadata/Languages.yml";
 import LanguageTexts from "../../PalworldRandomizer.Core/Metadata/Locales";
 import { ErrorMessage } from "../Renderer/ErrorMessage.ts";
-import { ErrorText } from "../Renderer/ErrorText.ts";
 import { CloseSplash, SplashSelector } from "../Renderer/Splash.ts";
 import { ShowDotNetStart } from "./DotNet/DotNetStartToasts.ts";
 import { ShowDotNetSetup } from "./DotNet/DotNetToasts.ts";
@@ -19,6 +18,7 @@ import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsFirefox } from "./Shared/Browser.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
 import { ClickOncePerEnter } from "./Shared/HeldEnter.ts";
+import { LogError } from "./Shared/LogError.ts";
 import { IsMac } from "./Shared/System.ts";
 import { OpenMenusByKey } from "./Shortcuts/MenuKey.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
@@ -46,7 +46,7 @@ function RequiredElement(selector: string): HTMLElement {
 
 /** Hands the host the text of the error and shows its message in a toast that stays until the user closes it. */
 function ReportError(host: IUIHost, toasts: IToastCommands, error: unknown): void {
-    host.ReportError(ErrorText(error));
+    LogError(host, error);
     toasts.Show({
         Title: texts => TextOf(texts, "UnhandledErrorTitle"),
         Text: () => ErrorMessage(error),
@@ -91,7 +91,7 @@ export const StartUI: UIStart = async host => {
     const gameFiles = StartGameFiles(host, settings, tabs, toasts, {
         /** Hands the host the text of the error. */
         Log(error) {
-            host.ReportError(ErrorText(error));
+            LogError(host, error);
         },
 
         /** Reports the error to the host and the user. */

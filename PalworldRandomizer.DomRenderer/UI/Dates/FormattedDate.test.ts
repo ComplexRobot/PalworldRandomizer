@@ -10,10 +10,9 @@ const _table = new URL("../../../.github/checks/FileNameDates.json", import.meta
 await test("each format of the table gives the same name as in .NET", async () => {
     const examples = JsonValue.Parse(_table, await readFile(new URL(_table), "utf8")).Items();
     Assert.ok(examples.length > 0);
-
-    for (const example of examples) {
+    examples.forEach(example => {
         const format = example.Field("Format").Text();
         const time = example.Field("Time").Text();
         Assert.equal(FormattedDate(format, new Date(time)), example.Field("Name").Text(), `${format} at ${time}`);
-    }
+    });
 });

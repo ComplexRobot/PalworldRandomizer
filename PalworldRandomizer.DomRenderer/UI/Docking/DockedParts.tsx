@@ -87,9 +87,9 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     }
 
     return <div className="docked-parts" ref={area}>
-        {parts.map(({ Name: name, Title: title, Content: content }) => title === null
+        {parts.map(({ Name: name, Title: title, Content: content, Scroller: scroller }) => title === null
             ? <div key={name} className="docked-part" data-part={covering === null ? name : undefined}
-                style={PlaceStyle(PlaceBesideBorders(uncovered, name), covering === null)}>
+                style={PlaceStyle(PlaceBesideBorders(uncovered, name), covering === null)} ref={scroller}>
                 {content}
             </div>
             : <DockedPanel key={name} Title={title} Place={PartPlace(shown, name)} Texts={texts}

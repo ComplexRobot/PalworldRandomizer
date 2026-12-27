@@ -1,6 +1,6 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { ErrorText } from "../../Renderer/ErrorText.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
+import { LogError } from "../Shared/LogError.ts";
 import type { ILicensesCommands } from "./ILicensesCommands.ts";
 import type { INoticesState } from "./INoticesState.ts";
 
@@ -44,7 +44,7 @@ export class LicensesCommands implements ILicensesCommands {
             this._store.setState({ Text: text, HasFailed: false });
         }).catch((error: unknown) => {
             this._store.setState({ Text: null, HasFailed: true });
-            this._errorLog.ReportError(ErrorText(error));
+            LogError(this._errorLog, error);
         }).finally(() => {
             this._isLoading = false;
         });

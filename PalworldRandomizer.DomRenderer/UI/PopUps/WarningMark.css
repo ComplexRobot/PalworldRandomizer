@@ -16,11 +16,6 @@
     max-width: min(var(--toast-width), 100vw - 2 * var(--space-xl));
     margin: 0;
     padding: var(--space-m) var(--space-l);
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-raised);
-    box-shadow: var(--shadow);
-    color: var(--color-text);
     overflow-wrap: anywhere;
     translate:
         min(0px, 100vw - var(--space-xl) - var(--message-left) - 100%)

@@ -5,12 +5,12 @@ import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
 import { SettingsName } from "./SettingsName.ts";
-import { LanguagesOf, MemoryStorage, NewSettings, SavedText } from "./TestSettings.ts";
+import { MemoryStorage, NewSettings, SavedText, TestLanguages } from "./TestSettings.ts";
 
 /** Starts the app with the storage, and returns its settings and the list of the errors it reports. */
 async function Start(storage: ISettingsStorage): Promise<readonly [SettingsCommands, readonly unknown[]]> {
     const errors: unknown[] = [];
-    const languages = LanguagesOf("en", "fr", "de");
+    const languages = TestLanguages();
     const settings = await ReadSettings(storage, languages, error => errors.push(error));
     return [new SettingsCommands(settings, storage, languages, error => errors.push(error)), errors];
 }
@@ -131,7 +131,7 @@ await test("the version of the game is saved once, and the next start reads it",
 await test("a saved game version that is no text is reported and counts as none", async () => {
     const [settings, errors] = await Start(MemoryStorage([JSON.stringify({ GameVersion: 1 })]));
     Assert.equal(settings.State.getState().GameVersion, "");
-    Assert.deepEqual(errors.map(String), [`Error: ${SettingsName} holds a game version that is no text: 1.`]);
+    Assert.deepEqual(errors.map(String), [`Error: ${SettingsName} holds an unknown GameVersion: 1.`]);
 });
 
 await test("chosen settings about dates are saved, and the next start reads them", async () => {

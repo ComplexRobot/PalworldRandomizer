@@ -80,9 +80,8 @@ await test("the New Tab page offers each page with its symbol, its title and its
 
 await test("a page button goes by its title, and its description says more", () => {
     DrawPages();
-    const button = screen.getByRole("button", { name: "Pal Spawn Editor" });
-    const description = document.getElementById(button.getAttribute("aria-describedby") ?? "");
-    Assert.equal(description?.textContent, "Inspect and edit spawn tables as YAML or JSON.");
+    const description = "Inspect and edit spawn tables as YAML or JSON.";
+    Assert.ok(screen.getByRole("button", { name: "Pal Spawn Editor", description }));
 });
 
 await test("a click gives the search box the focus, and typing narrows the buttons until it is empty", async () => {

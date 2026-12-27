@@ -7,6 +7,7 @@ import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
 import { DiskName } from "./GameFileNames.ts";
+import { AllowButtonName, ShowSetup, TestButtonName } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
 
@@ -36,11 +37,9 @@ async function StartOnButton(kept: readonly GameFileName[], isGiven: boolean): P
             },
         },
     });
+    ShowSetup(tabs);
     act(() => {
-        tabs.OpenSettings();
-    });
-    act(() => {
-        SetupButton("Allow access").focus();
+        SetupButton(AllowButtonName).focus();
     });
     return tabs;
 }
@@ -48,7 +47,7 @@ async function StartOnButton(kept: readonly GameFileName[], isGiven: boolean): P
 /** Clicks the button that asks for the permission and waits for the answer. */
 async function Ask(): Promise<void> {
     act(() => {
-        SetupButton("Allow access").click();
+        SetupButton(AllowButtonName).click();
     });
     await Settle();
 }
@@ -60,27 +59,27 @@ afterEach(cleanup);
 await test("the focus goes from the button for the permission to that for the test once the user allows", async () => {
     await StartOnButton(["Archive", "Mappings"], true);
     await Ask();
-    Assert.ok(screen.queryByRole("button", { name: "Allow access" }) === null);
-    Assert.ok(HasFocus(SetupButton("Test again")));
+    Assert.ok(screen.queryByRole("button", { name: AllowButtonName }) === null);
+    Assert.ok(HasFocus(SetupButton(TestButtonName)));
 });
 
 await test("the focus goes to the page once the user allows while a box is empty", async () => {
     await StartOnButton(["Archive"], true);
     await Ask();
-    Assert.ok(SetupButton("Test again").disabled);
+    Assert.ok(SetupButton(TestButtonName).disabled);
     Assert.ok(HasFocus(screen.getByRole("tabpanel")));
 });
 
 await test("the button for the permission has the focus after the user dismissed the question", async () => {
     await StartOnButton(["Archive", "Mappings"], false);
     await Ask();
-    Assert.ok(HasFocus(SetupButton("Allow access")));
+    Assert.ok(HasFocus(SetupButton(AllowButtonName)));
 });
 
 await test("the focus stays on the button for the permission while another tab hides it", async () => {
     const tabs = await StartOnButton(["Archive", "Mappings"], false);
     const moves: string[] = [];
-    SetupButton("Test again").addEventListener("focus", () => moves.push("Test again"));
+    SetupButton(TestButtonName).addEventListener("focus", () => moves.push(TestButtonName));
     act(() => {
         tabs.SelectAt(0);
     });
@@ -88,5 +87,5 @@ await test("the focus stays on the button for the permission while another tab h
         tabs.SelectAt(1);
     });
     Assert.deepEqual(moves, []);
-    Assert.ok(HasFocus(SetupButton("Allow access")));
+    Assert.ok(HasFocus(SetupButton(AllowButtonName)));
 });

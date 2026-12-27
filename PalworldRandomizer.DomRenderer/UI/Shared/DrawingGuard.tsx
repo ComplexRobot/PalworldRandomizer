@@ -1,7 +1,7 @@
 import { Component, type ReactNode } from "react";
-import { ErrorText } from "../../Renderer/ErrorText.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { LogError } from "./LogError.ts";
 
 /** What a drawing guard draws, and what it shows and does after an error. */
 interface IDrawingGuardProperties {
@@ -34,7 +34,7 @@ export class DrawingGuard extends Component<IDrawingGuardProperties, IDrawingGua
 
     /** Logs the error of a child, which React has removed with the others, and shows the message. */
     public override componentDidCatch(error: unknown): void {
-        this.props.ErrorLog.ReportError(ErrorText(error));
+        LogError(this.props.ErrorLog, error);
         this.setState({ HasFailed: true });
     }
 

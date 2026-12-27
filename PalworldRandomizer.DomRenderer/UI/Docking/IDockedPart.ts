@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { ReactNode, RefObject } from "react";
 
 /** A part that an arrangement places, and what it shows. */
 export interface IDockedPart {
@@ -10,4 +10,7 @@ export interface IDockedPart {
 
     /** What the part holds. */
     readonly Content: ReactNode;
+
+    /** Gets the element that scrolls the main part. */
+    readonly Scroller?: RefObject<HTMLDivElement | null>;
 }

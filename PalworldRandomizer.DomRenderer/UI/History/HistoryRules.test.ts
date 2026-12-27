@@ -4,6 +4,9 @@ import { CanGoBack, CanGoForward, GoBack, GoForward, GoTo, NewHistory, Visit } f
 import type { IHistory } from "./IHistory.ts";
 import type { IHistoryEntry } from "./IHistoryEntry.ts";
 
+/** The first entry of a history. */
+const _first: IHistoryEntry = { Text: null };
+
 /** The second entry of a history. */
 const _second: IHistoryEntry = { Text: "Same text" };
 
@@ -12,7 +15,7 @@ const _third: IHistoryEntry = { Text: "Same text" };
 
 /** A history of three entries, of which the last one is current. */
 function ThreeEntries(): IHistory {
-    return Visit(Visit(NewHistory(), _second), _third);
+    return Visit(Visit(NewHistory(_first), _second), _third);
 }
 
 /** Whether the user can go back and whether forward. */
@@ -21,13 +24,13 @@ function WaysOf(history: IHistory): readonly [boolean, boolean] {
 }
 
 await test("a page that opens has one current entry and no way back or forward", () => {
-    const history = NewHistory();
-    Assert.deepEqual(history, { Behind: [], Current: { Text: null }, Ahead: [] });
+    const history = NewHistory(_first);
+    Assert.deepEqual(history, { Behind: [], Current: _first, Ahead: [] });
     Assert.deepEqual(WaysOf(history), [false, false]);
 });
 
 await test("a visited entry is current and has the entry before it behind", () => {
-    const first = NewHistory();
+    const first = NewHistory(_first);
     const history = Visit(first, _second);
     Assert.equal(history.Current, _second);
     Assert.deepEqual(history.Behind, [first.Current]);

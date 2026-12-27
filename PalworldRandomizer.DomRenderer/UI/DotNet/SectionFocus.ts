@@ -1,5 +1,4 @@
-/** The selector of an element that can take the focus although it is no control, as a page can. */
-const _focusable = "[tabindex]";
+import { PageAround } from "../Pages/PageAround.ts";
 
 /** The way of the focus from a section that goes to the one that comes in its place, or else to the page around it. */
 export class SectionFocus {
@@ -20,7 +19,7 @@ export class SectionFocus {
 
             if (section.contains(focused)) {
                 this._lost = focused;
-                this._page = section.parentElement?.closest<HTMLElement>(_focusable) ?? null;
+                this._page = PageAround(section);
             }
         };
     }

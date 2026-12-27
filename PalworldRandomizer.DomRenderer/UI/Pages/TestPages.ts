@@ -1,9 +1,10 @@
 import Assert from "node:assert/strict";
 import { TabElementId } from "../Tabs/TabElementId.ts";
+import { PageSelector } from "./PageAround.ts";
 
 /** The page of the tab of the number, also while it is hidden. */
 export function PageOf(id: number): HTMLElement {
-    const page = document.querySelector<HTMLElement>(`[role=tabpanel][aria-labelledby=${TabElementId(id)}]`);
+    const page = document.querySelector<HTMLElement>(`${PageSelector}[aria-labelledby=${TabElementId(id)}]`);
     Assert.ok(page);
     return page;
 }

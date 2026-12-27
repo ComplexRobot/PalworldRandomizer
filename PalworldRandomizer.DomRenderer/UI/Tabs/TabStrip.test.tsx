@@ -14,7 +14,7 @@ import { TabDrag } from "./TabDrag.ts";
 import { OpenTabs } from "./TabRules.ts";
 import { TabStrip } from "./TabStrip.tsx";
 import { EntrySize, LayOutEntries } from "./TestDragLayout.ts";
-import { TabAt } from "./TestStrip.ts";
+import { Plus, TabAt } from "./TestStrip.ts";
 import { Ids, NewThreeTabs } from "./TestTabs.ts";
 
 /** What tells the press of a finger and its moves, whose button is -1. */
@@ -39,11 +39,6 @@ function CloseAt(place: number): HTMLElement {
     const close = screen.getAllByRole("button", { name: "Close tab New Tab" })[place];
     Assert.ok(close);
     return close;
-}
-
-/** The plus. */
-function Plus(): HTMLElement {
-    return screen.getByRole("button", { name: "New tab" });
 }
 
 /** The numbers of the open tabs and that of the selected one. */

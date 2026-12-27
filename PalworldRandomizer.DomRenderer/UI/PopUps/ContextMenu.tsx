@@ -3,6 +3,7 @@ import type { IPoint } from "../Shared/IPoint.ts";
 import { KeepFocus } from "../Shared/KeepFocus.ts";
 import { WatchWindow } from "../Shared/WatchWindow.ts";
 import type { IPopUpRow } from "./IPopUpRow.ts";
+import { ClosedState, CloseKey, IsOutside } from "./PopUpClosing.ts";
 import { PopUpRows, RowButtons } from "./PopUpRows.tsx";
 
 /** What a context menu shows and does. */
@@ -26,12 +27,6 @@ interface IContextMenuProperties {
 /** The attribute that lights an element in the style sheets while its context menu is open. */
 const _litAttribute = "data-menu-open";
 
-/** The state of a popover that closes. */
-const _closedState = "closed";
-
-/** The key that closes the menu. */
-const _closeKey = "Escape";
-
 /** The events of a mouse press and of an arriving focus. */
 const _outsideEvents = ["mousedown", "focusin"] as const;
 
@@ -46,7 +41,7 @@ function Light(owner: Element | null): () => void {
 /** Calls act when a mouse button is pressed or the focus arrives outside the element, until the returned call. */
 function WatchOutside(element: Element | null, act: () => void): () => void {
     return WatchWindow(_outsideEvents, event => {
-        if (event.target instanceof Node && element?.contains(event.target) !== true) {
+        if (IsOutside(event, element)) {
             act();
         }
     });
@@ -110,7 +105,7 @@ export function ContextMenu(properties: IContextMenuProperties): ReactNode {
             translate: `${DistanceInto("100vw", point.Left)} ${DistanceInto("100dvh", point.Top)}`,
         }}
         onBeforeToggle={event => {
-            if (event.newState === _closedState) {
+            if (event.newState === ClosedState) {
                 Close();
             }
         }}
@@ -119,7 +114,7 @@ export function ContextMenu(properties: IContextMenuProperties): ReactNode {
             event.preventDefault();
         }}
         onKeyDown={event => {
-            if (event.key === _closeKey) {
+            if (event.key === CloseKey) {
                 event.preventDefault();
                 Close();
             }

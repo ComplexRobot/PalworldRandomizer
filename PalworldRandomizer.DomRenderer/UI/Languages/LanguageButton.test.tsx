@@ -28,7 +28,7 @@ function CheckedNames(): readonly (string | undefined)[] {
 /** Draws the button for the settings, which hold the language of the code. */
 function DrawButton(code: string): ISettingsCommands {
     const settings = NewSettings(code);
-    render(<LanguageButton Languages={Languages} Settings={settings} Texts={{ LanguageButtonName: "Language" }} />);
+    render(<LanguageButton Languages={Languages} Settings={settings} Texts={{ LanguageName: "Language" }} />);
     return settings;
 }
 

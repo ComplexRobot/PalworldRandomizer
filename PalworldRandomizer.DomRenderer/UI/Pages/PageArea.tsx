@@ -4,6 +4,7 @@ import { useAreaSize } from "../Docking/AreaSize.tsx";
 import { PlaceStyle } from "../Docking/PlaceStyle.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import { LastFocus } from "../Shared/LastFocus.ts";
+import { useNewValue } from "../Shared/NewValue.tsx";
 import { ScrollWindowTo } from "../Shared/ScrollWindowTo.ts";
 import { ShownPart } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
@@ -48,13 +49,9 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
     const state = useStore(tabs.State);
     const area = useRef<HTMLDivElement>(null);
     const size = useAreaSize(area);
-    const answeredCalls = useRef(state.PageCalls);
-    useLayoutEffect(() => {
-        if (answeredCalls.current !== state.PageCalls) {
-            answeredCalls.current = state.PageCalls;
-            ScrollWindowTo(area.current);
-        }
-    }, [state.PageCalls]);
+    useNewValue(state.PageCalls, () => {
+        ScrollWindowTo(area.current);
+    });
     const [focus] = useState(() => new LastFocus());
     useLayoutEffect(() => area.current === null ? undefined : focus.Note(area.current), [focus]);
     useLayoutEffect(() => {

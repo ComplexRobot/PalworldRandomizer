@@ -7,6 +7,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { AddPopovers, List, Rows } from "../PopUps/TestPopovers.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
+import { TextOf } from "../Texts/Texts.ts";
 import { LanguageButton } from "./LanguageButton.tsx";
 import { LanguageSection } from "./LanguageSection.tsx";
 
@@ -39,8 +40,8 @@ await test("the dropdown holds each language by its own name, and its label and 
     const options = Array.from(Dropdown().options);
     Assert.deepEqual(options.map(option => [option.value, option.lang, option.textContent]),
         Languages.map(({ code, name }) => [code, code, name]));
-    const description = document.getElementById(Dropdown().getAttribute("aria-describedby") ?? "");
-    Assert.equal(description?.textContent, EnglishTexts.LanguageDescription);
+    const description = TextOf(EnglishTexts, "LanguageDescription");
+    Assert.ok(screen.getByRole("combobox", { name: "Language", description }) === Dropdown());
 });
 
 await test("a choice in the dropdown changes the button, and a choice in its list the dropdown", async () => {

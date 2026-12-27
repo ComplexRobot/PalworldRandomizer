@@ -3,7 +3,7 @@ import type { GameFileName } from "../Host/GameFileName.js";
 import type { GameFileState } from "../Host/GameFileState.js";
 import { TextOf, type Texts, TextWith } from "../Texts/Texts.ts";
 import type { FileProblem } from "./FileProblem.ts";
-import { HasBothFiles, NamesWithoutPermission } from "./FileRules.ts";
+import { HasBothFiles, NeedsPermission } from "./FileRules.ts";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
 import type { IFileBox } from "./IFileBox.ts";
 import type { IGameFilesState } from "./IGameFilesState.ts";
@@ -21,6 +21,15 @@ export function NoteText(box: IFileBox, name: GameFileName, texts: Texts): strin
     }
 
     return box.IsKept ? null : TextWith(texts, "FileNotKeptText", DiskName(name));
+}
+
+/**
+ * Why the app cannot open the file, as a screen reader tells it beside the note, or null. The text goes while the app
+ * looks at the file, so that the screen reader tells the same reason again for another file, and when the note says it.
+ */
+export function SpokenReason(box: IFileBox, name: GameFileName, texts: Texts): string | null {
+    const reason = box.Problem === null || box.IsLooking ? null : ProblemText(box.Problem, name, texts);
+    return reason === NoteText(box, name, texts) ? null : reason;
 }
 
 /** What the test found out about the file, and what the user can do. */
@@ -59,7 +68,7 @@ function BoxesText(boxes: IGameFilesState["Boxes"], texts: Texts): string {
         return TextOf(texts, "FilesLookingText");
     }
 
-    if (NamesWithoutPermission(boxes).length > 0) {
+    if (NeedsPermission(boxes)) {
         return TextOf(texts, "FilesNeedPermissionText");
     }
 

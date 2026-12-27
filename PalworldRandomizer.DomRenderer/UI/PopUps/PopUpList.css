@@ -35,11 +35,6 @@
     margin: var(--space-xs) 0 0;
     padding: var(--space-s);
     overflow: hidden auto;
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-raised);
-    box-shadow: var(--shadow);
-    color: var(--color-text);
 }
 
 .pop-up[data-alignment] {

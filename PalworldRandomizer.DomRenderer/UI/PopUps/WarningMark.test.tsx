@@ -5,14 +5,17 @@ import { userEvent } from "@testing-library/user-event";
 import { AddPopovers, IsOpen } from "./TestPopovers.ts";
 import { WarningMark } from "./WarningMark.tsx";
 
+/** The text of the mark. */
+const _text = "planted";
+
 /** Draws a mark between two other buttons, and returns its button. */
 function DrawMark(): HTMLElement {
     render(<>
         <button type="button">Before</button>
-        <WarningMark Text="planted" />
+        <WarningMark Text={_text} />
         <button type="button">After</button>
     </>);
-    return screen.getByRole("button", { name: "planted" });
+    return screen.getByRole("button", { name: _text });
 }
 
 /** Moves the mouse from the one element to the other, of which the browser tells the page. */
@@ -34,10 +37,10 @@ await test("the message opens under the mouse, stays while the mouse goes to it 
     const mark = DrawMark();
     Assert.equal(Message(), null);
     MoveMouse(screen.getByText("Before"), mark);
-    Assert.equal(Message(), "planted");
-    const message = screen.getByText("planted");
+    Assert.equal(Message(), _text);
+    const message = screen.getByText(_text);
     MoveMouse(mark, message);
-    Assert.equal(Message(), "planted");
+    Assert.equal(Message(), _text);
     MoveMouse(message, screen.getByText("After"));
     Assert.equal(Message(), null);
 });
@@ -46,12 +49,12 @@ await test("the message opens with the keyboard focus, and Escape or the next Ta
     DrawMark();
     await userEvent.tab();
     await userEvent.tab();
-    Assert.equal(Message(), "planted");
+    Assert.equal(Message(), _text);
     await userEvent.keyboard("{Escape}");
     Assert.equal(Message(), null);
     await userEvent.tab({ shift: true });
     await userEvent.tab();
-    Assert.equal(Message(), "planted");
+    Assert.equal(Message(), _text);
     await userEvent.tab();
     Assert.equal(Message(), null);
 });
@@ -60,7 +63,7 @@ await test("the message opens at a tap of the finger and closes at a tap beside 
     const mark = DrawMark();
     const user = userEvent.setup();
     await user.pointer({ keys: "[TouchA]", target: mark });
-    Assert.equal(Message(), "planted");
+    Assert.equal(Message(), _text);
     await user.pointer({ keys: "[TouchA]", target: screen.getByText("Before") });
     Assert.equal(Message(), null);
 });
