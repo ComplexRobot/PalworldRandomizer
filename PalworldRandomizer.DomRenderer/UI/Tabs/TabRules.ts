@@ -7,6 +7,7 @@ import type { PageName } from "../Pages/PageName.ts";
 import { FirstEntry } from "../Settings/CategoryRules.ts";
 import { PlaceAfter } from "../Shared/PlaceAfter.ts";
 import { IsDocked, MiddleAlone, MiddleTabId, WithoutTab } from "./DockedTabs.ts";
+import { IsOpen } from "./IsOpen.ts";
 import type { ITab } from "./ITab.ts";
 import type { ITabState } from "./ITabState.ts";
 import type { TabChange } from "./TabChange.ts";
@@ -49,7 +50,7 @@ export function WithMiddleTab(state: ITabState, place: number): ITabState {
 
 /** The tabs that are open, in the order of the strip. */
 export function OpenTabs(state: ITabState): readonly ITab[] {
-    return state.Tabs.filter(tab => !state.ClosedIds.includes(tab.Id));
+    return state.Tabs.filter(tab => IsOpen(state, tab.Id));
 }
 
 /** The tabs in the order in which they came, which stays the same while the user moves them in the strip. */
@@ -98,7 +99,7 @@ export function AddTab(state: ITabState): ITabState {
 
 /** Selects the open tab of the number. */
 export function SelectTab(state: ITabState, id: number): ITabState {
-    return Select(state, OpenTabs(state).find(tab => tab.Id === id));
+    return IsOpen(state, id) ? WithSelected(state, id) : state;
 }
 
 /** Selects the open tab of the number, into whose page the user went. The window stays in place. */
@@ -138,7 +139,7 @@ function SelectAfterClose(state: ITabState, place: number): ITabState {
  * selected one. A new tab opens in the middle when only docked tabs are left.
  */
 export function CloseTab(state: ITabState, id: number): ITabState {
-    if (!OpenTabs(state).some(tab => tab.Id === id)) {
+    if (!IsOpen(state, id)) {
         return state;
     }
 

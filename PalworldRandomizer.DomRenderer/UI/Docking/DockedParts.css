@@ -6,17 +6,9 @@
     isolation: isolate;
 }
 
-/* Each part lies at the place that PlaceStyle.ts gives it. */
-.docked-part,
-.docked-panel,
-.panel-strip {
-    position: absolute;
-}
-
 /* The area cuts what lies past its edges, so the ring of the focus lies inside. */
 .docked-part,
-.panel-body,
-.panel-strip {
+.panel-body {
     outline-offset: calc(-1 * var(--focus-width));
 }
 
@@ -35,23 +27,6 @@
 .docked-panel {
     display: flex;
     flex-direction: column;
-}
-
-.panel-header {
-    flex: none;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    padding-right: var(--space-s);
-}
-
-.panel-title {
-    flex: 1;
-    min-width: 0;
-    margin: 0;
-    overflow-wrap: anywhere;
-    font-size: inherit;
-    font-weight: var(--strong-weight);
 }
 
 .panel-body {

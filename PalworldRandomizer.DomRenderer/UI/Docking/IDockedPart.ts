@@ -5,7 +5,7 @@ export interface IDockedPart {
     /** The name of the part in the arrangement. */
     readonly Name: string;
 
-    /** The title of a panel, which the user can hide, or null for a part that always shows and has no header. */
+    /** The title of a panel, or null for the main part, which the user cannot hide and which has no header. */
     readonly Title: string | null;
 
     /** What the part holds. */

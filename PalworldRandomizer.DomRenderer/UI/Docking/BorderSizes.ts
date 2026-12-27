@@ -1,7 +1,9 @@
+import { Clamp } from "../Shared/Clamp.ts";
 import { StripSize } from "./AreaMeasures.ts";
 import { AreaPlace } from "./AreaPlace.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import type { ArrangementChange } from "./ArrangementChange.ts";
+import { Axes } from "./Direction.ts";
 import type { IAreaMeasures } from "./IAreaMeasures.ts";
 import type { IBorder } from "./IBorder.ts";
 import { LeastLength } from "./LeastLength.ts";
@@ -44,18 +46,14 @@ function NeighborsOf(arrangement: Arrangement, border: IBorder): readonly [Arran
     return [before, after];
 }
 
-/**
- * The sizes of the neighbors of the border. A neighbor that is smaller than its parts need, as in a window without
- * room for all parts, can grow, and gets no smaller.
- */
+/** The sizes of the neighbors of the border. */
 function SizesOf(arrangement: Arrangement, border: IBorder, measures: IAreaMeasures): NeighborSizes {
     /** The size of the neighbor. */
     function SizeOf(area: Arrangement): INeighborSize {
         const place = AreaPlace(arrangement, area);
-        const { Share: share, Strips: strips } = border.Direction === "Row" ? place.Width : place.Height;
+        const { Share: share, Strips: strips } = place[Axes[border.Direction].Length];
         const length = share * measures.Area + strips * StripSize;
-        const least = LeastLength(area, border.Direction, measures);
-        return { Share: area.Share, Length: length, LeastLength: Math.min(least, length) };
+        return { Share: area.Share, Length: length, LeastLength: LeastLength(area, border.Direction, measures) };
     }
 
     const [before, after] = NeighborsOf(arrangement, border);
@@ -105,7 +103,7 @@ export function BorderMove(arrangement: Arrangement, shown: Arrangement, border:
     distance: number): ArrangementChange {
     const [before, after] = SizesOf(shown, border, measures);
     const both = before.Length + after.Length;
-    const length = Math.min(Math.max(before.Length + distance, before.LeastLength), both - after.LeastLength);
+    const length = Clamp(before.Length + distance, before.LeastLength, both - after.LeastLength);
 
     if (Math.abs(length - before.Length) < _leastMove) {
         return BorderReturn(arrangement, border);

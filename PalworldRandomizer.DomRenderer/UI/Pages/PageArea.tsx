@@ -1,20 +1,19 @@
 import { Activity, type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { useStore } from "zustand";
 import { useAreaSize } from "../Docking/AreaSize.tsx";
-import { PlaceBesideBorders } from "../Docking/BorderSpace.ts";
-import { FittedArrangement } from "../Docking/FittedArrangement.ts";
 import { PlaceStyle } from "../Docking/PlaceStyle.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import { LastFocus } from "../Shared/LastFocus.ts";
-import { MiddlePartName, OpenArrangement, ShownPart } from "../Tabs/DockedTabs.ts";
+import { ScrollWindowTo } from "../Shared/ScrollWindowTo.ts";
+import { ShownPart } from "../Tabs/DockedTabs.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
-import { AsShown } from "../Tabs/ShownTabs.ts";
+import { PlaceOfPage, ShownTabs } from "../Tabs/ShownTabs.ts";
 import { TabsByAge } from "../Tabs/TabRules.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IPageServices } from "./IPageServices.ts";
 import { PageAreaId } from "./PageAreaId.ts";
 import { PageBorders } from "./PageBorders.tsx";
-import { CallPageToFocus } from "./PageEvents.ts";
+import { TellFreeFocus } from "./PageEvents.ts";
 import { TabPage } from "./TabPage.tsx";
 
 /** What the page area shows. */
@@ -53,27 +52,26 @@ export function PageArea(properties: IPageAreaProperties): ReactNode {
     useLayoutEffect(() => {
         if (answeredCalls.current !== state.PageCalls) {
             answeredCalls.current = state.PageCalls;
-            area.current?.scrollIntoView({ block: "nearest" });
+            ScrollWindowTo(area.current);
         }
     }, [state.PageCalls]);
     const [focus] = useState(() => new LastFocus());
     useLayoutEffect(() => area.current === null ? undefined : focus.Note(area.current), [focus]);
     useLayoutEffect(() => {
         if (focus.IsLost) {
-            CallPageToFocus();
+            TellFreeFocus();
         }
     });
-    const shown = AsShown(state, size);
-    const arrangement = OpenArrangement(shown);
-    const fitted = FittedArrangement(arrangement, size);
+    const shownTabs = ShownTabs(state, size);
+    const { State: shownState, Arrangement: arrangement } = shownTabs;
     return <div id={PageAreaId} className="page-area" data-is-divided={arrangement.Kind !== "Part"} ref={area}>
-        <PageBorders Tabs={tabs} State={shown} Arrangement={arrangement} Shown={fitted} Size={size} Texts={texts} />
+        <PageBorders Tabs={tabs} State={shownState} Arrangement={arrangement} Shown={shownTabs.Fitted} Size={size}
+            Texts={texts} />
         {TabsByAge(state).map(tab => {
-            const part = ShownPart(shown, tab.Id);
             const isInUse = tab.Id === state.SelectedId;
-            return <Activity key={tab.Id} mode={part === null ? "hidden" : "visible"}>
+            return <Activity key={tab.Id} mode={ShownPart(shownState, tab.Id) === null ? "hidden" : "visible"}>
                 <div className="page-place" data-in-use={isInUse}
-                    style={PlaceStyle(PlaceBesideBorders(fitted, part ?? MiddlePartName), true)}>
+                    style={PlaceStyle(PlaceOfPage(shownTabs, tab.Id), true)}>
                     <TabPage Tab={tab} Tabs={tabs} IsInUse={isInUse} Services={properties.Services} Texts={texts}
                         ErrorLog={errorLog} />
                 </div>

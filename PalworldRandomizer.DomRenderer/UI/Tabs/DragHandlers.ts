@@ -1,24 +1,24 @@
 import type { PointerEventHandler } from "react";
-import type { Area } from "../Shared/Area.ts";
 import { ClickReach } from "../Shared/ClickReach.ts";
+import type { DragEnding } from "../Shared/DragEnding.ts";
 import { DragPressHandler } from "../Shared/PointerDrag.ts";
 import { WatchWindow } from "../Shared/WatchWindow.ts";
-import type { TabDrag } from "./TabDrag.ts";
-
-/** The area of the window, in which its own top left corner is the start. */
-function WindowArea(): Area {
-    return { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight };
-}
+import { WindowArea } from "../Shared/WindowArea.ts";
+import type { ITabDrag } from "./ITabDrag.ts";
+import { StripSelector } from "./TabElementId.ts";
 
 /**
  * Moves the dragged tab to the place in the order that fits the pointer. Draws it at the pointer, by the only style
  * that an entry has, and each other entry in its place.
  */
-export function MoveDraggedTab(strip: Element, drag: TabDrag): void {
+export function MoveDraggedTab(strip: Element, drag: ITabDrag): void {
     strip.querySelector("[style]")?.removeAttribute("style");
     const entries = Array.from(strip.children);
-    const shift = drag.Follow(() =>
-        [WindowArea(), ...[strip, ...entries].map(element => element.getBoundingClientRect())]);
+    const shift = drag.Follow(() => ({
+        Window: WindowArea(),
+        Strip: strip.getBoundingClientRect(),
+        Entries: entries.map(entry => entry.getBoundingClientRect()),
+    }));
     const dragged = entries[shift?.Place ?? -1];
 
     if (shift !== null && dragged instanceof HTMLElement) {
@@ -27,10 +27,24 @@ export function MoveDraggedTab(strip: Element, drag: TabDrag): void {
 }
 
 /** Moves the dragged tab when the window scrolls under the pointer, until the returned call. */
-export function FollowScrolling(strip: Element, drag: TabDrag): () => void {
+export function FollowScrolling(strip: Element, drag: ITabDrag): () => void {
     return WatchWindow(["scroll"], () => {
         MoveDraggedTab(strip, drag);
     });
+}
+
+/**
+ * Drops the tab after a release, and leaves it in its new place when the drag is lost. Escape, and a browser that takes
+ * the pointer over to scroll, put it back to its place before the drag.
+ */
+function EndDrag(drag: ITabDrag, ending: DragEnding): void {
+    if (ending === "Released") {
+        drag.Drop();
+    } else if (ending === "Lost") {
+        drag.End();
+    } else {
+        drag.Cancel();
+    }
 }
 
 /**
@@ -39,10 +53,10 @@ export function FollowScrolling(strip: Element, drag: TabDrag): () => void {
  * pointer then gets no events. The wheel goes on scrolling, because rows of tabs can fill the window. A press of
  * another pointer during a drag starts none, because one tab at a time is dragged.
  */
-export function TabPressHandler(drag: TabDrag, id: number): PointerEventHandler<HTMLElement> {
+export function TabPressHandler(drag: ITabDrag, id: number): PointerEventHandler<HTMLElement> {
     return event => {
         const tab = event.currentTarget;
-        const strip = tab.closest("[role=tablist]");
+        const strip = tab.closest(StripSelector);
 
         if (strip === null || drag.IsDragging) {
             return;
@@ -61,19 +75,9 @@ export function TabPressHandler(drag: TabDrag, id: number): PointerEventHandler<
                     MoveDraggedTab(strip, drag);
                 },
 
-                /**
-                 * Drops the tab after a release, and leaves it in its new place when the drag is lost. Escape, and a
-                 * browser that takes the pointer over to scroll, put it back to its place before the drag.
-                 */
+                /** Ends the drag and draws the tab in its place. */
                 End(ending) {
-                    if (ending === "Released") {
-                        drag.Drop();
-                    } else if (ending === "Lost") {
-                        drag.End();
-                    } else {
-                        drag.Cancel();
-                    }
-
+                    EndDrag(drag, ending);
                     MoveDraggedTab(strip, drag);
                 },
             };

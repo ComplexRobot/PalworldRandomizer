@@ -11,8 +11,3 @@ export function SizeInRem(rectangle: DOMRectReadOnly): IAreaSize | null {
     const isEmpty = rectangle.width === 0 && rectangle.height === 0;
     return isEmpty ? null : { Width: rectangle.width / rem, Height: rectangle.height / rem };
 }
-
-/** Hands the size in rem that the element has now to the function, or null while the element does not show. */
-export function ReadSize(element: Element, take: (size: IAreaSize | null) => void): void {
-    take(SizeInRem(element.getBoundingClientRect()));
-}

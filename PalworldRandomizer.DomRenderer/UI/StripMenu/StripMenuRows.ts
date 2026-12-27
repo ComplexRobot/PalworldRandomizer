@@ -3,9 +3,10 @@ import type { IHostWindow } from "../Host/IHostWindow.js";
 import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
 import { ShortcutText } from "../Shortcuts/ShortcutText.ts";
 import { DockedEdge } from "../Tabs/DockedTabs.ts";
+import { IsOpen } from "../Tabs/IsOpen.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { ITabState } from "../Tabs/ITabState.ts";
-import { IdsAfter, OpenTabs, OtherIds } from "../Tabs/TabRules.ts";
+import { IdsAfter, OtherIds } from "../Tabs/TabRules.ts";
 import { TabChords } from "../Tabs/TabShortcuts.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { MaximizeTextName } from "../Window/MaximizeTextName.ts";
@@ -93,7 +94,7 @@ function CloseRows(tabs: ITabCommands, state: ITabState, id: number, texts: Text
  */
 export function TabRows(tabs: ITabCommands, state: ITabState, id: number | null, texts: Texts,
     hints: RowHints): readonly IPopUpRow[] {
-    const openId = OpenTabs(state).find(tab => tab.Id === id)?.Id;
+    const openId = id !== null && IsOpen(state, id) ? id : undefined;
     const isClosed = openId === undefined && id !== null;
     const closedId = isClosed ? id : state.ClosedIds.at(-1);
     return [

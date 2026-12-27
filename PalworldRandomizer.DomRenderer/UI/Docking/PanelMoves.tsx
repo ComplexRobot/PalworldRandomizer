@@ -54,7 +54,7 @@ interface IPanelMoves {
     /** The rows of the menu that moves the panel. */
     readonly RowsFor: (panel: string) => readonly IPopUpRow[];
 
-    /** Lets a press on the header of the panel become a drag of the panel. */
+    /** Takes each press and each move of a pointer on the header of the panel, and lets a press become a drag. */
     readonly Press: (panel: string, event: PointerEvent<HTMLElement>) => void;
 }
 

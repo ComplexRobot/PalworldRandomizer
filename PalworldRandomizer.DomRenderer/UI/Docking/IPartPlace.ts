@@ -3,7 +3,7 @@ import type { IPlace } from "./IPlace.ts";
 /** Where a part of an arrangement stands. */
 export interface IPartPlace {
     /** The name of the part. */
-    readonly Part: string;
+    readonly Name: string;
 
     /** The place of the part, or that of its strip while the part is hidden. */
     readonly Place: IPlace;

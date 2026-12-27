@@ -6,7 +6,7 @@ import { PressButton } from "../Shared/PressButton.tsx";
 import { type SymbolName, SymbolText } from "../Shared/SymbolText.tsx";
 import { IsMac } from "../Shared/System.ts";
 import { StripEntry } from "./StripEntry.tsx";
-import { TabSelector } from "./TabElementId.ts";
+import { StripSelector, TabSelector } from "./TabElementId.ts";
 import { ClosesTab, FocusedPlace, MovedPlaces, MoveShortcuts } from "./TabKeys.ts";
 
 /** Where a docked tab stands. */
@@ -59,7 +59,7 @@ interface ITabProperties {
 
 /** The tabs of the strip that holds the tab, in their order. */
 function TabsBeside(tab: HTMLElement): readonly HTMLElement[] {
-    return Array.from(tab.closest("[role=tablist]")?.querySelectorAll<HTMLElement>(TabSelector) ?? []);
+    return Array.from(tab.closest(StripSelector)?.querySelectorAll<HTMLElement>(TabSelector) ?? []);
 }
 
 /** Moves the focus from the tab to another one, moves the tab or closes it, as the key press on the tab asks. */

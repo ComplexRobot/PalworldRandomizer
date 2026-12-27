@@ -3,7 +3,7 @@ import { PartAlone, PutAtEdge, SetHidden } from "./ArrangementRules.ts";
 
 /** An open part of the name with the share. */
 export function Part(name: string, share = 1): Arrangement {
-    return { Kind: "Part", Share: share, Part: name, IsHidden: false };
+    return { ...PartAlone(name), Share: share };
 }
 
 /** A row of the areas with the share. */

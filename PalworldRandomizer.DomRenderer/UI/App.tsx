@@ -76,7 +76,7 @@ export function App(properties: IAppProperties): ReactNode {
             <div className="content">
                 <HistoryButtons Tabs={tabs} Texts={texts} />
                 <PageArea Tabs={tabs} Services={properties.Services} Texts={texts} ErrorLog={host}>
-                    <TabDropArea Tabs={tabs} Drag={drag} />
+                    <TabDropArea Tabs={tabs} Target={drag.Target} />
                 </PageArea>
             </div>
             <ToastStack Toasts={properties.Toasts} Texts={texts} />

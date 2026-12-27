@@ -6,9 +6,9 @@ import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { DockedEdge } from "./DockedTabs.ts";
 import { TabPressHandler } from "./DragHandlers.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
+import type { ITabDrag } from "./ITabDrag.ts";
 import { TabOf } from "./SelectedTab.ts";
 import { Tab } from "./Tab.tsx";
-import type { TabDrag } from "./TabDrag.ts";
 import { CloseElementId, TabElementId } from "./TabElementId.ts";
 
 /** What an open tab shows and acts on. */
@@ -20,7 +20,7 @@ interface IOpenTabProperties {
     readonly Tabs: ITabCommands;
 
     /** The drag of a tab in the strip. */
-    readonly Drag: TabDrag;
+    readonly Drag: ITabDrag;
 
     /** The texts of the UI. */
     readonly Texts: Texts;

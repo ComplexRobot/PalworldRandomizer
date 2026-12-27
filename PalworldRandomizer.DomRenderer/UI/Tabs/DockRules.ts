@@ -3,8 +3,10 @@ import { PutAtEdge } from "../Docking/ArrangementRules.ts";
 import type { Edge } from "../Docking/Edge.ts";
 import { WithOpenSizes } from "../Docking/OpenSizes.ts";
 import { IsDocked, OpenArrangement, TabPartName, WithoutTab } from "./DockedTabs.ts";
+import type { IDropTarget } from "./IDropTarget.ts";
+import { IsOpen } from "./IsOpen.ts";
 import type { ITabState } from "./ITabState.ts";
-import { OpenTabs, SelectTab, WithMiddleTab } from "./TabRules.ts";
+import { SelectTab, WithMiddleTab } from "./TabRules.ts";
 
 /** The share of the width or height of the page area, as the user sees it, that a tab takes when it docks. */
 const _dockedShare = 1 / 3;
@@ -15,9 +17,7 @@ const _dockedShare = 1 / 3;
  * Changes nothing for a tab that is not open.
  */
 export function DockTab(state: ITabState, id: number, edge: Edge): ITabState {
-    const tab = OpenTabs(state).find(open => open.Id === id);
-
-    if (tab === undefined) {
+    if (!IsOpen(state, id)) {
         return state;
     }
 
@@ -28,7 +28,7 @@ export function DockTab(state: ITabState, id: number, edge: Edge): ITabState {
 
     const others: ITabState = { ...state, Arrangement: WithoutTab(state.Arrangement, id) };
     const arrangement = WithOpenSizes(WithDocked(others.Arrangement), WithDocked(OpenArrangement(others)));
-    return WithMiddleTab({ ...state, Arrangement: arrangement }, state.Tabs.indexOf(tab) + 1);
+    return WithMiddleTab({ ...state, Arrangement: arrangement }, state.Tabs.findIndex(tab => tab.Id === id) + 1);
 }
 
 /**
@@ -36,6 +36,11 @@ export function DockTab(state: ITabState, id: number, edge: Edge): ITabState {
  * nothing for a tab that is closed or not docked.
  */
 export function UndockTab(state: ITabState, id: number): ITabState {
-    return IsDocked(state, id) && !state.ClosedIds.includes(id)
+    return IsDocked(state, id) && IsOpen(state, id)
         ? SelectTab({ ...state, Arrangement: WithoutTab(state.Arrangement, id) }, id) : state;
+}
+
+/** Docks the dragged tab at the edge where the user drops it, or brings it back to the middle. */
+export function DropTab(state: ITabState, { TabId: id, Spot: spot }: IDropTarget): ITabState {
+    return spot === "Middle" ? UndockTab(state, id) : DockTab(state, id, spot);
 }

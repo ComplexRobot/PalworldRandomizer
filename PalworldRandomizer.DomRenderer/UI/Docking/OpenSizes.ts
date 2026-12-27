@@ -1,14 +1,14 @@
 import { AreaPlace } from "./AreaPlace.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames, TakeOut } from "./ArrangementRules.ts";
-import type { Direction } from "./Direction.ts";
+import { Axes, type Direction } from "./Direction.ts";
 import { Total } from "./Lengths.ts";
 
 /**
  * The share of the whole width that the area has in the arrangement of the open parts as a member of a row, or of the
  * whole height as one of a column. It is 0 when none of the parts of the area is open.
  */
-function OpenLength(area: Arrangement, direction: Direction, open: Arrangement): number {
+function OpenShareOfWhole(area: Arrangement, direction: Direction, open: Arrangement): number {
     const names = PartNames(area);
     const openNames = PartNames(open);
     const closed = names.filter(name => !openNames.includes(name));
@@ -17,8 +17,7 @@ function OpenLength(area: Arrangement, direction: Direction, open: Arrangement):
         return 0;
     }
 
-    const { Width: width, Height: height } = AreaPlace(open, closed.reduce(TakeOut, area));
-    return direction === "Row" ? width.Share : height.Share;
+    return AreaPlace(open, closed.reduce(TakeOut, area))[Axes[direction].Length].Share;
 }
 
 /**
@@ -32,14 +31,15 @@ export function WithOpenSizes(arrangement: Arrangement, open: Arrangement): Arra
     }
 
     const { Kind: direction, Areas: areas } = arrangement;
-    const lengths = areas.map(area => OpenLength(area, direction, open));
-    const openLength = Total(lengths);
-    const openShare = Total(areas.map((area, place) => lengths[place] === 0 ? 0 : area.Share));
+    const sharesOfWhole = areas.map(area => OpenShareOfWhole(area, direction, open));
+    const openShareOfWhole = Total(sharesOfWhole);
+    const openShare = Total(areas.map((area, place) => sharesOfWhole[place] === 0 ? 0 : area.Share));
     return {
         ...arrangement,
         Areas: areas.map((area, place) => {
-            const length = lengths[place] ?? 0;
-            return length === 0 ? area : { ...WithOpenSizes(area, open), Share: openShare * length / openLength };
+            const shareOfWhole = sharesOfWhole[place] ?? 0;
+            return shareOfWhole === 0
+                ? area : { ...WithOpenSizes(area, open), Share: openShare * shareOfWhole / openShareOfWhole };
         }),
     };
 }

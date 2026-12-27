@@ -1,18 +1,13 @@
-import { FocusControl, LastFocus } from "../Shared/LastFocus.ts";
-import { PlusElementId } from "../Tabs/TabElementId.ts";
+import { LastFocus } from "../Shared/LastFocus.ts";
+import { PlusElementId, StripSelector } from "../Tabs/TabElementId.ts";
 import { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
-const _focusedInStrip = `[role=tablist] :focus-visible:not(#${PlusElementId})`;
+const _focusedInStrip = `${StripSelector} :focus-visible:not(#${PlusElementId})`;
 
-/** The control of the page that gets the focus while nothing in the page had it yet, or null for none. */
+/** The control of the page that gets the focus when none had it yet or the one that had it is gone, or null. */
 function FirstControl(page: HTMLElement): HTMLElement | null {
     return page.querySelector<HTMLElement>("input[type=text]");
-}
-
-/** Gives the focus to the text box of the page, if any, else to the page itself, which always gets it by touch. */
-export function FocusPage(page: HTMLElement): void {
-    FocusControl(FirstControl(page), page);
 }
 
 /** The place at which the user left a page: how far it and its parts are scrolled, and which element had the focus. */
@@ -34,9 +29,10 @@ export class PagePlace {
     }
 
     /**
-     * Gives the page in use the focus, at the element that had it last, or at the page itself when that element does
-     * not take it. Leaves the focus where it is when the page has it already or the user moves through the tab strip by
-     * keyboard.
+     * Gives the page in use the focus: at the element that had it last, or at the text box of the page when none had it
+     * yet or that element is gone. The page itself gets it when it has no such control, when the control does not take
+     * it, and always on a touch screen. Leaves the focus where it is when the page has it already or the user moves
+     * through the tab strip by keyboard.
      */
     public TakeFocus(page: HTMLElement): void {
         const focused = document.activeElement;

@@ -1,20 +1,19 @@
-/** The event of the document that calls the page in use to take the focus. */
-const _focusCall = "pagefocuscall";
+import { WatchEvents } from "../Shared/WatchEvents.ts";
+
+/** The event of the document that tells that no control has the focus. */
+const _freeFocus = "pagefreefocus";
 
 /** The event of an element that scrolls and now shows other content from its top. */
 const _newContent = "pagenewcontent";
 
-/** Calls the page in use to take the focus, because what had it lost it. */
-export function CallPageToFocus(): void {
-    document.dispatchEvent(new window.Event(_focusCall));
+/** Tells that no control has the focus. The page in use then takes it. */
+export function TellFreeFocus(): void {
+    document.dispatchEvent(new window.Event(_freeFocus));
 }
 
-/** Hands each of these calls to the page in use, until the returned call. */
-export function WatchFocusCalls(take: () => void): () => void {
-    document.addEventListener(_focusCall, take);
-    return () => {
-        document.removeEventListener(_focusCall, take);
-    };
+/** Calls the function each time that no control has the focus any more, until the returned call. */
+export function WatchFreeFocus(take: () => void): () => void {
+    return WatchEvents(document, _freeFocus, take);
 }
 
 /** Tells the page around the element, which scrolls, that the element now shows other content from its top. */
@@ -31,8 +30,5 @@ export function WatchNewContent(page: HTMLElement, take: (scroller: Element) => 
         }
     }
 
-    page.addEventListener(_newContent, TakeScroller);
-    return () => {
-        page.removeEventListener(_newContent, TakeScroller);
-    };
+    return WatchEvents(page, _newContent, TakeScroller);
 }

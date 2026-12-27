@@ -1,10 +1,11 @@
 import { IsTouchScreen } from "./TouchScreen.ts";
+import { WatchEvents } from "./WatchEvents.ts";
 
 /**
  * Gives the focus to the control. Gives it to the other element instead when no control is given, when the control does
  * not take the focus, as one in a hidden panel, and on a touch screen.
  */
-export function FocusControl(control: HTMLElement | null, other: HTMLElement | null): void {
+function FocusControl(control: HTMLElement | null, other: HTMLElement | null): void {
     if (!IsTouchScreen()) {
         control?.focus({ preventScroll: true });
     }
@@ -26,14 +27,9 @@ export class LastFocus {
 
     /** Notes the container and each element in it that gets the focus, until the returned call. */
     public Note(container: HTMLElement): () => void {
-        /** Notes the element that got the focus. */
-        const noteFocused = (event: FocusEvent): void => {
+        return WatchEvents(container, "focusin", event => {
             this._element = event.target instanceof HTMLElement ? event.target : null;
-        };
-        container.addEventListener("focusin", noteFocused);
-        return () => {
-            container.removeEventListener("focusin", noteFocused);
-        };
+        });
     }
 
     /**

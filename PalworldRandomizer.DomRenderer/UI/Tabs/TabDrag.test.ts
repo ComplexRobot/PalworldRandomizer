@@ -1,12 +1,11 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { PartNames } from "../Docking/ArrangementRules.ts";
+import type { Area } from "../Shared/Area.ts";
 import { DockedEdge } from "./DockedTabs.ts";
+import type { IDragAreas } from "./IDragAreas.ts";
 import { TabCommands } from "./TabCommands.ts";
 import { TabDrag } from "./TabDrag.ts";
-
-/** What gives the drag the areas of the strip and of its entries. */
-type Measure = Parameters<TabDrag["Follow"]>[0];
 
 /** The width of each entry in the tests. */
 const _width = 100;
@@ -18,7 +17,7 @@ const _height = 40;
 const _rowLength = 3;
 
 /** The window of the tests, which goes far below its strip. */
-const _frame: ReturnType<Measure>[number] = { left: 0, top: 0, right: 900, bottom: 700 };
+const _frame: Area = { left: 0, top: 0, right: 900, bottom: 700 };
 
 /** The widths of the tabs 1 to 10 in a strip where two orders ask for each other while the tab 4 is dragged. */
 const _flipWidths: readonly number[] = [82, 293, 105, 232, 286, 69, 167, 192, 74, 94];
@@ -33,15 +32,13 @@ const _flipHeight = 46;
 const _flipWindow = { Width: 383, Height: 322, BarWidth: 15, LeftEnd: 36, RightEnd: 300 } as const;
 
 /** The area of that window. */
-const _flipFrame: ReturnType<Measure>[number] = {
-    left: 0, top: 0, right: _flipWindow.Width, bottom: _flipWindow.Height,
-};
+const _flipFrame: Area = { left: 0, top: 0, right: _flipWindow.Width, bottom: _flipWindow.Height };
 
 /** The areas of that strip and of its entries of the widths. A strip higher than the window shows the scroll bar. */
-function FlowAreas(widths: readonly number[], width: number = _flipWindow.Width): ReturnType<Measure> {
+function FlowAreas(widths: readonly number[], width: number = _flipWindow.Width): Omit<IDragAreas, "Window"> {
     let left: number = _flipWindow.LeftEnd;
     let row = 0;
-    const entries = widths.map((entryWidth): ReturnType<Measure>[number] => {
+    const entries = widths.map((entryWidth): Area => {
         if (left + entryWidth > (row === 0 ? width - _flipWindow.RightEnd : width)) {
             row += 1;
             left = 0;
@@ -53,7 +50,8 @@ function FlowAreas(widths: readonly number[], width: number = _flipWindow.Width)
     });
     const bottom = (row + 1) * _flipHeight;
     return bottom > _flipWindow.Height && width === _flipWindow.Width
-        ? FlowAreas(widths, width - _flipWindow.BarWidth) : [{ left: 0, top: 0, right: width, bottom }, ...entries];
+        ? FlowAreas(widths, width - _flipWindow.BarWidth)
+        : { Strip: { left: 0, top: 0, right: width, bottom }, Entries: entries };
 }
 
 /** The tabs 1 to 5, of which 5 is selected, with their drag, in a strip whose second row starts with the tab 4. */
@@ -113,8 +111,8 @@ class DraggedTabs {
     /** Lets the tab follow the pointer, in a strip with empty space at the end of a row. */
     private Follow(): ReturnType<TabDrag["Follow"]> {
         const entries = Array.from(Array(this.Order.length + 1).keys(), entry => this.AreaAt(entry));
-        const strip: ReturnType<Measure>[number] = { left: 0, top: -this._down, right: 350, bottom: 80 - this._down };
-        return this.Drag.Follow(() => [_frame, strip, ...entries]);
+        const strip: Area = { left: 0, top: -this._down, right: 350, bottom: 80 - this._down };
+        return this.Drag.Follow(() => ({ Window: _frame, Strip: strip, Entries: entries }));
     }
 
     /** The point at the fraction of the width of the entry at the place, halfway down. */
@@ -124,7 +122,7 @@ class DraggedTabs {
     }
 
     /** The area of the entry at the place, counted from 0. */
-    private AreaAt(place: number): Pick<DOMRect, "left" | "top" | "right" | "bottom"> {
+    private AreaAt(place: number): Area {
         const left = place % _rowLength * _width;
         const top = Math.floor(place / _rowLength) * _height - this._down;
         return { left, top, right: left + _width, bottom: top + _height };
@@ -216,14 +214,14 @@ await test("a dragged tab comes to rest when only one of two orders shows the sc
     const rests = Array.from(Array(50), () => {
         const before = tabs.State.getState();
         const widths = before.Tabs.map(tab => _flipWidths[tab.Id - 1] ?? 0);
-        drag.Follow(() => [_flipFrame, ...FlowAreas([...widths, _flipPlusWidth])]);
+        drag.Follow(() => ({ Window: _flipFrame, ...FlowAreas([...widths, _flipPlusWidth]) }));
         return tabs.State.getState() === before;
     });
     Assert.deepEqual([rests[0], rests.at(-1)], [false, true]);
 });
 
 /** The names of the middle and of the docked tabs in the order of the arrangement. */
-function DockedParts(tabs: TabCommands): readonly string[] {
+function ArrangedParts(tabs: TabCommands): readonly string[] {
     return PartNames(tabs.State.getState().Arrangement);
 }
 
@@ -234,7 +232,7 @@ await test("a release near each edge below the strip docks the tab there, in its
         strip.Press(5, 4);
         Assert.equal(strip.PlaceAfter(50, 20), 2);
         Assert.equal(strip.PlaceAfter(left, top), 5);
-        Assert.deepEqual(DockedParts(strip.Tabs), ["Middle"]);
+        Assert.deepEqual(ArrangedParts(strip.Tabs), ["Middle"]);
         strip.Drag.Drop();
         Assert.deepEqual(strip.Order, [1, 2, 3, 4, 5]);
         return DockedEdge(strip.Tabs.State.getState(), 5);
@@ -250,7 +248,7 @@ await test("a release over the middle brings a docked tab back, and leaves one t
         strip.PlaceAfter(450, 400);
         Assert.deepEqual(strip.Drag.Target.getState(), { TabId: 5, Spot: "Middle" });
         strip.Drag.Drop();
-        Assert.deepEqual(DockedParts(strip.Tabs), ["Middle"], state);
+        Assert.deepEqual(ArrangedParts(strip.Tabs), ["Middle"], state);
     });
     Assert.deepEqual(strip.Order, [1, 2, 3, 4, 5]);
 });
@@ -265,7 +263,7 @@ await test("a pointer a little below the strip still reorders, and one that come
     Assert.equal(strip.Drag.Target.getState()?.Spot, "Top");
     Assert.deepEqual([strip.PlaceAfter(40, 60), strip.Drag.Target.getState()], [4, null]);
     strip.Drag.Drop();
-    Assert.deepEqual(DockedParts(strip.Tabs), ["Middle"]);
+    Assert.deepEqual(ArrangedParts(strip.Tabs), ["Middle"]);
 });
 
 await test("a release outside the window and every other end of a drag dock nothing", context => {
@@ -289,7 +287,7 @@ await test("a release outside the window and every other end of a drag dock noth
         strip.PlaceAfterScroll(0);
         Assert.equal(strip.Drag.Target.getState(), null);
         strip.Drag.Drop();
-        Assert.deepEqual(DockedParts(strip.Tabs), ["Middle"]);
+        Assert.deepEqual(ArrangedParts(strip.Tabs), ["Middle"]);
     });
 });
 
@@ -337,13 +335,15 @@ await test("a drag to the bottom of a window full of tabs leaves the strip", () 
     const tabs = new TabCommands();
     tabs.Add();
     const drag = new TabDrag(tabs);
-    const areas: ReturnType<Measure> = [
-        { left: 0, top: 0, right: 400, bottom: 300 },
-        { left: 0, top: 0, right: 100, bottom: 500 },
-        { left: 0, top: 0, right: 100, bottom: 40 },
-        { left: 0, top: 40, right: 100, bottom: 80 },
-        { left: 0, top: 80, right: 100, bottom: 500 },
-    ];
+    const areas: IDragAreas = {
+        Window: { left: 0, top: 0, right: 400, bottom: 300 },
+        Strip: { left: 0, top: 0, right: 100, bottom: 500 },
+        Entries: [
+            { left: 0, top: 0, right: 100, bottom: 40 },
+            { left: 0, top: 40, right: 100, bottom: 80 },
+            { left: 0, top: 80, right: 100, bottom: 500 },
+        ],
+    };
     drag.Press(1, { Left: 50, Top: 20 }, { left: 0, top: 0, right: 100, bottom: 40 });
     drag.Move({ Left: 50, Top: 270 });
     drag.Follow(() => areas);

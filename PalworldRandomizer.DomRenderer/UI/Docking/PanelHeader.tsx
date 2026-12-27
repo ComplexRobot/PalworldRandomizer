@@ -22,7 +22,7 @@ interface IPanelHeaderProperties {
     /** The texts of the UI. */
     readonly Texts: Texts;
 
-    /** Takes each press beside the buttons, which may become a drag of the panel. */
+    /** Takes each press and each move of a pointer beside the buttons. A press may become a drag of the panel. */
     readonly OnPress: (event: PointerEvent<HTMLElement>) => void;
 
     /** Hides the panel after a click on the button for that. */
@@ -42,7 +42,7 @@ function IsOnButtons(target: EventTarget): boolean {
 export function PanelHeader(properties: IPanelHeaderProperties): ReactNode {
     const { Title: title, Texts: texts, HideButton: hideButton, OnPress: onPress } = properties;
 
-    /** Hands over a press beside the buttons. */
+    /** Hands over a press or a move of a pointer beside the buttons. A press can arrive as a move. */
     function Press(event: PointerEvent<HTMLElement>): void {
         if (!IsOnButtons(event.target)) {
             onPress(event);

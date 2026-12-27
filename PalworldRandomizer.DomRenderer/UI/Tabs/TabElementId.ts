@@ -1,3 +1,6 @@
+/** The selector of the list of the tabs in the strip. */
+export const StripSelector = "[role=tablist]";
+
 /** The selector of a tab in the strip. */
 export const TabSelector = "[role=tab]";
 

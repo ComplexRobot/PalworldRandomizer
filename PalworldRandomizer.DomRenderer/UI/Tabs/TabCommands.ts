@@ -4,7 +4,8 @@ import type { Edge } from "../Docking/Edge.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import { Timers } from "../Shared/Timers.ts";
-import { DockTab, UndockTab } from "./DockRules.ts";
+import { DockTab, DropTab, UndockTab } from "./DockRules.ts";
+import type { IDropTarget } from "./IDropTarget.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
 import { OpenSettings } from "./OpenSettings.ts";
@@ -109,6 +110,14 @@ export class TabCommands implements ITabCommands {
      */
     public Undock(id: number): void {
         this.Change(state => UndockTab(state, id), true);
+    }
+
+    /**
+     * Selects the tab that the user drops on the pages, because the press of a finger that then drags a tab does not,
+     * and docks it or brings it back to the middle as the target says. The window stays in place.
+     */
+    public Drop(target: IDropTarget): void {
+        this.Change(state => DropTab(SelectTab(state, target.TabId), target), true);
     }
 
     /** Makes the change to the sizes in the arrangement of the pages that show, as OpenArrangement gives it. */

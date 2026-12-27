@@ -1,6 +1,6 @@
 import { StripSize } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { IsHidden, StripCount } from "./ArrangementRules.ts";
+import { OpenAreas, StripCount } from "./ArrangementRules.ts";
 import type { Direction } from "./Direction.ts";
 import type { IAreaMeasures } from "./IAreaMeasures.ts";
 import { Total } from "./Lengths.ts";
@@ -14,6 +14,6 @@ export function LeastLength(area: Arrangement, direction: Direction, measures: I
         return measures.LeastPart;
     }
 
-    const least = area.Areas.filter(inner => !IsHidden(inner)).map(inner => LeastLength(inner, direction, measures));
+    const least = OpenAreas(area.Areas).map(inner => LeastLength(inner, direction, measures));
     return area.Kind === direction ? Total(least) + StripCount(area.Areas) * StripSize : Math.max(...least);
 }

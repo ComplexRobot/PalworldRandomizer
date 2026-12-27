@@ -7,7 +7,7 @@ import { NewNestedArrangement } from "./TestArrangements.ts";
 /** The arrangement in words, such as Row(List 0.2, Main 0.8), with a star at each hidden part. */
 function Described(arrangement: Arrangement): string {
     const share = String(arrangement.Share);
-    return arrangement.Kind === "Part" ? `${arrangement.Part}${arrangement.IsHidden ? "*" : ""} ${share}`
+    return arrangement.Kind === "Part" ? `${arrangement.Name}${arrangement.IsHidden ? "*" : ""} ${share}`
         : `${arrangement.Kind}(${arrangement.Areas.map(Described).join(", ")}) ${share}`;
 }
 

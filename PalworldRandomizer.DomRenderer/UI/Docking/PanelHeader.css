@@ -1,5 +1,10 @@
-/* What moves a panel: its header, by which the user drags it, with the button that opens the menu of its places. */
+/* The header of a panel, by which the user drags it, with the buttons that open the menu of its places and hide it. */
 .panel-header {
+    flex: none;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    padding-right: var(--space-s);
     touch-action: none;
     cursor: grab;
     -webkit-user-select: none;
@@ -22,6 +27,15 @@
 
 .panel-handle > .symbol {
     color: var(--color-text-faint);
+}
+
+.panel-title {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    overflow-wrap: anywhere;
+    font-size: inherit;
+    font-weight: var(--strong-weight);
 }
 
 .panel-buttons {

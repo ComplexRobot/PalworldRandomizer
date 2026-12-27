@@ -14,7 +14,7 @@ import type { UIStart } from "./Host/UIStart.js";
 import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
 import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
-import { FocusPage } from "./Pages/PagePlace.ts";
+import { TellFreeFocus } from "./Pages/PageEvents.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsFirefox } from "./Shared/Browser.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
@@ -22,9 +22,7 @@ import { ClickOncePerEnter } from "./Shared/HeldEnter.ts";
 import { IsMac } from "./Shared/System.ts";
 import { OpenMenusByKey } from "./Shortcuts/MenuKey.ts";
 import { ListenToShortcuts } from "./Shortcuts/Shortcuts.ts";
-import type { ITabCommands } from "./Tabs/ITabCommands.ts";
 import { TabCommands } from "./Tabs/TabCommands.ts";
-import { TabElementId } from "./Tabs/TabElementId.ts";
 import { RepeatedTabChords, TabShortcuts } from "./Tabs/TabShortcuts.ts";
 import { TextOf } from "./Texts/Texts.ts";
 import type { IToastCommands } from "./Toasts/IToastCommands.ts";
@@ -67,16 +65,6 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
     window.addEventListener("unhandledrejection", event => {
         ReportError(host, toasts, event.reason);
     });
-}
-
-/** Gives the focus to the page of the selected tab, which could not take it under the splash. */
-function FocusSelectedPage(mount: HTMLElement, tabs: ITabCommands): void {
-    const tabId = TabElementId(tabs.State.getState().SelectedId);
-    const page = mount.querySelector<HTMLElement>(`[role=tabpanel][aria-labelledby=${tabId}]`);
-
-    if (page !== null) {
-        FocusPage(page);
-    }
 }
 
 /**
@@ -124,7 +112,7 @@ export const StartUI: UIStart = async host => {
             Settings={settings} GameFiles={gameFiles} Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
-    FocusSelectedPage(mount, tabs);
+    TellFreeFocus();
     gameFiles?.ShowPage();
 
     if (host.DotNetStart !== null) {

@@ -2,19 +2,20 @@ import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { useStore } from "zustand";
 import { useAreaSize } from "../Docking/AreaSize.tsx";
 import { DropArea } from "../Docking/DropArea.tsx";
+import type { FollowedState } from "../Shared/FollowedState.ts";
+import { ScrollWindowTo } from "../Shared/ScrollWindowTo.ts";
 import { DropPlace } from "./DropPlace.ts";
 import type { IDropTarget } from "./IDropTarget.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
 import type { ITabState } from "./ITabState.ts";
-import type { TabDrag } from "./TabDrag.ts";
 
 /** What the area that shows where a dragged tab goes follows. */
 interface ITabDropAreaProperties {
     /** The tabs of the window. */
-    readonly Tabs: ITabCommands;
+    readonly Tabs: Pick<ITabCommands, "State">;
 
-    /** The drag of a tab, which tells what a release does with the tab. */
-    readonly Drag: Pick<TabDrag, "Target">;
+    /** What a release does with the dragged tab, or null while it does nothing. */
+    readonly Target: FollowedState<IDropTarget | null>;
 }
 
 /** What the layer over the pages shows. */
@@ -36,7 +37,7 @@ function DropLayer(properties: IDropLayerProperties): ReactNode {
     const layer = useRef<HTMLDivElement>(null);
     const size = useAreaSize(layer);
     useLayoutEffect(() => {
-        layer.current?.scrollIntoView({ block: "nearest" });
+        ScrollWindowTo(layer.current);
     }, []);
     return <div className="tab-drop-layer" ref={layer}>
         <DropArea Place={DropPlace(state, target, size)} />
@@ -45,7 +46,7 @@ function DropLayer(properties: IDropLayerProperties): ReactNode {
 
 /** The highlighted area over the pages that shows, while the user drags a tab there, the place that its page gets. */
 export function TabDropArea(properties: ITabDropAreaProperties): ReactNode {
-    const target = useStore(properties.Drag.Target);
+    const target = useStore(properties.Target);
     const state = useStore(properties.Tabs.State);
     return target !== null && <DropLayer State={state} Target={target} />;
 }

@@ -1,5 +1,7 @@
-import type { Edge } from "../Docking/Edge.ts";
+import { Depth, IsIn } from "../Docking/AreaEdges.ts";
+import { DirectionOf, type Edge, Edges } from "../Docking/Edge.ts";
 import type { Area } from "../Shared/Area.ts";
+import { Clamp } from "../Shared/Clamp.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
 import type { DropSpot } from "./DropSpot.ts";
 
@@ -17,7 +19,7 @@ const _leastRoom = 24;
 
 /** How many pixels from each of two opposite edges belong to it when they are the length apart. */
 function DepthIn(length: number): number {
-    return Math.min(Math.max(length, 0) * _edgeShare, _mostDepth);
+    return Clamp(length * _edgeShare, 0, _mostDepth);
 }
 
 /**
@@ -48,22 +50,17 @@ export function IsOverStrip(point: IPoint, strip: Area, frame: Area, wasOver: bo
  * deeper in.
  */
 export function DropSpotAt(point: IPoint, strip: Area, frame: Area): DropSpot | null {
+    const { left, right, bottom } = frame;
     const top = Math.max(strip.bottom, frame.top);
-    const isInside = point.Left >= frame.left && point.Left < frame.right && point.Top >= top
-        && point.Top < frame.bottom;
+    const area: Area = { left, top, right, bottom };
 
-    if (!isInside) {
+    if (!IsIn(area, point)) {
         return null;
     }
 
-    const across = DepthIn(frame.right - frame.left);
-    const down = DepthIn(frame.bottom - top);
-    const distances: readonly (readonly [Edge, number])[] = [
-        ["Left", (point.Left - frame.left) / across],
-        ["Right", (frame.right - point.Left) / across],
-        ["Top", (point.Top - top) / down],
-        ["Bottom", (frame.bottom - point.Top) / down],
-    ];
+    const depths = { Row: DepthIn(right - left), Column: DepthIn(bottom - top) } as const;
+    const distances = Edges.map((edge): readonly [Edge, number] =>
+        [edge, Depth(area, edge, point) / depths[DirectionOf(edge)]]);
     const [edge, distance] = distances.reduce((nearest, other) => other[1] < nearest[1] ? other : nearest);
     return distance < 1 ? edge : "Middle";
 }

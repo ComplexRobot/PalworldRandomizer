@@ -3,7 +3,6 @@
     parts keeps this layer to itself.
 */
 .drop-area {
-    position: absolute;
     z-index: 1;
     border: var(--focus-width) solid var(--color-accent);
     background: var(--color-drop-area);

@@ -1,10 +1,10 @@
 import type { Arrangement } from "./Arrangement.ts";
-import { IsHidden, PartNames, StripCount } from "./ArrangementRules.ts";
-import type { Direction } from "./Direction.ts";
+import { IsHidden, OpenAreas, PartNames, StripCount, TotalShare } from "./ArrangementRules.ts";
+import { Axes, type Direction } from "./Direction.ts";
 import type { ILength } from "./ILength.ts";
 import type { IPartPlace } from "./IPartPlace.ts";
 import type { IPlace } from "./IPlace.ts";
-import { Difference, NoLength, Scaled, Sum, Total } from "./Lengths.ts";
+import { Difference, NoLength, Scaled, Sum } from "./Lengths.ts";
 
 /** The whole width or height of the area. */
 const _whole: ILength = { Share: 1, Strips: 0 };
@@ -15,12 +15,10 @@ const _strip: ILength = { Share: 0, Strips: 1 };
 /** Each item with its place, when the items follow each other in the place, each as long as the function says. */
 function InTurn<Item>(items: readonly Item[], place: IPlace, direction: Direction,
     lengthOf: (item: Item) => ILength): readonly (readonly [Item, IPlace])[] {
+    const { Start: start, Length: length } = Axes[direction];
     return items.map((item, index) => {
-        const length = lengthOf(item);
         const before = items.slice(0, index).map(lengthOf).reduce((sum, next) => Sum(sum, next), NoLength);
-        const itemPlace: IPlace = direction === "Row"
-            ? { ...place, Left: Sum(place.Left, before), Width: length }
-            : { ...place, Top: Sum(place.Top, before), Height: length };
+        const itemPlace: IPlace = { ...place, [start]: Sum(place[start], before), [length]: lengthOf(item) };
         return [item, itemPlace] as const;
     });
 }
@@ -32,7 +30,7 @@ function InTurn<Item>(items: readonly Item[], place: IPlace, direction: Directio
 function StripPlaces(area: Arrangement, place: IPlace, direction: Direction): readonly IPartPlace[] {
     const strip = direction === "Row" ? "Upright" : "Low";
     return InTurn(PartNames(area), place, direction, () => _strip)
-        .map(([part, stripPlace]) => ({ Part: part, Place: stripPlace, Strip: strip }));
+        .map(([part, stripPlace]) => ({ Name: part, Place: stripPlace, Strip: strip }));
 }
 
 /**
@@ -41,12 +39,12 @@ function StripPlaces(area: Arrangement, place: IPlace, direction: Direction): re
  */
 function PlacesIn(arrangement: Arrangement, place: IPlace): readonly IPartPlace[] {
     if (arrangement.Kind === "Part") {
-        return [{ Part: arrangement.Part, Place: place, Strip: null }];
+        return [{ Name: arrangement.Name, Place: place, Strip: null }];
     }
 
     const { Kind: direction, Areas: areas } = arrangement;
-    const rest = Difference(direction === "Row" ? place.Width : place.Height, Scaled(_strip, StripCount(areas)));
-    const openShare = Total(areas.filter(area => !IsHidden(area)).map(area => area.Share));
+    const rest = Difference(place[Axes[direction].Length], Scaled(_strip, StripCount(areas)));
+    const openShare = TotalShare(OpenAreas(areas));
 
     /** The length of the area in the row or the column. */
     function LengthOf(area: Arrangement): ILength {
@@ -60,7 +58,7 @@ function PlacesIn(arrangement: Arrangement, place: IPlace): readonly IPartPlace[
 /** The place of the part of the name in the arrangement. Throws when the arrangement does not hold it. */
 export function PartPlace(arrangement: Arrangement, part: string): IPartPlace {
     const found = PlacesIn(arrangement, { Left: NoLength, Top: NoLength, Width: _whole, Height: _whole })
-        .find(place => place.Part === part);
+        .find(place => place.Name === part);
 
     if (found === undefined) {
         throw new Error(`The arrangement has no part with the name ${part}.`);

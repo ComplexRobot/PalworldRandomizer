@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import { TabElementId } from "../Tabs/TabElementId.ts";
-import { WatchFocusCalls } from "./PageEvents.ts";
+import { WatchFreeFocus } from "./PageEvents.ts";
 import { PagePlace } from "./PagePlace.ts";
 import { WatchUse } from "./PageUse.ts";
 
@@ -22,9 +22,10 @@ interface IPageFrameProperties {
 
 /**
  * The element around a whole page, which goes by the title of its tab and scrolls by itself. When it comes on the
- * screen, it is at the place where the user left it. When it comes into use, and when a control outside the pages loses
- * the focus while it is in use, it takes the focus, by which a screen reader tells its name, unless the user moves
- * through the tab strip by keyboard. A click in it and a focus that moves into it bring it into use.
+ * screen, it is at the place where the user left it. When it comes into use, and when a control of the strip, a border
+ * or a control in a page loses the focus while it is in use, it takes the focus, by which a screen reader tells its
+ * name, unless the user moves through the tab strip by keyboard. A click in it and a focus that moves into it bring it
+ * into use.
  */
 export function PageFrame(properties: IPageFrameProperties): ReactNode {
     const { TabId: id, IsInUse: isInUse, Tabs: tabs } = properties;
@@ -45,7 +46,7 @@ export function PageFrame(properties: IPageFrameProperties): ReactNode {
         }
 
         place.TakeFocus(page);
-        return WatchFocusCalls(() => {
+        return WatchFreeFocus(() => {
             place.TakeFocus(page);
         });
     }, [place, isInUse, tabs, id]);

@@ -1,33 +1,11 @@
 import type { DOMAttributes, PointerEventHandler } from "react";
 import { IsByPointer } from "../../Renderer/PointerClicks.ts";
+import type { DragEnding } from "./DragEnding.ts";
 import { Distance, type IPoint, PointOf } from "./IPoint.ts";
+import type { IPointerDrag } from "./IPointerDrag.ts";
 import { IsPointerPress } from "./MouseButtons.ts";
 import { ReleaseWatch } from "./ReleaseWatch.ts";
 import { WatchWindow } from "./WatchWindow.ts";
-
-/**
- * How a drag ended: with the release of the pointer, with the key Escape, because the browser took the pointer over, as
- * for a finger that scrolls, or because the page lost the pointer or the window lost the focus.
- */
-type DragEnding = "Released" | "Escaped" | "Canceled" | "Lost";
-
-/** A drag that a press of the pointer may become. */
-interface IPointerDrag {
-    /** How far the pointer goes, across or down, while the press is still a click. Further away, the drag starts. */
-    readonly Reach: number;
-
-    /** The element that captures the pointer during the drag, or the pressed one without this member. */
-    readonly Captor?: Element;
-
-    /** Whether the wheel scrolls the page during the drag. Without this member it does not. */
-    readonly ScrollsByWheel?: boolean;
-
-    /** Takes each new point of the pointer in the window during the drag, the first one when the drag starts. */
-    readonly Move: (point: IPoint) => void;
-
-    /** Takes the end of the drag, once for each drag that started. */
-    readonly End: (ending: DragEnding) => void;
-}
 
 /** The handlers with which an element takes the press that may become a drag. */
 type DragHandlers = Pick<DOMAttributes<HTMLElement>, "onPointerDown" | "onPointerMove">;

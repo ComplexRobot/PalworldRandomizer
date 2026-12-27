@@ -66,11 +66,11 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     const { OnChange: onChange } = properties;
     const area = useRef<HTMLDivElement>(null);
     const size = useAreaSize(area);
-    const isSmall = size !== null && IsTooSmall(size, arrangement);
+    const isSmall = IsTooSmall(size, arrangement);
     const [covering, setCovering] = useCovering(isSmall, mainSubject);
     const panels = parts.filter(part => part.Title !== null).map(part => part.Name);
-    const closed = FittedTo(size, arrangement, panels);
-    const shown = covering === null ? closed : WithOpenPanel(size, arrangement, panels, covering);
+    const uncovered = FittedTo(size, arrangement, panels);
+    const shown = covering === null ? uncovered : WithOpenPanel(size, arrangement, panels, covering);
     const main = parts.find(part => part.Title === null)?.Name;
     const { DropPlace: dropPlace, RowsFor: rowsFor, Press: press } = usePanelMoves({
         Arrangement: arrangement, Parts: parts, Panels: panels, Size: size, Texts: texts, OnChange: onChange,
@@ -78,7 +78,7 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     });
 
     /** Hides the panel or opens it again, in a small area only for as long as the area is small. */
-    function Hide(panel: string, isHidden: boolean): void {
+    function SetPanelHidden(panel: string, isHidden: boolean): void {
         if (isSmall) {
             setCovering(isHidden ? null : panel);
         } else {
@@ -89,7 +89,7 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     return <div className="docked-parts" ref={area}>
         {parts.map(({ Name: name, Title: title, Content: content }) => title === null
             ? <div key={name} className="docked-part" data-part={covering === null ? name : undefined}
-                style={PlaceStyle(PlaceBesideBorders(closed, name), covering === null)}>
+                style={PlaceStyle(PlaceBesideBorders(uncovered, name), covering === null)}>
                 {content}
             </div>
             : <DockedPanel key={name} Title={title} Place={PartPlace(shown, name)} Texts={texts}
@@ -98,8 +98,8 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
                 OnPress={event => {
                     press(name, event);
                 }}
-                OnHide={isHidden => {
-                    Hide(name, isHidden);
+                OnSetHidden={isHidden => {
+                    SetPanelHidden(name, isHidden);
                 }}>
                 {content}
             </DockedPanel>)}

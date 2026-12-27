@@ -10,11 +10,13 @@ function CssLength(length: ILength): string {
 }
 
 /**
- * The style that puts an element at the place. An element that does not show keeps its size, so that what it holds
- * keeps its scroll position, but takes neither the pointer nor the focus.
+ * The style that puts an element at the place in the element around it, which needs a position. An element that does
+ * not show keeps its size, so that what it holds keeps its scroll position, but takes neither the pointer nor the
+ * focus.
  */
 export function PlaceStyle(place: IPlace, isShown: boolean): CSSProperties {
     return {
+        position: "absolute",
         left: CssLength(place.Left),
         top: CssLength(place.Top),
         width: CssLength(place.Width),

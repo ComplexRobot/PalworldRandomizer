@@ -7,7 +7,9 @@
 
 /* A border lies before the line that PlaceStyle.ts gives it. */
 .docked-border {
-    position: absolute;
+    --resting-color: var(--color-text-faint);
+    --active-color: var(--color-accent);
+
     outline: none;
     pointer-events: auto;
     touch-action: none;
@@ -36,7 +38,7 @@
     inset: 0;
     margin: auto;
     border-radius: var(--space-xs);
-    background: var(--color-text-faint);
+    background: var(--resting-color);
 }
 
 .docked-border[aria-orientation="vertical"]::before {
@@ -52,16 +54,13 @@
 .docked-border:is(:hover, :focus-visible, [data-dragged="true"])::before {
     --line-length: 100%;
 
-    background: var(--color-accent);
+    background: var(--active-color);
 }
 
 /* A contrast theme of the system draws no other background than one of its own colors. */
 @media (forced-colors: active) {
-    .docked-border::before {
-        background: CanvasText;
-    }
-
-    .docked-border:is(:hover, :focus-visible, [data-dragged="true"])::before {
-        background: Highlight;
+    .docked-border {
+        --resting-color: CanvasText;
+        --active-color: Highlight;
     }
 }

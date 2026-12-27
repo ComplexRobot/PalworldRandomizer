@@ -22,7 +22,7 @@
 @import "./Tabs/TabStrip.css";
 @import "./Tabs/TabDropArea.css";
 @import "./History/HistoryButtons.css";
-@import "./Docking/PanelMove.css";
+@import "./Docking/PanelHeader.css";
 @import "./Docking/DockedParts.css";
 @import "./Docking/DockedBorders.css";
 @import "./Docking/DropArea.css";

@@ -1,5 +1,6 @@
 import type { Arrangement } from "./Arrangement.ts";
 import { PartNames } from "./ArrangementRules.ts";
+import { Axes, type Direction } from "./Direction.ts";
 import type { IPlace } from "./IPlace.ts";
 import { Difference, NoLength, Sum } from "./Lengths.ts";
 import { PartPlace } from "./PartPlaces.ts";
@@ -24,9 +25,8 @@ export function AreaPlace(whole: Arrangement, area: Arrangement): IPlace {
     };
 }
 
-/** The line at the right side of the place, or at its bottom. */
-export function EndOfPlace(place: IPlace, side: "Right" | "Bottom"): IPlace {
-    return side === "Right"
-        ? { ...place, Left: Sum(place.Left, place.Width), Width: NoLength }
-        : { ...place, Top: Sum(place.Top, place.Height), Height: NoLength };
+/** The line at which the place ends in the direction: at its right side for a row, or at its bottom for a column. */
+export function EndOfPlace(place: IPlace, direction: Direction): IPlace {
+    const { Start: start, Length: length } = Axes[direction];
+    return { ...place, [start]: Sum(place[start], place[length]), [length]: NoLength };
 }

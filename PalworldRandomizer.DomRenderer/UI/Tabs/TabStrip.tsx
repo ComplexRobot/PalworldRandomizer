@@ -11,12 +11,12 @@ import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { FollowScrolling, MoveDraggedTab } from "./DragHandlers.ts";
 import { EntryPlace } from "./EntryPlace.ts";
 import type { ITabCommands } from "./ITabCommands.ts";
+import type { ITabDrag } from "./ITabDrag.ts";
 import { OpenTab } from "./OpenTab.tsx";
 import { PlusButton } from "./PlusButton.tsx";
 import { DropStrayClicks } from "./StrayClicks.ts";
 import { StripEntry } from "./StripEntry.tsx";
 import { LeaveFocusInPage } from "./StripFocus.ts";
-import type { TabDrag } from "./TabDrag.ts";
 import { CloseElementId, PlusElementId, TabElementId, UndoElementId } from "./TabElementId.ts";
 import { OpenTabs, TabNear } from "./TabRules.ts";
 
@@ -29,7 +29,7 @@ interface ITabStripProperties {
     readonly GameFiles: IGameFilesCommands | null;
 
     /** The drag of a tab. */
-    readonly Drag: TabDrag;
+    readonly Drag: ITabDrag;
 
     /** The texts of the UI. */
     readonly Texts: Texts;

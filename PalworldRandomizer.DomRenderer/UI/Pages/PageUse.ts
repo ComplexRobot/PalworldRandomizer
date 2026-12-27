@@ -1,4 +1,5 @@
 import { BackButton, ForwardButton } from "../Shared/MouseButtons.ts";
+import { WatchEvents } from "../Shared/WatchEvents.ts";
 
 /** The values of button of a mouse event for the buttons that go through a history and click nothing. */
 const _historyButtons: readonly number[] = [BackButton, ForwardButton];
@@ -20,10 +21,10 @@ export function WatchUse(page: HTMLElement, use: () => void): () => void {
         }
     }
 
-    page.addEventListener("mousedown", TakePress);
-    page.addEventListener("focusin", use);
+    const endPresses = WatchEvents(page, "mousedown", TakePress);
+    const endFocus = WatchEvents(page, "focusin", use);
     return () => {
-        page.removeEventListener("mousedown", TakePress);
-        page.removeEventListener("focusin", use);
+        endPresses();
+        endFocus();
     };
 }

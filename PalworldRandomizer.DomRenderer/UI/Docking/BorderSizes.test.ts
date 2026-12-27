@@ -43,14 +43,6 @@ await test("a border stops where a neighbor has its least length", () => {
     Assert.deepEqual(Shares(Moved(_row, 0, -Infinity, { ..._measures, LeastPart: 200 })), [200, 300, 500]);
 });
 
-await test("a neighbor in an area without room for all parts grows and gets no smaller", () => {
-    const small: IAreaMeasures = { ..._measures, Area: 300 };
-    Assert.deepEqual(Shares(Moved(_row, 0, -10, small)), [250, 250, 500]);
-    Assert.deepEqual(Shares(Moved(_row, 0, 10, small)), [250, 250, 500]);
-    Assert.deepEqual(Shares(Moved(_row, 1, -15, small)), [250, 250, 500]);
-    Assert.deepEqual(Shares(Moved(_row, 1, 15, small)), [250, 300, 450]);
-});
-
 await test("the neighbors of a strip change their sizes, and the strip keeps its share for when it opens", () => {
     const withStrip = SetHidden(_row, "Second", true);
     const moved = Moved(withStrip, 0, 99.8);

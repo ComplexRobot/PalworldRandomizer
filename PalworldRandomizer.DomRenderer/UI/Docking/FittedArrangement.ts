@@ -1,6 +1,7 @@
 import { MeasuresOf, StripSize } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { IsHidden, StripCount } from "./ArrangementRules.ts";
+import { OpenAreas, StripCount, TotalShare } from "./ArrangementRules.ts";
+import { Axes } from "./Direction.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 import { LeastLength } from "./LeastLength.ts";
 import { Total } from "./Lengths.ts";
@@ -33,29 +34,29 @@ function Lengths(wishes: readonly IWish[], length: number, atLeast: ReadonlySet<
  * area of an unknown size.
  */
 export function FittedArrangement(area: Arrangement, size: IAreaSize | null): Arrangement {
-    if (size === null || area.Kind === "Part" || IsHidden(area)) {
+    if (size === null || area.Kind === "Part") {
         return area;
     }
 
     const direction = area.Kind;
-    const open = area.Areas.filter(inner => !IsHidden(inner));
     const measures = MeasuresOf(size, direction);
-    const length = measures.Area - StripCount(area.Areas) * StripSize;
-    const wishes = open.map((inner): IWish =>
-        ({ Share: inner.Share, Least: LeastLength(inner, direction, measures) }));
 
-    if (Total(wishes.map(wish => wish.Least)) > length) {
+    if (LeastLength(area, direction, measures) > measures.Area) {
         return area;
     }
 
+    const open = OpenAreas(area.Areas);
+    const length = measures.Area - StripCount(area.Areas) * StripSize;
+    const wishes = open.map((inner): IWish =>
+        ({ Share: inner.Share, Least: LeastLength(inner, direction, measures) }));
     const fitted = Lengths(wishes, length, new Set());
-    const openShare = Total(open.map(inner => inner.Share));
+    const openShare = TotalShare(open);
     return {
         ...area,
         Areas: area.Areas.map(inner => {
             const own = fitted[open.indexOf(inner)];
             return own === undefined ? inner : {
-                ...FittedArrangement(inner, direction === "Row" ? { ...size, Width: own } : { ...size, Height: own }),
+                ...FittedArrangement(inner, { ...size, [Axes[direction].Length]: own }),
                 Share: own * openShare / length,
             };
         }),

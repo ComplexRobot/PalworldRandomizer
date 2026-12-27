@@ -1,11 +1,9 @@
 import { AreaPlace, EndOfPlace } from "./AreaPlace.ts";
 import type { Arrangement } from "./Arrangement.ts";
 import { IsHidden } from "./ArrangementRules.ts";
-import type { Direction } from "./Direction.ts";
+import { Axes, type Direction } from "./Direction.ts";
+import type { Edge } from "./Edge.ts";
 import type { IBorder } from "./IBorder.ts";
-
-/** The side of a part at which a border stands. */
-type BorderSide = "Right" | "Bottom";
 
 /** An open area of a row or a column. */
 interface IOpenArea {
@@ -16,9 +14,8 @@ interface IOpenArea {
     readonly Place: number;
 }
 
-/** The open areas of the arrangement in their order, none for a part. */
-function OpenAreas(arrangement: Arrangement): readonly IOpenArea[] {
-    const areas = arrangement.Kind === "Part" ? [] : arrangement.Areas;
+/** The open ones of the areas of a row or a column with their places, in their order. */
+function PlacedOpenAreas(areas: readonly Arrangement[]): readonly IOpenArea[] {
     return areas.map((area, place): IOpenArea => ({ Area: area, Place: place }))
         .filter(({ Area: area }) => !IsHidden(area));
 }
@@ -26,7 +23,7 @@ function OpenAreas(arrangement: Arrangement): readonly IOpenArea[] {
 /** The names of the open parts of the arrangement. */
 function OpenPartNames(arrangement: Arrangement): readonly string[] {
     if (arrangement.Kind === "Part") {
-        return arrangement.IsHidden ? [] : [arrangement.Part];
+        return arrangement.IsHidden ? [] : [arrangement.Name];
     }
 
     return arrangement.Areas.flatMap(OpenPartNames);
@@ -55,18 +52,18 @@ function BorderBetween(whole: Arrangement, path: readonly number[], direction: D
         After: after.Place,
         PartsBefore: OpenPartNames(before.Area),
         PartsAtBorder: PartsAtEnd(before.Area, direction),
-        Place: EndOfPlace(AreaPlace(whole, before.Area), direction === "Row" ? "Right" : "Bottom"),
+        Place: EndOfPlace(AreaPlace(whole, before.Area), direction),
     };
 }
 
 /** The borders in the area to which the path leads in the whole arrangement. */
 function BordersIn(whole: Arrangement, area: Arrangement, path: readonly number[]): readonly IBorder[] {
-    if (area.Kind === "Part" || IsHidden(area)) {
+    if (area.Kind === "Part") {
         return [];
     }
 
     const { Kind: direction, Areas: areas } = area;
-    const open = OpenAreas(area);
+    const open = PlacedOpenAreas(areas);
     const own = open.flatMap((before, index) => {
         const after = open[index + 1];
         return after === undefined ? [] : [BorderBetween(whole, path, direction, before, after)];
@@ -80,7 +77,7 @@ export function BordersOf(arrangement: Arrangement): readonly IBorder[] {
 }
 
 /** The sides at which the part of the name stands at a border. */
-export function BorderSides(arrangement: Arrangement, part: string): readonly BorderSide[] {
+export function BorderSides(arrangement: Arrangement, part: string): readonly Edge[] {
     return BordersOf(arrangement).filter(border => border.PartsAtBorder.includes(part))
-        .map(border => border.Direction === "Row" ? "Right" : "Bottom");
+        .map(border => Axes[border.Direction].End);
 }

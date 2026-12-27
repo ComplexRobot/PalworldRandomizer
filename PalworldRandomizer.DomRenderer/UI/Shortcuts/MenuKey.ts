@@ -6,6 +6,9 @@ const _menuChord = "Control+Enter";
 /** The selector of the controls whose context menus the chord opens. */
 const _menuOwner = "button";
 
+/** The pixels from the lower edge of the button up to the point of the menu, so that the point lies in the button. */
+const _pointHeight = 1;
+
 /**
  * Opens the context menu of the button with the focus when the user presses the chord of macOS for it. A keyboard of a
  * Mac has no menu key, and before version 15 macOS hands the page the chord instead of opening a menu. The menu opens
@@ -24,7 +27,7 @@ export function OpenMenusByKey(document: Document): void {
         if (!event.repeat) {
             const { left, bottom } = owner.getBoundingClientRect();
             owner.dispatchEvent(new MouseEvent("contextmenu",
-                { bubbles: true, cancelable: true, clientX: left, clientY: bottom - 1 }));
+                { bubbles: true, cancelable: true, clientX: left, clientY: bottom - _pointHeight }));
         }
     });
 }

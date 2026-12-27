@@ -31,9 +31,9 @@ interface IDockedPanelProperties {
     readonly Texts: Texts;
 
     /** Hides the panel or opens it again. */
-    readonly OnHide: (isHidden: boolean) => void;
+    readonly OnSetHidden: (isHidden: boolean) => void;
 
-    /** Takes each press on the header beside its buttons, which may become a drag of the panel. */
+    /** Takes each press and each move of a pointer on the header beside its buttons. A press may become a drag. */
     readonly OnPress: (event: PointerEvent<HTMLElement>) => void;
 }
 
@@ -42,7 +42,7 @@ interface IDockedPanelProperties {
  * always there, so that the panel keeps what it holds. The one that goes hands the focus to the other.
  */
 export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
-    const { Title: title, StandsFor: standsFor, OnHide: onHide } = properties;
+    const { Title: title, StandsFor: standsFor, OnSetHidden: onSetHidden } = properties;
     const titleId = useId();
     const panel = useRef<HTMLElement>(null);
     const hideButton = useRef<HTMLButtonElement>(null);
@@ -61,16 +61,16 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
     }, [focus, isHidden]);
 
     /** Hides or opens the panel. The clicked button first takes the focus, which WebKit does not give it. */
-    function Change(event: MouseEvent<HTMLButtonElement>, hides: boolean): void {
+    function SetHidden(event: MouseEvent<HTMLButtonElement>, hides: boolean): void {
         event.currentTarget.focus({ preventScroll: true });
-        onHide(hides);
+        onSetHidden(hides);
     }
 
     return <>
         <button type="button" className="panel-strip" aria-expanded={false} data-strip={stripKind}
             data-part={isHidden ? standsFor : undefined} style={PlaceStyle(place, isHidden)} ref={strip}
             onClick={event => {
-                Change(event, false);
+                SetHidden(event, false);
             }}>
             <span className="panel-strip-title">{title}</span>
         </button>
@@ -78,7 +78,7 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
             ref={panel} style={PlaceStyle(properties.OpenPlace, !isHidden)}>
             <PanelHeader Title={title} TitleId={titleId} HideButton={hideButton} Rows={properties.Rows}
                 Texts={properties.Texts} OnPress={properties.OnPress} OnHide={event => {
-                    Change(event, true);
+                    SetHidden(event, true);
                 }} />
             <div className="panel-body" ref={body}>{properties.children}</div>
         </section>

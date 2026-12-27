@@ -1,8 +1,9 @@
 import type { Area } from "../Shared/Area.ts";
-import type { IPoint } from "../Shared/IPoint.ts";
+import { Clamp } from "../Shared/Clamp.ts";
+import { Distance, type IPoint } from "../Shared/IPoint.ts";
+import { Depth, IsIn, SideOf } from "./AreaEdges.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { DirectionOf, IsStart } from "./ArrangementRules.ts";
-import type { Edge } from "./Edge.ts";
+import { type Edge, IsStart } from "./Edge.ts";
 import type { IDockPlace } from "./IDockPlace.ts";
 import { DistinctPlaces } from "./MoveRules.ts";
 
@@ -24,11 +25,6 @@ interface IBands {
     readonly Width: number;
 }
 
-/** The side of an area at each edge. */
-const _sides: Readonly<Record<Edge, "left" | "top" | "right" | "bottom">> = {
-    Left: "left", Right: "right", Top: "top", Bottom: "bottom",
-};
-
 /** The edges of an upright area in the order in which a narrow one offers them from its top to its bottom. */
 const _edgesDown: readonly [Edge, Edge, Edge, Edge] = ["Top", "Left", "Right", "Bottom"];
 
@@ -38,9 +34,12 @@ const _edgesAcross: readonly [Edge, Edge, Edge, Edge] = ["Left", "Top", "Bottom"
 /** The share of the longer side of a part that stands for each of its two ends. */
 const _endShare = 0.25;
 
+/** The distance in pixels below which two sides count as one, so that a fraction of a pixel makes no difference. */
+const _touchDistance = 1;
+
 /** The width of the area between its left and its right edge, or its height between the top and the bottom one. */
 function Length(area: Area, start: Edge, end: Edge): number {
-    return area[_sides[end]] - area[_sides[start]];
+    return SideOf(area, end) - SideOf(area, start);
 }
 
 /** Whether the area is higher than wide. */
@@ -48,16 +47,9 @@ function IsUpright(area: Area): boolean {
     return Length(area, "Top", "Bottom") > Length(area, "Left", "Right");
 }
 
-/** How far the point lies inside the area from its edge, below 0 for a point outside. */
-function Depth(area: Area, edge: Edge, point: IPoint): number {
-    const place = DirectionOf(edge) === "Row" ? point.Left : point.Top;
-    const side = area[_sides[edge]];
-    return IsStart(edge) ? place - side : side - place;
-}
-
-/** Whether the point lies in the area. */
-function IsIn(area: Area, point: IPoint): boolean {
-    return _edgesDown.every(edge => IsStart(edge) ? Depth(area, edge, point) >= 0 : Depth(area, edge, point) > 0);
+/** The edges of the area in the order in which a narrow one offers them along its longer side. */
+function EdgesAlong(area: Area): typeof _edgesDown {
+    return IsUpright(area) ? _edgesDown : _edgesAcross;
 }
 
 /** Whether the point in the area lies in the band of the width along its edge. */
@@ -67,13 +59,13 @@ function IsInBand(area: Area, edge: Edge, point: IPoint, width: number): boolean
 }
 
 /** How far the point lies from the area, across or down, or 0 for a point in it. */
-function Distance(area: Area, point: IPoint): number {
+function DistanceFrom(area: Area, point: IPoint): number {
     return Math.max(0, ..._edgesDown.map(edge => -Depth(area, edge, point)));
 }
 
 /** The edges of the whole area that the part in it touches, give or take a fraction of a pixel. */
 function TouchedEdges(whole: Area, part: Area): readonly Edge[] {
-    return _edgesDown.filter(edge => Math.abs(whole[_sides[edge]] - part[_sides[edge]]) < 1);
+    return _edgesDown.filter(edge => Math.abs(SideOf(whole, edge) - SideOf(part, edge)) < _touchDistance);
 }
 
 /** The width of the band along the edge of the part, or 0 without one. */
@@ -98,7 +90,7 @@ function IsNarrow(part: Area, bands: IBands): boolean {
 
 /** The side of the part that the point stands for: one of its ends, or in the middle the nearer of the other two. */
 function SideAt(point: IPoint, part: Area, bands: IBands): Edge {
-    const [start, first, second, end] = IsUpright(part) ? _edgesDown : _edgesAcross;
+    const [start, first, second, end] = EdgesAlong(part);
     const way = Way(point, part, bands, start, end);
 
     if (way < _endShare) {
@@ -118,8 +110,7 @@ function SideAt(point: IPoint, part: Area, bands: IBands): Edge {
  */
 function PlacesAlong(part: IPartArea, touched: readonly Edge[], arrangement: Arrangement,
     moved: string): readonly IDockPlace[] {
-    const edges = IsUpright(part.Area) ? _edgesDown : _edgesAcross;
-    return DistinctPlaces(arrangement, moved, edges.flatMap((edge): readonly IDockPlace[] => {
+    return DistinctPlaces(arrangement, moved, EdgesAlong(part.Area).flatMap((edge): readonly IDockPlace[] => {
         const side: IDockPlace = { Neighbor: part.Name, Edge: edge };
         const places: readonly IDockPlace[] = touched.includes(edge) ? [{ Neighbor: null, Edge: edge }, side] : [side];
         return IsStart(edge) ? places : places.toReversed();
@@ -128,10 +119,18 @@ function PlacesAlong(part: IPartArea, touched: readonly Edge[], arrangement: Arr
 
 /** The place at the point on a narrow part, whose places have the same length. */
 function PlaceAlong(point: IPoint, part: Area, places: readonly IDockPlace[]): IDockPlace | null {
-    const [start, , , end] = IsUpright(part) ? _edgesDown : _edgesAcross;
+    const [start, , , end] = EdgesAlong(part);
     const way = Depth(part, start, point) / Length(part, start, end);
     const index = Math.floor(way * places.length);
-    return places[Math.min(Math.max(index, 0), places.length - 1)] ?? null;
+    return places[Clamp(index, 0, places.length - 1)] ?? null;
+}
+
+/**
+ * Whether the point lies within the least target, the least width and height in pixels of what a finger hits, from the
+ * press of the pointer. A release there moves nothing.
+ */
+export function IsNearPress(point: IPoint, press: IPoint, leastTarget: number): boolean {
+    return Distance(point, press) <= leastTarget;
 }
 
 /**
@@ -145,7 +144,8 @@ function PlaceAlong(point: IPoint, part: Area, places: readonly IDockPlace[]): I
  */
 export function DockPlaceAt(point: IPoint, whole: Area, parts: readonly IPartArea[], arrangement: Arrangement,
     moved: string, leastTarget: number): IDockPlace | null {
-    const [part] = parts.toSorted((first, second) => Distance(first.Area, point) - Distance(second.Area, point));
+    const [part] = parts.toSorted((first, second) =>
+        DistanceFrom(first.Area, point) - DistanceFrom(second.Area, point));
 
     if (part === undefined || !IsIn(whole, point)) {
         return null;

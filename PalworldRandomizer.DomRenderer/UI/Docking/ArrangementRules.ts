@@ -1,24 +1,22 @@
 import type { Arrangement } from "./Arrangement.ts";
 import type { Direction } from "./Direction.ts";
-import type { Edge } from "./Edge.ts";
+import { DirectionOf, type Edge, IsStart } from "./Edge.ts";
 import { Total } from "./Lengths.ts";
+
+/** An arrangement that is a part and no row or column. */
+type ArrangedPart = Extract<Arrangement, { readonly Kind: "Part" }>;
 
 /** The most that a part takes of a row or column that it joins, so that the others keep at least half of it. */
 const _mostShare = 0.5;
 
 /** The arrangement of the part of the name alone. */
 export function PartAlone(part: string): Arrangement {
-    return { Kind: "Part", Share: 1, Part: part, IsHidden: false };
+    return { Kind: "Part", Share: 1, Name: part, IsHidden: false };
 }
 
-/** The direction in which an area at the edge and the rest follow each other. */
-export function DirectionOf(edge: Edge): Direction {
-    return edge === "Left" || edge === "Right" ? "Row" : "Column";
-}
-
-/** Whether a row or a column begins at the edge. */
-export function IsStart(edge: Edge): boolean {
-    return edge === "Left" || edge === "Top";
+/** The sum of the shares of the areas. */
+export function TotalShare(areas: readonly Arrangement[]): number {
+    return Total(areas.map(area => area.Share));
 }
 
 /**
@@ -51,13 +49,13 @@ export function PutAtEdge(arrangement: Arrangement, part: string, edge: Edge, sh
 export function PutBeside(arrangement: Arrangement, part: string, neighbor: string, side: Edge,
     share: number): Arrangement {
     if (arrangement.Kind === "Part") {
-        return arrangement.Part === neighbor
+        return arrangement.Name === neighbor
             ? { ...PutAtEdge(arrangement, part, side, share), Share: arrangement.Share } : arrangement;
     }
 
     const { Areas: areas } = arrangement;
     const runsThroughSide = arrangement.Kind === DirectionOf(side);
-    const place = areas.findIndex(area => area.Kind === "Part" && area.Part === neighbor);
+    const place = areas.findIndex(area => area.Kind === "Part" && area.Name === neighbor);
 
     if (runsThroughSide && place !== -1) {
         return { ...arrangement, Areas: WithPart(areas, part, IsStart(side) ? place : place + 1, share) };
@@ -77,7 +75,7 @@ function Filled(direction: Direction, share: number, areas: readonly Arrangement
     const members = areas.flatMap((area): readonly Arrangement[] => area.Kind === direction
         ? area.Areas.map(inner => ({ ...inner, Share: inner.Share * area.Share })) : [area]);
     const [first] = members;
-    const sum = Total(members.map(member => member.Share));
+    const sum = TotalShare(members);
     return first !== undefined && members.length === 1
         ? { ...first, Share: share }
         : { Kind: direction, Share: share, Areas: members.map(member => ({ ...member, Share: member.Share / sum })) };
@@ -86,7 +84,7 @@ function Filled(direction: Direction, share: number, areas: readonly Arrangement
 /** The arrangement without the part of the name, or nothing when it is this part. */
 function Without(arrangement: Arrangement, part: string): readonly Arrangement[] {
     if (arrangement.Kind === "Part") {
-        return arrangement.Part === part ? [] : [arrangement];
+        return arrangement.Name === part ? [] : [arrangement];
     }
 
     return [Filled(arrangement.Kind, arrangement.Share, arrangement.Areas.flatMap(area => Without(area, part)))];
@@ -108,12 +106,22 @@ export function TakeOut(arrangement: Arrangement, part: string): Arrangement {
 
 /** The names of the parts of the arrangement, from the left to the right and from the top to the bottom. */
 export function PartNames(arrangement: Arrangement): readonly string[] {
-    return arrangement.Kind === "Part" ? [arrangement.Part] : arrangement.Areas.flatMap(PartNames);
+    return arrangement.Kind === "Part" ? [arrangement.Name] : arrangement.Areas.flatMap(PartNames);
+}
+
+/** Whether the arrangement holds the part of the name. */
+export function HasPart(arrangement: Arrangement, part: string): boolean {
+    return PartNames(arrangement).includes(part);
 }
 
 /** Whether every part of the arrangement is hidden. */
 export function IsHidden(arrangement: Arrangement): boolean {
     return arrangement.Kind === "Part" ? arrangement.IsHidden : arrangement.Areas.every(IsHidden);
+}
+
+/** Those of the areas that have an open part, in their order. */
+export function OpenAreas(areas: readonly Arrangement[]): readonly Arrangement[] {
+    return areas.filter(area => !IsHidden(area));
 }
 
 /**
@@ -123,11 +131,17 @@ export function StripCount(areas: readonly Arrangement[]): number {
     return areas.filter(IsHidden).flatMap(PartNames).length;
 }
 
-/** Hides the part of the name or opens it again, and leaves the others as they are. */
-export function SetHidden(arrangement: Arrangement, part: string, isHidden: boolean): Arrangement {
+/** The arrangement with the change made to the part of the name, and with the others as they are. */
+export function ChangePart(arrangement: Arrangement, name: string,
+    change: (part: ArrangedPart) => Arrangement): Arrangement {
     if (arrangement.Kind === "Part") {
-        return arrangement.Part === part ? { ...arrangement, IsHidden: isHidden } : arrangement;
+        return arrangement.Name === name ? change(arrangement) : arrangement;
     }
 
-    return { ...arrangement, Areas: arrangement.Areas.map(area => SetHidden(area, part, isHidden)) };
+    return { ...arrangement, Areas: arrangement.Areas.map(area => ChangePart(area, name, change)) };
+}
+
+/** Hides the part of the name or opens it again, and leaves the others as they are. */
+export function SetHidden(arrangement: Arrangement, part: string, isHidden: boolean): Arrangement {
+    return ChangePart(arrangement, part, found => ({ ...found, IsHidden: isHidden }));
 }

@@ -1,6 +1,6 @@
 import { MeasuresOf } from "./AreaMeasures.ts";
 import type { Arrangement } from "./Arrangement.ts";
-import { PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
+import { ChangePart, PartNames, SetHidden, TakeOut } from "./ArrangementRules.ts";
 import type { Direction } from "./Direction.ts";
 import { FittedArrangement } from "./FittedArrangement.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
@@ -17,8 +17,15 @@ function IsTooShort(size: IAreaSize, arrangement: Arrangement, direction: Direct
     return measures.Area < LeastLength(arrangement, direction, measures);
 }
 
-/** Whether an area of the size is too small for all parts of the arrangement, once each of them is open. */
-export function IsTooSmall(size: IAreaSize, arrangement: Arrangement): boolean {
+/**
+ * Whether an area of the size is too small for all parts of the arrangement, once each of them is open. An area of an
+ * unknown size is not.
+ */
+export function IsTooSmall(size: IAreaSize | null, arrangement: Arrangement): boolean {
+    if (size === null) {
+        return false;
+    }
+
     const open = SetAllHidden(arrangement, PartNames(arrangement), false);
     return IsTooShort(size, open, "Row") || IsTooShort(size, open, "Column");
 }
@@ -29,17 +36,8 @@ export function IsTooSmall(size: IAreaSize, arrangement: Arrangement): boolean {
  * area of an unknown size shows the arrangement as it is.
  */
 export function FittedTo(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[]): Arrangement {
-    const isSmall = size !== null && IsTooSmall(size, arrangement);
-    return FittedArrangement(isSmall ? SetAllHidden(arrangement, panels, true) : arrangement, size);
-}
-
-/** The arrangement with the name of the first part changed to that of the second. */
-function Renamed(arrangement: Arrangement, from: string | undefined, to: string): Arrangement {
-    if (arrangement.Kind === "Part") {
-        return arrangement.Part === from ? { ...arrangement, Part: to } : arrangement;
-    }
-
-    return { ...arrangement, Areas: arrangement.Areas.map(area => Renamed(area, from, to)) };
+    const shown = IsTooSmall(size, arrangement) ? SetAllHidden(arrangement, panels, true) : arrangement;
+    return FittedArrangement(shown, size);
 }
 
 /**
@@ -47,8 +45,9 @@ function Renamed(arrangement: Arrangement, from: string | undefined, to: string)
  * panel. The main part is not in it, and neither is a strip for the panel.
  */
 function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], panel: string): Arrangement {
-    const main = PartNames(arrangement).find(part => !panels.includes(part));
-    return Renamed(TakeOut(arrangement, panel), main, panel);
+    const rest = TakeOut(arrangement, panel);
+    const main = PartNames(rest).find(part => !panels.includes(part));
+    return main === undefined ? rest : ChangePart(rest, main, part => ({ ...part, Name: panel }));
 }
 
 /**
@@ -57,7 +56,7 @@ function InPlaceOfMain(arrangement: Arrangement, panels: readonly string[], pane
  */
 export function WithOpenPanel(size: IAreaSize | null, arrangement: Arrangement, panels: readonly string[],
     panel: string): Arrangement {
-    return size !== null && IsTooSmall(size, arrangement)
+    return IsTooSmall(size, arrangement)
         ? InPlaceOfMain(FittedTo(size, arrangement, panels), panels, panel)
         : FittedTo(size, SetHidden(arrangement, panel, false), panels);
 }

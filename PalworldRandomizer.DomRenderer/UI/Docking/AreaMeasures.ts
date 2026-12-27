@@ -1,4 +1,4 @@
-import type { Direction } from "./Direction.ts";
+import { Axes, type Direction } from "./Direction.ts";
 import type { IAreaMeasures } from "./IAreaMeasures.ts";
 import type { IAreaSize } from "./IAreaSize.ts";
 
@@ -13,6 +13,6 @@ export const StripSize = 2;
 
 /** The measures of an area of the size, across for a row and down for a column. */
 export function MeasuresOf(size: IAreaSize, direction: Direction): IAreaMeasures {
-    return direction === "Row"
-        ? { Area: size.Width, LeastPart: LeastPart.Width } : { Area: size.Height, LeastPart: LeastPart.Height };
+    const { Length: length } = Axes[direction];
+    return { Area: size[length], LeastPart: LeastPart[length] };
 }

@@ -9,7 +9,7 @@ interface IArrangedPart {
     readonly Share: number;
 
     /** The name of the part, which no other part of the whole arrangement has. */
-    readonly Part: string;
+    readonly Name: string;
 
     /** Whether the user hid the part, so that a strip stands in its place. The part keeps its share meanwhile. */
     readonly IsHidden: boolean;

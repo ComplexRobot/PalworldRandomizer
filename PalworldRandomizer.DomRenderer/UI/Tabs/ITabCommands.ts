@@ -3,11 +3,12 @@ import type { Edge } from "../Docking/Edge.ts";
 import type { HistoryChange } from "../History/HistoryChange.ts";
 import type { PageName } from "../Pages/PageName.ts";
 import type { FollowedState } from "../Shared/FollowedState.ts";
+import type { IDropTarget } from "./IDropTarget.ts";
 import type { ITabState } from "./ITabState.ts";
 
 /**
  * The tabs of the window, as components follow them, and what the user can do to them. The page of a tab that a command
- * selects comes into view, unless the command is told that the window stays in place.
+ * selects comes into view, unless the command leaves the window in place.
  */
 export interface ITabCommands {
     /** The state of the tabs, which only the commands change. */
@@ -60,6 +61,12 @@ export interface ITabCommands {
      * stays in place.
      */
     Undock(id: number): void;
+
+    /**
+     * Selects the tab that the user drops on the pages, because the press of a finger that then drags a tab does not,
+     * and docks it or brings it back to the middle as the target says. The window stays in place.
+     */
+    Drop(target: IDropTarget): void;
 
     /** Makes the change to the sizes in the arrangement of the pages that show, as OpenArrangement gives it. */
     ChangePageSizes(change: ArrangementChange): void;
