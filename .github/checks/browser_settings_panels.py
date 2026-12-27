@@ -5,8 +5,7 @@
 # its own.
 from browser_app import PLUS, check_near, page_button, wait_for_start
 from browser_border_parts import BORDER, DISTANCE, IS_OPEN, PAGE_SIZE, WIDTHS, check_widths, drag_drawn_border
-from browser_categories import check_category
-from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button
+from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button, check_category
 from browser_docked_parts import use_tab
 from browser_edge import Edge
 from browser_history import BACK, FORWARD, button_of

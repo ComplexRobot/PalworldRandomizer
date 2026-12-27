@@ -64,11 +64,12 @@ CURRENT_ROW_SHOWN = f"""(() => {{
 # The language that the page states.
 PAGE_LANGUAGE = "document.documentElement.lang"
 
-# The file name of the flag that the language button shows, or null while its picture is not loaded, and the name of the
-# flag of English.
+# The file name of the flag that the language button shows, or null while its picture is not loaded, and those of the
+# flags of the first and the second language, English and Español.
 BUTTON_FLAG = (f"(flag => flag?.naturalWidth > 0 ? flag.src.split('/').pop() : null)"
     f"({LANGUAGE_BUTTON}?.querySelector('img'))")
 FIRST_FLAG = "US.png"
+SECOND_FLAG = "ES.png"
 
 # What the language button draws: whether its flag has its picture and a width, the text of its chevron, whether the
 # chevron has a width, and whether the list is open.

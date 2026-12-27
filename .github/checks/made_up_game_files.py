@@ -11,9 +11,22 @@ import re
 import sys
 from pathlib import Path
 
-from unreal_files import Packed, Type, archive, blueprint, mappings, table, texture
+from property_kind import PropertyKind
+from text_files import read
+from unreal_archive import Packed, archive
+from unreal_files import Type, blueprint, mappings, table, texture
 
 CORE = Path(__file__).resolve().parents[2] / "PalworldRandomizer.Core"
+
+# The names of the files that other Python files use too. FILES tells what each of them holds.
+ARCHIVE_FILE = "archive.pak"
+LATER_ARCHIVE_FILE = "archive_later_version.pak"
+UPDATED_ARCHIVE_FILE = "archive_updated.pak"
+CUT_ARCHIVE_FILE = "archive_cut_short.pak"
+ARCHIVE_WITHOUT_CAGES_FILE = "archive_without_cages.pak"
+MAPPINGS_FILE = "mappings.usmap"
+OLD_MAPPINGS_FILE = "mappings_old.usmap"
+DAMAGED_MAPPINGS_FILE = "mappings_damaged.usmap"
 
 # The game version in an archive, and that in one of a later version.
 GAME_VERSION = "1.2.3.4"
@@ -26,6 +39,10 @@ CHARACTER_ROW = "MadeUpCharacter"
 TEXT_ROW = "MadeUpText"
 PATH_ROW = "MadeUpPath"
 CAGE_ROW = "MadeUpCage"
+SPAWN = "MadeUpSpawn"
+SPAWN_GROUP = "MadeUpGroup"
+EGG = "MadeUpEgg"
+EGG_CHANCE = "MadeUpEggChance"
 NEW_COLUMN = "MadeUpNewColumn"
 SPAWNER_FOLDER = "/Pal/Blueprint/Spawner/"
 EGG_SPAWNER = "bp_palmapobjectspawner_palegg_madeup"
@@ -57,15 +74,15 @@ SETTINGS_BLOCK = base64.b64decode(
     "FERITERLCRADVABdFhJKqSOMmGO9x2pwoQGJYhZIEsShWI1GSKVQbHn/ogx4mCbDtI/5+29EKgJrmzmhQFDdL99HAGLyvUd34ADaJaaXz7MBm8au"
     "FwzjoZuRI8IIrcBVQvqBSlH9nsOBAADu5rXf////4MoQQfSmENQhE7MAgDMcC4rRWRBsAQCAENZ7z7l/d/cAgA==")
 
-NUMBER = Type("Int")
-DECIMAL = Type("Float")
-NAME = Type("Name")
-KEY = Type("Struct", "MadeUpKey")
+NUMBER = Type(PropertyKind.INT)
+DECIMAL = Type(PropertyKind.FLOAT)
+NAME = Type(PropertyKind.NAME)
+KEY = Type(PropertyKind.STRUCT, "MadeUpKey")
 
 
 # The text constants of the C# file of that name in the folder PalworldDefinitions, by their names.
 def constants(name):
-    source = (CORE / "PalworldDefinitions" / f"{name}.cs").read_text(encoding="utf-8")
+    source = read(CORE / "PalworldDefinitions" / f"{name}.cs")
     return dict(re.findall(r'const string (\w+) =\s*"([^"]*)";', source))
 
 
@@ -77,29 +94,31 @@ SPAWNER = ASSETS["FirstFieldSpawner"].removesuffix(".uasset")
 # The type of each column that CharacterData.cs reads from the character tables, by the name of the column.
 def character_columns():
     names = constants("CharacterColumns")
-    source = (CORE / "Serializer" / "CharacterData.cs").read_text(encoding="utf-8")
+    source = read(CORE / "Serializer" / "CharacterData.cs")
     found = re.findall(r"\((\w+)Property\)FindProp\(properties, CharacterColumns\.(\w+)\)", source)
-    return {names[column]: Type(word, CHOICES if word == "Enum" else None) for word, column in found}
+    kinds = [(names[column], PropertyKind[word.upper()]) for word, column in found]
+    return {column: Type(kind, CHOICES if kind == PropertyKind.ENUM else None) for column, kind in kinds}
 
 
 # The type of each property by the names of its struct or class and its own name.
 def structs(columns):
     return {
-        "DataTable": {"RowStruct": Type("Object")},
+        "DataTable": {"RowStruct": Type(PropertyKind.OBJECT)},
         CHARACTER_ROW: columns,
-        TEXT_ROW: {"TextData": Type("Text")},
-        PATH_ROW: {"Path": Type("SoftObject")},
+        TEXT_ROW: {"TextData": Type(PropertyKind.TEXT)},
+        PATH_ROW: {"Path": Type(PropertyKind.SOFTOBJECT)},
         CAGE_ROW: {"FieldName": NAME, "PalId": NAME, "Weight": DECIMAL, "MinLevel": NUMBER, "MaxLevel": NUMBER},
         KEY.of: {"Key": NAME},
-        "MadeUpSpawn": {"PalId": KEY, "NPCID": KEY, "Level": NUMBER, "Level_Max": NUMBER, "Num": NUMBER,
-            "Num_Max": NUMBER},
-        "MadeUpGroup": {"Weight": NUMBER, "OnlyTime": Type("Enum", CHOICES),
-            "PalList": Type("Array", Type("Struct", "MadeUpSpawn"))},
-        f"{SPAWNER}_C": {"SpawnGroupList": Type("Array", Type("Struct", "MadeUpGroup"))},
-        "MadeUpEgg": {"PalMonsterId": KEY},
-        "MadeUpEggChance": {"PalEggData": Type("Struct", "MadeUpEgg"), "Weight": DECIMAL},
-        f"{EGG_SPAWNER}_C": {"SpawnPalEggLotteryDataArray": Type("Array", Type("Struct", "MadeUpEggChance")),
-            "RespawnTimeMinutesObtained": DECIMAL},
+        SPAWN: {"PalId": KEY, "NPCID": KEY, "Level": NUMBER, "Level_Max": NUMBER, "Num": NUMBER, "Num_Max": NUMBER},
+        SPAWN_GROUP: {"Weight": NUMBER, "OnlyTime": Type(PropertyKind.ENUM, CHOICES),
+            "PalList": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, SPAWN))},
+        f"{SPAWNER}_C": {"SpawnGroupList": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, SPAWN_GROUP))},
+        EGG: {"PalMonsterId": KEY},
+        EGG_CHANCE: {"PalEggData": Type(PropertyKind.STRUCT, EGG), "Weight": DECIMAL},
+        f"{EGG_SPAWNER}_C": {
+            "SpawnPalEggLotteryDataArray": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, EGG_CHANCE)),
+            "RespawnTimeMinutesObtained": DECIMAL,
+        },
     }
 
 
@@ -119,6 +138,11 @@ def stored_settings(version):
 # The name of the object in the package at the path.
 def object_name(path):
     return Path(path).stem
+
+
+# The path in an archive of the package that holds the object, whose own path begins at the folder of the game.
+def package_path(object_path):
+    return f"Pal/Content{object_path.removeprefix('/Game').rsplit('.', 1)[0]}.uasset"
 
 
 # The character tables and the settings file, which are what the test of the app reads.
@@ -158,13 +182,12 @@ def loaded_files():
     spawns = [{"PalId": {"Key": PAL}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 2},
         {"PalId": {}, "NPCID": {"Key": HUMAN}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 1}]
     eggs = [{"PalEggData": {"PalMonsterId": {"Key": PAL}}, "Weight": 1}]
-    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON,
-        f"Pal/Content{PAL_ICON.removeprefix('/Game').rsplit('.', 1)[0]}.uasset"]
+    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
     textures = {path: texture(object_name(path), RED) for path in icons}
     return {
         **{ASSETS[name]: table(types, object_name(ASSETS[name]), *rows) for name, rows in tables.items()},
         ASSETS["CapturedCageTable"]: cage_table(),
-        f"Pal/Content{SPAWNER_FOLDER}{SPAWNER}.uasset":
+        package_path(spawner):
             blueprint(types, f"{SPAWNER}_C", {"SpawnGroupList": [{"Weight": 10, "PalList": spawns}]}),
         f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset": blueprint(types, f"{EGG_SPAWNER}_C",
             {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}),
@@ -173,15 +196,20 @@ def loaded_files():
     }
 
 
+# Every file of an archive by its path.
+def made_up_files(version, columns, later_pals):
+    return {**tested_files(version, columns, later_pals), **loaded_files()}
+
+
 # An archive. The first Pal has a zero in each new column, and only the later Pals have other values there.
 def made_up_archive(version=GAME_VERSION, new_columns=None, later_pals=None):
     columns = {**character_columns(), **(new_columns or {})}
-    return archive({**tested_files(version, columns, later_pals or {}), **loaded_files()})
+    return archive(made_up_files(version, columns, later_pals or {}))
 
 
 # An archive in which the file at the path has the content, or without that file when the content is none.
 def changed_archive(path, content=None):
-    files = {**tested_files(GAME_VERSION, character_columns(), {}), **loaded_files(), path: content}
+    files = {**made_up_files(GAME_VERSION, character_columns(), {}), path: content}
     return archive({path: content for path, content in files.items() if content is not None})
 
 
@@ -194,34 +222,34 @@ def made_up_mappings(missing=0):
 # The function that gives the bytes of each file, by the name of the file.
 FILES = {
     # Passes the test and the loading. Its settings file is compressed.
-    "archive.pak": made_up_archive,
+    ARCHIVE_FILE: made_up_archive,
     # That settings file before the compression.
     "settings.ini": lambda: settings(GAME_VERSION),
     # The same with another game version and a settings file that is not compressed.
-    "archive_later_version.pak": lambda: made_up_archive(LATER_VERSION),
+    LATER_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION),
     # As after an update of the game: another version, and a new column that only the row of the second Pal uses.
-    "archive_updated.pak": lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
+    UPDATED_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
         {"MadeUpLaterPal": {"IsPal": 1, NEW_COLUMN: 1}}),
     # Lacks its last byte.
-    "archive_cut_short.pak": lambda: made_up_archive()[:-1],
+    CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.
     "archive_without_settings.pak": lambda: changed_archive(ARCHIVE["ConfigPath"]),
     "archive_without_version.pak": lambda: changed_archive(ARCHIVE["ConfigPath"],
         settings("").replace(ARCHIVE["ProjectVersionKey"].encode("ascii"), b"Other")),
     "archive_damaged_settings.pak": lambda: changed_archive(ARCHIVE["ConfigPath"], settings("") + b"no setting\n"),
     # Passes the test, but the loading fails, because the table of the cages is missing.
-    "archive_without_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"]),
+    ARCHIVE_WITHOUT_CAGES_FILE: lambda: changed_archive(ASSETS["CapturedCageTable"]),
     # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
     # because the row of a cage uses a column that the mapping file lacks.
     "archive_updated_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"], cage_table(has_new_column=True)),
     # Passes the test and the loading.
-    "mappings.usmap": made_up_mappings,
+    MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.
-    "mappings_old.usmap": lambda: made_up_mappings(missing=1),
+    OLD_MAPPINGS_FILE: lambda: made_up_mappings(missing=1),
     # Has only its first half.
     "mappings_cut_short.usmap": lambda: made_up_mappings()[:len(made_up_mappings()) // 2],
     # Its first byte is wrong.
-    "mappings_damaged.usmap": lambda: b"?" + made_up_mappings()[1:],
+    DAMAGED_MAPPINGS_FILE: lambda: b"?" + made_up_mappings()[1:],
 }
 
 

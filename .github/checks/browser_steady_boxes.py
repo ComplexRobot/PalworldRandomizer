@@ -4,7 +4,7 @@
 import json
 
 from browser_app import TOLERANCE, restarts, wait_for_start
-from browser_files import ARCHIVE, MAPPINGS, box_of, box_state, button_of, kept
+from browser_files import ARCHIVE, MAPPINGS, box_of, box_state, file_button, kept, unopened
 from browser_page import NEXT_DRAWN
 from browser_strip_layout import SETTINGS_BUTTON
 
@@ -13,9 +13,6 @@ WIDTHS = range(320, 1001, 10)
 
 # Takes the archive from the folder of the site, in which the browser remembers it.
 REMOVE_ARCHIVE = f"navigator.storage.getDirectory().then(folder => folder.removeEntry({json.dumps(ARCHIVE)}))"
-
-# The state of the box of the archive once the file is gone.
-GONE = [ARCHIVE, True, False]
 
 # The layout once it stands still: the width and the height of the text box of the archive, the left and the top of the
 # button in the box below it, both from the corner of Setup, and whether the warning stands beside the text box and in
@@ -27,7 +24,8 @@ LAYOUT = f"""(async () => {{
     const read = () => {{
         const box = {box_of(ARCHIVE)};
         const [setup, whole, text, warning, button] = [box.closest('.setup'), box, box.querySelector('textarea'),
-            box.querySelector('.warning-button'), {button_of(MAPPINGS, 0)}].map(part => part?.getBoundingClientRect());
+            box.querySelector('.warning-button'), {file_button(MAPPINGS, 0)}]
+            .map(part => part?.getBoundingClientRect());
         return {{
             {SIZE}: [text.width, text.height],
             {PLACE}: [button.left - setup.left, button.top - setup.top],
@@ -77,7 +75,7 @@ def check_steady_boxes(buttons, page, results):
     without = layouts_of(page)
     page.value(REMOVE_ARCHIVE)
     restarts(page)
-    page.wait_for(box_state(ARCHIVE), GONE)
+    page.wait_for(box_state(ARCHIVE), unopened(ARCHIVE))
     warned = layouts_of(page)
     check_same(results, f"Size of the text box beside a warning, {buttons}", SIZE, without, warned)
     check_same(results, f"Place of the button below a warning, {buttons}", PLACE, without, warned)

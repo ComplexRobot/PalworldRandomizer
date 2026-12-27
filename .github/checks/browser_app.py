@@ -48,10 +48,13 @@ ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
 PAGE_ERROR = "The browser check makes the page meet this error."
 LONG_ERROR = "This message of the browser check is long enough to take a second line of the toast. It has the number"
 
+# The function that gives how far the element can scroll down.
+SCROLL_ROOM_OF = "(owner => owner.scrollHeight - owner.clientHeight)"
+
 # The element that scrolls as the window, how far it is down and can go, and whether it is at its top or at its end.
 APP_WINDOW = "document.querySelector('.window')"
 DOWN = f"{APP_WINDOW}.scrollTop"
-SCROLL_ROOM = f"(owner => owner.scrollHeight - owner.clientHeight)({APP_WINDOW})"
+SCROLL_ROOM = f"{SCROLL_ROOM_OF}({APP_WINDOW})"
 AT_TOP = f"{DOWN} === 0"
 AT_END = f"{DOWN} > 0 && Math.abs({SCROLL_ROOM} - {DOWN}) < {TOLERANCE}"
 
@@ -95,6 +98,9 @@ SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getC
 PAGE_AREA = "document.querySelector('.page-area')"
 SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
 
+# Whether that page is the New Tab page, which alone has a search box.
+SHOWS_NEW_TAB_PAGE = f"{SHOWN_PAGE}.querySelector('.search-box') !== null"
+
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
 # it holds, the place of the selected tab, and whether the browser shows the focus.
 STRIP_STATE = """(() => {
@@ -109,9 +115,9 @@ STRIP_STATE = """(() => {
 TOAST_STACK = "document.querySelector('.toast-stack')"
 ALL_TOASTS = "[...document.querySelectorAll('.toast')]"
 
-# The title and the text of each toast.
-TOASTS = f"""{ALL_TOASTS}.map(toast => ['.toast-title', '.toast-text']
-    .map(part => toast.querySelector(part).textContent))"""
+# The function that gives the title and the text of the toast, and both of each toast.
+TOAST_TEXTS = "(toast => ['.toast-title', '.toast-text'].map(part => toast.querySelector(part).textContent))"
+TOASTS = f"{ALL_TOASTS}.map({TOAST_TEXTS})"
 
 # The newest toast, and the X of the oldest one.
 NEWEST_TOAST = f"{ALL_TOASTS}.at(-1)"

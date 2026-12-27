@@ -1,4 +1,8 @@
 # The results of the checks of the browser app: each check by name with whether it passed and what it found.
+from browser_page import STATE_SECONDS
+
+
+# The checks so far.
 class Results:
     # Starts without a failed check.
     def __init__(self):
@@ -17,7 +21,7 @@ class Results:
             print(f"::error::{name}: {found}")
             self._failed.append(name)
 
-    # Checks under the name that the expression gives the value in the page in time.
-    def check_value(self, page, name, expression, value):
-        reached = page.waits_for(expression, value)
+    # Checks under the name that the expression gives the value in the page within the seconds.
+    def check_value(self, page, name, expression, value, seconds=STATE_SECONDS):
+        reached = page.waits_for(expression, value, seconds)
         self.check(name, reached, f"the page gives {page.described(expression)}, expected {value}")

@@ -2,10 +2,7 @@
 import json
 
 from browser_app import IS_VISIBLE, SHOWN_PAGE, TOLERANCE
-
-# The titles of the categories in the order of their list.
-SETUP = "Setup"
-LICENSES_CATEGORY = "Licenses"
+from cases.category_cases import LICENSES as LICENSES_CATEGORY, SETUP
 
 # The dropdown of the language on the page of the selected tab.
 DROPDOWN = f"{SHOWN_PAGE}?.querySelector('.setup select')"
@@ -31,9 +28,14 @@ CUT_DROPDOWNS = f"""[...document.querySelectorAll('select')]
     }}).map(dropdown => dropdown.labels[0].textContent)"""
 
 
-# What CATEGORIES gives while the category with the title shows.
+# What CATEGORIES gives while the category with the title shows. The list names Setup first.
 def categories_with(current):
     return [[[title, json.dumps(title == current)] for title in (SETUP, LICENSES_CATEGORY)], [current.lower()]]
+
+
+# Checks under the name that the list marks the category with the title and that the main part shows it.
+def check_category(page, results, name, title):
+    results.check_value(page, name, CATEGORIES, categories_with(title))
 
 
 # The button of the category with the title in the list.

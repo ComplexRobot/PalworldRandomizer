@@ -51,7 +51,7 @@ class IdleWorkerHandler(PublicationHandler):
 
 
 # A server, started, that holds back the script that starts .NET until release_dotnet.
-class HeldDotnetServer(PublicationServer):
+class _HeldDotnetServer(PublicationServer):
     # Starts the server.
     def __init__(self):
         self._requested = threading.Event()
@@ -68,28 +68,30 @@ class HeldDotnetServer(PublicationServer):
 
 
 # The servers, started: app serves every file, without_worker answers 404 for the script of the service worker,
-# idle_worker sends IDLE_WORKER in its place, held_dotnet and held_files hold back the script that starts .NET, each
-# for one case, refused_dotnet answers 404 for that script and refused_assembly for ASSEMBLY, and refused_ui holds a
-# server for each of UI_FILES that does so for that file. reported is a ReportedApp.
+# idle_worker sends IDLE_WORKER in its place, held_dotnet_at_start and held_dotnet_with_files hold back the script that
+# starts .NET, the one for the case of the start and the other for that of the game files, refused_dotnet answers 404
+# for that script and refused_assembly for ASSEMBLY, and refused_ui holds a server for each of UI_FILES that does so for
+# that file. reported is a ReportedApp.
 class Servers:
     # Starts the servers.
     def __init__(self):
         self.app = PublicationServer(PUBLICATION)
         self.without_worker = PublicationServer(PUBLICATION, frozenset({os.path.basename(WORKER_PATH)}))
         self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
-        self.held_dotnet = HeldDotnetServer()
-        self.held_files = HeldDotnetServer()
+        self.held_dotnet_at_start = _HeldDotnetServer()
+        self.held_dotnet_with_files = _HeldDotnetServer()
         self.refused_dotnet = PublicationServer(PUBLICATION, frozenset({DOTNET_SCRIPT}))
         [assembly] = (PUBLICATION / "_framework").glob(f"{ASSEMBLY}.*.wasm")
         self.refused_assembly = PublicationServer(PUBLICATION, frozenset({assembly.name}))
         self.refused_ui = {name: PublicationServer(PUBLICATION, frozenset({name})) for name in UI_FILES}
         self.reported = ReportedApp()
-        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet, self.held_files,
-            self.refused_dotnet, self.refused_assembly, self.reported.server, *self.refused_ui.values())
+        self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet_at_start,
+            self.held_dotnet_with_files, self.refused_dotnet, self.refused_assembly, self.reported.server,
+            *self.refused_ui.values())
 
     # Sends the script that starts .NET also from the servers that hold it back.
     def release_dotnet(self):
-        for server in (self.held_dotnet, self.held_files):
+        for server in (self.held_dotnet_at_start, self.held_dotnet_with_files):
             server.release_dotnet()
 
     # Stops every server.

@@ -102,6 +102,9 @@ SAVED_LANGUAGE = '"es-ES"'
 # The most characters that the app keeps of its error log.
 LONGEST_LOG = 100_000
 
+# The name of the error of a browser without space left.
+FULL_ERROR = "QuotaExceededError"
+
 # How many characters fill_storage first tries to write. The storage has to hold fewer than twice as many.
 FIRST_FILL = 2 ** 23
 
@@ -124,7 +127,7 @@ def fill_storage(key):
                 localStorage.setItem({json.dumps(key)}, text + 'x'.repeat(size));
                 text += 'x'.repeat(size);
             }} catch (error) {{
-                if (error.name !== 'QuotaExceededError') {{
+                if (error.name !== '{FULL_ERROR}') {{
                     throw error;
                 }}
             }}
@@ -147,6 +150,12 @@ def loads_of(page):
 # Run before every document: refuses the memory of .NET with the message.
 def refuse_memory(message):
     return f"WebAssembly.Memory = class {{ constructor() {{ throw new RangeError({json.dumps(message)}); }} }};"
+
+
+# Checks under the name that .NET starts in time on the page, whose app runs.
+def check_dotnet_starts(page, results, name):
+    started = starts_dotnet(page)
+    results.check(name, started, f".NET started: {started}")
 
 
 # Checks on the page, whose server holds back the script that starts .NET until release_dotnet, that the page adds a tab
@@ -176,8 +185,7 @@ def check_late_dotnet(server, page, results):
     results.check_value(page, "Toast of a late .NET", TOASTS, [error_toast, LATE_TOAST])
     page.save_screenshot("Late-.NET")
     server.release_dotnet()
-    started = starts_dotnet(page)
-    results.check(".NET after its limit", started, f".NET started: {started}")
+    check_dotnet_starts(page, results, ".NET after its limit")
     results.check_value(page, "Toast of a late .NET gone", TOASTS, [error_toast])
 
 
@@ -209,8 +217,7 @@ def check_user_reloads(page, results):
         if not restarted:
             return
 
-    started = starts_dotnet(page)
-    results.check(".NET after a hard reload", started, f".NET started: {started}")
+    check_dotnet_starts(page, results, ".NET after a hard reload")
 
 
 # Checks that the app runs on a page that cannot run .NET, that the toast and the others are its only ones and that a

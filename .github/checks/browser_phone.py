@@ -9,8 +9,8 @@ from browser_app import (CLOSE_TOAST, IS_VISIBLE, NOTE_SCROLL_PLACES, PAGE_AREA,
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, SETUP, categories_with,
     category_button)
 from browser_dates import NARROW_COLUMNS, check_bad_format, check_letters
-from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
-from browser_languages import BUTTON_FLAG
+from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW, language_row
+from browser_languages import BUTTON_FLAG, FIRST_FLAG, SECOND_FLAG
 from browser_page import AREA_IN_REACH
 from browser_panel_parts import strip_of
 from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, UNZOOMED_TEXT_SIZE, check_state
@@ -20,9 +20,12 @@ from cases.border_cases import PANEL
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from driver.point import Point
 
-# How the user holds the phone, with the width and the height that Chrome on a screen of 360 by 800 CSS pixels then
-# leaves the page, and the place of the language that the check chooses in the list with the file name of its flag.
-HOLDS = {"upright": ((360, 696), 1, "ES.png"), "sideways": ((800, 256), 0, "US.png")}
+# The width and the height that Chrome on an upright screen of 360 by 800 CSS pixels leaves the page.
+UPRIGHT_SIZE = (360, 696)
+
+# How the user holds the phone, with the size of the page on that screen, and the place of the language that the check
+# chooses in the list with the file name of its flag.
+HOLDS = {"upright": (UPRIGHT_SIZE, 1, SECOND_FLAG), "sideways": ((800, 256), 0, FIRST_FLAG)}
 
 # The least width and height of what a finger hits, in CSS pixels, by success criterion 2.5.8 of WCAG 2.2.
 LEAST_TARGET = 24
@@ -125,7 +128,7 @@ def check_language(page, results, hold, place, flag):
     tap_in_strip(page, LANGUAGE_BUTTON)
     results.check_value(page, f"Language list on the screen, {hold}", LIST_IN_WINDOW, [True] * 4)
     check_controls(page, results, f"the language list, {hold}", OPEN_LIST)
-    page.tap_element(f"document.querySelectorAll('{OPEN_LIST} button')[{place}]")
+    page.tap_element(language_row(place))
     results.check_value(page, f"Language chosen by a finger, {hold}", BUTTON_FLAG, flag)
 
 
@@ -173,7 +176,7 @@ def check_message(page, results, hold):
 # Checks the list of the letters of a date format on an upright phone at a text size of 200 percent. Comes last, because
 # the page moves for a while after a change of the text size, and a tap could then miss.
 def check_large_text(page, results):
-    page.become_phone(*HOLDS["upright"][0])
+    page.become_phone(*UPRIGHT_SIZE)
     tap_in_strip(page, SETTINGS_BUTTON)
     page.set_text_size(LARGE)
     check_letters(page, results, "on a phone at the large text size", NARROW_COLUMNS)

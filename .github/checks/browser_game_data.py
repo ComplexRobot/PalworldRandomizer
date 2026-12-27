@@ -3,35 +3,37 @@
 # Each check runs on a page of its own that ran RECORD_TOLD, as on a first visit unless it says otherwise.
 import json
 import math
-import tempfile
 from contextlib import contextmanager
 from pathlib import Path
 
-from browser_app import (ALL_TOASTS, CLOSE_TOAST, ERROR_LOG, PLUS, SHOWN_PAGE, TOASTS, check_logged,
-    restarts, wait_for_start)
+from browser_app import (ALL_TOASTS, CLOSE_TOAST, ERROR_LOG, PLUS, SCROLL_ROOM_OF, SHOWN_PAGE, SHOWS_NEW_TAB_PAGE,
+    TOAST_TEXTS, TOASTS, check_logged, restarts, wait_for_start)
 from browser_chromium import TEMP
 from browser_dates import MESSAGE_ON_SCREEN, press_in_view
-from browser_files import ARCHIVE, MAPPINGS, box_of, box_state, drop_on, kept
+from browser_files import ARCHIVE, MAPPINGS, box_of, check_boxes, drop_on, game_folder, kept, unopened
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH
 from browser_pages import SCROLLER
-from browser_phone import HOLDS
-from browser_starts import NOT_STARTED_TOAST
+from browser_phone import UPRIGHT_SIZE
+from browser_starts import FULL_ERROR, NOT_STARTED_TOAST
 from browser_strip_layout import SETTINGS_BUTTON
 from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, ready
 from browsers.planted_files import PLANTED_FILES, constant
 from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS
-from desktop.setup_texts import LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE
+from desktop.setup_texts import (LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, STOPPED,
+    WAITING)
 from driver.refused_files import refusal_of
-from made_up_game_files import GAME_VERSION, LATER_VERSION, write_files
+from game_file_state import GameFileState
+from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, GAME_VERSION,
+    LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE, write_files)
 
-# The seconds to wait for the end of a loading, which can begin with the start of .NET. The limit only ends a hang.
-LOAD_SECONDS = DOTNET_SECONDS + 60
+# The seconds to wait for the end of a loading, and of one that can begin with the start of .NET. The limits only end a
+# hang.
+LOAD_SECONDS = 60
+FIRST_LOAD_SECONDS = DOTNET_SECONDS + LOAD_SECONDS
 
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
-WAITING = "Waiting for .NET, which tests the files."
-STOPPED = "The files cannot be tested, because .NET does not run."
 TESTING = "Testing the files."
 LOADING = "Both files passed the test. Loading the game data."
 BROKEN_ARCHIVE = f"{ARCHIVE} is damaged or not the game's archive. Repair the game, or choose another file."
@@ -64,7 +66,7 @@ new MutationObserver(() => {{
 
     {ALL_TOASTS}.filter(toast => !{TOLD}.seen.has(toast)).forEach(toast => {{
         {TOLD}.seen.add(toast);
-        {TOLD}.toasts.push(['.toast-title', '.toast-text'].map(part => toast.querySelector(part).textContent));
+        {TOLD}.toasts.push({TOAST_TEXTS}(toast));
     }});
 }}).observe(document, {{ subtree: true, childList: true, characterData: true }});
 """
@@ -122,9 +124,6 @@ IDBFactory.prototype.open = () => {{
 }};
 """
 
-# The name of the error of a browser without space left.
-FULL_ERROR = "QuotaExceededError"
-
 # Takes all memory of .NET in blocks from large to small, down to 16 bytes. While more is left, chance decides which
 # request of .NET fails first, and a failed one of zlib for an icon ends only the loading.
 TAKE_MEMORY = """(() => {
@@ -136,13 +135,13 @@ TAKE_MEMORY = """(() => {
     }
 })()"""
 
-# What makes .NET end, by the cause that a check names, each with the texts of which the error log then holds one. .NET
-# without memory can also fall silent.
+# What makes .NET end, by the cause that a check names, each with the texts of which the error log then holds one. The
+# exit and the fault throw an error too. .NET without memory can also fall silent.
 ENDED = ".NET ended"
 DOTNET_ENDS = {
     "a loading without memory": (TAKE_MEMORY, (ENDED, ".NET does not answer any more.")),
-    "an exit of .NET": ("try { getDotnetRuntime(0).exit(1, 'planted'); } catch { }", (ENDED,)),
-    "a fault of .NET": ("try { getDotnetRuntime(0).Module.abort('planted'); } catch { }", (ENDED,)),
+    "an exit of .NET": ("getDotnetRuntime(0).exit(1, 'planted')", (ENDED,)),
+    "a fault of .NET": ("getDotnetRuntime(0).Module.abort('planted')", (ENDED,)),
 }
 
 # Run before every document: ends .NET while the page creates it, at the message of a thread that comes after the
@@ -161,7 +160,8 @@ END_START = f"""{{
 
                     try {{
                         exit(1, new Error('planted'));
-                    }} catch {{
+                    }} catch (error) {{
+                        console.debug(`The exit of .NET threw: ${{error}}`);
                     }}
                 }}
             }});
@@ -176,7 +176,10 @@ QUESTIONS_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/WatchAnswers.ts"
 QUESTION_MILLISECONDS = int(constant("QuestionMilliseconds", QUESTIONS_SCRIPT))
 MOST_UNANSWERED = int(constant("MostUnanswered", QUESTIONS_SCRIPT))
 
-# Run before every document: lets the page ask every half second, and counts the questions.
+# The milliseconds between two questions in a check of a long loading.
+SHORT_QUESTION_MILLISECONDS = 500
+
+# Run before every document: lets the page ask that often, and counts the questions.
 QUESTIONS = "globalThis.browserCheckQuestions"
 ASK_OFTEN = f"""{{
     const start = globalThis.setInterval;
@@ -186,7 +189,7 @@ ASK_OFTEN = f"""{{
         : start(() => {{
             {QUESTIONS}++;
             act();
-        }}, 500);
+        }}, {SHORT_QUESTION_MILLISECONDS});
 }}
 """
 
@@ -222,24 +225,21 @@ IS_PLUS_NEXT = f"{PLUS}.dataset.next === 'true'"
 SAVED_VERSION = f"JSON.parse(localStorage.getItem({json.dumps(SETTINGS_KEY)}) ?? '{{}}').GameVersion ?? null"
 
 # How far the main part of the page can scroll.
-SCROLL_ROOM = f"(part => part.scrollHeight - part.clientHeight)({SCROLLER})"
+PAGE_SCROLL_ROOM = f"{SCROLL_ROOM_OF}({SCROLLER})"
 
 # The size of the page on a phone that stands upright and in a wide window.
 PHONE = "phone"
-WINDOW_SIZES = {PHONE: HOLDS["upright"][0], "wide": (PAGE_WIDTH, PAGE_HEIGHT)}
+WINDOW_SIZES = {PHONE: UPRIGHT_SIZE, "wide": (PAGE_WIDTH, PAGE_HEIGHT)}
 
 # The button of the warning beside the box of the archive.
 WARNING_BUTTON = f"{box_of(ARCHIVE)}.querySelector('.warning-button')"
 
 
-# A new folder with the made-up files, and with copies of the pair that passes under the names of the game files.
+# A new folder with the pair that passes under the names of the game files, and with every made-up file.
 @contextmanager
 def made_up_folder():
-    with tempfile.TemporaryDirectory(dir=TEMP) as name:
-        folder = Path(name)
+    with game_folder(Path(TEMP)) as folder:
         write_files(folder)
-        (folder / ARCHIVE).write_bytes((folder / "archive.pak").read_bytes())
-        (folder / MAPPINGS).write_bytes((folder / "mappings.usmap").read_bytes())
         yield folder
 
 
@@ -250,15 +250,22 @@ def start_without_files(page):
     page.value(FORGET_TOLD)
 
 
-# Drops both files of the folder that pass on their boxes.
+# Drops both files of the folder that pass on the box of the archive.
 def drop_pair(page, folder):
     drop_on(page, ARCHIVE, folder / ARCHIVE, folder / MAPPINGS)
 
 
 # Checks under the name what Setup says about the files.
 def check_status(page, results, name, expected):
-    reached = page.waits_for(STATUS, expected, LOAD_SECONDS)
-    results.check(name, reached, f"Setup says {page.described(STATUS)!r}, expected {expected!r}")
+    results.check_value(page, name, STATUS, expected, FIRST_LOAD_SECONDS)
+
+
+# Drops the pair of the folder, checks under the name that its game data loads, and waits for the saved version of the
+# game.
+def check_loaded_pair(page, results, name, folder):
+    drop_pair(page, folder)
+    check_status(page, results, name, ready())
+    page.wait_for(SAVED_VERSION, GAME_VERSION)
 
 
 # Checks under the name that exactly these toasts showed since the last look, in this order, and forgets them. The
@@ -291,8 +298,7 @@ def check_first_loading(page, results):
 # so, and that the icons are still there, which the visit does not write again.
 def check_next_loading(page, results, icons):
     results.check("App after a reload", restarts(page), "the app started again")
-    results.check_value(page, "New Tab page on the next visit", f"{SHOWN_PAGE}.querySelector('.search-box') !== null",
-        True)
+    results.check_value(page, "New Tab page on the next visit", SHOWS_NEW_TAB_PAGE, True)
     page.click_element(SETTINGS_BUTTON)
     check_status(page, results, "Setup on the next visit", ready())
     results.check_value(page, "No highlighted plus on the next visit", IS_PLUS_NEXT, False)
@@ -312,7 +318,7 @@ def check_newest_files(name, page, results):
     with made_up_folder() as folder:
         later = folder / "later" / ARCHIVE
         later.parent.mkdir()
-        later.write_bytes((folder / "archive_later_version.pak").read_bytes())
+        later.write_bytes((folder / LATER_ARCHIVE_FILE).read_bytes())
         drop_pair(page, folder)
         check_status(page, results, f"Setup during the loading, {name}", LOADING)
         page.wait_for(IS_HELD, True)
@@ -336,26 +342,27 @@ def check_other_files(page, results):
     wait_for_start(page)
 
     with made_up_folder() as folder:
-        drop_pair(page, folder)
-        check_status(page, results, "Setup before the files with a fault", ready())
-        page.wait_for(SAVED_VERSION, GAME_VERSION)
+        check_loaded_pair(page, results, "Setup before the files with a fault", folder)
         page.value(FORGET_TOLD)
         broken = f"{BROKEN_ARCHIVE}\n{UNTESTED.format(MAPPINGS)}"
-        check_drop(page, results, "a damaged archive", (ARCHIVE, folder / "archive_cut_short.pak"), broken,
+        check_drop(page, results, "a damaged archive", (ARCHIVE, folder / CUT_ARCHIVE_FILE), broken,
             [[REFUSED_TITLE, broken]], False)
-        check_refusal_logged(page, results, "a damaged archive", "Unreadable", "NotTested")
+        check_refusal_logged(page, results, "a damaged archive", GameFileState.UNREADABLE,
+            GameFileState.NOT_TESTED)
         check_failed_loading(page, results, folder)
-        check_drop(page, results, "an archive of a later version", (ARCHIVE, folder / "archive_later_version.pak"),
+        check_drop(page, results, "an archive of a later version", (ARCHIVE, folder / LATER_ARCHIVE_FILE),
             ready(LATER_VERSION), [PASSED_TOAST, VERSION_TOAST], True, TOASTS_WITHOUT_ADVICE)
         check_drop(page, results, "the first archive again", (ARCHIVE, folder / ARCHIVE), ready(), [PASSED_TOAST],
             True, TOASTS_ON_TEST)
         broken = f"{WORKS.format(ARCHIVE)}\n{BROKEN_MAPPINGS}"
-        check_drop(page, results, "a damaged mapping file", (MAPPINGS, folder / "mappings_damaged.usmap"), broken,
+        check_drop(page, results, "a damaged mapping file", (MAPPINGS, folder / DAMAGED_MAPPINGS_FILE), broken,
             [[REFUSED_TITLE, broken]], False)
-        check_refusal_logged(page, results, "a damaged mapping file", "Passed", "Unreadable")
-        check_drop(page, results, "an old mapping file", (MAPPINGS, folder / "mappings_old.usmap"), OLD_MAPPINGS,
+        check_refusal_logged(page, results, "a damaged mapping file", GameFileState.PASSED,
+            GameFileState.UNREADABLE)
+        check_drop(page, results, "an old mapping file", (MAPPINGS, folder / OLD_MAPPINGS_FILE), OLD_MAPPINGS,
             [OLD_MAPPINGS_TOAST], False)
-        check_refusal_logged(page, results, "an old mapping file", "Passed", "OutOfDate")
+        check_refusal_logged(page, results, "an old mapping file", GameFileState.PASSED,
+            GameFileState.OUT_OF_DATE)
 
 
 # Checks that one entry of the error log holds the exception with which .NET refused the files, by their states.
@@ -368,22 +375,20 @@ def check_updated_game(page, results):
     start_without_files(page)
 
     with made_up_folder() as folder:
-        drop_pair(page, folder)
-        check_status(page, results, "Setup before the update of the game", ready())
-        page.wait_for(SAVED_VERSION, GAME_VERSION)
-        drop_on(page, MAPPINGS, folder / "mappings_old.usmap")
+        check_loaded_pair(page, results, "Setup before the update of the game", folder)
+        drop_on(page, MAPPINGS, folder / OLD_MAPPINGS_FILE)
         page.wait_for(STATUS, OLD_MAPPINGS)
         page.wait_for(f"{TOLD_TOASTS}.length", 2)
         page.value(FORGET_TOLD)
         title, text = VERSION_TOAST
-        check_drop(page, results, "an update of the game", (ARCHIVE, folder / "archive_updated.pak"), OLD_MAPPINGS,
+        check_drop(page, results, "an update of the game", (ARCHIVE, folder / UPDATED_ARCHIVE_FILE), OLD_MAPPINGS,
             [OLD_MAPPINGS_TOAST, [title, text + MAPPINGS_ADVICE]], False)
 
 
 # Checks what the app tells of an archive that passes the test and fails only at the loading. The toast about the test
 # goes at once, so that a slow page may never show it.
 def check_failed_loading(page, results, folder):
-    drop_on(page, ARCHIVE, folder / "archive_without_cages.pak")
+    drop_on(page, ARCHIVE, folder / ARCHIVE_WITHOUT_CAGES_FILE)
     check_status(page, results, "Setup after a loading that fails", LOADING_FAILED)
     results.check_value(page, "Toast after a loading that fails", TOASTS, [FAILED_TOAST])
     results.check_value(page, "Plus after a loading that fails", IS_PLUS_NEXT, False)
@@ -420,8 +425,7 @@ def check_waiting_files(server, page, results):
         gone = f"{UNOPENED.format(ARCHIVE)}\n{UNTESTED.format(MAPPINGS)}"
         check_status(page, results, "Setup after the archive went away", gone)
         check_told(page, results, "Toast after the archive went away", [[REFUSED_TITLE, gone]])
-        results.check_value(page, "Boxes after the archive went away", f"[{box_state(ARCHIVE)}, {box_state(MAPPINGS)}]",
-            [[ARCHIVE, True, False], kept(MAPPINGS)])
+        check_boxes(page, results, "Boxes after the archive went away", unopened(ARCHIVE), kept(MAPPINGS))
         check_warning(page, results)
         archive.write_bytes(content)
         press_in_view(page, f"{SHOWN_PAGE}.querySelector('.files-status button:last-of-type')", page.tap_element)
@@ -447,13 +451,13 @@ def check_ended_dotnet(cause, end, texts, page, results):
 
     with made_up_folder() as folder:
         drop_pair(page, folder)
-        page.wait_for(IS_HELD, True, LOAD_SECONDS)
+        page.wait_for(IS_HELD, True, FIRST_LOAD_SECONDS)
         page.wait_for(STATUS, LOADING)
         page.value(FORGET_TOLD)
-        page.value(end)
+        print(f"The page gives this for {cause}: {page.described(end)}")
         page.value(RELEASE)
         check_status(page, results, f"Setup after {cause}", STOPPED)
-        drop_on(page, ARCHIVE, folder / "archive_later_version.pak")
+        drop_on(page, ARCHIVE, folder / LATER_ARCHIVE_FILE)
         check_status(page, results, f"Setup with other files after {cause}", STOPPED)
         check_told(page, results, f"One toast after {cause}", [ENDED_TOAST])
         logged = page.described(ERROR_LOG)
@@ -481,7 +485,7 @@ def check_long_loading(page, results):
 
     with made_up_folder() as folder:
         drop_pair(page, folder)
-        page.wait_for(IS_HELD, True, LOAD_SECONDS)
+        page.wait_for(IS_HELD, True, FIRST_LOAD_SECONDS)
         questions = page.value(QUESTIONS) + MOST_UNANSWERED + 2
         asked = page.waits_for(f"{QUESTIONS} >= {questions}", True)
         results.check("Questions during a long loading", asked,
@@ -536,7 +540,7 @@ def check_full_database(page, results):
 def save_whole_page(page, name, set_size, width, height):
     set_size(width, height)
     page.wait_for(TOASTS, [])
-    set_size(width, height + math.ceil(page.value(SCROLL_ROOM)))
+    set_size(width, height + math.ceil(page.value(PAGE_SCROLL_ROOM)))
     page.save_screenshot(name)
     set_size(width, height)
 

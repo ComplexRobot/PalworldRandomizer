@@ -2,14 +2,14 @@
 # browser_subpath.py. They run on a page with one tab, use the list by the real mouse and keyboard of the browser, and
 # visit both categories in the least window of the desktop app with a text size of 200 percent and in a contrast theme.
 from browser_app import is_focused, start_with_focus
-from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, SETUP, categories_with,
-    category_button)
+from browser_category_parts import (CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, SETUP, category_button,
+    check_category)
 from browser_dates import (NARROW_COLUMNS, USUAL_COLUMNS, check_bad_format, check_examples_in_contrast_theme,
     check_letters)
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
-from browser_language_list import LANGUAGE_BUTTON
-from browser_languages import BUTTON_FLAG
+from browser_language_list import LANGUAGE_BUTTON, language_row
+from browser_languages import BUTTON_FLAG, FIRST_FLAG, SECOND_FLAG
 from browser_page import SHIFT, shown
 from browser_pages import LICENSES, LOW_PAGE, SCROLLED, SCROLLER, SHOWS_LICENSES
 from browser_panel_parts import strip_of
@@ -29,18 +29,12 @@ BROWSER_RING = "auto"
 
 # The language in the dropdown with the flag on the language button, for the first and the second language.
 LANGUAGES = f"[{DROPDOWN}.value, {BUTTON_FLAG}]"
-FIRST_LANGUAGE = ["en", "US.png"]
-SECOND_LANGUAGE = ["es-ES", "ES.png"]
-FIRST_ROW = "document.querySelector(':popover-open button')"
+FIRST_LANGUAGE = ["en", FIRST_FLAG]
+SECOND_LANGUAGE = ["es-ES", SECOND_FLAG]
 
 # Whether each category has a line at its start, by which a contrast theme tells the current one.
 START_LINES = """[...document.querySelectorAll('.category')]
     .map(category => Number.parseFloat(getComputedStyle(category).borderInlineStartWidth) > 0)"""
-
-
-# Checks under the name that the list marks the category with the title and that the main part shows it.
-def check_category(page, results, name, title):
-    results.check_value(page, name, CATEGORIES, categories_with(title))
 
 
 # Opens the Settings page, checks the section about dates there, goes to the licenses by the list, and back and forward
@@ -95,7 +89,7 @@ def check_keyboard(page, results):
     page.press_key("ArrowDown")
     results.check_value(page, "Language chosen in the dropdown", LANGUAGES, SECOND_LANGUAGE)
     page.click_element(LANGUAGE_BUTTON)
-    page.click_element(FIRST_ROW)
+    page.click_element(language_row(0))
     results.check_value(page, "Language chosen by the button", LANGUAGES, FIRST_LANGUAGE)
 
 

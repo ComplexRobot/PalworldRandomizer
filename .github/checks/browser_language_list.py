@@ -1,9 +1,8 @@
 # The language button and its list as the checks of several files use them, for the checks of the browser app.
 from browser_app import MENU
 
-# The language button, and the second row of its open list, Español under English, or undefined while no list is open.
+# The language button.
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
-SECOND_LANGUAGE = f"{MENU}?.querySelectorAll('[role=\"menuitemradio\"]')[1]"
 
 # The parts of the language list that an expression names.
 LANGUAGE_LIST = f"""const button = {LANGUAGE_BUTTON};
@@ -19,9 +18,15 @@ LIST_IN_WINDOW = f"""(() => {{
 }})()"""
 
 
-# Opens the language list, saves a screenshot of it and chooses its second language.
+# The row at the place in the open list, counted from 0, or undefined while no list is open.
+def language_row(place):
+    return f"{MENU}?.querySelectorAll('[role=\"menuitemradio\"]')[{place}]"
+
+
+# Opens the language list, saves a screenshot of it and chooses its second language, Español under English.
 def choose_second_language(page):
+    second = language_row(1)
     page.click_element(LANGUAGE_BUTTON)
-    page.wait_for(f"{SECOND_LANGUAGE}?.checkVisibility() ?? false", True)
+    page.wait_for(f"{second}?.checkVisibility() ?? false", True)
     page.save_screenshot("Language-list")
-    page.click_element(SECOND_LANGUAGE)
+    page.click_element(second)

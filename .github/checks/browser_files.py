@@ -11,12 +11,13 @@ from dataclasses import replace
 from itertools import pairwise
 from pathlib import Path
 
-from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWN_PAGE, TOASTS, check_logged, meet_error,
+from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWS_NEW_TAB_PAGE, TOASTS, check_logged, meet_error,
     restarts, wait_for_start)
 from browser_category_parts import DROPDOWN
 from browser_chromium import TEMP
 from browser_contrast import COMPUTED_COLOR
 from browser_page import AREA
+from browser_strip_layout import STRIP
 from browser_text_size import SHOWN_TOASTS
 from browsers.planted_files import KEPT_NAMES, PLANTED_CONTENTS, PLANTED_FILES
 from cases.geometry import bottom, overlaps, right
@@ -60,7 +61,7 @@ def box_of(name):
 
 # The button at the place in the box of the file: the first opens the dialog whose files the browser can remember, and
 # the second the ordinary one.
-def button_of(name, place):
+def file_button(name, place):
     return f"{box_of(name)}.querySelectorAll('.framed-button')[{place}]"
 
 
@@ -90,7 +91,7 @@ def missing_file_toast(name):
     return [f"{name} is missing", f"The app needs {name} to read the game data. Choose the file in its box on Setup."]
 
 
-# The states of a box: without a file, with one that the browser remembers, and with one for this visit alone.
+# The state of a box without a file.
 EMPTY = ["", True, False]
 
 # The marks of a box: the glow while the app needs its file, that with files over it, and none.
@@ -107,6 +108,11 @@ def kept(name):
 # The state of the box with the file that the browser forgets at the end of the visit.
 def unkept(name):
     return [name, False, True]
+
+
+# The state of the box with a file that the app cannot open.
+def unopened(name):
+    return [name, True, False]
 
 
 # A new folder in the folder that holds both game files, which pass the test of the app, until the block ends.
@@ -142,7 +148,7 @@ def check_next_visit(page, results):
     page.wait_for(KEPT_NAMES, list(PLANTED_FILES))
     restarted = restarts(page)
     results.check_value(page, "Next visit with both files remembered",
-        f"[{TOASTS}, {SHOWN_PAGE}.querySelector('.search-box') !== null]", [[], True])
+        f"[{TOASTS}, {SHOWS_NEW_TAB_PAGE}]", [[], True])
     return restarted
 
 
@@ -182,7 +188,7 @@ def check_third_message(page, results):
     page.value(meet_error(LONG_ERROR))
     results.check_value(page, "Three messages on a first visit", SHOWN_TOASTS, [True] * 3)
     page.save_screenshot("Setup-with-three-messages")
-    buttons = [(f"button of {name}", page.area_of(button_of(name, 0))) for name in (ARCHIVE, MAPPINGS)]
+    buttons = [(f"button of {name}", page.area_of(file_button(name, 0))) for name in (ARCHIVE, MAPPINGS)]
     boxes = [(name, page.area_of(f"{box_of(name)}.querySelector('textarea')")) for name in (ARCHIVE, MAPPINGS)]
     parts = [(f"left part of the text box of {name}", replace(area, width=area.width * FREE_SHARE))
         for name, area in boxes]
@@ -209,8 +215,8 @@ def check_files(page, results):
 # Checks that the dialog that gives no file changes nothing, that the ordinary one gives a file from a folder that
 # Chromium refuses, that a dropped one from there works too, and that Setup says that the browser remembers neither.
 def check_refused_folder(page, results, folder, refused):
-    page.click_element(button_of(ARCHIVE, 0))
-    page.click_element(button_of(ARCHIVE, 1))
+    page.click_element(file_button(ARCHIVE, 0))
+    page.click_element(file_button(ARCHIVE, 1))
     results.check_value(page, "Ordinary dialog for archives", SHOWN_ENDINGS, ".pak")
     check_boxes(page, results, "Boxes after a dialog without a file", EMPTY, EMPTY)
     results.check_value(page, "No error after a dialog without a file", f"{TOASTS}.length", 2)
@@ -227,7 +233,7 @@ def check_refused_folder(page, results, folder, refused):
 # Checks that the boxes of needed files glow, that a drag marks the box under it alone, a dropped folder, a drop beside
 # the boxes and a drop of both files on one box.
 def check_drops(page, results, folder):
-    beside = page.area_of("document.querySelector('.tab-strip')").center
+    beside = page.area_of(STRIP).center
     page.drag_files(("dragEnter", "dragOver"), page.area_of(box_of(ARCHIVE)).center, folder / ARCHIVE)
     check_marks(page, results, "Marked box under a drag", DRAGGED_OVER, GLOWING)
     # The page gets no dragover from the first move onto another element.
@@ -246,11 +252,11 @@ def check_drops(page, results, folder):
 def check_missing_file(page, results, folder):
     (folder / ARCHIVE).chmod(0)
     restarts(page)
-    check_boxes(page, results, "Remembered file that nobody may read", [ARCHIVE, True, False], kept(MAPPINGS))
+    check_boxes(page, results, "Remembered file that nobody may read", unopened(ARCHIVE), kept(MAPPINGS))
     check_logged(page, results, "Error log entry of a file that nobody may read", f"The app cannot read {ARCHIVE}: ")
     (folder / ARCHIVE).unlink()
     restarts(page)
-    check_boxes(page, results, "Remembered file that is gone", [ARCHIVE, True, False], kept(MAPPINGS))
+    check_boxes(page, results, "Remembered file that is gone", unopened(ARCHIVE), kept(MAPPINGS))
 
 
 # Checks in a browser without handles, as Firefox and Safari are, that the one button opens the ordinary dialog, that a
@@ -262,7 +268,7 @@ def check_unkept_files(page, results):
         f"{box_of(ARCHIVE)}.querySelectorAll('.framed-button').length", 1)
 
     with game_folder(Path(TEMP)) as folder:
-        page.click_element(button_of(MAPPINGS, 0))
+        page.click_element(file_button(MAPPINGS, 0))
         results.check_value(page, "Ordinary dialog for mapping files", SHOWN_ENDINGS, ".usmap")
         page.choose_file(folder / MAPPINGS)
         check_boxes(page, results, "Chosen file without a handle", EMPTY, unkept(MAPPINGS))
@@ -284,5 +290,5 @@ def check_unkept_drop(page, results):
 def check_ipad_dialog(page, results):
     wait_for_start(page)
     page.catch_file_dialogs()
-    page.click_element(button_of(ARCHIVE, 0))
+    page.click_element(file_button(ARCHIVE, 0))
     results.check_value(page, "Dialog without a filter on an iPad", SHOWN_ENDINGS, "")

@@ -3,8 +3,7 @@
 # left, and the last one has no other page in its history.
 from browser_app import page_button
 from browser_border_parts import PAGE_SIZE
-from browser_categories import check_category
-from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button
+from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button, check_category
 from browser_docked_parts import DOCK_LEFT, PAGE_OF, TABS, pick, prepare, use_last_tab
 from browser_history import BACK, FORWARD, button_of
 from browser_menu import tab_at

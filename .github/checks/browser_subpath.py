@@ -3,8 +3,8 @@
 # context of its own. The file of each case says at its top what the case checks. .NET runs on the page of each case at
 # its end, unless the case prevents that. One more page with a running .NET stays open during all cases, so that an
 # error or a request that comes minutes after a start counts too. Then every request that reached a server or left a
-# page lies under the subpath, and no page but those of a file that does not load or of a .NET that does not start threw
-# an uncaught error.
+# page lies under the subpath, and no page but those of a file that does not load or of a .NET that does not start or
+# ends during its work threw an uncaught error.
 # A step of a case that does not come about, such as a click on a button that does not show, ends that case and fails it
 # by its name. The other cases still run.
 # Runs with .github/checks/platform-tests on PYTHONPATH, whose packages it imports.
@@ -29,6 +29,7 @@ from browser_docked_history import check_docked_history
 from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
 from browser_docking_sizes import check_docking_sizes
 from browser_docking_together import check_docking_together
+from browser_dotnet_main import MAIN_ENDED, RECORD_MAIN
 from browser_drag_contents import check_dragged_contents, check_dragged_parts
 from browser_drag_slips import check_panel_slips, check_swipe_from_tab
 from browser_failed_ui import check_failed_ui
@@ -38,7 +39,7 @@ from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START
     check_blocked_database, check_ended_dotnet, check_ended_start, check_first_loading, check_full_database,
     check_long_loading, check_newest_files, check_other_files, check_stopped_files, check_updated_game,
     check_waiting_files)
-from browser_game_files import MAIN_ENDED, RECORD_MAIN, check_game_files
+from browser_game_files import check_game_files
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
 from browser_kept_focus import check_kept_focus
@@ -81,10 +82,19 @@ from browsers.publication_server import PublicationServer
 from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
 from driver.step_failure import StepFailure
 
+# The path of a first visit, on which the browser remembers no game file.
+FIRST_VISIT = ""
+
+# The cause of the cases in which the server refuses the script that starts .NET.
+MISSING_SCRIPT = "a missing script of .NET"
+
+# The errors with which a page does not come about or does not go on.
+PAGE_ERRORS = (DevToolsError, StepFailure, TimeoutError, EOFError)
+
 
 # A case: its name, the function that checks its page and adds to the results, the browser and the server of the page,
 # the script that runs before every document of the page, if any, and the path below the address of the server at which
-# the visit begins. That is the page that has the browser remember both game files, unless the visit is a first one.
+# the visit begins. That is the page that has the browser remember both game files, or FIRST_VISIT.
 # runs_dotnet tells whether .NET has to run on the page at the end of the case.
 @dataclass(frozen=True)
 class Case:
@@ -141,22 +151,22 @@ def tab_and_panel_cases(chromium, servers):
     ]
 
 
-# The cases in their order, in Chromium, in the one whose pages meet the uncaught error of a file that does not load or
-# of a .NET that does not start, or in the one that blocks the storage of every site.
-def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
+# The cases in their order, in Chromium, in the failing one, whose pages meet the uncaught error of a file that does not
+# load or of a .NET that does not start or ends during its work, or in the one that blocks the storage of every site.
+def cases_of(chromium, failing_chromium, blocked_chromium, servers):
     return [
         *tab_and_panel_cases(chromium, servers),
-        Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet), chromium, servers.held_dotnet,
-            HOLD_LONG_TIMERS),
+        Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet_at_start), chromium,
+            servers.held_dotnet_at_start, HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
-        Case("Failed .NET case", partial(check_failed_dotnet, "a missing script of .NET", DOTNET_SCRIPT, 1,
-            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_dotnet, runs_dotnet=False),
+        Case("Failed .NET case", partial(check_failed_dotnet, MISSING_SCRIPT, DOTNET_SCRIPT, 1,
+            NOT_LOADED_TOAST), failing_chromium, servers.refused_dotnet, runs_dotnet=False),
         Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,
-            NOT_LOADED_TOAST), failed_file_chromium, servers.refused_assembly, runs_dotnet=False),
+            NOT_LOADED_TOAST), failing_chromium, servers.refused_assembly, runs_dotnet=False),
         *(Case(f"Refused memory case of {browser}", partial(check_failed_dotnet, f"memory refused as in {browser}",
-            "memory", 1, NO_MEMORY_TOAST), failed_file_chromium, servers.app, refuse_memory(message), runs_dotnet=False)
+            "memory", 1, NO_MEMORY_TOAST), failing_chromium, servers.app, refuse_memory(message), runs_dotnet=False)
             for browser, message in REFUSED_MEMORY.items()),
-        *(Case(f"Failed {name} case", partial(check_failed_ui, name), failed_file_chromium, servers.refused_ui[name],
+        *(Case(f"Failed {name} case", partial(check_failed_ui, name), failing_chromium, servers.refused_ui[name],
             runs_dotnet=False) for name in UI_FILES),
         Case("Languages case", check_languages, chromium, servers.app),
         Case("Text size case", check_text_size, chromium, servers.app),
@@ -174,36 +184,39 @@ def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
         Case("Failed registration case", check_failed_registration, chromium, servers.without_worker,
             runs_dotnet=False),
         Case("Blocked storage case", check_blocked_storage, blocked_chromium, servers.app, runs_dotnet=False),
-        Case("Chosen game files case", check_files, chromium, servers.app, path=""),
-        Case("Unkept game files case", check_unkept_files, chromium, servers.app, WITHOUT_HANDLES, ""),
-        Case("iPad dialog case", check_ipad_dialog, chromium, servers.app, WITHOUT_HANDLES + NAME_IPAD, ""),
-        *game_data_cases(chromium, failed_file_chromium, servers),
+        Case("Chosen game files case", check_files, chromium, servers.app, path=FIRST_VISIT),
+        Case("Unkept game files case", check_unkept_files, chromium, servers.app, WITHOUT_HANDLES, path=FIRST_VISIT),
+        Case("iPad dialog case", check_ipad_dialog, chromium, servers.app, WITHOUT_HANDLES + NAME_IPAD,
+            path=FIRST_VISIT),
+        *game_data_cases(chromium, failing_chromium, servers),
     ]
 
 
 # The cases of the test and the loading of the game files, on a first visit each.
-def game_data_cases(chromium, failed_file_chromium, servers):
+def game_data_cases(chromium, failing_chromium, servers):
     return [
-        Case("First loading case", check_first_loading, chromium, servers.app, RECORD_TOLD, ""),
+        Case("First loading case", check_first_loading, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         *(Case(f"Newest files case, {window}", partial(check_newest_files, window), chromium, servers.app,
-            RECORD_TOLD + HOLD_ICONS, "") for window in WINDOW_SIZES),
-        Case("Other files case", check_other_files, chromium, servers.app, RECORD_TOLD, ""),
-        Case("Updated game case", check_updated_game, chromium, servers.app, RECORD_TOLD, ""),
-        Case("Waiting files case", partial(check_waiting_files, servers.held_files), chromium, servers.held_files,
-            RECORD_TOLD, ""),
-        Case("Stopped files case", partial(check_stopped_files, "a missing script of .NET", NOT_LOADED_TOAST),
-            failed_file_chromium, servers.refused_dotnet, path="", runs_dotnet=False),
+            RECORD_TOLD + HOLD_ICONS, path=FIRST_VISIT) for window in WINDOW_SIZES),
+        Case("Other files case", check_other_files, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Updated game case", check_updated_game, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Waiting files case", partial(check_waiting_files, servers.held_dotnet_with_files), chromium,
+            servers.held_dotnet_with_files, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Stopped files case", partial(check_stopped_files, MISSING_SCRIPT, NOT_LOADED_TOAST),
+            failing_chromium, servers.refused_dotnet, path=FIRST_VISIT, runs_dotnet=False),
         Case("Stopped files without isolation case", partial(check_stopped_files, "a page that cannot run .NET",
-            FAILED_WORKER_TOAST), chromium, servers.without_worker, path="", runs_dotnet=False),
-        *(Case(f"Ended .NET case after {cause}", partial(check_ended_dotnet, cause, *end), failed_file_chromium,
-            servers.app, RECORD_TOLD + HOLD_ICONS, "") for cause, end in DOTNET_ENDS.items()),
-        Case("Ended start case", check_ended_start, failed_file_chromium, servers.app, END_START, "", False),
-        Case("Long loading case", check_long_loading, chromium, servers.app, RECORD_TOLD + HOLD_ICONS + ASK_OFTEN, ""),
-        Case("Blocked database case", check_blocked_database, chromium, servers.app, BLOCK_DATABASE, ""),
+            FAILED_WORKER_TOAST), chromium, servers.without_worker, path=FIRST_VISIT, runs_dotnet=False),
+        *(Case(f"Ended .NET case after {cause}", partial(check_ended_dotnet, cause, *end), failing_chromium,
+            servers.app, RECORD_TOLD + HOLD_ICONS, path=FIRST_VISIT) for cause, end in DOTNET_ENDS.items()),
+        Case("Ended start case", check_ended_start, failing_chromium, servers.app, END_START,
+            path=FIRST_VISIT, runs_dotnet=False),
+        Case("Long loading case", check_long_loading, chromium, servers.app, RECORD_TOLD + HOLD_ICONS + ASK_OFTEN,
+            path=FIRST_VISIT),
+        Case("Blocked database case", check_blocked_database, chromium, servers.app, BLOCK_DATABASE, path=FIRST_VISIT),
         # For about 30 seconds after a write, Chromium goes by the free space that it read for the site before. The page
         # that plants the files writes to the database, so after it the limit of this case would come too late.
-        Case("Full database case", check_full_database, chromium, servers.app, path=""),
-        Case("Calls of .NET case", check_game_files, chromium, servers.app, path=""),
+        Case("Full database case", check_full_database, chromium, servers.app, path=FIRST_VISIT),
+        Case("Calls of .NET case", check_game_files, chromium, servers.app, path=FIRST_VISIT),
     ]
 
 
@@ -233,7 +246,7 @@ def run_case(case, results):
 
             if len(results.failed) > failed_before:
                 page.save_screenshot(case.name)
-    except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
+    except PAGE_ERRORS as error:
         results.check(case.name, False, f"the case could not run: {error!r}")
 
 
@@ -251,7 +264,7 @@ def run_cases(cases, chromium, server, results):
                 run_case(case, results)
 
             wait_for_end(visit, page, results)
-    except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
+    except PAGE_ERRORS as error:
         results.check(visit.name, False, f"the page did not stay open: {error!r}")
 
 
@@ -317,15 +330,15 @@ def print_log(chromium):
 def main():
     servers = Servers()
     chromium = Chromium(os.path.join(TEMP, "chromium-subpath.txt"))
-    failed_file_chromium = Chromium(os.path.join(TEMP, "chromium-failed-file.txt"),
+    failing_chromium = Chromium(os.path.join(TEMP, "chromium-failing.txt"),
         f"--user-data-dir={user_data({})}")
     blocked_chromium = Chromium(os.path.join(TEMP, "chromium-blocked-storage.txt"),
         f"--user-data-dir={user_data(CHROME_BLOCKED_STORAGE)}")
-    chromiums = [chromium, failed_file_chromium, blocked_chromium]
+    chromiums = [chromium, failing_chromium, blocked_chromium]
     results = Results()
 
     try:
-        cases = cases_of(chromium, failed_file_chromium, blocked_chromium, servers)
+        cases = cases_of(chromium, failing_chromium, blocked_chromium, servers)
         run_cases(cases, chromium, servers.app, results)
         check_requests(chromiums, servers.all, results)
     finally:

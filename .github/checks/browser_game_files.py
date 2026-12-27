@@ -10,36 +10,12 @@ from pathlib import Path
 
 from browser_app import wait_for_start
 from browser_chromium import TEMP
-from browser_game_data import ICONS
+from browser_dotnet_main import MAIN_ENDED
+from browser_game_data import ICONS, LOAD_SECONDS
 from browsers.loaded_game_data import ICON_DATABASE
 from browsers.start_limits import DOTNET_SECONDS
-from made_up_game_files import GAME_VERSION, write_files
-
-# The seconds to wait for the end of a loading. The limit only ends a hang.
-LOAD_SECONDS = 60
-
-# Run before every document: notes when Main of .NET has ended, before which nothing may call .NET. The runtime tells
-# itself to the list that the page holds, or makes that list when it is missing.
-MAIN_ENDED = "globalThis.browserCheckMainEnded === true"
-RECORD_MAIN = """{
-    const runtimes = [];
-    const list = {
-        getRuntime: number => runtimes[number],
-        registerRuntime: runtime => {
-            const runMain = runtime.runMain;
-            runtime.runtimeId = runtimes.push(runtime) - 1;
-            runtime.getConfig().runtimeId = runtime.runtimeId;
-            runtime.runMain = async () => {
-                const code = await runMain();
-                globalThis.browserCheckMainEnded = true;
-                return code;
-            };
-            return runtime.runtimeId;
-        },
-    };
-    globalThis.getDotnetRuntime = Object.assign(list.getRuntime, { __list: list });
-}
-"""
+from game_file_state import GameFileState
+from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, MAPPINGS_FILE, write_files
 
 # The milliseconds between two looks at the clock by the script of the check, and the time between two looks at which
 # the check fails, because a page that stands still for a second no longer feels usable.
@@ -150,7 +126,7 @@ def refused(request, archive, mappings, version=GAME_VERSION):
         state("Refused", request, Archive=archive, Mappings=mappings, GameVersion=version, Error=True)]
 
 
-# The expression that gives the picked file of the name, or the one that gives it as a held file.
+# The expression that gives the picked file of the name.
 def picked(name):
     return f"{CHECK}.picked({json.dumps(name)})"
 
@@ -167,8 +143,7 @@ def load(page, request, archive, mappings, version=""):
 
 # Checks under the name that .NET told exactly these states since the last look, and forgets them.
 def check_states(page, results, name, expected):
-    told = page.waits_for(STATES, expected, LOAD_SECONDS)
-    results.check(name, told, f".NET told {page.described(STATES)}, expected {expected}")
+    results.check_value(page, name, STATES, expected, LOAD_SECONDS)
     page.value(FORGET_STATES)
 
 
@@ -185,16 +160,16 @@ def connect(page, folder):
 def game_files():
     folder = Path(tempfile.mkdtemp(dir=TEMP))
     write_files(folder)
-    archive = (folder / "archive.pak").read_bytes()
+    archive = (folder / ARCHIVE_FILE).read_bytes()
     (folder / CHANGED_ARCHIVE).write_bytes(archive)
     (folder / REMOVED_ARCHIVE).write_bytes(archive)
-    (folder / REMOVED_MAPPINGS).write_bytes((folder / "mappings.usmap").read_bytes())
+    (folder / REMOVED_MAPPINGS).write_bytes((folder / MAPPINGS_FILE).read_bytes())
     return folder
 
 
 # Checks that a file that changed or went away after the page had loaded it is no longer opened.
 def check_lost_files(page, results, folder):
-    archive, mappings = picked("archive.pak"), picked("mappings.usmap")
+    archive, mappings = picked(ARCHIVE_FILE), picked(MAPPINGS_FILE)
     changed = folder / CHANGED_ARCHIVE
     load(page, 11, picked(CHANGED_ARCHIVE), mappings)
     check_states(page, results, "States before the archive changes", loaded(11))
@@ -202,24 +177,27 @@ def check_lost_files(page, results, folder):
     later = changed.stat().st_mtime + LATER_SECONDS
     os.utime(changed, (later, later))
     load(page, 12, picked(CHANGED_ARCHIVE), mappings)
-    check_states(page, results, "States of an archive that changed", refused(12, "Unopened", "NotTested", None))
+    check_states(page, results, "States of an archive that changed",
+        refused(12, GameFileState.UNOPENED, GameFileState.NOT_TESTED, None))
     (folder / REMOVED_ARCHIVE).unlink()
     (folder / REMOVED_MAPPINGS).unlink()
     load(page, 13, picked(REMOVED_ARCHIVE), mappings)
-    check_states(page, results, "States of an archive that is gone", refused(13, "Unopened", "NotTested", None))
+    check_states(page, results, "States of an archive that is gone",
+        refused(13, GameFileState.UNOPENED, GameFileState.NOT_TESTED, None))
     load(page, 14, archive, picked(REMOVED_MAPPINGS))
-    check_states(page, results, "States of a mapping file that is gone", refused(14, "Passed", "Unopened"))
+    check_states(page, results, "States of a mapping file that is gone",
+        refused(14, GameFileState.PASSED, GameFileState.UNOPENED))
 
 
 # Checks that a new request and Stop each end the work on the request before, also while the browser does not give the
 # bytes that it waits for, and that no state of that request comes later, when the browser gives them.
 def check_ended_requests(page, results):
-    archive, mappings = picked("archive.pak"), picked("mappings.usmap")
-    load(page, 21, held("archive.pak"), mappings)
+    archive, mappings = picked(ARCHIVE_FILE), picked(MAPPINGS_FILE)
+    load(page, 21, held(ARCHIVE_FILE), mappings)
     check_states(page, results, "State of a request that waits", [state("Testing", 21)])
     load(page, 22, archive, mappings)
     check_states(page, results, "States of a second request during the first", loaded(22))
-    load(page, 23, held("archive.pak"), mappings)
+    load(page, 23, held(ARCHIVE_FILE), mappings)
     check_states(page, results, "State of a request before Stop", [state("Testing", 23)])
     page.value(f"{CHECK}.calls.Stop(23)")
     page.value(f"{CHECK}.release()")
@@ -230,7 +208,7 @@ def check_ended_requests(page, results):
 # Checks that .NET loads the same files many times, that the page stays usable meanwhile, and that .NET holds no file of
 # a request that has ended.
 def check_repeated_loadings(page, results):
-    archive, mappings = picked("archive.pak"), picked("mappings.usmap")
+    archive, mappings = picked(ARCHIVE_FILE), picked(MAPPINGS_FILE)
 
     ended = 0
     page.value(f"{LONGEST_PAUSE} = 0")
@@ -259,7 +237,7 @@ def check_lost_connection(page, results):
     page.send("Storage.clearDataForOrigin", {"origin": page.value("location.origin"), "storageTypes": "indexeddb"})
     ended = page.waits_for(CONNECTION_ENDED, True)
     results.check("Connection ended by the browser", ended, f"the browser ended the connection of the check: {ended}")
-    load(page, 201, picked("archive.pak"), picked("mappings.usmap"), GAME_VERSION)
+    load(page, 201, picked(ARCHIVE_FILE), picked(MAPPINGS_FILE), GAME_VERSION)
     check_states(page, results, "States after a lost connection", loaded(201))
     kept = page.described(f"{ICONS}(false)")
     results.check("Icons in the database after a lost connection", len(icons) > 0 and kept == str(icons),
