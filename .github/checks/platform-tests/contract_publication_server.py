@@ -145,11 +145,13 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual((200, "application/json", b""), request(address))
         self.assertEqual(1, self.orders.give("Text box", ".page"))
-        self.assertEqual(b'{"Number": 1, "Name": "Text box", "Place": ".page"}', request(address)[2])
+        self.assertEqual(b'{"Number": 1, "Name": "Text box", "Place": ".page", "Grows": false}',
+            request(address)[2])
         self.orders.withdraw()
         self.assertEqual(b"", request(address)[2])
         self.assertEqual(2, self.orders.give("Text box", None))
-        self.assertEqual(b'{"Number": 2, "Name": "Text box", "Place": null}', request(address)[2])
+        self.assertEqual(b'{"Number": 2, "Name": "Text box", "Place": null, "Grows": false}',
+            request(address)[2])
 
     # The report on the icons holds their names, and comes before every report of the report script.
     def test_the_report_on_the_icons_comes_first(self) -> None:

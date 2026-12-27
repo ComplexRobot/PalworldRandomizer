@@ -1,39 +1,34 @@
-import { IsTouchScreen } from "../Shared/TouchScreen.ts";
+import { LastFocus } from "../Shared/LastFocus.ts";
 
-/** Gives the focus to the second element when the first one holds it. */
-function HandOver(from: HTMLElement | null, to: HTMLElement | null): void {
-    if (from?.contains(document.activeElement) === true) {
-        to?.focus({ preventScroll: true });
-    }
+/** Whether the element or one inside it has the focus. */
+function HoldsFocus(element: HTMLElement | null): boolean {
+    return element?.contains(document.activeElement) === true;
 }
 
 /** The way of the focus between a panel and the strip that stands in its place while it is hidden. */
 export class PanelFocus {
-    /** The element in the body of the panel that had the focus last, or null while none had it. */
-    private _last: HTMLElement | null = null;
+    /** The element in the body of the panel that had the focus last. */
+    private readonly _last = new LastFocus();
 
     /** Notes each element of the body of the panel that gets the focus, until the returned call. */
     public Note(body: HTMLElement): () => void {
-        /** Notes the element that got the focus. */
-        const noteFocused = (event: FocusEvent): void => {
-            this._last = event.target instanceof HTMLElement ? event.target : null;
-        };
-        body.addEventListener("focusin", noteFocused);
-        return () => {
-            body.removeEventListener("focusin", noteFocused);
-        };
+        return this._last.Note(body);
     }
 
     /** Moves the focus from the panel, which is now hidden, to its strip. */
     public Leave(panel: HTMLElement | null, strip: HTMLElement | null): void {
-        HandOver(panel, strip);
+        if (HoldsFocus(panel)) {
+            strip?.focus({ preventScroll: true });
+        }
     }
 
     /**
      * Moves the focus from the strip into the panel, which is now open: to the element of its body that had it last,
-     * else to the button that hides the panel. On a touch screen that button always gets it.
+     * or to the button that hides the panel when none had it or that element does not take it.
      */
     public Enter(strip: HTMLElement | null, hideButton: HTMLElement | null): void {
-        HandOver(strip, this._last?.isConnected === true && !IsTouchScreen() ? this._last : hideButton);
+        if (HoldsFocus(strip)) {
+            this._last.Return(hideButton);
+        }
     }
 }

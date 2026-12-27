@@ -10,8 +10,8 @@ class SimulatedPageContents(PageContents):
         self._app = app
 
     # PageContents: puts the contents into the page at once.
-    def put(self, selector: str, name: str) -> ContentsState:
-        self._app.bring_contents(name)
+    def put(self, selector: str, name: str, grows: bool = False) -> ContentsState:
+        self._app.bring_contents(name, grows)
         return self.read(name)
 
     # PageContents: the state of the contents now.

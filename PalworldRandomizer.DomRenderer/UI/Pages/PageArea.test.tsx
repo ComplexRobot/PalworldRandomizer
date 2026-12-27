@@ -161,6 +161,20 @@ await test("a new page has the focus in its search box or on itself, and a tab w
     Assert.ok(HasFocus(button));
 });
 
+await test("a page whose last control no longer takes the focus takes it itself", () => {
+    const tabs = DrawPages();
+    const button = screen.getByRole<HTMLButtonElement>("button", { name: "Settings" });
+    button.focus();
+    act(() => {
+        tabs.Add();
+    });
+    button.disabled = true;
+    act(() => {
+        tabs.SelectAt(0);
+    });
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+});
+
 await test("on a touch screen each page takes the focus itself and not in its search box", context => {
     const touchScreen: Partial<MediaQueryList> = { matches: true };
     const matchMedia = context.mock.method(window, "matchMedia", () => touchScreen);

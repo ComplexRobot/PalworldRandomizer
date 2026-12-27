@@ -33,7 +33,7 @@ class PageStateTests(unittest.TestCase):
         def answer(_: float) -> None:
             self.clock.seconds += 1
             order = json.loads(self.orders.text)
-            self.assertEqual({"Number": 1, "Name": None, "Place": None}, order)
+            self.assertEqual({"Number": 1, "Name": None, "Place": None, "Grows": False}, order)
             self.send(ReportKind.STATE, Order=order["Number"], Text="The browser drew 60 frames.")
 
         with mock.patch.object(self.clock, "sleep", answer):

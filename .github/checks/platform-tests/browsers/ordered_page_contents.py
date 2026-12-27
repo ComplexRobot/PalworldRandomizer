@@ -22,8 +22,8 @@ class OrderedPageContents(PageContents):
         self._clock = clock
 
     # PageContents: fails the step when the selector gives no element that shows or more than one.
-    def put(self, selector: str, name: str) -> ContentsState:
-        return self._carry_out(f"put the contents {name!r} into {selector}", name, selector)
+    def put(self, selector: str, name: str, grows: bool = False) -> ContentsState:
+        return self._carry_out(f"put the contents {name!r} into {selector}", name, selector, grows)
 
     # PageContents: fails the step when the page holds no contents of the name.
     def read(self, name: str) -> ContentsState:
@@ -31,7 +31,7 @@ class OrderedPageContents(PageContents):
 
     # Gives the order and waits for its answer. Fails the step when the page reports an error or gives no answer in
     # ORDER_SECONDS.
-    def _carry_out(self, step: str, name: str, selector: str | None) -> ContentsState:
+    def _carry_out(self, step: str, name: str, selector: str | None, grows: bool = False) -> ContentsState:
         # Fails the step when the page reported an error.
         def check() -> None:
             errors = self._reports.errors()
@@ -39,7 +39,7 @@ class OrderedPageContents(PageContents):
             if errors:
                 raise StepFailure(step, "no error of the page", " | ".join(errors))
 
-        number = self._orders.give(name, selector)
+        number = self._orders.give(name, selector, grows)
 
         try:
             answers = wait_until(self._clock, step, "the page's answer to the order", lambda: self._answers(number),

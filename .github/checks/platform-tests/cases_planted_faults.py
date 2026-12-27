@@ -26,7 +26,8 @@ KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in 
 # The case of the keyboard.
 KEYBOARD_CASE = "The keys alone hide, resize and move a panel and dock a tab"
 
-# The case of the contents of a moved panel.
+# The case of a scrolled box that grows, and that of the contents of a moved panel.
+GROWN_BOX = "A box that grew is back at its place in its former size"
 MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
 # The case of the categories of the Settings page.
@@ -247,6 +248,10 @@ PLANTED = (
     (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS,
         "open the moved panel by its strip: expected ContentsState(shown=True, text='one two', selected='two', "
         "right=0, down=300, focused='Text box of the tests') unchanged within"),
+    (Fault.OPENED_PANEL_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, SAFARI_ON_MAC, GROWN_BOX,
+        "open the panel by its strip: expected the box 2800 pixels down within"),
+    (Fault.UNDOCKED_TAB_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE, FIREFOX_ON_WINDOWS, GROWN_BOX,
+        "click 'Undock': expected the box 2800 pixels down within"),
     (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
         "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
     (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",

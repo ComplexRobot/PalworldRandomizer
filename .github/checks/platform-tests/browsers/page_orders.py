@@ -15,11 +15,11 @@ class PageOrders:
         return self._text
 
     # Gives the order to tell the state of the contents of the name, and first to put them into the one element that
-    # shows and matches the selector when one is given. Without a name, the order is to tell the state of the page.
-    # Returns the number of the order.
-    def give(self, name: str | None, selector: str | None) -> int:
+    # shows and matches the selector when one is given, in a box that grows with its width if asked. Without a name, the
+    # order is to tell the state of the page. Returns the number of the order.
+    def give(self, name: str | None, selector: str | None, grows: bool = False) -> int:
         self._number += 1
-        self._text = json.dumps({"Number": self._number, "Name": name, "Place": selector})
+        self._text = json.dumps({"Number": self._number, "Name": name, "Place": selector, "Grows": grows})
         return self._number
 
     # Takes the order back.

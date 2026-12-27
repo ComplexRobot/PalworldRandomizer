@@ -5,17 +5,23 @@ from case_fakes.fault import Fault
 # The pixels by which one notch of the wheel scrolls the box.
 NOTCH_PIXELS = 100
 
+# How far down the box can be scrolled, and by how much less while it is larger.
+END = 2800
+GROWTH = 80
+
 
 # The contents that a case brought into the page of a tab of the simulated app: the text of the text box, how many
 # characters at its end are selected, how far the box is scrolled down, and whether the text box has the keys while the
-# tab is selected.
+# tab is selected. A box that grows with its width keeps in place how far down it was before it grew.
 @dataclass(eq=False)
 class SimulatedContents:
     name: str
+    grows: bool = False
     text: str = ""
     selected_length: int = 0
     down: int = 0
     focused: bool = False
+    place: int = 0
 
     # The part of the text that is selected.
     @property
@@ -31,9 +37,20 @@ class SimulatedContents:
     def select_left(self) -> None:
         self.selected_length = min(self.selected_length + 1, len(self.text))
 
-    # Scrolls the box down by the notches of the wheel.
+    # Scrolls the box down by the notches of the wheel, at most to its end.
     def scroll(self, notches: int) -> None:
-        self.down += notches * NOTCH_PIXELS
+        self.down = min(self.down + notches * NOTCH_PIXELS, END)
+
+    # Makes a box that grows larger, which then reaches less far down.
+    def grow(self) -> None:
+        if self.grows:
+            self.place = self.down
+            self.down = min(self.down, END - GROWTH)
+
+    # Gives a box that grew its former size and its place, unless the planted fault leaves it above its place.
+    def shrink(self, faults: frozenset[Fault], fault: Fault) -> None:
+        if self.grows and fault not in faults:
+            self.down = self.place
 
     # Loses what the planted faults take from contents whose panel moved.
     def move(self, faults: frozenset[Fault]) -> None:

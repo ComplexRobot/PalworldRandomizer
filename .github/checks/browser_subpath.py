@@ -37,6 +37,7 @@ from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START
 from browser_game_files import MAIN_ENDED, RECORD_MAIN, check_game_files
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
+from browser_kept_place import check_kept_place
 from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
 from browser_many_tabs import check_many_tabs
@@ -104,6 +105,7 @@ def tab_and_panel_cases(chromium, servers):
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
         Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
+        Case("Kept place case", check_kept_place, chromium, servers.app),
         Case("Panel moves case", check_panel_moves, chromium, servers.app),
         Case("Panel slips case", check_panel_slips, chromium, servers.app),
         Case("Own strips case", check_own_strips, chromium, servers.app),

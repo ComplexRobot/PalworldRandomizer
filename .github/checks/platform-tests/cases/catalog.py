@@ -11,6 +11,7 @@ from cases.page_border_cases import page_border_cases
 from cases.page_cases import page_cases
 from cases.panel_cases import PANEL_CASES
 from cases.panel_move_cases import panel_move_cases
+from cases.scroll_cases import scroll_cases
 from cases.search_cases import search_cases
 from cases.shortcut_cases import shortcut_cases
 from cases.tab_cases import tab_cases
@@ -33,6 +34,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *LANGUAGE_CASES,
         *DATE_CASES,
         *panel_move_cases(profile),
+        *scroll_cases(profile),
         *PANEL_CASES,
         *BORDER_CASES,
         *page_border_cases(profile),

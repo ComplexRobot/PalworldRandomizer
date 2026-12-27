@@ -112,6 +112,17 @@ await test("the keyboard hides a panel and opens it, and the text box in it gets
     Assert.equal(box.value, "typed");
 });
 
+await test("the button of an opened panel gets the focus when the last control in it does not take it", async () => {
+    DrawParts(100, 50);
+    const box = BoxOf("Right");
+    Assert.ok(box);
+    box.focus();
+    await userEvent.click(HideButton("Right"));
+    box.disabled = true;
+    await userEvent.click(StripOf("Right"));
+    Assert.ok(document.activeElement === HideButton("Right"));
+});
+
 await test("on a touch screen the button of an opened panel gets the focus and no text box", async context => {
     const touchScreen: Partial<MediaQueryList> = { matches: true };
     context.mock.method(window, "matchMedia", () => touchScreen);

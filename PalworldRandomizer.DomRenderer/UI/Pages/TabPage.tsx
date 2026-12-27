@@ -8,7 +8,7 @@ import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IPageServices } from "./IPageServices.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
-import { PagePanel } from "./PagePanel.tsx";
+import { PageFrame } from "./PageFrame.tsx";
 import { PageParts } from "./PageParts.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
 
@@ -83,14 +83,14 @@ function WholePage(properties: ITabPageProperties): ReactNode {
     </PageParts>;
 }
 
-/** Draws the page that is open in the tab in a panel of its own, with a guard against errors of the page. */
+/** Draws the page that is open in the tab in a frame of its own, with a guard against errors of the page. */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
-    return <PagePanel key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Tabs={properties.Tabs}>
+    return <PageFrame key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Tabs={properties.Tabs}>
         <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
             <WholePage {...properties} />
         </DrawingGuard>
-    </PagePanel>;
+    </PageFrame>;
 }
 
 /** The page that is open in a tab. React draws it anew only when one of its properties changes. */

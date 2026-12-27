@@ -1,7 +1,8 @@
 import type { IContentsState } from "./IContentsState.ts";
 
-/** The height of the box in the page, in CSS pixels. */
+/** The height of a box that keeps it, in CSS pixels, and how many times as wide as high a box that grows is. */
 const _boxHeight = 120;
+const _growingBoxRatio = 4;
 
 /** The width and the height of what lies in the box below its text box, in CSS pixels, so that the box can scroll. */
 const _fillerSize = 3000;
@@ -37,8 +38,11 @@ export class PageContents {
         this._document = document;
     }
 
-    /** Puts new contents of the name at the start of the one element that shows and matches the selector. */
-    public Put(selector: string, name: string): void {
+    /**
+     * Puts new contents of the name at the start of the one element that shows and matches the selector. Their box
+     * keeps its height, or grows with its width.
+     */
+    public Put(selector: string, name: string, grows: boolean): void {
         const places = Array.from(this._document.querySelectorAll(selector)).filter(IsShown);
         const [place] = places;
 
@@ -46,7 +50,7 @@ export class PageContents {
             throw new Error(`The page shows ${String(places.length)} elements for ${selector}, not one.`);
         }
 
-        const contents = this.NewContents(name);
+        const contents = this.NewContents(name, grows);
         place.prepend(contents.Box);
         this._contents.set(name, contents);
     }
@@ -73,9 +77,11 @@ export class PageContents {
 
     /**
      * Makes contents of the name. Their text box has no type attribute, so that the app does not take it for the text
-     * box to which it gives the focus in a page where nothing had the focus yet.
+     * box to which it gives the focus in a page where nothing had the focus yet. The wheel over a box that grows never
+     * scrolls what lies around it. Such a box also turns off the help by which Chrome brings it back to its place
+     * after it grew, because Chrome does not do so for all content.
      */
-    private NewContents(name: string): IContents {
+    private NewContents(name: string, grows: boolean): IContents {
         const textBox = this._document.createElement("input");
         textBox.setAttribute("aria-label", name);
         textBox.setAttribute("autocorrect", "off");
@@ -85,8 +91,16 @@ export class PageContents {
         filler.style.width = `${String(_fillerSize)}px`;
         filler.style.height = `${String(_fillerSize)}px`;
         const box = this._document.createElement("div");
-        box.style.height = `${String(_boxHeight)}px`;
         box.style.overflow = "auto";
+
+        if (grows) {
+            box.style.aspectRatio = String(_growingBoxRatio);
+            box.style.overscrollBehavior = "contain";
+            box.style.setProperty("overflow-anchor", "none");
+        } else {
+            box.style.height = `${String(_boxHeight)}px`;
+        }
+
         box.append(textBox, filler);
         return { Box: box, TextBox: textBox };
     }

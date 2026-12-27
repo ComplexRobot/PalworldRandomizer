@@ -54,8 +54,8 @@ class OrderedPage {
     }
 
     /** Gives the page the order. */
-    public Order(number: number, place: string | null = null, name: string | null = _name): void {
-        this._orders.CarryOut(JSON.stringify({ Number: number, Name: name, Place: place }));
+    public Order(number: number, place: string | null = null, name: string | null = _name, grows = false): void {
+        this._orders.CarryOut(JSON.stringify({ Number: number, Name: name, Place: place, Grows: grows }));
     }
 
     /** Gives the page the text in the place of an order. */
@@ -97,6 +97,15 @@ await test("contents come to the start of the place that shows, and the page tel
     Assert.deepEqual(page.Answers(), [[1, _newState], [2, used], [3, hidden], [4, hidden]]);
 });
 
+await test("the box of contents keeps its height, or has none of its own when it grows", () => {
+    const heights = [false, true].map(grows => {
+        const page = new OrderedPage();
+        page.Order(1, _place, _name, grows);
+        return page.TextBox().parentElement?.style.height;
+    });
+    Assert.deepEqual(heights, ["120px", ""]);
+});
+
 await test("the page carries out an order once, however often the server gives it", () => {
     const page = new OrderedPage();
     page.Order(5, _place);
@@ -131,7 +140,7 @@ await test("an order without a name asks once for the state of the page and chan
 
 await test("a text that is no order fails", () => {
     const page = new OrderedPage();
-    [null, [], { Number: 1, Name: _name }, { Number: 1, Name: 2, Place: null }].forEach(order => {
+    [null, [], { Number: 1, Name: _name }, { Number: 1, Name: _name, Place: null }].forEach(order => {
         Assert.throws(() => {
             page.Take(JSON.stringify(order));
         }, /a text that is no order/);

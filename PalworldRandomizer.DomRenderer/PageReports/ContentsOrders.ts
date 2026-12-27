@@ -14,6 +14,9 @@ interface IContentsOrder {
 
     /** The selector of the element that gets the contents, or null when they are in the page already. */
     readonly Place: string | null;
+
+    /** Whether the box of new contents grows with its width. */
+    readonly Grows: boolean;
 }
 
 /** The order in the text, which must be a JSON object. */
@@ -22,8 +25,9 @@ function ParsedOrder(text: string): IContentsOrder {
 
     if (typeof order === "object" && order !== null && "Number" in order && typeof order.Number === "number"
         && "Name" in order && (order.Name === null || typeof order.Name === "string")
-        && "Place" in order && (order.Place === null || typeof order.Place === "string")) {
-        return { Number: order.Number, Name: order.Name, Place: order.Place };
+        && "Place" in order && (order.Place === null || typeof order.Place === "string")
+        && "Grows" in order && typeof order.Grows === "boolean") {
+        return { Number: order.Number, Name: order.Name, Place: order.Place, Grows: order.Grows };
     }
 
     throw new Error(`The test server gave a text that is no order: ${text}`);
@@ -74,7 +78,7 @@ export class ContentsOrders {
         }
 
         if (order.Place !== null) {
-            this._contents.Put(order.Place, order.Name);
+            this._contents.Put(order.Place, order.Name, order.Grows);
         }
 
         this._answer(order.Number, this._contents.StateOf(order.Name));

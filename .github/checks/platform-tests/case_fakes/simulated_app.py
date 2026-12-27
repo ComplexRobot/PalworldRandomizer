@@ -184,9 +184,9 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
             case DragKind.ADDRESS if Fault.DROPPED_ADDRESS_REPLACES_THE_APP in self._faults:
                 self._opened_address = value
 
-    # Brings contents of the name into the page of the selected tab.
-    def bring_contents(self, name: str) -> None:
-        self._selected.contents = SimulatedContents(name)
+    # Brings contents of the name into the page of the selected tab, in a box that grows with its width if asked.
+    def bring_contents(self, name: str, grows: bool) -> None:
+        self._selected.contents = SimulatedContents(name, grows)
 
     # The state of the contents of the name, in whichever tab they are.
     def contents_state(self, name: str) -> ContentsState:

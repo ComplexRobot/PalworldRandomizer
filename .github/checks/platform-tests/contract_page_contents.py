@@ -56,10 +56,10 @@ class PageContentsTests(unittest.TestCase):
 
         taken = self.let_page(answer)
 
-        self.assertEqual(STATE, self.contents.put(".page", NAME))
+        self.assertEqual(STATE, self.contents.put(".page", NAME, True))
         self.assertEqual("other", self.contents.read(NAME).text)
-        self.assertEqual([{"Number": 1, "Name": NAME, "Place": ".page"}, {"Number": 2, "Name": NAME, "Place": None}],
-            taken)
+        self.assertEqual([{"Number": 1, "Name": NAME, "Place": ".page", "Grows": True},
+            {"Number": 2, "Name": NAME, "Place": None, "Grows": False}], taken)
         self.assertEqual("", self.orders.text)
 
     # A fault: the page fails to carry out the order. The step fails at once and names the error.

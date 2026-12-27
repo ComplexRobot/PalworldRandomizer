@@ -1,58 +1,48 @@
+import { FocusControl, LastFocus } from "../Shared/LastFocus.ts";
 import { PlusElementId } from "../Tabs/TabElementId.ts";
+import { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
 const _focusedInStrip = `[role=tablist] :focus-visible:not(#${PlusElementId})`;
 
-/** The selector of the control that gets the focus in a page on which nothing had it yet. */
-const _firstControl = "input[type=text]";
-
-/** The media query of a touch screen, on which the focus in a text box can bring up the on-screen keyboard. */
-const _touchScreen = "(pointer: coarse)";
-
-/**
- * Gives the focus to the element of the page that had it last, if any, else to the text box of the page, else to the
- * page itself. On a touch screen the page itself always gets it.
- */
-export function FocusPage(page: HTMLElement, last: HTMLElement | null = null): void {
-    const control = window.matchMedia(_touchScreen).matches
-        ? null : last ?? page.querySelector<HTMLElement>(_firstControl);
-    (control ?? page).focus({ preventScroll: true });
+/** The control of the page that gets the focus while nothing in the page had it yet, or null for none. */
+function FirstControl(page: HTMLElement): HTMLElement | null {
+    return page.querySelector<HTMLElement>("input[type=text]");
 }
 
-/** The place at which the user left a page: how far it is scrolled and which of its elements had the focus. */
+/** Gives the focus to the text box of the page, if any, else to the page itself, which always gets it by touch. */
+export function FocusPage(page: HTMLElement): void {
+    FocusControl(FirstControl(page), page);
+}
+
+/** The place at which the user left a page: how far it and its parts are scrolled, and which element had the focus. */
 export class PagePlace {
-    /** The pixels by which the page is scrolled down. */
-    private _scrollTop = 0;
+    /** How far the page and the elements in it are scrolled. */
+    private readonly _scroll = new ScrollPlaces();
 
-    /** The element of the page that had the focus last, or null while none had it. */
-    private _focused: HTMLElement | null = null;
+    /** The element of the page that had the focus last. */
+    private readonly _focus = new LastFocus();
 
-    /**
-     * Scrolls the page, which came on the screen, back to its place, and notes its place and its focus until the
-     * returned call.
-     */
+    /** Brings the page, which came on the screen, back to its place, and notes its place until the returned call. */
     public Keep(page: HTMLElement): () => void {
-        /** Notes the element that got the focus. */
-        const noteFocused = (event: FocusEvent): void => {
-            this._focused = event.target instanceof HTMLElement ? event.target : null;
-        };
-        page.scrollTop = this._scrollTop;
-        page.addEventListener("focusin", noteFocused);
+        const endScroll = this._scroll.Keep(page);
+        const endFocus = this._focus.Note(page);
         return () => {
-            this._scrollTop = page.scrollTop;
-            page.removeEventListener("focusin", noteFocused);
+            endScroll();
+            endFocus();
         };
     }
 
     /**
-     * Gives the page, which came into use, the focus, at the element that had it last. Leaves the focus where it is
-     * when the page has it already or the user moves through the tab strip by keyboard.
+     * Gives the page in use the focus, at the element that had it last, or at the page itself when that element does
+     * not take it. Leaves the focus where it is when the page has it already or the user moves through the tab strip by
+     * keyboard.
      */
     public TakeFocus(page: HTMLElement): void {
         const focused = document.activeElement;
 
         if (!page.contains(focused) && focused?.matches(_focusedInStrip) !== true) {
-            FocusPage(page, this._focused?.isConnected === true ? this._focused : null);
+            this._focus.Return(page, FirstControl(page));
         }
     }
 }

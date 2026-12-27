@@ -7,9 +7,9 @@ import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import type { PointerPlace } from "../Shared/PointerPlace.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import type { TabCommands } from "../Tabs/TabCommands.ts";
-import { TabElementId } from "../Tabs/TabElementId.ts";
 import { NewThreeTabs } from "../Tabs/TestTabs.ts";
 import { PageArea } from "./PageArea.tsx";
+import { PageOf, PercentsOf } from "./TestPages.ts";
 import { NewServices } from "./TestServices.ts";
 
 /** The titles of the pages of the tabs 1, 2 and 3. */
@@ -65,20 +65,6 @@ function Told(): readonly (readonly (string | null)[])[] {
         ["aria-label", "aria-orientation", "aria-valuenow"].map(name => border.getAttribute(name)));
 }
 
-/** The page of the tab of the number. */
-function PageOf(id: number): HTMLElement {
-    const page = document.querySelector<HTMLElement>(`[role=tabpanel][aria-labelledby=${TabElementId(id)}]`);
-    Assert.ok(page);
-    return page;
-}
-
-/** The left and the width of the place of the page of the tab, in percent of the page area. */
-function PercentsOf(id: number): readonly number[] {
-    const style = PageOf(id).parentElement?.style;
-    Assert.ok(style);
-    return [style.left, style.width].map(length => Math.round(Number(/[\d.]+(?=%)/.exec(length)?.[0])));
-}
-
 /** The only border between the pages. */
 function Border(): HTMLElement {
     const [border, ...others] = Borders();
@@ -126,11 +112,11 @@ await test("both pages follow a dragged border, and the page in use stays in use
     });
     const user = userEvent.setup();
     await user.pointer([{ keys: "[MouseLeft>]", ...At(0) }, At(10)]);
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 43], [43, 57]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 43, 100], [43, 0, 57, 100]]);
     Assert.equal(PageOf(3).parentElement?.dataset.inUse, "true");
     await user.pointer("[/MouseLeft]");
     await user.pointer(At(30));
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 43], [43, 57]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 43, 100], [43, 0, 57, 100]]);
     Assert.equal(tabs.State.getState().SelectedId, 3);
 });
 
@@ -141,11 +127,11 @@ await test("the keys move the border with the focus as far as each page keeps it
     });
     Border().focus();
     await userEvent.keyboard("{ArrowRight>7/}");
-    Assert.deepEqual(PercentsOf(1), [0, 40]);
+    Assert.deepEqual(PercentsOf(1), [0, 0, 40, 100]);
     await userEvent.keyboard("{Home}");
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 20], [20, 80]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 20, 100], [20, 0, 80, 100]]);
     await userEvent.keyboard("{End}");
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 80], [80, 20]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 80, 100], [80, 0, 20, 100]]);
     Assert.ok(document.activeElement === Border());
     Assert.equal(tabs.State.getState().SelectedId, 3);
 });
@@ -157,12 +143,32 @@ await test("a smaller area keeps each page at its least size, one without room h
     });
     const { Arrangement: before } = tabs.State.getState();
     setSize(50, 50);
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 40], [40, 60]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 40, 100], [40, 0, 60, 100]]);
     setSize(39, 50);
-    Assert.deepEqual([Borders().length, PercentsOf(3)], [0, [0, 100]]);
+    Assert.deepEqual([Borders().length, PercentsOf(3)], [0, [0, 0, 100, 100]]);
     setSize(100, 100);
-    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 33], [33, 67]]);
+    Assert.deepEqual([PercentsOf(1), PercentsOf(3)], [[0, 0, 33, 100], [33, 0, 67, 100]]);
     Assert.equal(tabs.State.getState().Arrangement, before);
+});
+
+await test("the page in use takes the focus of a border that goes", context => {
+    context.mock.timers.enable({ apis: ["setTimeout"] });
+    const { Tabs: tabs, SetSize: setSize } = DrawPages();
+    const box = screen.getByRole("textbox", { name: "Search pages" });
+    act(() => {
+        tabs.Dock(1, "Left");
+    });
+    Border().focus();
+    setSize(39, 50);
+    Assert.equal(Borders().length, 0);
+    Assert.ok(document.activeElement === box);
+    setSize(100, 100);
+    Border().focus();
+    act(() => {
+        tabs.Close(1);
+    });
+    Assert.equal(Borders().length, 0);
+    Assert.ok(document.activeElement === box);
 });
 
 await test("a page that closes during a drag ends it, and Escape then brings no sizes back", context => {

@@ -7,6 +7,7 @@ import { App } from "./App.tsx";
 import { AddAreaSizes } from "./Docking/TestAreaSize.ts";
 import { VisitEach } from "./History/TestHistory.ts";
 import { TestHost } from "./Host/TestHost.ts";
+import { PageOf, PercentsOf } from "./Pages/TestPages.ts";
 import { NewServices } from "./Pages/TestServices.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import { BackButton, ForwardButton } from "./Shared/MouseButtons.ts";
@@ -35,13 +36,6 @@ function TabOf(id: number): HTMLElement {
     return tab;
 }
 
-/** The page of the tab of the number, also while it is hidden. */
-function PageOf(id: number): HTMLElement {
-    const page = document.querySelector<HTMLElement>(`[role=tabpanel][aria-labelledby=${TabElementId(id)}]`);
-    Assert.ok(page);
-    return page;
-}
-
 /** The search box in the page of the tab of the number. */
 function BoxOf(id: number): HTMLInputElement {
     const box = PageOf(id).querySelector("input");
@@ -58,14 +52,6 @@ function ShownIds(): readonly number[] {
 /** The numbers of the tabs whose pages wear the mark of the page in use, which shows only beside another page. */
 function MarkedIds(): readonly number[] {
     return [1, 2, 3].filter(id => PageOf(id).matches("[data-is-divided=true] > [data-in-use=true] > .page"));
-}
-
-/** The left, the top, the width and the height of the place of the page of the tab, in percent of the page area. */
-function PercentsOf(id: number): readonly number[] {
-    const style = PageOf(id).parentElement?.style;
-    Assert.ok(style);
-    return [style.left, style.top, style.width, style.height]
-        .map(length => Math.round(Number(/[\d.]+(?=%)/.exec(length)?.[0])));
 }
 
 /** Picks the row of the name in the menu that a right-click on the tab of the number opens. */
@@ -240,6 +226,16 @@ await test("an undocked tab gives its page the focus after a click, and keeps it
     await PickRowByKeys(2, "Undock");
     Assert.deepEqual([tabs.State.getState().SelectedId, ShownIds()], [2, [2]]);
     Assert.ok(document.activeElement === TabOf(2));
+});
+
+await test("a press of the mouse on the selected tab with the focus gives it to the page", async () => {
+    DrawApp();
+    TabOf(3).focus();
+    await userEvent.click(TabOf(3));
+    Assert.ok(document.activeElement === BoxOf(3));
+    TabOf(3).focus();
+    await PickRow(3, "Dock left");
+    Assert.ok(document.activeElement === BoxOf(3));
 });
 
 await test("Control and Return open the menu of a tab on a Mac, and leave a text box alone", async () => {

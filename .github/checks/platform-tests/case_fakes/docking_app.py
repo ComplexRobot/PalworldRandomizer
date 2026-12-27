@@ -4,9 +4,11 @@ from case_fakes.border_moving_app import BorderMovingApp
 from case_fakes.fault import Fault
 from case_fakes.simulated_app import BOUNDS
 from case_fakes.simulated_panel import SimulatedPanel
+from case_fakes.simulated_tab import SimulatedTab
 from cases.geometry import contains, right
 from cases.panel_cases import HIDE_PANEL
 from cases.panel_move_cases import MOVE_BUTTON
+from cases.window_edge import DOCK_ROWS, UNDOCK
 from driver.control import Control
 from driver.key import Key
 from driver.mouse_button import MouseButton
@@ -59,12 +61,32 @@ class DockingApp(BorderMovingApp):
         if key == Key.ESCAPE and self.has_focus:
             self._selected.panel_move.escape(self._faults)
 
-    # Hides the panel or opens it again, which the planted fault takes from the contents of an opened panel.
+    # Hides the panel, beside which the contents of the main part then grow, or opens it again, which the planted fault
+    # takes from the contents of an opened panel.
     def _press_panel_button(self, panel: SimulatedPanel, fault: Fault) -> None:
         super()._press_panel_button(panel, fault)
+        contents = self._selected.contents
 
-        if not panel.is_hidden and self._selected.contents is not None:
-            self._selected.contents.reopen(self._faults)
+        if contents is None:
+            return
+
+        if panel.is_hidden:
+            contents.grow()
+        else:
+            contents.shrink(self._faults, Fault.OPENED_PANEL_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE)
+            contents.reopen(self._faults)
+
+    # Picks the row in the menu of the tab, whose contents are larger while the tab is docked.
+    def _pick_row(self, row: str, tab: SimulatedTab) -> None:
+        super()._pick_row(row, tab)
+
+        if tab.contents is None:
+            return
+
+        if row in DOCK_ROWS.values():
+            tab.contents.grow()
+        elif row == UNDOCK:
+            tab.contents.shrink(self._faults, Fault.UNDOCKED_TAB_LEAVES_A_GROWN_BOX_ABOVE_ITS_PLACE)
 
     # The area of the button that hides the panel, or None while the page has no open panel.
     def _hide_button(self) -> Rectangle | None:

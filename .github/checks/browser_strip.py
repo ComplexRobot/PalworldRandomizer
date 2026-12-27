@@ -4,7 +4,7 @@
 # elements and use the real mouse of the browser. The width of the page stands for that of the window.
 import time
 
-from browser_app import SEARCH_BOX, TOLERANCE, wait_for_start
+from browser_app import SEARCH_BOX, SHOWN_PAGE, TOLERANCE, wait_for_start
 from browser_contrast import contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, SYSTEM_BUTTONS, show_window
 from browser_page import PAGE_WIDTH
@@ -57,8 +57,8 @@ TOP_LINES = f"[...{STRIP_LIST}.querySelectorAll('.tab')].map(tab => getComputedS
 # The size of the picture that the app icon draws, or zeros while it is not loaded.
 ICON_PICTURE = "(icon => [icon.naturalWidth, icon.naturalHeight])(document.querySelector('.app-icon'))"
 
-# Whether no control of the page has the focus.
-NOTHING_FOCUSED = "document.activeElement === document.body"
+# Whether the page in use or a control in it has the focus.
+PAGE_FOCUSED = f"{SHOWN_PAGE}.contains(document.activeElement)"
 
 # The first X of the strip, and whether the search box of the page that shows has the focus.
 NEXT_CLOSE = f"{STRIP_LIST}.querySelector('.close-tab')"
@@ -336,7 +336,7 @@ def check_kept_strip(page, change, kept, before, results):
 
 
 # Checks that a click of the mouse on the X of the first tab, which has the keyboard focus, closes the tab and gives the
-# focus to no other control.
+# focus to the page in use.
 def check_focus_after_close(page, results):
     first = close_button(0)
     page.emulate_focus()
@@ -344,10 +344,10 @@ def check_focus_after_close(page, results):
     focused = page.value(f"{first}.matches(':focus-visible')")
     page.click_element(first)
     closed = page.waits_for(f"{KINDS}[0]", "undo")
-    left = page.value(NOTHING_FOCUSED)
-    results.check("A close by the mouse gives the focus to no other control", focused and closed and left,
+    is_in_page = page.waits_for(PAGE_FOCUSED, True)
+    results.check("A close by the mouse gives the focus to the page", focused and closed and is_in_page,
         f"the X {'had' if focused else 'did not have'} the focus, the entries are {page.value(KINDS)}, and "
-        f"{'no control' if left else 'another control'} has the focus then")
+        f"the page {'has' if is_in_page else 'does not have'} the focus then")
 
 
 # Checks that the search box of the page keeps the focus while the mouse clicks the selected tab, drags it to the left
