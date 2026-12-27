@@ -1,0 +1,53 @@
+/* What moves a panel: its header, by which the user drags it, and the menu of its places. */
+.panel-header {
+    touch-action: none;
+    cursor: grab;
+    -webkit-user-select: none;
+    user-select: none;
+}
+
+.panel-header:active {
+    cursor: grabbing;
+}
+
+/* The symbol and the title, which take the whole header but its buttons. In a narrow panel, these go below them. */
+.panel-handle {
+    flex: 1 1 6rem;
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    min-width: 0;
+    padding: var(--space-s) 0 var(--space-s) var(--space-s);
+}
+
+.panel-handle > .symbol {
+    color: var(--color-text-faint);
+}
+
+.panel-buttons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    margin-left: auto;
+    padding: var(--space-s) 0;
+    cursor: default;
+}
+
+/*
+    A panel can stand at the bottom of the window. So its menu opens above the button where that side has more room. A
+    web view without position-area moves the menu up over the button as far as it needs to show it whole.
+*/
+.panel-buttons .pop-up {
+    max-height: calc(100dvh - var(--space-m));
+    translate: max(0px, 100% + var(--button-right) - 100vw)
+        min(0px, 100dvh - var(--button-bottom) - var(--space-s) - 100%);
+}
+
+@supports (position-area: bottom) {
+    .panel-buttons .pop-up {
+        position-try-order: most-height;
+        position-try-fallbacks: flip-inline, flip-block, flip-block flip-inline;
+        max-height: calc(100% - var(--space-m));
+        translate: none;
+    }
+}

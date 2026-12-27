@@ -134,6 +134,42 @@ await test("a small area shows its panels as strips and changes no arrangement",
     Assert.equal(onChange.mock.callCount(), 0);
 });
 
+await test("the borders of a wide area move by the keys, as far as each part keeps its least size", async () => {
+    const { OnChange: onChange } = DrawParts(100, 50);
+    const [border, lowBorder] = screen.getAllByRole("separator");
+    Assert.ok(border && lowBorder);
+    Assert.deepEqual([border, lowBorder].map(each => each.getAttribute("aria-label")),
+        [["Above", EnglishTexts.MainPartName].join(", "), "Above"]);
+    border.focus();
+    await userEvent.keyboard("{End}");
+    Assert.equal(border.getAttribute("aria-valuenow"), "80");
+    lowBorder.focus();
+    await userEvent.keyboard("{Home}");
+    Assert.equal(lowBorder.getAttribute("aria-valuenow"), "20");
+    Assert.equal(onChange.mock.callCount(), 2);
+    Assert.deepEqual(Shown(), [["Above", "Right"], []]);
+});
+
+await test("an area that shrinks gives each part its least size, and has no border once it is small", async () => {
+    const { SetSize: setSize } = DrawParts(100, 50);
+    setSize(40, 50);
+    Assert.deepEqual(Shown(), [["Above", "Right"], []]);
+    const [border] = screen.getAllByRole("separator");
+    Assert.ok(border);
+    Assert.equal(border.getAttribute("aria-valuenow"), "50");
+    border.focus();
+    await userEvent.keyboard("{ArrowRight}{Home}");
+    Assert.equal(border.getAttribute("aria-valuenow"), "50");
+    setSize(30, 50);
+    Assert.equal(screen.queryByRole("separator"), null);
+    await userEvent.click(StripOf("Right"));
+    Assert.equal(screen.queryByRole("separator"), null);
+    setSize(0, 0);
+    Assert.deepEqual(Shown(), [["Right"], ["Above"]]);
+    setSize(100, 50);
+    Assert.equal(screen.getAllByRole("separator")[0]?.getAttribute("aria-valuenow"), "75");
+});
+
 await test("a larger area shows the arrangement again, and a small one then starts with the main part", async () => {
     const { SetSize: setSize } = DrawParts(100, 50);
     await userEvent.click(HideButton("Above"));

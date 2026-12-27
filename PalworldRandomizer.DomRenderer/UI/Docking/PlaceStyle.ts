@@ -1,10 +1,12 @@
 import type { CSSProperties } from "react";
+import { StripSize } from "./AreaMeasures.ts";
 import type { ILength } from "./ILength.ts";
 import type { IPlace } from "./IPlace.ts";
 
 /** The length in CSS. */
 function CssLength(length: ILength): string {
-    return `calc(${String(100 * length.Share)}% + ${String(length.Strips)} * var(--panel-strip-width))`;
+    const border = length.EndsAtBorder === true ? " - var(--docked-border-width)" : "";
+    return `calc(${String(100 * length.Share)}% + ${String(length.Strips * StripSize)}rem${border})`;
 }
 
 /**

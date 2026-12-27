@@ -1,0 +1,18 @@
+/*
+    The area that shows during a drag where the dragged part will stand. It lies above all parts. The element around the
+    parts keeps this layer to itself.
+*/
+.drop-area {
+    position: absolute;
+    z-index: 1;
+    border: var(--focus-width) solid var(--color-accent);
+    background: var(--color-drop-area);
+    pointer-events: none;
+}
+
+/* A contrast theme draws no shade of the accent. */
+@media (forced-colors: active) {
+    .drop-area {
+        border: calc(2 * var(--focus-width)) solid Highlight;
+    }
+}

@@ -8,8 +8,15 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
 from case_fakes.simulated_target import SimulatedTarget
 from driver.step_failure import StepFailure
 
+# The cases of the docked tabs.
+DOCKING_CASE = "The menu of a tab docks it and brings it back"
+DOCKED_CONTENTS = "A page keeps its contents while tabs dock, close and come back"
+
 # The case of the contents of a page.
 KEPT_CONTENTS = "A page keeps its text, selection, scroll position and focus in another tab"
+
+# The case of the contents of a moved panel.
+MOVED_CONTENTS = "A moved panel keeps its text, selection, scroll position and focus"
 
 # Each planted fault, a target it is planted on, the case that must fail and a part of the failure's message.
 PLANTED = (
@@ -43,6 +50,28 @@ PLANTED = (
         "right-click tab 1: expected the menu of the tab open within"),
     (Fault.MENU_MOVES_NOTHING, CHROME_ON_WINDOWS, "The menu of a tab moves it",
         "click tab 1 after the move: expected tab 1 selected, its search box holding 'two' within"),
+    (Fault.DOCK_ROW_DOES_NOTHING, WINDOWS_DESKTOP, DOCKING_CASE,
+        "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
+        "'tab, tab, tab*, plus; three*'"),
+    (Fault.TAB_DOCKS_AT_THE_TOP, CHROME_ON_LINUX, DOCKING_CASE,
+        "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
+        "'tab, tab, tab*, plus; one / three*'"),
+    (Fault.DOCKED_PAGE_LOSES_THE_TYPED_TEXT, FIREFOX_ON_WINDOWS, DOCKING_CASE,
+        "click 'Dock left': expected tab, tab, tab*, plus; one | three* within 10.0 seconds; last observed "
+        "'tab, tab, tab*, plus;  | three*'"),
+    (Fault.CLICK_IN_A_PAGE_LEAVES_THE_OTHER_IN_USE, SAFARI_ON_MAC, DOCKING_CASE,
+        "click into the page of tab 1: expected tab*, tab, tab, plus; one* | three within"),
+    (Fault.UNDOCKED_TAB_STAYS_BEHIND, MAC_DESKTOP, DOCKING_CASE,
+        "click 'Undock': expected tab*, tab, tab, plus; onepal* within"),
+    (Fault.DOCKED_PAGE_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, DOCKED_CONTENTS,
+        "click 'Dock left': expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='two', right=0, down=0, focused='Text box of the tests')"),
+    (Fault.CLOSED_TAB_MOVES_THE_FOCUS, FIREFOX_ON_LINUX, DOCKED_CONTENTS,
+        "close tab 3: expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='two', right=0, down=300, focused='Search')"),
+    (Fault.UNDOCKED_PAGE_LOSES_THE_SELECTED_TEXT, SAFARI_ON_MAC, DOCKED_CONTENTS,
+        "click 'Undock': expected the contents unchanged within 10.0 seconds; last observed "
+        "ContentsState(shown=True, text='one two', selected='', right=0, down=300, focused='Text box of the tests')"),
     (Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW, WINDOWS_DESKTOP,
         "A release over another window ends a tab drag",
         "move the pointer across the strip after the release: expected tab, tab*, tab, plus unchanged"),
@@ -138,6 +167,21 @@ PLANTED = (
     (Fault.SHOWN_PAGE_LOSES_THE_FOCUS, CHROME_ON_LINUX, KEPT_CONTENTS,
         "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
         "focused='Search')"),
+    (Fault.PANEL_DRAG_MOVES_NOTHING, FIREFOX_ON_WINDOWS,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "release the panel at the right side: expected the panel there within"),
+    (Fault.ESCAPE_LEAVES_THE_DRAG_OF_A_PANEL, SAFARI_ON_MAC,
+        "Dragging a panel by its header moves it, and Escape leaves it",
+        "press Escape during a drag to the left side: expected the panel at the right side for"),
+    (Fault.MOVED_PANEL_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=0, "
+        "focused='Text box of the tests')"),
+    (Fault.MOVED_PANEL_LOSES_THE_FOCUS, FIREFOX_ON_LINUX, MOVED_CONTENTS,
+        "last observed ContentsState(shown=True, text='one two', selected='two', right=0, down=300, "
+        "focused='Search')"),
+    (Fault.REOPENED_PANEL_LOSES_THE_SCROLL_POSITION, CHROME_ON_WINDOWS, MOVED_CONTENTS,
+        "open the moved panel by its strip: expected ContentsState(shown=True, text='one two', selected='two', "
+        "right=0, down=300, focused='Text box of the tests') unchanged within"),
     (Fault.HIDE_BUTTON_DOES_NOTHING, LINUX_DESKTOP, "A panel hides to a strip, which opens it again",
         "click 'Hide Spawn areas': expected the strip of the panel with the keys within"),
     (Fault.HIDDEN_PANEL_LEAVES_THE_KEYS_OUTSIDE, SAFARI_ON_MAC, "A panel hides to a strip, which opens it again",
@@ -148,6 +192,16 @@ PLANTED = (
         "click the strip: expected the panel open in its former size, its button with the keys within"),
     (Fault.PANEL_OPENS_IN_ANOTHER_SIZE, FIREFOX_ON_LINUX, "A panel hides to a strip, which opens it again",
         "press Space on the strip: expected the panel open in its former size, its button with the keys within"),
+    (Fault.BORDER_DRAG_MOVES_NOTHING, WINDOWS_DESKTOP, "Dragging a border changes the sizes of its neighbors",
+        "drag the border to the right: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
+    (Fault.BORDER_DRAG_SURVIVES_THE_RELEASE, FIREFOX_ON_LINUX,
+        "Dragging a border changes the sizes of its neighbors",
+        "move the pointer back after the release: expected the border at 376.0 for 1.0 seconds; last observed 256.0"),
+    (Fault.ESCAPE_LEAVES_THE_BORDER_WHERE_IT_IS, SAFARI_ON_MAC,
+        "Dragging a border changes the sizes of its neighbors",
+        "press Escape during the drag: expected the border at 376.0 within 10.0 seconds; last observed 256.0"),
+    (Fault.BORDER_DRAG_SURVIVES_ESCAPE, CHROME_ON_WINDOWS, "Dragging a border changes the sizes of its neighbors",
+        "move the pointer after Escape: expected the border at 376.0 for 1.0 seconds; last observed 316.0"),
 )
 
 
