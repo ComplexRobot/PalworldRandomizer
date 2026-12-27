@@ -1,10 +1,10 @@
 # The check that the short line of a resting border stands out in the colors of the app, for browser_subpath.py: in a
 # border between two pages and in both borders between the parts of the docked one.
 from browser_app import PLUS, page_button
-from browser_contrast import contrast_of
-from browser_docked_contents import pick
-from browser_docked_tabs import DOCK_LEFT, LINE_CONTRAST, prepare
-from browser_docking_together import ALL_BORDERS, WINDOW_SIZE
+from browser_border_parts import ALL_BORDERS
+from browser_contrast import LINE_CONTRAST, NUMBERS_OF, contrast_of
+from browser_docked_parts import DOCK_LEFT, pick, prepare
+from browser_docking_together import WINDOW_SIZE
 from browser_menu import tab_at
 from browser_panel_parts import PAGE
 
@@ -14,7 +14,7 @@ COUNT = 3
 # For each border the color of its line and that of what lies behind it, the nearest element around it that has a
 # background, each as red, green and blue.
 LINE_COLORS = f"""{ALL_BORDERS}.map(border => {{
-    const colorOf = (part, pseudo) => getComputedStyle(part, pseudo).backgroundColor.match(/[0-9.]+/g).map(Number);
+    const colorOf = (part, pseudo) => {NUMBERS_OF}(getComputedStyle(part, pseudo).backgroundColor);
     let behind = border;
 
     while (colorOf(behind)[3] === 0) {{

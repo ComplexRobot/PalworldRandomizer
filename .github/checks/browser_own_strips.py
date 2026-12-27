@@ -6,17 +6,20 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from browser_app import MENU, PLUS, SHOWN_PAGE, wait_for_start
+from browser_app import NO_MENU, PLUS, SHOWN_PAGE, start_with_focus
 from browser_desktop_window import DRAWN_BUTTONS, show_window
-from browser_docked_tabs import DOCK_BOTTOM, FIRST_SIZE, NEXT_DRAWN, UNDOCK, click_row, open_by_mouse
+from browser_docked_parts import DOCK_BOTTOM, pick
 from browser_menu import tab_at
-from browser_panel_parts import ABOVE, LEAST_HEIGHT, MAIN, PART_FAULTS, RIGHT, hide_button, room_of, strip_of
-from browser_panels import open_page
+from browser_page import NEXT_DRAWN
+from browser_panel_parts import (ABOVE, LEAST_HEIGHT, MAIN, PART_FAULTS, RIGHT, hide_button, move_button, open_by_strip,
+    open_page, room_of)
+from browser_panel_places import BOTTOM_EDGE, LEFT_OF_MAIN, RIGHT_OF_STATUS, TOP_EDGE, row_with
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
-from desktop.least_window import LEAST_SIZE
+from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
+from desktop.least_window import LEAST_SIZE, START_SIZE
 
 # The row of the menu of a tab that docks its page above the others, where a border takes a part of its height.
-DOCK_TOP = "Dock top"
+DOCK_TOP = DOCK_ROWS[WindowEdge.TOP]
 
 # A window in which the docked page has the least height of a part, in CSS pixels.
 LOW_WINDOW = (1000, 460)
@@ -25,7 +28,7 @@ LOW_WINDOW = (1000, 460)
 # An arrangement of the panels: its name, the moves that lead to it from the one before, each as the title of a panel
 # and the row of its menu, and the function that gives the areas of the parts in a page while both panels are hidden.
 @dataclass(frozen=True)
-class Layout:
+class _Layout:
     name: str
     moves: tuple[tuple[str, str], ...]
     areas: Callable
@@ -53,19 +56,17 @@ def around_main(room):
 
 
 LAYOUTS = (
-    Layout("beside the main part", ((ABOVE, f"Above {RIGHT}"),), beside_main),
-    Layout("above the main part", ((ABOVE, "Top edge"), (RIGHT, f"Right of {ABOVE}")), above_main),
-    Layout("around the main part", ((RIGHT, "Bottom edge"), (ABOVE, "Left of the main part")), around_main),
+    _Layout("beside the main part", ((ABOVE, f"Above {RIGHT}"),), beside_main),
+    _Layout("above the main part", ((ABOVE, TOP_EDGE), (RIGHT, RIGHT_OF_STATUS)), above_main),
+    _Layout("around the main part", ((RIGHT, BOTTOM_EDGE), (ABOVE, LEFT_OF_MAIN)), around_main),
 )
 
 
 # Moves the panel to the place of the row in the menu of its header.
 def move_panel(page, title, text):
-    button = f"{SHOWN_PAGE}.querySelector({json.dumps(f'[aria-label="Move {title}"]')})"
-    page.click_element(button)
-    page.click_element(f"[...{MENU}?.querySelectorAll('[role=\"menuitemradio\"]') ?? []]"
-        f".find(row => row.lastChild.textContent === {json.dumps(text)})")
-    page.wait_for(f"{MENU} === null", True)
+    page.click_element(move_button(title))
+    page.click_element(row_with(text))
+    page.wait_for(NO_MENU, True)
 
 
 # Checks that the page shows the main part and the two strips in their areas, and that no title is cut. The page first
@@ -75,25 +76,22 @@ def check_strips(page, results, layout, state):
     areas = json.dumps(layout.areas(room_of(page)))
     results.check_value(page, f"Strips {layout.name} {state}", f"{PART_FAULTS}({areas})", [])
     results.check_value(page, f"Titles of the strips {layout.name} {state}", CUT_TEXTS, [])
-    page.save_screenshot(f"Strips-{layout.name}-{state}".replace(" ", "-"))
+    page.save_screenshot(f"Strips-{layout.name}-{state}")
 
 
 # Checks the strips in the page docked at the bottom of the first window of the desktop app, and docked at the top of a
 # low window, where the page has the least height.
 def check_docked_page(page, results, layout):
-    open_by_mouse(page)
-    click_row(page, DOCK_BOTTOM)
-    page.set_size(*FIRST_SIZE)
+    pick(page, 0, DOCK_BOTTOM)
+    page.set_size(*START_SIZE)
     check_strips(page, results, layout, "in a docked page")
     page.set_size()
-    open_by_mouse(page)
-    click_row(page, DOCK_TOP)
+    pick(page, 0, DOCK_TOP)
     page.set_size(*LOW_WINDOW)
     page.wait_for(f"{SHOWN_PAGE}.clientHeight <= {LEAST_HEIGHT * STANDARD}", True)
     check_strips(page, results, layout, "in a docked page of the least height")
     page.set_size()
-    open_by_mouse(page)
-    click_row(page, UNDOCK)
+    pick(page, 0, UNDOCK)
     check_strips(page, results, layout, "in a page that is no longer docked")
 
 
@@ -110,8 +108,7 @@ def check_least_window(page, results, layout):
 
 # Runs every check of this file on the page once the app runs. The first tab has the page with the panels.
 def check_own_strips(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     open_page(page, page.click_element)
     page.click_element(PLUS)
     page.click_element(tab_at(0))
@@ -129,5 +126,4 @@ def check_own_strips(page, results):
         check_least_window(page, results, layout)
 
         for title in (ABOVE, RIGHT):
-            page.click_element(strip_of(title))
-            page.wait_for(f"{hide_button(title)}.checkVisibility({{ visibilityProperty: true }})", True)
+            open_by_strip(page, title)

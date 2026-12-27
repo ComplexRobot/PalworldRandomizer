@@ -191,7 +191,7 @@ def check_failed_dotnet(name, text, times, toast, page, results):
         f"the error log holds {text!r} {page.described(count)} times, expected at least {times}: "
         f"{page.described(ERROR_LOG)}")
     results.check_value(page, f"One toast from {name}", TOASTS, [toast])
-    page.save_screenshot(name.replace(" ", "-"))
+    page.save_screenshot(name)
 
 
 # Checks that the app starts again after each of USER_RELOADS, that each gives one more document under the service
@@ -220,7 +220,7 @@ def check_without_isolation(page, results, name, toast, reason, others=()):
     shown = page.waits_for(f"{TOASTS}.sort()", sorted([toast, *others]))
     warnings = page.messages("warning")
     isolated = page.described("crossOriginIsolated")
-    page.save_screenshot(name.replace(" ", "-"))
+    page.save_screenshot(name)
     results.check(name, started and shown and isolated == "False" and any(reason in text for text in warnings),
         f"the app runs: {started}, isolated: {isolated}, toasts: {page.described(TOASTS)}, the console warnings: "
         f"{warnings}, expected the toasts {[toast, *others]} and a warning with {reason!r}")

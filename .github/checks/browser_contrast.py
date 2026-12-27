@@ -1,7 +1,24 @@
-# The contrast between two colors, as WCAG 2.2 defines it, and the least that it asks of a line.
+# The colors of the page as the checks of several files read them, the contrast between two of them, as WCAG 2.2 defines
+# it, and the least that it asks of a line and of a text.
 
-# The least contrast of a line that tells something with what lies beside it, by WCAG 2.2 at the level AA.
+# The least contrasts of a line that tells something with what lies beside it and of a text with its background, by
+# WCAG 2.2 at the level AA.
 LINE_CONTRAST = 3
+TEXT_CONTRAST = 4.5
+
+# The function that gives the numbers in a color of a computed style: red, green and blue, and the opacity if the color
+# has one.
+NUMBERS_OF = "(color => color.match(/[0-9.]+/g).map(Number))"
+
+# The function that gives a color of a style sheet in the way in which the browser gives it in a computed style.
+COMPUTED_COLOR = """(color => {
+    const probe = document.createElement('i');
+    probe.style.color = color;
+    document.body.append(probe);
+    const { color: computed } = getComputedStyle(probe);
+    probe.remove();
+    return computed;
+})"""
 
 
 # The contrast between two opaque colors of red, green and blue from 0 to 255, as WCAG 2.2 defines it.

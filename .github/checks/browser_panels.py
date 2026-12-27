@@ -2,47 +2,34 @@
 # and by the keyboard in a wide page, and then in the least window of the desktop app with a text size of 200 percent
 # and in a contrast theme. In the second case a finger alone uses them on a tablet and on a phone. The checks put a text
 # box and a high space into each part, because the panels are empty so far.
-from browser_app import SHOWN_PAGE, page_button, wait_for_start
-from browser_contrast import LINE_CONTRAST, contrast_of
+from browser_app import IS_VISIBLE, SHOWN_PAGE, wait_for_start
+from browser_contrast import LINE_CONTRAST, NUMBERS_OF, TEXT_CONTRAST, contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, show_window
-from browser_page import SHIFT
-from browser_panel_parts import (ABOVE, ABOVE_PLACE, ALL_KEPT, CONTENT_HEIGHT, FILL_PARTS, FOCUSED, KEPT, MAIN_PLACE,
-    MARK_AND_SCROLL, PAGE, PARTS, RIGHT, RIGHT_PLACE, TYPED, box_in, check_kept, check_parts, hide_button, hide_name,
-    part_at, room_of, strip_of)
+from browser_page import SHIFT, shown
+from browser_panel_parts import (ABOVE, ABOVE_PLACE, ALL_KEPT, CONTENT_HEIGHT, FOCUSED, KEPT, MAIN_PLACE, RIGHT,
+    RIGHT_PLACE, box_in, check_kept, check_parts, hide_button, open_page, part_at, room_of, strip_of, use_parts)
 from browser_phone import APP, CONTROL_FAULTS
-from browser_text_size import CUT_TEXTS, LARGE, STANDARD
+from browser_text_size import CUT_TEXTS, LARGE, PHONE, STANDARD
+from cases.panel_names import hide_name
 from desktop.least_window import LEAST_SIZE
-from driver.point import Point
 
-# The width and the height of the screen of a tablet, whose page has room for all parts, and of a phone, in CSS pixels.
+# The width and the height of the screen of a tablet, whose page has room for all parts, in CSS pixels.
 TABLET = (1024, 768)
-PHONE = (360, 640)
-
-# The least contrast of a text with its background, by WCAG 2.2 at the level AA.
-TEXT_CONTRAST = 4.5
 
 # The colors of the line, the background and the text of each strip and open panel that shows, whether the line has a
-# width, and the outline of the control with the focus with its distance from the edge.
+# width, and the style of the outline of the control with the focus and whether it lies inside the edge.
 LOOKS = f"""[...{SHOWN_PAGE}.querySelectorAll('.docked-panel, .panel-strip')]
-    .filter(part => part.checkVisibility({{ visibilityProperty: true }}))
-    .map(part => getComputedStyle(part)).map(style => [style.borderTopColor, style.backgroundColor, style.color]
-        .map(color => color.match(/[0-9.]+/g).slice(0, 3).map(Number))
+    .filter({IS_VISIBLE}).map(part => getComputedStyle(part))
+    .map(style => [style.borderTopColor, style.backgroundColor, style.color]
+        .map(color => {NUMBERS_OF}(color).slice(0, 3))
         .concat(Number.parseFloat(style.borderTopWidth) > 0))"""
 RING = """(style => [style.outlineStyle, Number.parseFloat(style.outlineOffset) < 0])(
     getComputedStyle(document.activeElement))"""
 
 
-# Opens the page with the two panels with the way to press a button, and puts the contents into each part.
-def open_page(page, press):
-    press(page_button(PAGE))
-    page.wait_for(f"{PARTS}.length", 3)
-    page.value(FILL_PARTS)
-    page.wait_for(f"{part_at(RIGHT_PLACE)}.scrollHeight > {part_at(RIGHT_PLACE)}.clientHeight", True)
-
-
 # Checks that the page of a small area shows every control in reach and no cut text.
 def check_reach(page, results, state):
-    page.save_screenshot(f"Panels-{state.replace(' ', '-')}")
+    page.save_screenshot(f"Panels-{state}")
     results.check_value(page, f"Controls {state}", f"{CONTROL_FAULTS}('{APP}')", [])
     results.check_value(page, f"Texts {state}", CUT_TEXTS, [])
 
@@ -50,12 +37,7 @@ def check_reach(page, results, state):
 # Types into the box of each part, hides both panels by the mouse and opens them again.
 def check_mouse(page, results):
     room = room_of(page)
-
-    for place in (RIGHT_PLACE, MAIN_PLACE, ABOVE_PLACE):
-        page.click_element(box_in(place))
-        page.type_text(TYPED)
-
-    page.value(MARK_AND_SCROLL)
+    use_parts(page, (RIGHT_PLACE, MAIN_PLACE, ABOVE_PLACE))
     check_parts(page, results, "Panels open at first", room.all_open, f"Text {ABOVE_PLACE}")
     check_kept(page, results, "before a panel hides")
     page.save_screenshot("Panels-open")
@@ -87,22 +69,17 @@ def check_keyboard(page, results):
     results.check_value(page, "Strip reached by Shift+Tab", FOCUSED, ABOVE)
     page.press_key("Space")
     check_parts(page, results, "Panel opened by Space", room.all_open, f"Text {ABOVE_PLACE}")
-    results.check_value(page, "Contents of the panels kept with the keyboard", f"[{KEPT}[0], {KEPT}[2]]",
-        [ALL_KEPT[ABOVE_PLACE], ALL_KEPT[RIGHT_PLACE]])
+    results.check_value(page, "Contents of the panels kept with the keyboard",
+        f"[{KEPT}[{ABOVE_PLACE}], {KEPT}[{RIGHT_PLACE}]]", [ALL_KEPT[ABOVE_PLACE], ALL_KEPT[RIGHT_PLACE]])
     page.press_key("Tab")
     end = f"{part_at(ABOVE_PLACE)}.scrollTop + {part_at(ABOVE_PLACE)}.clientHeight >= {CONTENT_HEIGHT}"
     results.check_value(page, "End of a panel reached by Tab", f"[{end}, {FOCUSED}]", [True, f"End {ABOVE_PLACE}"])
     page.press_key("PageUp")
     results.check_value(page, "Panel scrolled by a key", end, False)
-    results.check_value(page, "Panel at the right not scrolled by that key", f"{KEPT}[2]", ALL_KEPT[RIGHT_PLACE])
+    results.check_value(page, "Panel at the right not scrolled by that key", f"{KEPT}[{RIGHT_PLACE}]",
+        ALL_KEPT[RIGHT_PLACE])
     page.press_key("Tab", SHIFT)
     page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
-
-
-# Clicks the element after the window has scrolled to it, because the least window shows only a part of the page.
-def click_in_view(page, element):
-    page.value(f"{element}.scrollIntoView({{ block: 'nearest' }})")
-    page.click_element(element)
 
 
 # Checks the page in the least window of the desktop app at the large text size: both panels are strips, each takes the
@@ -115,16 +92,16 @@ def check_small_page(page, results):
     check_parts(page, results, "Panels of a small page", room.all_hidden, ABOVE)
     check_reach(page, results, "of a small page")
     before = page.value(KEPT)
-    click_in_view(page, strip_of(ABOVE))
+    page.click_element(shown(page, strip_of(ABOVE)))
     check_parts(page, results, "Panel above over a small page", room.above_covers, f"Text {ABOVE_PLACE}")
     check_reach(page, results, "of a small page under the panel above")
     page.press_key("Tab", SHIFT)
     page.press_key("Enter")
     check_parts(page, results, "Small page after Enter on the button", room.all_hidden, ABOVE)
-    click_in_view(page, strip_of(RIGHT))
+    page.click_element(shown(page, strip_of(RIGHT)))
     check_parts(page, results, "Panel at the right over a small page", room.right_covers, f"Text {RIGHT_PLACE}")
     check_reach(page, results, "of a small page under the panel at the right")
-    click_in_view(page, hide_button(RIGHT))
+    page.click_element(shown(page, hide_button(RIGHT)))
     check_parts(page, results, "Small page after a click on the button", room.all_hidden, RIGHT)
     results.check_value(page, "Contents kept in a small page", KEPT, before)
 
@@ -141,7 +118,7 @@ def check_contrast_theme(page, results):
     style, is_inside = page.value(RING)
     results.check("Focus ring of a strip in a contrast theme", style != "none" and is_inside,
         f"the outline is {style} and lies {'inside' if is_inside else 'outside'}")
-    click_in_view(page, strip_of(ABOVE))
+    page.click_element(shown(page, strip_of(ABOVE)))
     page.wait_for(FOCUSED, f"Text {ABOVE_PLACE}")
     check_looks(page, results, "Open panel in a contrast theme")
     page.press_key("Tab", SHIFT)
@@ -172,11 +149,10 @@ def check_panels(page, results):
         f"Text {ABOVE_PLACE}")
 
 
-# Scrolls the part at the place by a finger that moves up over a third of its height.
+# Checks that a finger that moves up scrolls the part at the place.
 def check_finger_scroll(page, results, place, state):
-    area = page.area_of(part_at(place))
     page.value(f"{part_at(place)}.scrollTop = 0")
-    page.drag_by_finger(area.center, Point(area.center.left, area.center.top - area.height / 3))
+    page.swipe_up(part_at(place))
     results.check_value(page, f"Part {place} scrolled by a finger {state}", f"{part_at(place)}.scrollTop > 0", True)
 
 

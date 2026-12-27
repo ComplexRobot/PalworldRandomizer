@@ -4,7 +4,7 @@
 # page area, and change the history with the command that a page would use.
 import json
 
-from browser_app import LEAVE_OUT_POSITION_AREA, MENU, SET_HISTORY, TOLERANCE, wait_for_start
+from browser_app import LEAVE_OUT_POSITION_AREA, MENU, SET_HISTORY, TOLERANCE, start_with_focus
 from browser_page import RIGHT_BUTTON
 from cases.new_tab_page import NEW_TAB
 
@@ -118,8 +118,7 @@ def check_older_web_view(page, results):
 
 # Runs every check of this file on the page once the app runs.
 def check_history(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     page.value(WATCH_RIGHT_CLICKS)
     page.value(SET_HISTORY)
     results.check_value(page, "History buttons between the tabs and the page", BUTTON_PLACES, [True, True])

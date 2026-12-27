@@ -39,7 +39,7 @@ from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START
 from browser_game_files import MAIN_ENDED, RECORD_MAIN, check_game_files
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
-from browser_kept_place import check_kept_place
+from browser_kept_focus import check_kept_focus
 from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
 from browser_least_panels import check_least_panels
@@ -57,6 +57,7 @@ from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
+from browser_scrolled_parts import check_scrolled_parts
 from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
 from browser_settings_panels import check_settings_panels
 from browser_small_text import check_small_text
@@ -93,25 +94,29 @@ class Case:
     runs_dotnet: bool = True
 
 
-# The cases of the first start, of the tabs and of the panels in a page, in their order.
+# A case whose check puts contents into its page, which only the page of servers.reported takes.
+def contents_case(name, check, chromium, servers):
+    return Case(name, partial(check, servers.reported.contents), chromium, servers.reported.server)
+
+
+# The cases of the first start, of the tabs, docked ones too, and of the panels in a page, in their order.
 def tab_and_panel_cases(chromium, servers):
     return [
         Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Tab strip case", check_strip, chromium, servers.app),
         Case("Tab drag case", check_tab_drag, chromium, servers.app),
-        Case("Dragged contents case", partial(check_dragged_contents, servers.page_contents), chromium,
-            servers.reported),
+        contents_case("Dragged contents case", check_dragged_contents, chromium, servers),
         Case("Dragged parts case", check_dragged_parts, chromium, servers.app),
         Case("Swipe from a tab case", check_swipe_from_tab, chromium, servers.app),
         Case("Tab menu case", check_menu, chromium, servers.app),
         Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
         Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
-        Case("Docked contents case", partial(check_docked_contents, servers.page_contents), chromium,
-            servers.reported),
+        contents_case("Docked contents case", check_docked_contents, chromium, servers),
         Case("Many tabs case", check_many_tabs, chromium, servers.app),
         Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
-        Case("Kept contents case", partial(check_kept_contents, servers.page_contents), chromium, servers.reported),
-        Case("Kept place case", check_kept_place, chromium, servers.app),
+        contents_case("Kept contents case", check_kept_contents, chromium, servers),
+        Case("Kept focus case", check_kept_focus, chromium, servers.app),
+        Case("Scrolled parts case", check_scrolled_parts, chromium, servers.app),
         Case("Panel moves case", check_panel_moves, chromium, servers.app),
         Case("Panel slips case", check_panel_slips, chromium, servers.app),
         Case("Own strips case", check_own_strips, chromium, servers.app),
@@ -122,6 +127,14 @@ def tab_and_panel_cases(chromium, servers):
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
+        Case("Page borders case", check_page_borders, chromium, servers.app),
+        Case("Resting borders case", check_resting_borders, chromium, servers.app),
+        contents_case("Page border contents case", check_page_border_contents, chromium, servers),
+        contents_case("Docking sizes case", check_docking_sizes, chromium, servers),
+        Case("Docked history case", check_docked_history, chromium, servers.app),
+        Case("Settings panels case", check_settings_panels, chromium, servers.app),
+        Case("Subpages case", check_all_subpages, chromium, servers.app),
+        contents_case("Docking together case", check_docking_together, chromium, servers),
     ]
 
 
@@ -130,16 +143,6 @@ def tab_and_panel_cases(chromium, servers):
 def cases_of(chromium, failed_file_chromium, blocked_chromium, servers):
     return [
         *tab_and_panel_cases(chromium, servers),
-        Case("Page borders case", check_page_borders, chromium, servers.app),
-        Case("Resting borders case", check_resting_borders, chromium, servers.app),
-        Case("Page border contents case", partial(check_page_border_contents, servers.page_contents), chromium,
-            servers.reported),
-        Case("Docking sizes case", partial(check_docking_sizes, servers.page_contents), chromium, servers.reported),
-        Case("Docked history case", check_docked_history, chromium, servers.app),
-        Case("Settings panels case", check_settings_panels, chromium, servers.app),
-        Case("Subpages case", check_all_subpages, chromium, servers.app),
-        Case("Docking together case", partial(check_docking_together, servers.page_contents), chromium,
-            servers.reported),
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet), chromium, servers.held_dotnet,
             HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
@@ -220,7 +223,7 @@ def run_case(case, results):
             wait_for_end(case, page, results)
 
             if len(results.failed) > failed_before:
-                page.save_screenshot(case.name.replace(" ", "-"))
+                page.save_screenshot(case.name)
     except (DevToolsError, StepFailure, TimeoutError, EOFError) as error:
         results.check(case.name, False, f"the case could not run: {error!r}")
 

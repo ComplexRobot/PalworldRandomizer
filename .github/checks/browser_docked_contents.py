@@ -1,27 +1,24 @@
 # The checks that a page keeps what the user did in it while tabs dock, move to another edge, close and come back, for
 # browser_subpath.py. The contents of the page are those of browser_kept_contents.py.
-from browser_app import MENU
-from browser_docked_tabs import (BOX_OF, DOCK_BOTTOM, DOCK_LEFT, PAGE_OF, TABS, click_row, is_focused,
-    open_by_mouse, prepare, shown)
+from browser_app import is_focused
+from browser_docked_parts import BOX_OF, CLOSE_TAB, DOCK_BOTTOM, DOCK_LEFT, PAGE_OF, TABS, pick, prepare
 from browser_kept_contents import check_used, fill_page, leave_app
 from browser_menu import tab_at
+from browser_page import shown
 from cases.page_cases import CONTENTS
 from cases.window_edge import UNDOCK
 from desktop.least_window import LEAST_SIZE
-
-# The row that closes a tab.
-CLOSE_TAB = "Close tab"
 
 # How far the page of the first tab is scrolled down, and how far the check scrolls it, in CSS pixels.
 PAGE_DOWN = f"{PAGE_OF}({tab_at(0)}).scrollTop"
 SCROLLED = 40
 
 
-# Picks the row of the name in the menu of the tab at the place, and waits until the menu is closed.
-def pick(page, place, name):
-    open_by_mouse(page, place)
-    click_row(page, name)
-    page.wait_for(f"{MENU} === null", True)
+# Selects the first tab, waits for the focus in its search box and fills its page.
+def fill_first_page(contents, page):
+    page.click_element(tab_at(0))
+    page.wait_for(is_focused(f"{BOX_OF}({tab_at(0)})"), True)
+    fill_page(contents, page)
 
 
 # Checks that the first page keeps its contents and its place in the least window of the desktop app, which shows it
@@ -46,9 +43,7 @@ def check_small_window(contents, page, results):
 
 # Checks the contents of the first page in a wide window and in a small one.
 def check_contents(contents, page, results):
-    page.click_element(tab_at(0))
-    page.wait_for(is_focused(f"{BOX_OF}({tab_at(0)})"), True)
-    fill_page(contents, page)
+    fill_first_page(contents, page)
 
     for place, row, name in ((0, DOCK_LEFT, "Contents of a page that docked"),
         (0, DOCK_BOTTOM, "Contents of a docked page at another edge"),
@@ -67,5 +62,4 @@ def check_docked_contents(contents, page, results):
         prepare(page)
         check_contents(contents, page, results)
     finally:
-        page.save_screenshot("Docked-contents")
-        leave_app(page)
+        leave_app(page, "Docked-contents")

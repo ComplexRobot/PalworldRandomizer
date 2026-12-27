@@ -34,10 +34,13 @@ SECOND_ERROR = "The second error of the browser check."
 FIRST_TAB = "document.querySelector('[role=\"tab\"]')"
 LAST_TAB_BUT_ONE = "[...document.querySelectorAll('[role=\"tab\"]')].at(-2)"
 
+# The function that gives the lines of the text that hold more than spaces.
+FILLED_LINES = "(text => text.split('\\n').filter(line => line.trim() !== ''))"
+
 # The lines of the text that a selection of the whole page holds.
 SELECTED_LINES = """(selection => {
     selection.selectAllChildren(document.body);
-    const lines = String(selection).split('\\n').filter(line => line.trim() !== '');
+    const lines = """ + FILLED_LINES + """(String(selection));
     selection.removeAllRanges();
     return lines;
 })(getSelection())"""
@@ -97,7 +100,7 @@ STATE = """(() => {
         page_below_strip: isBelow(pageArea, strip),
         page_name: document.getElementById(panel.getAttribute('aria-labelledby'))
             ?.querySelector('.tab-title').textContent ?? null,
-        page_lines: pageArea.innerText.split('\\n').filter(line => line.trim() !== ''),
+        page_lines: """ + FILLED_LINES + """(pageArea.innerText),
         pages: textsOf('.page-button-title'),
         described: shown('.page-button').filter(button => isBelow(button.querySelector('.page-button-description'),
             button.querySelector('.page-button-title'))).length,

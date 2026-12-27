@@ -1,22 +1,15 @@
 # The checks that the panels of a page stay as the user left them on each of its subpages, in a real browser, for
 # browser_subpath.py. These pages have no subpages yet, so the checks give each one a history whose entries stand for
 # them. browser_settings_panels.py checks the same on the Settings page, which has subpages.
-from browser_app import PLUS, SET_HISTORY, page_button, wait_for_start
-from browser_borders import BORDER, PAGE_SIZE, all_near
-from browser_category_parts import PANEL
-from browser_docking_sizes import PLACES, move_border
+from browser_app import PLUS, SET_HISTORY, check_near, page_button, wait_for_start
+from browser_border_parts import BORDER, PAGE_SIZE, PLACES, move_border
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_panel_parts import ABOVE, PAGE, RIGHT, hide_button, strip_of
+from cases.border_cases import PANEL
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, PAGES
 
 # The titles of the pages, each with those of its panels.
 PANELS = {PAGES[0]: (PANEL,), PAGE: (ABOVE, RIGHT), FOUND_PAGE: (FOUND_PANEL,)}
-
-
-# Checks under the name that each part and each border is at its place.
-def check_places(page, results, name, places):
-    results.check(name, page.waits_for(all_near(PLACES, places), True),
-        f"the parts are at {page.value(PLACES)}, expected {places}")
 
 
 # Moves a border on a subpage of the page with the title, goes back to the one before and checks that the open panels
@@ -30,7 +23,7 @@ def check_subpages(page, results, title, panels):
     right_click(page, BACK)
     check_open(page, results, f"Subpage of {title} after a click on back", BACK, ["Second", title])
     page.press_key("Escape")
-    check_places(page, results, f"Open panels of {title} on the subpage before", places)
+    check_near(page, results, f"Open panels of {title} on the subpage before", PLACES, places)
 
     for panel in panels:
         page.click_element(hide_button(panel))
@@ -38,8 +31,8 @@ def check_subpages(page, results, title, panels):
 
     places = page.value(PLACES)
     page.click_element(button_of(FORWARD))
-    check_places(page, results, f"Hidden panels of {title} on the subpage after", places)
-    page.save_screenshot(f"Subpage-of-{title.replace(' ', '-')}")
+    check_near(page, results, f"Hidden panels of {title} on the subpage after", PLACES, places)
+    page.save_screenshot(f"Subpage-of-{title}")
 
 
 # Runs every check of this file on the page once the app runs, on each page in a tab of its own.

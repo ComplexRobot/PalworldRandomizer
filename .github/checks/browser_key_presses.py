@@ -1,9 +1,34 @@
-# The presses of keys one after the other, with a check of what the page shows after each, for the checks of the browser
-# app.
+# The presses of keys one after the other, with a check of what the page shows after each or until the page shows
+# something, for the checks of the browser app.
 from browser_page import CONTROL, SHIFT
+
+# How many times at most a step is repeated, such as the press of a key or a turn of the wheel.
+MOST_STEPS = 20
+
+# The element that had the focus before a key went down, which the page keeps meanwhile.
+FOCUSED_BEFORE = "globalThis.browserCheckFocusedBefore"
 
 # The name of each modifier key in a message, by its flag.
 MODIFIER_NAMES = {0: "", CONTROL: "Control+", SHIFT: "Shift+"}
+
+
+# Repeats the step until the expression gives True, for MOST_STEPS steps at most, and fails when it never does. Each
+# step waits for its own effect, so that no slow page gets one step too many.
+def repeat_until(page, expression, step):
+    for _ in range(MOST_STEPS):
+        if page.value(expression):
+            return
+
+        step()
+
+    page.wait_for(expression, True)
+
+
+# Presses the key, and waits until the focus is on another element.
+def press_to_next(page, key, modifiers=0):
+    page.value(f"void ({FOCUSED_BEFORE} = document.activeElement)")
+    page.press_key(key, modifiers)
+    page.wait_for(f"document.activeElement !== {FOCUSED_BEFORE}", True)
 
 
 # Makes the key presses and checks under the name that the expression gives the state of each one after it. A press is

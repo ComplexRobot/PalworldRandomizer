@@ -2,12 +2,11 @@
 # browser_subpath.py: in the least window of the desktop app with a text size of 200 percent and in a contrast theme.
 # browser_panels.py checks the same on the page with two panels.
 from browser_app import PLUS, page_button, wait_for_start
-from browser_borders import IS_OPEN
-from browser_category_parts import PANEL
 from browser_desktop_window import DRAWN_BUTTONS, show_window
-from browser_panel_parts import strip_of
-from browser_panels import check_looks, check_reach, click_in_view
+from browser_panel_parts import open_by_strip, strip_of
+from browser_panels import check_looks, check_reach
 from browser_text_size import LARGE, STANDARD
+from cases.border_cases import PANEL
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, PAGES, SETTINGS_PAGE
 from desktop.least_window import LEAST_SIZE
 
@@ -20,8 +19,7 @@ def check_panel(page, results, title, panel):
     page.area_of(strip_of(panel))
     check_reach(page, results, f"of {title} beside the strip")
     check_looks(page, results, f"Strip of {title} in the least window and a contrast theme")
-    click_in_view(page, strip_of(panel))
-    page.wait_for(IS_OPEN, True)
+    open_by_strip(page, panel)
     check_reach(page, results, f"of {title} under the open panel")
     check_looks(page, results, f"Panel of {title} in the least window and a contrast theme")
 

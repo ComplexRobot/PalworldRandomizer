@@ -23,6 +23,9 @@ STATE_SECONDS = 20
 PAGE_WIDTH = 1280
 PAGE_HEIGHT = 800
 
+# The address of a page that is not the app.
+EMPTY_PAGE = "about:blank"
+
 # How many pixels of its screen a phone draws for one CSS pixel, across and down.
 PHONE_SCALE = 2
 
@@ -51,12 +54,19 @@ FINGER_MOVES = 10
 MOVE_SECONDS = 0.03
 REST_SECONDS = 0.3
 
+# How far a finger moves up to scroll an element, as a fraction of the height of the element.
+SWIPE_SHARE = 1 / 3
+
 # Lets performance.getEntriesByType('resource') list each file that a document loads. By default the list holds 250, and
 # the browser leaves out every later one. The number is the largest that the browser takes.
 LIST_EVERY_FILE = "performance.setResourceTimingBufferSize(0xFFFFFFFF)"
 
 # The font size of the root element, which is the text size of the browser.
 ROOT_SIZE = "getComputedStyle(document.documentElement).fontSize"
+
+# Ends once Chromium has drawn what the page shows now. Until then a press on a new menu also reaches a scrollbar below
+# it, faster than any user can press.
+NEXT_DRAWN = "new Promise(done => requestAnimationFrame(() => requestAnimationFrame(() => done(true))))"
 
 # The left, the top, the width and the height of the element, or null for none or one without a size.
 AREA = """(element => {
@@ -78,6 +88,12 @@ def on_one_line(expression):
     return " ".join(expression.split())
 
 
+# Scrolls the element into the window, as a user first does with what is out of sight, and returns its expression.
+def shown(page, element):
+    page.value(f"{element}.scrollIntoView({{ block: 'nearest' }})")
+    return element
+
+
 # Whether the event of Chromium says that a page wrote the text to the console.
 def is_message(event, text):
     return (event.get("method") == "Runtime.consoleAPICalled"
@@ -91,7 +107,7 @@ class Page:
     def __init__(self, chromium, script=None):
         self._chromium = chromium
         self._clock = Clock()
-        self.address = "about:blank"
+        self.address = EMPTY_PAGE
         self._is_phone = False
         self._context = chromium.send("Target.createBrowserContext")["browserContextId"]
         target = chromium.send("Target.createTarget", {"url": self.address, "browserContextId": self._context})
@@ -281,7 +297,7 @@ class Page:
     # Taps the point with a finger.
     def tap(self, point):
         with self.touch_screen():
-            self._send_touch("touchStart", point)
+            self.put_finger(point)
             self._send_touch("touchEnd")
 
     # Puts a finger on the start, moves it to the end, rests it there and lifts it.
@@ -290,6 +306,11 @@ class Page:
             self.put_finger(start)
             self.move_finger(start, end)
             self.lift_finger()
+
+    # Scrolls the element that the expression gives by a finger that moves up from its middle.
+    def swipe_up(self, element):
+        area = self.area_of(element)
+        self.drag_by_finger(area.center, Point(area.center.left, area.center.top - area.height * SWIPE_SHARE))
 
     # Puts a finger on the point of a touch screen.
     def put_finger(self, point):
@@ -331,13 +352,18 @@ class Page:
     def type_text(self, text):
         self.send("Input.insertText", {"text": text})
 
-    # Saves a picture of the page under the name to the folder SCREENSHOTS.
+    # Saves a picture of the page to the folder SCREENSHOTS under the name, with hyphens in the place of its spaces.
     def save_screenshot(self, name):
         data = self.send("Page.captureScreenshot", {"format": "png"})["data"]
         os.makedirs(SCREENSHOTS, exist_ok=True)
 
-        with open(os.path.join(SCREENSHOTS, f"{name}.png"), "wb") as file:
+        with open(os.path.join(SCREENSHOTS, f"{name.replace(' ', '-')}.png"), "wb") as file:
             file.write(base64.b64decode(data))
+
+    # The nodes of the accessibility tree that have one of the roles.
+    def nodes_of(self, *roles):
+        return [node for node in self.send("Accessibility.getFullAXTree")["nodes"]
+            if node.get("role", {}).get("value") in roles]
 
     # The text of each message of the page in the console with the type, such as warning.
     def messages(self, message_type):

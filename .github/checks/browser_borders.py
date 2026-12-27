@@ -2,93 +2,38 @@
 # with one tab, open the Settings page and the Generate page, move the borders with the mouse, a finger and the
 # keyboard, also at a text size of 200 percent, read the sizes of the parts and look at a border in a contrast theme.
 # A small page, which shows its panels as strips, has no borders.
-from browser_app import DOWN, PAGE_AREA, PLUS, SHOWN_PAGE, TOLERANCE, page_button, wait_for_start
-from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
-from browser_panels import click_in_view
-from browser_phone import LEAST_TARGET
+from browser_app import DOWN, IS_VISIBLE, PAGE_AREA, PLUS, SHOWN_PAGE, check_near, page_button, wait_for_start
+from browser_border_parts import (BORDER, COVERED_COUNT, DISTANCE, IS_OPEN, KEY_STEP, LOW_BORDER, PAGE_SIZE, WIDTHS,
+    check_finger_drag, check_line, check_whole_height, check_widths, drag_border)
+from browser_panel_parts import ABOVE, LEAST_HEIGHT, LEAST_WIDTH, PAGE, hide_button, open_by_strip
 from browser_strip_layout import SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from cases.border_cases import PANEL
-from cases.geometry import bottom, right
-from cases.new_tab_page import PAGES
+from cases.geometry import right
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
-
-# The page with a border in a row and one in a column.
-GENERATE_PAGE = PAGES[1]
-
-# The size of the page in CSS pixels, which holds the parts beside each other at both text sizes.
-PAGE_SIZE = (1600, 900)
 
 # The least width of a page that shows a panel beside its main part, each in its least width.
 NARROW_WIDTH = 2 * LEAST_WIDTH * STANDARD
 
-# How far the checks drag a border and how far an arrow key moves it, in CSS pixels.
-DISTANCE = 100
-KEY_STEP = 16
-
-# The borders of the page that shows, those between parts beside each other and those between parts one below the other,
-# and the buttons that hide the first panel and open it again.
-BORDER = f"{SHOWN_PAGE}.querySelector('.docked-border[aria-orientation=\"vertical\"]')"
-LOW_BORDER = f"{SHOWN_PAGE}.querySelector('.docked-border[aria-orientation=\"horizontal\"]')"
-HIDE_BUTTON = f"{SHOWN_PAGE}.querySelector('.panel-header [aria-label^=\"Hide\"]')"
-STRIP = f"{SHOWN_PAGE}.querySelector('.panel-strip')"
-
-# How many borders the page shows, and whether its first panel is open.
+# How many borders the page shows.
 BORDER_COUNT = f"{SHOWN_PAGE}.querySelectorAll('.docked-border').length"
-IS_OPEN = f"{SHOWN_PAGE}.querySelector('.docked-panel').checkVisibility({{ visibilityProperty: true }})"
 
-# The width of the first panel and of the main part, and the height of the first panel.
-WIDTHS = f"""['.docked-panel', '.docked-part']
-    .map(part => {SHOWN_PAGE}.querySelector(part).getBoundingClientRect().width)"""
+# The height of the first panel.
 HEIGHT = f"{SHOWN_PAGE}.querySelector('.docked-panel').getBoundingClientRect().height"
 
-# How many parts that show lie under a border, where it would cover their scroll bars.
-COVERED_PARTS = f"""(borders => [...{SHOWN_PAGE}.querySelectorAll('.docked-part, .docked-panel')]
-    .filter(part => part.checkVisibility({{ visibilityProperty: true }})).map(part => part.getBoundingClientRect())
-    .filter(part => borders.some(border => part.left < border.right - {TOLERANCE} / 2
-        && border.left < part.right - {TOLERANCE} / 2 && part.top < border.bottom - {TOLERANCE} / 2
-        && border.top < part.bottom - {TOLERANCE} / 2)).length)
-    ([...{SHOWN_PAGE}.querySelectorAll('.docked-border')].map(border => border.getBoundingClientRect()))"""
+# How many parts that show lie under a border.
+COVERED_PARTS = f"""{COVERED_COUNT}(
+    [...{SHOWN_PAGE}.querySelectorAll('.docked-part, .docked-panel')].filter({IS_VISIBLE}),
+    [...{SHOWN_PAGE}.querySelectorAll('.docked-border')])"""
 
 # What a drag must leave alone: the text that is selected and how far the window is scrolled down.
 SELECTED_AND_DOWN = f"[String(getSelection()), {DOWN}]"
-
-# The function that gives the color of the line in an upright border, its length as a share of the border, and whether
-# this color is that of the element, which has the color of the background in a contrast theme.
-LINE_LOOKS = """((border, element) => {
-    const line = getComputedStyle(border, '::before');
-    return [line.backgroundColor, Number.parseFloat(line.height) / border.getBoundingClientRect().height,
-        line.backgroundColor === getComputedStyle(element).backgroundColor];
-})"""
-
-# The share of the border from which its line counts as grown to the whole length.
-WHOLE_LINE = 0.99
-
-
-# The expression that tells whether each number of the list is the one at its place in the values, within the tolerance.
-def all_near(numbers, values):
-    return f"({numbers}).every((number, place) => Math.abs(number - {list(values)}[place]) <= {TOLERANCE})"
-
-
-# Checks under the name that the first panel and the main part get the widths.
-def check_widths(page, results, name, *widths):
-    reached = page.waits_for(all_near(WIDTHS, widths), True)
-    results.check(name, reached, f"the panel and the main part are {page.value(WIDTHS)} wide, expected {widths}")
 
 
 # The least width that the first panel has at the text size beside its border, which takes a part of it.
 def least_width(page, text_size):
     return LEAST_WIDTH * text_size - page.area_of(BORDER).width
-
-
-# Presses the mouse on the border and moves it by the distances, with the button still down. Returns where it is then.
-def drag_border(page, border, across, down=0):
-    start = page.area_of(border).center
-    end = Point(start.left + across, start.top + down)
-    page.press(start)
-    page.drag(end)
-    return end
 
 
 # Checks that the mouse moves the border while the button is down, also from outside the page, that it selects and
@@ -119,12 +64,12 @@ def check_mouse(page, results):
     page.release(outside)
 
 
-# Checks that the panel has the size that the border gave it after it was hidden and opened again.
+# Checks that the panel with the categories has the size that the border gave it after it was hidden and opened again.
 def check_hidden_panel(page, results):
     panel, main = page.value(WIDTHS)
-    page.click_element(HIDE_BUTTON)
+    page.click_element(hide_button(PANEL))
     results.check_value(page, "Border beside a strip", f"{BORDER} === null", True)
-    page.click_element(STRIP)
+    open_by_strip(page, PANEL)
     check_widths(page, results, "Panel opened again", panel, main)
 
 
@@ -133,16 +78,13 @@ def check_finger(page, results):
     panel, main = page.value(WIDTHS)
     width = page.area_of(BORDER).width
 
-    with page.touch_screen():
-        results.check_value(page, "Border as wide as a finger needs",
-            f"{BORDER}.getBoundingClientRect().width >= {LEAST_TARGET}", True)
+    # Checks the panel while the border is wide.
+    def check_panel():
         gap = page.area_of(BORDER).width - width
         check_widths(page, results, "Panel beside a border for a finger", panel - gap, main)
-        start = page.area_of(BORDER).center
-        page.drag_by_finger(start, Point(start.left + DISTANCE, start.top))
 
+    check_finger_drag(page, results, "Border as wide as a finger needs", BORDER, check_panel)
     # Without the touch screen the border is as narrow as before, and the panel gets back the pixels that it took.
-    page.wait_for(f"{BORDER}.getBoundingClientRect().width < {LEAST_TARGET}", True)
     check_widths(page, results, "Border dragged by a finger", panel + DISTANCE, main - DISTANCE)
 
 
@@ -156,26 +98,6 @@ def check_keys(page, results):
     check_widths(page, results, "Border moved by the arrow keys", panel + 2 * KEY_STEP, main - 2 * KEY_STEP)
     page.press_key("ArrowLeft")
     check_widths(page, results, "Border moved back by an arrow key", panel + KEY_STEP, main - KEY_STEP)
-
-
-# Gives the page a contrast theme, which stays on, and checks that it shows the upright border of the name at rest, and
-# with the focus in another color and at its whole length. The element has the color of the background.
-def check_line(page, results, name, border, element):
-    looks = f"{LINE_LOOKS}({border}, {element})"
-    page.hover(page.area_of(PLUS).center)
-    page.emulate_contrast_theme(True)
-    page.value(f"{border}.blur()")
-    color, length, is_hidden = page.value(looks)
-    page.save_screenshot(f"{name.replace(' ', '-')}-in-contrast-theme")
-    results.check(f"{name} in a contrast theme", not is_hidden and 0 < length < WHOLE_LINE,
-        f"the line is {color}, covers {length} of the border and has the color of the background: {is_hidden}")
-    page.value(f"{border}.focus()")
-    page.press_key("ArrowRight")
-    focused_color, length, is_hidden = page.value(looks)
-    page.save_screenshot(f"{name.replace(' ', '-')}-with-focus-in-contrast-theme")
-    results.check(f"{name} with the focus in a contrast theme",
-        not is_hidden and focused_color != color and length > WHOLE_LINE,
-        f"the line is {focused_color}, covers {length} of the border and has the color of the background: {is_hidden}")
 
 
 # Checks the look of the border beside the panel in a contrast theme.
@@ -216,19 +138,17 @@ def check_least_width(page, results):
 # further than the least height, and leaves the widths alone.
 def check_column(page, results):
     page.click_element(PLUS)
-    page.click_element(page_button(GENERATE_PAGE))
+    page.click_element(page_button(PAGE))
     height = page.value(HEIGHT)
     widths = page.value(WIDTHS)
     page.release(drag_border(page, LOW_BORDER, DISTANCE, DISTANCE))
-    results.check_value(page, "Border in a column dragged by the mouse", all_near(f"[{HEIGHT}]", [height + DISTANCE]),
-        True)
+    check_near(page, results, "Border in a column dragged by the mouse", f"[{HEIGHT}]", [height + DISTANCE])
     page.value(f"{LOW_BORDER}.focus()")
     page.press_key("ArrowUp")
-    results.check_value(page, "Border in a column moved by a key",
-        all_near(f"[{HEIGHT}]", [height + DISTANCE - KEY_STEP]), True)
+    check_near(page, results, "Border in a column moved by a key", f"[{HEIGHT}]", [height + DISTANCE - KEY_STEP])
     page.release(drag_border(page, LOW_BORDER, 0, -PAGE_SIZE[1]))
     least = LEAST_HEIGHT * STANDARD - page.area_of(LOW_BORDER).height
-    results.check_value(page, "Least height", all_near(f"[{HEIGHT}]", [least]), True)
+    check_near(page, results, "Least height", f"[{HEIGHT}]", [least])
     check_widths(page, results, "Widths after a drag of the border in the column", *widths)
     results.check_value(page, "Parts that two borders cover", COVERED_PARTS, 0)
     page.save_screenshot("Two-borders")
@@ -241,21 +161,20 @@ def check_small_page(page, results):
     height = page.value(HEIGHT)
     page.set_size(*LEAST_SIZE)
     results.check_value(page, "Strips and borders of a small page", f"[{IS_OPEN}, {BORDER_COUNT}]", [False, 0])
-    click_in_view(page, STRIP)
+    open_by_strip(page, ABOVE)
     results.check_value(page, "Panel over a small page without a border", f"[{IS_OPEN}, {BORDER_COUNT}]", [True, 0])
     page.save_screenshot("Small-page-without-borders")
     page.set_size(*PAGE_SIZE)
     results.check_value(page, "Borders of a page that grew again", BORDER_COUNT, 2)
     check_widths(page, results, "Widths of a page that grew again", *widths)
-    results.check_value(page, "Height of a panel in a page that grew again", all_near(f"[{HEIGHT}]", [height]), True)
+    check_near(page, results, "Height of a panel in a page that grew again", f"[{HEIGHT}]", [height])
 
 
-# Checks that the border reaches from the top of the page area to its bottom, and lies in it.
+# Checks that the border reaches from the top of the page area to its bottom and lies between its sides, and its name.
 def check_place(page, results):
-    area = page.area_of(PAGE_AREA)
-    border = page.area_of(BORDER)
-    results.check("Border over the whole height of the page", abs(border.top - area.top) <= TOLERANCE
-        and abs(bottom(border) - bottom(area)) <= TOLERANCE and area.left < border.left < right(area),
+    area, border = page.area_of(PAGE_AREA), page.area_of(BORDER)
+    check_whole_height(page, results, "Border over the whole height of the page", BORDER)
+    results.check("Border between the sides of the page", area.left < border.left < right(area),
         f"the border is at {border}, the page at {area}")
     results.check_value(page, "Name of the border", f"{BORDER}.ariaLabel", PANEL)
 

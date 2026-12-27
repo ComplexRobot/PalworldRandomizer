@@ -79,7 +79,7 @@ def check_letters(page, results, state, columns):
     with kept_places(page):
         results.check_value(page, f"Letters of a date format {state}", LETTERS, [[], columns, False])
         page.value(f"{LETTER_LIST}.scrollIntoView()")
-        page.save_screenshot(f"Letters-{state.replace(' ', '-')}")
+        page.save_screenshot(f"Letters-{state}")
 
 
 # Checks that a contrast theme draws no border around the examples, which the user can only read.

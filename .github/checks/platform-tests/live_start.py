@@ -15,6 +15,7 @@ import psutil
 from cases.window_button import WindowButton
 from cases.window_cases import TOLERANCE
 from desktop.app_processes import dotnet_programs, page_processes, started_processes
+from desktop.least_window import START_SIZE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import Place, click_window_button, place, wait_for_place
 from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
@@ -28,9 +29,6 @@ from driver.step_failure import StepFailure
 from driver.systems import LINUX, MAC, WINDOWS
 
 REOPENED_SECONDS = 3
-
-# The width and the height of the started window on a screen with room for them.
-START_SIZE = (1000, 700)
 
 # The property in which X holds the sizes that a window asks for, and the place of the least width and height in it.
 SIZE_HINTS = "WM_NORMAL_HINTS"

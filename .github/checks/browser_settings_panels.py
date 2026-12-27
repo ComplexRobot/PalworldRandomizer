@@ -3,17 +3,17 @@
 # page the user then opens another category and goes back and forward, which leaves the panel as it is. A further tab
 # with the same page begins with the arrangement that the user gave this page last, and each of the two tabs then has
 # its own.
-import json
-
-from browser_app import PLUS, page_button, wait_for_start
-from browser_borders import BORDER, DISTANCE, IS_OPEN, PAGE_SIZE, WIDTHS, all_near, check_widths, drag_border
+from browser_app import PLUS, check_near, page_button, wait_for_start
+from browser_border_parts import BORDER, DISTANCE, IS_OPEN, PAGE_SIZE, WIDTHS, check_widths, drag_drawn_border
 from browser_categories import check_category
-from browser_category_parts import LICENSES_CATEGORY, PANEL, SETUP, category_button
-from browser_docked_tabs import NEXT_DRAWN
+from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button
+from browser_docked_parts import use_tab
+from browser_edge import Edge
 from browser_history import BACK, FORWARD, button_of
-from browser_menu import tab_at
-from browser_panel_moves import AREA, DROP_AREA, NEAR_EDGE, part, stands_at
-from browser_panel_parts import MAIN, hide_button, strip_of
+from browser_page import NEXT_DRAWN
+from browser_panel_parts import MAIN, hide_button, open_by_strip
+from browser_panel_places import AREA, NEAR_EDGE, drop_panel, part, shares_of, stands_at
+from cases.border_cases import PANEL
 from cases.geometry import right
 from cases.new_tab_page import PAGES, SETTINGS_PAGE
 from driver.point import Point
@@ -26,11 +26,7 @@ HANDLE = f"{AREA}.querySelector('.panel-handle')"
 
 # Whether the panel is open, as 100 or 0, and then the left, the top, the width and the height of the panel or its strip
 # and of the main part in percent of their page. The buttons of the history make a page lower and change no share.
-STATE = f"""(area => [{IS_OPEN} ? 100 : 0, ...{json.dumps([PANEL, MAIN])}
-    .map(name => [...{AREA}.children].find(part => part.dataset.part === name).getBoundingClientRect())
-    .flatMap(part => [(part.left - area.left) / area.width, (part.top - area.top) / area.height,
-        part.width / area.width, part.height / area.height]).map(share => 100 * share)])
-    ({AREA}.getBoundingClientRect())"""
+STATE = f"[{IS_OPEN} ? 100 : 0, ...{shares_of(PANEL, MAIN)}]"
 
 
 # Checks under the name that the panel stands along the whole side of its page.
@@ -42,29 +38,23 @@ def check_side(page, results, name, side):
 
 # Checks under the name that the panel and the main part are in the state.
 def check_state(page, results, name, state):
-    reached = page.waits_for(all_near(STATE, state), True)
-    results.check(name, reached, f"the panel and the main part are at {page.value(STATE)}, expected {state}")
+    check_near(page, results, name, STATE, state)
 
 
 # Drags the panel by its header to the left or the right edge of its page.
 def drag_to_edge(page, side):
     whole = page.area_of(AREA)
-    end = Point(whole.left + NEAR_EDGE if side == "Left" else right(whole) - NEAR_EDGE, whole.center.top)
+    left = {Edge.LEFT: whole.left + NEAR_EDGE, Edge.RIGHT: right(whole) - NEAR_EDGE}[side]
     page.value(NEXT_DRAWN)
-    page.press(page.area_of(HANDLE).center)
-    page.drag(end)
-    page.area_of(DROP_AREA)
-    page.release(end)
-    page.wait_for(f"{DROP_AREA} === null", True)
+    drop_panel(page, HANDLE, Point(left, whole.center.top))
 
 
 # Drags the border beside the panel by the distance, and checks under the name that the panel gets wider by as much as
 # the main part gets narrower.
 def widen_panel(page, results, name, distance):
     panel, main = page.value(WIDTHS)
-    page.value(NEXT_DRAWN)
-    page.release(drag_border(page, BORDER, distance))
-    check_widths(page, results, name, panel + DISTANCE, main - DISTANCE)
+    page.release(drag_drawn_border(page, BORDER, distance))
+    check_widths(page, results, name, panel + abs(distance), main - abs(distance))
 
 
 # Hides the panel, and returns the state then.
@@ -74,24 +64,20 @@ def hide_panel(page):
     return page.value(STATE)
 
 
-# Opens the panel by its strip.
-def open_panel(page):
-    page.click_element(strip_of(PANEL))
-    page.wait_for(IS_OPEN, True)
-
-
 # Checks on the page with the title that the panel stands at the left at first, that a drag moves it to the right edge
 # and one of its border makes it wider, and that it hides to a strip that opens it as it was.
 def check_panel(page, results, title):
-    check_side(page, results, f"Categories of {title} at first", "Left")
-    drag_to_edge(page, "Right")
-    check_side(page, results, f"Categories of {title} after a drag to the right edge", "Right")
+    check_side(page, results, f"Categories of {title} at first", Edge.LEFT)
+    drag_to_edge(page, Edge.RIGHT)
+    check_side(page, results, f"Categories of {title} after a drag to the right edge", Edge.RIGHT)
     widen_panel(page, results, f"Border beside the categories of {title}", -DISTANCE)
     state = page.value(STATE)
-    is_open, _, _, width, _, _, _, main_width, _ = hide_panel(page)
-    results.check(f"Categories of {title} hidden", is_open == 0 and width < state[3] / 2 and main_width > state[7],
-        f"the strip takes {width} and the main part {main_width} percent of the width, before {state}")
-    open_panel(page)
+    _, _, _, panel_width, _, _, _, main_width, _ = state
+    is_open, _, _, strip_width, _, _, _, wide_main_width, _ = hide_panel(page)
+    results.check(f"Categories of {title} hidden",
+        is_open == 0 and strip_width < panel_width / 2 and wide_main_width > main_width,
+        f"the strip takes {strip_width} and the main part {wide_main_width} percent of the width, before {state}")
+    open_by_strip(page, PANEL)
     check_state(page, results, f"Categories of {title} opened again", state)
 
 
@@ -113,19 +99,13 @@ def check_other_categories(page, results):
     check_state(page, results, "Panel after another category opened", state)
     check_back_and_forward(page, results, "open", state)
     check_back_and_forward(page, results, "hidden", hide_panel(page))
-    open_panel(page)
+    open_by_strip(page, PANEL)
 
-    for side in ("Left", "Right"):
+    for side in (Edge.LEFT, Edge.RIGHT):
         drag_to_edge(page, side)
         check_side(page, results, f"{side} edge after a drag of the panel beside {LICENSES_CATEGORY}", side)
 
     widen_panel(page, results, f"Border of the panel beside {LICENSES_CATEGORY}", -DISTANCE)
-
-
-# Brings the tab at the place into use.
-def use_tab(page, place):
-    page.click_element(tab_at(place))
-    page.wait_for(f"{tab_at(place)}.ariaSelected", "true")
 
 
 # Hides the panel in the tab at the place, opens the page with the title in a further tab, and checks that this one
@@ -138,16 +118,16 @@ def check_further_tab(page, results, title, place):
     page.click_element(page_button(title))
     page.area_of(AREA)
     check_state(page, results, f"{title} in a further tab with the panel hidden", hidden)
-    open_panel(page)
+    open_by_strip(page, PANEL)
     check_state(page, results, f"{title} in a further tab once the panel is open", opened)
-    drag_to_edge(page, "Left")
-    check_side(page, results, f"Categories of {title} moved in the further tab", "Left")
+    drag_to_edge(page, Edge.LEFT)
+    check_side(page, results, f"Categories of {title} moved in the further tab", Edge.LEFT)
     widen_panel(page, results, f"Border beside the categories of {title} in the further tab", DISTANCE)
     changed = page.value(STATE)
     use_tab(page, place)
     check_state(page, results, f"{title} in the first tab after a change in the further one", hidden)
-    open_panel(page)
-    drag_to_edge(page, "Left")
+    open_by_strip(page, PANEL)
+    drag_to_edge(page, Edge.LEFT)
     use_tab(page, place + 1)
     check_state(page, results, f"{title} in the further tab after a change in the first one", changed)
 

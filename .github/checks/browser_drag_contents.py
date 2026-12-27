@@ -3,35 +3,34 @@
 # browser_kept_contents.py, and those of a page with panels are the ones of browser_panel_parts.py.
 from itertools import product
 
-from browser_docked_contents import PAGE_DOWN, SCROLLED
-from browser_docked_tabs import BOX_OF, is_focused, prepare
-from browser_kept_contents import check_used, fill_page, leave_app
+from browser_docked_contents import PAGE_DOWN, SCROLLED, fill_first_page
+from browser_docked_parts import prepare
+from browser_edge import Edge
+from browser_finger import Finger
+from browser_kept_contents import check_used, leave_app
 from browser_menu import tab_at
-from browser_panel_moves import use_parts
-from browser_panel_parts import check_kept
-from browser_panels import open_page
-from browser_tab_drag import EDGES, Finger, Mouse, drop
+from browser_mouse import Mouse
+from browser_panel_parts import ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE, check_kept, open_page, use_parts
+from browser_tab_drops import EVERY_PLACE, drop_first_tab, place_name
 from desktop.least_window import LEAST_SIZE
 
 
 # Checks the contents of the first page after each drag of its tab. In the least window of the desktop app, which shows
 # the page alone, the page itself is scrolled too.
 def check_drags(contents, page, results):
-    page.click_element(tab_at(0))
-    page.wait_for(is_focused(f"{BOX_OF}({tab_at(0)})"), True)
-    fill_page(contents, page)
+    fill_first_page(contents, page)
     hands = (Mouse(page), Finger(page))
 
-    for hand, edge in product(hands, (*EDGES, None)):
-        drop(page, hand, 0, edge)
-        check_used(contents, results, f"Contents of a page whose tab {hand.name} drags to {edge or 'the middle'}")
+    for hand, edge in product(hands, EVERY_PLACE):
+        drop_first_tab(page, hand, edge)
+        check_used(contents, results, f"Contents of a page whose tab {hand.name} drags to {place_name(edge)}")
 
     page.set_size(*LEAST_SIZE)
     page.value(f"{PAGE_DOWN} = {SCROLLED}")
 
-    for hand, edge in product(hands, ("Left", None)):
-        name = f"a page whose tab {hand.name} drags to {edge or 'the middle'} in a small window"
-        drop(page, hand, 0, edge)
+    for hand, edge in product(hands, (Edge.LEFT, None)):
+        name = f"a page whose tab {hand.name} drags to {place_name(edge)} in a small window"
+        drop_first_tab(page, hand, edge)
         check_used(contents, results, f"Contents of {name}")
         results.check_value(page, f"Scroll position of {name}", PAGE_DOWN, SCROLLED)
 
@@ -42,8 +41,7 @@ def check_dragged_contents(contents, page, results):
         prepare(page)
         check_drags(contents, page, results)
     finally:
-        page.save_screenshot("Dragged-contents")
-        leave_app(page)
+        leave_app(page, "Dragged-contents")
 
 
 # Checks that the main part and both panels of the first page keep their typed text, their marked text and their scroll
@@ -52,11 +50,11 @@ def check_dragged_parts(page, results):
     prepare(page)
     page.click_element(tab_at(0))
     open_page(page, page.click_element)
-    use_parts(page)
+    use_parts(page, (ABOVE_PLACE, MAIN_PLACE, RIGHT_PLACE))
     check_kept(page, results, "before the tab of the page docks")
 
-    for edge in ("Left", None):
-        drop(page, Mouse(page), 0, edge)
-        check_kept(page, results, f"after a drag of the tab of the page to {edge or 'the middle'}")
+    for edge in (Edge.LEFT, None):
+        drop_first_tab(page, Mouse(page), edge)
+        check_kept(page, results, f"after a drag of the tab of the page to {place_name(edge)}")
 
     page.save_screenshot("Dragged-parts")

@@ -1,6 +1,6 @@
 # The checks of the context menu of the tab strip in a real browser, for browser_subpath.py, on a page with one tab: its
 # place, how the mouse and the keyboard open it, the frame of its rows, and that no menu of the browser shows with it.
-from browser_app import MENU, SEARCH_BOX, TOLERANCE, wait_for_start
+from browser_app import MENU, NO_MENU, SEARCH_BOX, TOLERANCE, is_focused, start_with_focus
 from browser_history import RIGHT_CLICKS, WATCH_RIGHT_CLICKS
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, RIGHT_BUTTON, SHIFT
 from browser_strip_layout import STRIP_LIST, add_tabs, layout_of
@@ -10,6 +10,9 @@ from driver.point import Point
 
 # How many tabs the checks open, which take more than one row of the least window.
 TABS = 5
+
+# The first row of the menu.
+FIRST_ROW = "New tab"
 
 # How much lower than the menu the lowest window is, in CSS pixels.
 MISSING_HEIGHT = 60
@@ -30,14 +33,14 @@ def tab_at(place):
 
 # Whether the menu is closed and the focus on the element.
 def is_back_on(element):
-    return f"{MENU} === null && document.activeElement === {element}"
+    return f"{NO_MENU} && {is_focused(element)}"
 
 
 # Right-clicks at the point and checks under the name that the menu of the entry at the place opens there, or before
 # the point as far as the window of the size needs to show it whole, and that nothing in it wears a frame.
 def open_menu(page, results, name, point, place, size):
     page.click(point, RIGHT_BUTTON)
-    lit = f"document.activeElement === {MENU} && {FRAMED}.length === 0 ? {LIT} : null"
+    lit = f"{is_focused(MENU)} && {FRAMED}.length === 0 ? {LIT} : null"
     results.check_value(page, f"{name}: its entry has the menu, and the menu the focus without a frame", lit, place)
     menu = page.area_of(MENU)
     width, height = size
@@ -52,7 +55,7 @@ def check_mouse(page, results):
     page.value(f"{SEARCH_BOX}.focus()")
     open_menu(page, results, "The menu opens at the pointer", page.area_of(tab_at(0)).center, 0, size)
     page.press_key("ArrowDown")
-    results.check_value(page, "Down marks the first row", FRAMED, ["New tab"])
+    results.check_value(page, "Down marks the first row", FRAMED, [FIRST_ROW])
     last = page.area_of(tab_at(TABS - 1)).center
     open_menu(page, results, "A right-click on another tab opens its menu", last, TABS - 1, size)
     page.press_key("ArrowUp")
@@ -70,7 +73,7 @@ def check_keyboard(page, results):
     page.value(f"{tab_at(0)}.focus({{ focusVisible: true }})")
     tab = page.area_of(tab_at(0))
     page.press_key("F10", SHIFT)
-    results.check_value(page, "Shift+F10 opens the menu with its first row marked", FRAMED, ["New tab"])
+    results.check_value(page, "Shift+F10 opens the menu with its first row marked", FRAMED, [FIRST_ROW])
     menu = page.area_of(MENU)
     results.check("The keyboard opens the menu at the tab", contains(tab, Point(menu.left, menu.top)),
         f"the menu is at {menu}, and the tab at {tab}")
@@ -95,8 +98,7 @@ def check_least_window(page, results):
 
 # Runs every check of this file on the page once the app runs.
 def check_menu(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     page.value(WATCH_RIGHT_CLICKS)
     add_tabs(page, TABS)
     check_mouse(page, results)

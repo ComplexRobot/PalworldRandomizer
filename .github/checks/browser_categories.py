@@ -1,22 +1,23 @@
 # The checks of the categories of the Settings page and of the dropdown of the language in a real browser, for
 # browser_subpath.py. They run on a page with one tab, use the list by the real mouse and keyboard of the browser, and
 # visit both categories in the least window of the desktop app with a text size of 200 percent and in a contrast theme.
-from browser_app import wait_for_start
-from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, PANEL, SETUP,
-    categories_with, category_button)
+from browser_app import is_focused, start_with_focus
+from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, SETUP, categories_with,
+    category_button)
 from browser_dates import (NARROW_COLUMNS, USUAL_COLUMNS, check_bad_format, check_examples_in_contrast_theme,
     check_letters)
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_language_list import LANGUAGE_BUTTON
 from browser_languages import BUTTON_FLAG
-from browser_page import SHIFT
+from browser_page import SHIFT, shown
 from browser_pages import LICENSES, LOW_PAGE, SCROLLED, SCROLLER, SHOWS_LICENSES
 from browser_panel_parts import strip_of
-from browser_panels import check_reach, click_in_view
+from browser_panels import check_reach
 from browser_phone import LICENSES_TEXT
 from browser_strip_layout import SETTINGS_BUTTON
 from browser_text_size import LARGE, STANDARD
+from cases.border_cases import PANEL
 from desktop.least_window import LEAST_SIZE
 
 # The class and the text of the control with the focus, and the style of its ring: that of the app, or that of the
@@ -88,7 +89,7 @@ def check_keyboard(page, results):
     results.check_value(page, "Focus kept in the list", FOCUS, ["category", SETUP, APP_RING])
     page.press_key("Tab")
     page.press_key("Tab")
-    results.check_value(page, "Dropdown reached by Tab", f"[document.activeElement === {DROPDOWN}, {FOCUS}[2]]",
+    results.check_value(page, "Dropdown reached by Tab", f"[{is_focused(DROPDOWN)}, {FOCUS}[2]]",
         [True, APP_RING])
     results.check_value(page, "First language in the dropdown and on the button", LANGUAGES, FIRST_LANGUAGE)
     page.press_key("ArrowDown")
@@ -109,10 +110,10 @@ def check_least_window(page, results):
     check_letters(page, results, "in the least window", NARROW_COLUMNS)
     check_bad_format(page, results, "in the least window", page.click_element,
         lambda: check_reach(page, results, "of Setup with a warning in the least window"))
-    click_in_view(page, strip_of(PANEL))
+    page.click_element(shown(page, strip_of(PANEL)))
     check_reach(page, results, "of the categories in the least window")
     check_contrast_theme(page, results)
-    click_in_view(page, category_button(LICENSES_CATEGORY))
+    page.click_element(shown(page, category_button(LICENSES_CATEGORY)))
     check_category(page, results, "Category opened in the least window", LICENSES_CATEGORY)
     check_reach(page, results, "of the licenses in the least window")
 
@@ -127,8 +128,7 @@ def check_contrast_theme(page, results):
 
 # Runs every check of this file on the page once the app runs.
 def check_categories(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     check_mouse(page, results)
     check_top(page, results)
     check_keyboard(page, results)

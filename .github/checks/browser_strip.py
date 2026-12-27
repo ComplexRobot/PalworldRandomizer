@@ -4,8 +4,8 @@
 # elements and use the real mouse of the browser. The width of the page stands for that of the window.
 import time
 
-from browser_app import SEARCH_BOX, SHOWN_PAGE, TOLERANCE, wait_for_start
-from browser_contrast import contrast_of
+from browser_app import SEARCH_BOX, SETTLE_SECONDS, SHOWN_PAGE, TOLERANCE, is_focused, wait_for_start
+from browser_contrast import NUMBERS_OF, TEXT_CONTRAST, contrast_of
 from browser_desktop_window import DRAWN_BUTTONS, SYSTEM_BUTTONS, show_window
 from browser_page import PAGE_WIDTH
 from browser_strip_layout import (BEFORE_THE_MIDDLE, CLICK_PLUS, KINDS, NAME_ENTRIES, NAMES, SELECTED,
@@ -38,9 +38,6 @@ A_LITTLE_BACK = 0.7
 # How far below the strip a drag moves the pointer while it still reorders the tabs, in CSS pixels.
 A_LITTLE_BELOW = 8
 
-# The seconds that a state must stay.
-SETTLE_SECONDS = 0.5
-
 # The kinds of the entries while no tab is closed.
 ALL_TABS = ["tab"] * (ADDED_TABS + 1) + ["plus"]
 
@@ -62,16 +59,13 @@ PAGE_FOCUSED = f"{SHOWN_PAGE}.contains(document.activeElement)"
 
 # The first X of the strip, and whether the search box of the page that shows has the focus.
 NEXT_CLOSE = f"{STRIP_LIST}.querySelector('.close-tab')"
-SEARCH_BOX_FOCUSED = f"document.activeElement === {SEARCH_BOX}"
+SEARCH_BOX_FOCUSED = is_focused(SEARCH_BOX)
 
 # The first Undo item, whether it lies under the pointer, and the numbers of its text color and of its background.
 UNDO_ITEM = f"{STRIP_LIST}.querySelector('.undo')"
 UNDO_HOVERED = f"{UNDO_ITEM}.matches(':hover')"
-UNDO_COLORS = f"""(({{ color, backgroundColor }}) => [color, backgroundColor]
-    .map(text => text.match(/[0-9.]+/g).map(Number)))(getComputedStyle({UNDO_ITEM}))"""
-
-# The least contrast between a text and its background, by WCAG 2.2 at the level AA.
-LEAST_CONTRAST = 4.5
+UNDO_COLORS = f"""(({{ color, backgroundColor }}) => [color, backgroundColor].map({NUMBERS_OF}))(
+    getComputedStyle({UNDO_ITEM}))"""
 
 
 # Runs every check of the strip on the page once the app runs.
@@ -155,9 +149,9 @@ def check_undo_contrast(page, point, results):
     hovered = page.waits_for(UNDO_HOVERED, True)
     colors = page.value(UNDO_COLORS)
     contrast = contrast_of(*colors)
-    results.check("The text of an Undo item under the pointer", hovered and contrast >= LEAST_CONTRAST,
+    results.check("The text of an Undo item under the pointer", hovered and contrast >= TEXT_CONTRAST,
         f"the item {'is' if hovered else 'is not'} under the pointer, and the contrast of {colors} is {contrast:.2f}, "
-        f"expected at least {LEAST_CONTRAST}")
+        f"expected at least {TEXT_CONTRAST}")
 
 
 # Checks that each tab and button takes a press at the top of its row, that such a press selects a tab, and that a drag

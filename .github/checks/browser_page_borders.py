@@ -3,16 +3,16 @@
 # The mouse, a finger and the keyboard move the border between the two, also at a text size of 200 percent, and the
 # checks read the places of both pages. They look at the border in a contrast theme, and at a small window, which shows
 # the page in use alone and no border. Other tabs dock, close and come back meanwhile.
-from browser_app import PAGE_AREA, TOLERANCE, page_button
-from browser_borders import DISTANCE, KEY_STEP, PAGE_SIZE, all_near, check_line, drag_border
-from browser_docked_contents import CLOSE_TAB, pick
-from browser_docked_tabs import (DOCK_BOTTOM, DOCK_LEFT, NEXT_DRAWN, PAGE_BORDERS, PAGE_OF, TABS, check_looks,
-    is_focused, prepare, press_to_next, repeat_until, use_last_tab)
+from browser_app import APP_WINDOW, PAGE_AREA, check_near, is_focused, page_button
+from browser_border_parts import (COVERED_COUNT, DISTANCE, KEY_STEP, PAGE_SIZE, check_finger_drag, check_line,
+    check_whole_height, drag_drawn_border)
+from browser_docked_parts import (CLOSE_TAB, DOCK_BOTTOM, DOCK_LEFT, IN_USE, PAGE_BORDERS, PAGE_OF, TABS, check_looks,
+    pick, prepare, use_last_tab)
+from browser_key_presses import press_to_next, repeat_until
 from browser_menu import tab_at
+from browser_page import NEXT_DRAWN
 from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
-from browser_phone import LEAST_TARGET
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
-from cases.geometry import bottom
 from cases.new_tab_page import NEW_TAB, SETTINGS_PAGE
 from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
 from desktop.least_window import LEAST_SIZE
@@ -38,17 +38,14 @@ TOLD = f"""{PAGE_BORDERS}.map(border => [border.ariaLabel, border.ariaOrientatio
 # The roles by which Chromium lists a separator that takes the focus.
 SEPARATOR_ROLES = ("separator", "splitter")
 
-# How many pages that show lie under a border, which would cover their scroll bars or the mark of the page in use.
-COVERED_PAGES = f"""(borders => [...document.querySelectorAll('.page-place')].map(page => page.getBoundingClientRect())
-    .filter(page => page.width > 0 && borders.some(border => page.left < border.right - {TOLERANCE} / 2
-        && border.left < page.right - {TOLERANCE} / 2 && page.top < border.bottom - {TOLERANCE} / 2
-        && border.top < page.bottom - {TOLERANCE} / 2)).length)
-    ({PAGE_BORDERS}.map(border => border.getBoundingClientRect()))"""
+# How many pages that show lie under a border, which would also cover the mark of the page in use.
+COVERED_PAGES = f"""{COVERED_COUNT}([...document.querySelectorAll('.page-place')]
+    .filter(page => page.getBoundingClientRect().width > 0), {PAGE_BORDERS})"""
 
 # Whether the last tab is the selected one, whose page alone has the mark of the page in use.
 LAST_IN_USE = f"""{tab_at(TABS - 1)}.ariaSelected === 'true' && (([marked, ...others]) =>
     others.length === 0 && marked?.firstElementChild === {PAGE_OF}({tab_at(TABS - 1)}))(
-    document.querySelectorAll('.page-place[data-in-use="true"]'))"""
+    document.querySelectorAll('{IN_USE}'))"""
 
 
 # The left and the width, or for a border in a column the top and the height, of the pages of the tabs at the places,
@@ -65,16 +62,7 @@ SIDES = sides_of(0, TABS - 1)
 
 # Checks under the name that the sides, by default SIDES, get the values.
 def check_sides(page, results, name, values, sides=SIDES):
-    reached = page.waits_for(all_near(sides, values), True)
-    results.check(name, reached, f"the pages are at {page.value(sides)}, expected {list(values)}")
-
-
-# Presses the mouse on the first border between the pages and moves it by the distances, with the button still down.
-# Returns where it is then. Chromium has drawn the border before, because a tab that docked or a window of another size
-# may just have moved it.
-def drag_drawn_border(page, across, down=0):
-    page.value(NEXT_DRAWN)
-    return drag_border(page, BORDER, across, down)
+    check_near(page, results, name, sides, values)
 
 
 # The sides after the border between the two pages moved by the distance.
@@ -88,21 +76,16 @@ def moved(sides, distance):
 def check_told(page, results):
     results.check_value(page, "What a border between pages tells", TOLD,
         [[SETTINGS_PAGE, "vertical", "33", "0", "100"]])
-    nodes = page.send("Accessibility.getFullAXTree")["nodes"]
-    names = [node.get("name", {}).get("value") for node in nodes
-        if node.get("role", {}).get("value") in SEPARATOR_ROLES]
+    names = [node.get("name", {}).get("value") for node in page.nodes_of(*SEPARATOR_ROLES)]
     results.check("A screen reader finds the border between pages", SETTINGS_PAGE in names, f"it finds {names}")
-    area = page.area_of(PAGE_AREA)
-    border = page.area_of(BORDER)
-    results.check("Border over the whole height of the pages", abs(border.top - area.top) <= TOLERANCE
-        and abs(bottom(border) - bottom(area)) <= TOLERANCE, f"the border is at {border}, the pages at {area}")
+    check_whole_height(page, results, "Border over the whole height of the pages", BORDER)
 
 
 # Checks that both pages follow the mouse while the button is down, that the border stays after the release, that Escape
 # brings the former sizes back, and that the last page stays in use with its mark in sight.
 def check_mouse(page, results):
     sides = page.value(SIDES)
-    end = drag_drawn_border(page, DISTANCE)
+    end = drag_drawn_border(page, BORDER, DISTANCE)
     check_sides(page, results, "Pages during a drag of their border", moved(sides, DISTANCE))
     results.check_value(page, "Page in use during a drag", LAST_IN_USE, True)
     check_looks(page, results, "during a drag of a border")
@@ -112,7 +95,7 @@ def check_mouse(page, results):
     results.check_value(page, "Pages that a border covers", COVERED_PAGES, 0)
     results.check_value(page, "Page in use after a drag", LAST_IN_USE, True)
 
-    end = drag_drawn_border(page, -DISTANCE)
+    end = drag_drawn_border(page, BORDER, -DISTANCE)
     check_sides(page, results, "Pages dragged back", sides)
     page.press_key("Escape")
     check_sides(page, results, "Pages after Escape", moved(sides, DISTANCE))
@@ -125,15 +108,7 @@ def check_mouse(page, results):
 # Checks that a finger has room to hit the border and moves it.
 def check_finger(page, results):
     sides = page.value(SIDES)
-
-    with page.touch_screen():
-        results.check_value(page, "Border between pages as wide as a finger needs",
-            f"{BORDER}.getBoundingClientRect().width >= {LEAST_TARGET}", True)
-        page.value(NEXT_DRAWN)
-        start = page.area_of(BORDER).center
-        page.drag_by_finger(start, Point(start.left + DISTANCE, start.top))
-
-    page.wait_for(f"{BORDER}.getBoundingClientRect().width < {LEAST_TARGET}", True)
+    check_finger_drag(page, results, "Border between pages as wide as a finger needs", BORDER)
     check_sides(page, results, "Pages after a finger dragged their border", moved(sides, DISTANCE))
     results.check_value(page, "Page in use after a finger dragged a border", LAST_IN_USE, True)
 
@@ -154,7 +129,7 @@ def check_keys(page, results):
 
 # Checks that a contrast theme shows the border at rest, and with the focus in another color and at its whole length.
 def check_contrast_theme(page, results):
-    check_line(page, results, "Border between pages", BORDER, "document.querySelector('.window')")
+    check_line(page, results, "Border between pages", BORDER, APP_WINDOW)
     check_looks(page, results, "beside a border in a contrast theme")
     page.emulate_contrast_theme(False)
 
@@ -186,7 +161,7 @@ def check_closed_tab(page, results):
     before = page.value(first)
     pick(page, 0, CLOSE_TAB)
     results.check_value(page, "Borders after a docked tab closed", BORDER_COUNT, 1)
-    page.release(drag_drawn_border(page, -DISTANCE))
+    page.release(drag_drawn_border(page, BORDER, -DISTANCE))
     page.value(NEXT_DRAWN)
     page.click_element(UNDO)
     results.check_value(page, "Borders after the tab came back", BORDER_COUNT, 2)
@@ -202,20 +177,18 @@ def check_least_width(page, results, text_size, state):
     room = page.area_of(PAGE_AREA).width
     border = page.area_of(BORDER).width
     least = LEAST_WIDTH * text_size
-    page.release(drag_drawn_border(page, PAGE_SIZE[0]))
+    page.release(drag_drawn_border(page, BORDER, PAGE_SIZE[0]))
     check_sides(page, results, f"Least width of the page after a border {state}",
         [0, room - least - border, room - least, least])
-    page.release(drag_drawn_border(page, -PAGE_SIZE[0]))
+    page.release(drag_drawn_border(page, BORDER, -PAGE_SIZE[0]))
     check_sides(page, results, f"Least width of the page before a border {state}",
         [0, least - border, least, room - least])
     results.check_value(page, f"Texts of pages beside a border {state}", CUT_TEXTS, [])
-    page.save_screenshot(f"Page-border-{state.replace(' ', '-')}")
+    page.save_screenshot(f"Page-border-{state}")
 
 
-# Checks that no smaller window and no larger text makes a page smaller than the least width, that the border moves by
-# the mouse and by the keys with the large text too, and that a window without room for both pages shows the page in use
-# alone, and both in their sizes again once it grows.
-def check_small_window(page, results):
+# Checks that neither the mouse nor a narrower window makes a page smaller than the least width.
+def check_narrow_window(page, results):
     check_least_width(page, results, STANDARD, "at the standard text size")
     least = LEAST_WIDTH * STANDARD
     border = page.area_of(BORDER).width
@@ -224,16 +197,25 @@ def check_small_window(page, results):
     check_sides(page, results, "Least width of a page in a narrower window", [0, least - border, least, room - least])
     page.set_size(*PAGE_SIZE)
 
+
+# Checks that the least width grows with the text, and that the border moves by the mouse and by the keys with the large
+# text too, which stays on.
+def check_large_text(page, results):
     page.set_text_size(LARGE)
     check_least_width(page, results, LARGE, "with large text")
     sides = page.value(SIDES)
-    page.release(drag_drawn_border(page, DISTANCE))
+    page.release(drag_drawn_border(page, BORDER, DISTANCE))
     check_sides(page, results, "Pages after a drag with large text", moved(sides, DISTANCE))
     page.value(f"{BORDER}.focus()")
     page.press_key("ArrowLeft")
-    sides = moved(sides, DISTANCE - KEY_STEP * LARGE / STANDARD)
-    check_sides(page, results, "Pages after an arrow key with large text", sides)
+    check_sides(page, results, "Pages after an arrow key with large text",
+        moved(sides, DISTANCE - KEY_STEP * LARGE / STANDARD))
 
+
+# Checks with the large text that a window without room for both pages shows the page in use alone, and both in their
+# sizes again once it grows. The text has the standard size in the end.
+def check_small_window(page, results):
+    sides = page.value(SIDES)
     page.set_size(*LEAST_SIZE)
     width = page.area_of(PAGE_AREA).width
     results.check_value(page, "No border in a small window", BORDER_COUNT, 0)
@@ -252,13 +234,13 @@ def check_column(page, results):
     results.check_value(page, "What a border in a column of pages tells", TOLD,
         [[NEW_TAB, "horizontal", "67", "0", "100"]])
     sides = page.value(column)
-    page.release(drag_drawn_border(page, DISTANCE, -DISTANCE))
+    page.release(drag_drawn_border(page, BORDER, DISTANCE, -DISTANCE))
     check_sides(page, results, "Pages in a column after a drag", moved(sides, -DISTANCE), column)
     page.value(f"{BORDER}.focus()")
     page.press_key("ArrowDown")
     check_sides(page, results, "Pages in a column after an arrow key", moved(sides, KEY_STEP - DISTANCE), column)
     results.check_value(page, "Pages in a column that a border covers", COVERED_PAGES, 0)
-    page.release(drag_drawn_border(page, 0, PAGE_SIZE[1]))
+    page.release(drag_drawn_border(page, BORDER, 0, PAGE_SIZE[1]))
     room = page.area_of(PAGE_AREA).height
     least = LEAST_HEIGHT * STANDARD
     check_sides(page, results, "Least height of a page",
@@ -282,5 +264,7 @@ def check_page_borders(page, results):
     check_contrast_theme(page, results)
     check_kept_sizes(page, results)
     check_closed_tab(page, results)
+    check_narrow_window(page, results)
+    check_large_text(page, results)
     check_small_window(page, results)
     check_column(page, results)

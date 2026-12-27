@@ -7,7 +7,7 @@
 from functools import partial
 
 from browser_app import (ALL_TOASTS, APP_WINDOW, AT_END, AT_TOP, CLOSE_TOAST, DOWN, IN_WINDOW, PLUS, SCROLL_ROOM,
-    SHOWN_PAGE, TOLERANCE, meet_error, wait_for_start)
+    SHOWN_PAGE, TOLERANCE, meet_error, start_with_focus)
 from browser_desktop_window import WINDOW_KINDS, show_window
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_page import CONTROL, SHIFT, WHEEL_DISTANCE
@@ -79,8 +79,7 @@ def scroll_window(page, pixels):
 
 # Runs every check of this file on the page once the app runs.
 def check_many_tabs(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     page.set_size(WIDTH, HEIGHT)
     check_one_tab(page, results)
     check_finger_across_rows(page, results)

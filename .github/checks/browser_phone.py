@@ -4,9 +4,9 @@
 # that lie outside the screen, that something covers or that are too small for a finger.
 import json
 
-from browser_app import (CLOSE_TOAST, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX, SHOWN_PAGE, TOLERANCE, meet_error,
-    page_button, wait_for_start)
-from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, PANEL, SETUP, categories_with,
+from browser_app import (CLOSE_TOAST, IS_VISIBLE, NOTE_SCROLL_PLACES, PAGE_AREA, PAGE_ERROR, PLUS, SEARCH_BOX,
+    SHOWN_PAGE, TOLERANCE, meet_error, page_button, wait_for_start)
+from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, SETUP, categories_with,
     category_button)
 from browser_dates import NARROW_COLUMNS, check_bad_format, check_letters
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
@@ -16,6 +16,7 @@ from browser_panel_parts import strip_of
 from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, UNZOOMED_TEXT_SIZE, check_state
 from browser_strip_layout import LAST_TAB, SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS, LARGE
+from cases.border_cases import PANEL
 from cases.new_tab_page import FOUND_PAGE, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
 from driver.point import Point
 
@@ -54,10 +55,10 @@ SMALL_BOXES = f"""(boxes => boxes.length === 0 ? ['no box'] : boxes
 # the end each part that scrolls is back at its place.
 CONTROL_FAULTS = f"""(selector => {{
     const least = {LEAST_TARGET};
-    const places = [...document.querySelectorAll('.window, .page, .docked-part, .panel-body, .pop-up')]
-        .map(part => [part, part.scrollTop]);
+    const scrollBack = {NOTE_SCROLL_PLACES}(
+        [...document.querySelectorAll('.window, .page, .docked-part, .panel-body, .pop-up')]);
     const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, select, summary')]
-        .filter(control => control.checkVisibility({{ visibilityProperty: true }}));
+        .filter({IS_VISIBLE});
     const faults = controls.flatMap(control => {{
         control.scrollIntoView({{ block: 'nearest' }});
         const {{ left, top, right, bottom, width, height }} = control.getBoundingClientRect();
@@ -78,9 +79,7 @@ CONTROL_FAULTS = f"""(selector => {{
         const name = control.ariaLabel ?? control.labels?.[0]?.textContent ?? control.textContent;
         return wrong.length === 0 ? [] : [`${{name}}, ${{wrong.join(' and ')}}: ${{[left, top, width, height]}}`];
     }});
-    places.forEach(([part, top]) => {{
-        part.scrollTop = top;
-    }});
+    scrollBack();
     return controls.length === 0 ? ['no control'] : faults;
 }})"""
 
@@ -88,7 +87,7 @@ CONTROL_FAULTS = f"""(selector => {{
 # Checks under the name of the state that a finger reaches every control of the part, that the sides of the screen cut
 # no text and that the browser did not zoom.
 def check_controls(page, results, state, part=APP):
-    page.save_screenshot(f"Phone-{state.replace(' ', '-').replace(',', '')}")
+    page.save_screenshot(f"Phone-{state.replace(',', '')}")
     results.check_value(page, f"Controls of {state}", f"{CONTROL_FAULTS}({json.dumps(part)})", [])
     results.check_value(page, f"Texts of {state}", f"[{CUT_TEXTS}, {CUT_DROPDOWNS}, visualViewport.scale]",
         [[], [], 1])
@@ -132,7 +131,7 @@ def check_language(page, results, hold, place, flag):
 
 # Opens the category with the title from the list, which first opens from its strip when the page is too small for it.
 def open_category(page, results, hold, title):
-    if page.value(f"{strip_of(PANEL)}.checkVisibility({{ visibilityProperty: true }})"):
+    if page.value(f"{IS_VISIBLE}({strip_of(PANEL)})"):
         page.tap_element(strip_of(PANEL))
         check_controls(page, results, f"the categories, {hold}")
 

@@ -15,10 +15,12 @@ from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, SHOWN_PAGE, TOAST
     wait_for_start)
 from browser_category_parts import DROPDOWN
 from browser_chromium import TEMP
+from browser_contrast import COMPUTED_COLOR
 from browser_page import AREA
-from browser_text_size import SHOWN_TOASTS, WINDOW
+from browser_text_size import SHOWN_TOASTS
 from browsers.planted_files import KEPT_NAMES, PLANTED_CONTENTS, PLANTED_FILES
 from cases.geometry import bottom, overlaps, right
+from desktop.least_window import START_SIZE
 from driver.rectangle import Rectangle
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
@@ -76,18 +78,10 @@ def box_state(name):
 # style of its outline, and whether its background has the color of a marked surface.
 def box_marks(name):
     return f"""(box => {{
-        const colorOf = name => {{
-            const probe = document.createElement('i');
-            probe.style.color = `var(${{name}})`;
-            document.body.append(probe);
-            const {{ color }} = getComputedStyle(probe);
-            probe.remove();
-            return color;
-        }};
+        const [accent, surface] = ['var(--color-accent)', 'var(--color-accent-surface)'].map({COMPUTED_COLOR});
         const style = getComputedStyle(box);
-        const accent = colorOf('--color-accent');
         return [style.borderTopColor === accent, style.boxShadow.startsWith(accent), style.outlineStyle,
-            style.backgroundColor === colorOf('--color-accent-surface')];
+            style.backgroundColor === surface];
     }})({box_of(name)})"""
 
 
@@ -156,7 +150,7 @@ def check_next_visit(page, results):
 # files show, that none lies over the language dropdown or a control in the boxes, not even over an edge, and that a
 # third message leaves the way to each file free.
 def check_free_controls(page, results):
-    page.set_size(*WINDOW)
+    page.set_size(*START_SIZE)
     results.check_value(page, "Messages about both files on a first visit", f"[{TOASTS}, {SHOWN_TOASTS}]",
         [[missing_file_toast(ARCHIVE), missing_file_toast(MAPPINGS)], [True, True]])
     page.save_screenshot("Setup-on-a-first-visit")

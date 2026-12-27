@@ -1,5 +1,6 @@
 # What several files of checks know of the browser app: when it and its .NET run, its window, controls, pages, messages,
-# what it keeps in local storage, and how to start it again, give a page a history and make the app meet an error.
+# what it keeps in local storage, how to start it again, give a page a history and make the app meet an error, and how
+# to tell which element shows or has the focus and whether numbers are near their values.
 import json
 import re
 import time
@@ -14,6 +15,9 @@ LOG_SECONDS = 60
 
 # How far a measured place may lie from the expected one, in CSS pixels.
 TOLERANCE = 1
+
+# The seconds after which a step that has to change nothing would have changed something.
+SETTLE_SECONDS = 0.5
 
 # Whether the splash screen is closed.
 SPLASH_IS_CLOSED = "document.querySelector('.splash.splash-close') !== null"
@@ -59,16 +63,35 @@ IN_WINDOW = f"""(element => {{
         && element.contains(document.elementFromPoint((left + right) / 2, (top + bottom) / 2));
 }})"""
 
+# The function that tells whether the element lies in the window with all its edges.
+IS_INSIDE = """(element => {
+    const { left, top, right, bottom } = element.getBoundingClientRect();
+    return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
+})"""
+
+# The function that tells whether the element shows. A hidden panel keeps its size and is invisible.
+IS_VISIBLE = "(element => element.checkVisibility({ visibilityProperty: true }))"
+
+# The function that notes how far each of the parts is scrolled down, and returns the one that scrolls them back there.
+NOTE_SCROLL_PLACES = """(parts => {
+    const places = parts.map(part => [part, part.scrollTop]);
+    return () => places.forEach(([part, top]) => {
+        part.scrollTop = top;
+    });
+})"""
+
 # The plus, the last button of the tab strip.
 PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 
-# The open menu or list of a button, or null.
+# The open menu or list of a button, or null, and whether none is open.
 MENU = "document.querySelector('[role=\"menu\"]:popover-open')"
+NO_MENU = f"{MENU} === null"
 
 # The search box of the New Tab page that shows.
 SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 
-# The area of the pages, and the page of the selected tab.
+# The area of the pages, and the first page in the document that shows, which is that of the selected tab while no tab
+# is docked.
 PAGE_AREA = "document.querySelector('.page-area')"
 SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
 
@@ -155,6 +178,12 @@ def wait_for_start(page):
             f"the page {page.described(PAGE_STATE)}")
 
 
+# Waits until the app runs, and makes its page act as if it had the focus of the system.
+def start_with_focus(page):
+    wait_for_start(page)
+    page.emulate_focus()
+
+
 # Whether .NET starts in time on a page whose app runs.
 def starts_dotnet(page):
     return comes_in_time(page, ".NET started", DOTNET_STARTED, DOTNET_SECONDS)
@@ -182,6 +211,34 @@ def meet_error(message):
 def page_button(title):
     return (f"[...document.querySelectorAll('.page-button')].find(button => button.getClientRects().length > 0 "
         f"&& button.querySelector('.page-button-title').textContent === {json.dumps(title)})")
+
+
+# Whether the element that the expression gives has the focus.
+def is_focused(element):
+    return f"document.activeElement === {element}"
+
+
+# The expression that tells whether each number of the list is the one at its place in the values, within the tolerance.
+def all_near(numbers, values):
+    return f"({numbers}).every((number, place) => Math.abs(number - {list(values)}[place]) <= {TOLERANCE})"
+
+
+# Checks under the name that the numbers of the list get the values, within the tolerance.
+def check_near(page, results, name, numbers, values):
+    reached = page.waits_for(all_near(numbers, values), True)
+    results.check(name, reached, f"the page gives {page.value(numbers)}, expected {list(values)}")
+
+
+# Closes the open menu with Escape.
+def close_menu(page):
+    page.press_key("Escape")
+    page.wait_for(NO_MENU, True)
+
+
+# Takes the rules for web views with position-area from the style sheets, and checks under the name that they held one.
+def leave_out_position_area(page, results, name):
+    taken = page.value(LEAVE_OUT_POSITION_AREA)
+    results.check(name, taken == 1, f"the style sheets held {taken} such rules")
 
 
 # Checks under the name that the error log holds the text of the error.

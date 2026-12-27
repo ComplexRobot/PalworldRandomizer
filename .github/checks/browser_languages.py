@@ -2,7 +2,7 @@
 # run on a page with one tab, whose buttons they use by the real mouse and keyboard of the browser.
 import json
 
-from browser_app import LEAVE_OUT_POSITION_AREA, PAGE_AREA, TOASTS, TOLERANCE, restarts, wait_for_start
+from browser_app import PAGE_AREA, TOASTS, TOLERANCE, leave_out_position_area, restarts, start_with_focus
 from browser_key_presses import check_key_presses
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST, LIST_IN_WINDOW
 from browser_page import SHIFT
@@ -136,8 +136,7 @@ def check_page_language(page, results):
 # edge is closer to the right edge of the button than the list is wide.
 def check_older_web_view(page, results):
     page.press_key("Escape")
-    taken = page.value(LEAVE_OUT_POSITION_AREA)
-    results.check("Style for web views with position-area", taken == 1, f"the style sheets held {taken} such rules")
+    leave_out_position_area(page, results, "Style for web views with position-area")
     check_list_layout(page, results, "Language list layout in an older web view")
     page.press_key("Escape")
     page.set_size(NARROWEST, HIGH_PAGE)
@@ -191,8 +190,7 @@ def check_damaged_settings(page, results):
 
 # Runs every check of this file on the page once the app runs.
 def check_languages(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     check_button_look(page, results)
     page.value(f"{LANGUAGE_BUTTON}.focus()")
     check_key_presses(page, results, "Language list by keyboard", LIST_STATE, LIST_KEY_PRESSES)

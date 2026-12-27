@@ -4,44 +4,38 @@
 # and more rows of tabs than fit, what ends a drag without docking, and that the page under the pointer is left alone.
 # They run on a page with one tab, and read where the highlighted area lies during a drag and where the page lies after
 # it. browser_drag_contents.py checks that the pages keep what they hold.
-import contextlib
 import time
 from itertools import product
 
-from browser_app import APP_WINDOW, DOWN, PAGE_AREA, TOLERANCE, page_button, wait_for_start
+from browser_app import APP_WINDOW, PAGE_AREA, SETTLE_SECONDS, TOLERANCE, page_button, start_with_focus
 from browser_desktop_window import DRAWN_BUTTONS, show_window
+from browser_docked_parts import IN_USE
+from browser_drop_area import DROP_AREA, NO_AREA, check_highlight
+from browser_edge import Edge
+from browser_finger import Finger
 from browser_menu import tab_at
-from browser_panel_moves import DROP_AREA, check_highlight
-from browser_panel_parts import LEAST_HEIGHT, LEAST_WIDTH
-from browser_strip_layout import (BEFORE_THE_MIDDLE, NAME_ENTRIES, NAMES, SELECTED, STRIP, STRIP_LIST, add_tabs,
-    halfway_down)
+from browser_mouse import Mouse
+from browser_panel_parts import BORDER_WIDTH, LEAST_HEIGHT, LEAST_WIDTH, PAGE, TEXT_SIZE
+from browser_panel_places import is_same
+from browser_strip_layout import BEFORE_THE_MIDDLE, NAME_ENTRIES, NAMES, SELECTED, add_tabs, halfway_down
+from browser_tab_drops import DOCKED_EDGE, EVERY_PLACE, NEAR_EDGE, drag_over_pages, drop_point, place_name, window_size
 from browser_text_size import LARGE, STANDARD
 from cases.geometry import bottom, right
-from cases.new_tab_page import NEW_TAB, PAGES
+from cases.new_tab_page import NEW_TAB
 from desktop.least_window import LEAST_SIZE
 from driver.point import Point
+from driver.rectangle import Rectangle
 
 # How many tabs the checks use in a wide window, and how many in the least one, whose rows are higher
 # than it at a text size of 200 percent.
 FEW_TABS = 3
 MANY_TABS = 8
 
-# The edges in the order in which the checks dock a tab there.
-EDGES = ("Left", "Right", "Top", "Bottom")
+# The share of the pages that a docked page gets.
+DOCKED_SHARE = 1 / 3
 
-# The distance from an edge at which a release docks a tab there, the most distance that belongs to an edge and the
-# share of the room below the strip that does, in CSS pixels, and how far a finger moves sideways before it goes down.
-NEAR_EDGE = 5
-MOST_DEPTH = 96
-EDGE_SHARE = 1 / 3
-SIDEWAYS = 40
-
-# The seconds after which a release that has to change nothing would have changed something.
-SETTLE_SECONDS = 0.5
-
-# The page in use with the frame around it, and the edge that the selected tab shows, or null.
-PAGE_IN_USE = "document.querySelector('.page-place[data-in-use=\"true\"]')"
-DOCKED_EDGE = f"{STRIP_LIST}.querySelector('[aria-selected=\"true\"] .docked-mark')?.dataset.edge ?? null"
+# The page in use with the frame around it.
+PAGE_IN_USE = f"document.querySelector('{IN_USE}')"
 
 # The height of the window below its buttons, under which it scrolls no page.
 PAGE_ROOM = f"innerHeight - (Number.parseFloat(getComputedStyle({APP_WINDOW}).scrollPaddingTop) || 0)"
@@ -49,121 +43,20 @@ PAGE_ROOM = f"innerHeight - (Number.parseFloat(getComputedStyle({APP_WINDOW}).sc
 # How many pages show.
 SHOWN_PAGES = "[...document.querySelectorAll('.page-place')].filter(page => page.getClientRects().length > 0).length"
 
-# Whether no area is highlighted.
-NO_AREA = f"{DROP_AREA} === null"
-
 # The titles of the tabs, and the marked text of the page.
 TITLES = "[...document.querySelectorAll('.tab-title')].map(title => title.textContent)"
 MARKED_TEXT = "String(getSelection())"
 
 
-# The mouse as what drags a tab.
-class Mouse:
-    name = "the mouse"
-
-    # Drags on the page.
-    def __init__(self, page):
-        self._page = page
-        self._point = None
-
-    # The state of the browser during a drag, which the mouse leaves as it is.
-    def screen(self):
-        return contextlib.nullcontext()
-
-    # Presses the left button at the point.
-    def press(self, point):
-        self._page.press(point)
-        self._point = point
-
-    # Moves to the point with the button down.
-    def move(self, point):
-        self._page.drag(point)
-        self._point = point
-
-    # Releases the button.
-    def release(self):
-        self._page.release(self._point)
-
-
-# A finger as what drags a tab. It first goes sideways, because a finger that starts down scrolls a window that can.
-class Finger:
-    name = "a finger"
-
-    # Drags on the page.
-    def __init__(self, page):
-        self._page = page
-        self._point = None
-
-    # The touch screen that the browser has during a drag.
-    def screen(self):
-        return self._page.touch_screen()
-
-    # Puts the finger on the point and moves it sideways.
-    def press(self, point):
-        self._page.put_finger(point)
-        self._point = point
-        self.move(Point(point.left + SIDEWAYS, point.top))
-
-    # Moves the finger to the point.
-    def move(self, point):
-        self._page.move_finger(self._point, point)
-        self._point = point
-
-    # Lifts the finger.
-    def release(self):
-        self._page.lift_finger()
-
-
-# The width and the height of the page of the browser.
-def window_size(page):
-    return page.value("[innerWidth, innerHeight]")
-
-
-# A point near the edge of what the window shows below the strip, or in the middle of it without an edge.
-def drop_point(page, edge):
-    width, height = window_size(page)
-    top = max(bottom(page.area_of(STRIP)), 0)
-    middle = Point(width / 2, (top + height) / 2)
-    below_strip = top + min((height - top) * EDGE_SHARE, MOST_DEPTH) / 2
-    return {"Left": Point(NEAR_EDGE, middle.top), "Right": Point(width - NEAR_EDGE, middle.top),
-        "Top": Point(middle.left, below_strip), "Bottom": Point(middle.left, height - NEAR_EDGE)}.get(edge, middle)
-
-
-# Scrolls the window to its top, presses the tab at the place, drags it over the bottom of the window, where the pages
-# come into view, and then to the point for the edge. The strip and the pages lie elsewhere once the window has scrolled
-# to the pages.
-def drag_over_pages(page, hand, place, edge):
-    page.value(f"{DOWN} = 0")
-    width, height = window_size(page)
-    hand.press(page.area_of(tab_at(place)).center)
-    hand.move(Point(width / 2, height - NEAR_EDGE))
-    page.area_of(DROP_AREA)
-    hand.move(drop_point(page, edge))
-
-
-# Drags the tab at the place to the edge, or to the middle without one, and waits until the strip tells it.
-def drop(page, hand, place, edge):
-    with hand.screen():
-        drag_over_pages(page, hand, place, edge)
-        hand.release()
-
-    page.wait_for(f"[{NO_AREA}, {DOCKED_EDGE}]", [True, edge])
-
-
 # Whether the highlighted area lies at the place among the pages that a tab at the edge gets, or in the middle without
-# one and in a window that shows the page alone, as an expression. A docked page gets a third of the pages, but at least
-# the least size of a part, and one at the left or at the top ends before the border.
+# one and in a window that shows the page alone, as an expression. A docked page gets DOCKED_SHARE of the pages, but at
+# least the least size of a part, and one at the left or at the top ends before the border.
 def is_at_edge(edge, is_alone):
     place = "Middle" if edge is None or is_alone else edge
     return f"""(([area, pages]) => {{
-        const probe = document.createElement('div');
-        probe.style.width = 'var(--docked-border-width)';
-        document.body.append(probe);
-        const border = probe.getBoundingClientRect().width;
-        probe.remove();
-        const rem = Number.parseFloat(getComputedStyle(document.documentElement).fontSize);
-        const across = Math.max(pages.width / 3, {LEAST_WIDTH} * rem);
-        const down = Math.max(pages.height / 3, {LEAST_HEIGHT} * rem);
+        const [border, rem] = [{BORDER_WIDTH}, {TEXT_SIZE}];
+        const across = Math.max(pages.width * {DOCKED_SHARE}, {LEAST_WIDTH} * rem);
+        const down = Math.max(pages.height * {DOCKED_SHARE}, {LEAST_HEIGHT} * rem);
         const [left, top, width, height] = {{
             Left: [0, 0, across - border, pages.height], Right: [pages.width - across, 0, across, pages.height],
             Top: [0, 0, pages.width, down - border], Bottom: [0, pages.height - down, pages.width, down],
@@ -194,7 +87,7 @@ def check_drop(page, results, hand, place, edge, name, is_alone=False):
         reached = page.waits_for(is_at_edge(edge, is_alone), True)
         shown, pages = page.area_of(DROP_AREA), page.area_of(PAGE_AREA)
         during = page.value(DOCKED_EDGE)
-        page.save_screenshot(f"Tab-drag-{name.replace(' ', '-')}")
+        page.save_screenshot(f"Tab-drag-{name}")
         hand.release()
         page.wait_for(NO_AREA, True)
         after = page.area_of(PAGE_IN_USE)
@@ -211,40 +104,46 @@ def check_drop(page, results, hand, place, edge, name, is_alone=False):
 # Whether the page in use lies among the pages where the area did, also when the window has scrolled in between.
 def is_same_place(page, shown, pages, after):
     now = page.area_of(PAGE_AREA)
-    moved = Point(now.left - pages.left, now.top - pages.top)
-    return (now.width, now.height) == (pages.width, pages.height) and max(abs(shown.left + moved.left - after.left),
-        abs(shown.top + moved.top - after.top), abs(shown.width - after.width), abs(shown.height - after.height)) \
-        <= TOLERANCE
+    expected = Rectangle(shown.left + now.left - pages.left, shown.top + now.top - pages.top, shown.width, shown.height)
+    return (now.width, now.height) == (pages.width, pages.height) and is_same(expected, after)
+
+
+# Drags the last tab by the mouse over the first one, with the button still down, and returns whether it takes the first
+# place.
+def drag_to_first(page, mouse):
+    last = FEW_TABS - 1
+    mouse.press(page.area_of(tab_at(last)).center)
+    mouse.move(halfway_down(page.area_of(tab_at(0)), BEFORE_THE_MIDDLE))
+    return page.waits_for(NAMES, [last, *range(last), FEW_TABS])
 
 
 # Drags the last tab by the mouse across the first one, which reorders the tabs, to each edge and to the middle, and
-# checks that the tab goes back to its place on the way.
+# checks that the tab goes back to its place on the way. Then drags it straight to each edge and to the middle, and
+# checks each drop.
 def check_mouse(page, results):
     last = FEW_TABS - 1
     page.value(NAME_ENTRIES)
     names = page.value(NAMES)
     mouse = Mouse(page)
 
-    for edge in (*EDGES, None):
-        mouse.press(page.area_of(tab_at(last)).center)
-        mouse.move(halfway_down(page.area_of(tab_at(0)), BEFORE_THE_MIDDLE))
-        reordered = page.waits_for(NAMES, [last, *range(last), FEW_TABS])
+    for edge in EVERY_PLACE:
+        reordered = drag_to_first(page, mouse)
         mouse.move(drop_point(page, edge))
         back = page.waits_for(NAMES, names)
         mouse.release()
-        results.check(f"A tab goes back to its place on the way to {edge or 'the middle'}", reordered and back,
+        results.check(f"A tab goes back to its place on the way to {place_name(edge)}", reordered and back,
             f"it was first over the first tab: {reordered}, and the entries are {page.value(NAMES)}")
-        results.check_value(page, f"A tab dragged across the strip to {edge or 'the middle'}", DOCKED_EDGE, edge)
+        results.check_value(page, f"A tab dragged across the strip to {place_name(edge)}", DOCKED_EDGE, edge)
 
-    for edge in (*EDGES, None):
-        check_drop(page, results, mouse, last, edge, f"The mouse drags a tab to {edge or 'the middle'}")
+    for edge in EVERY_PLACE:
+        check_drop(page, results, mouse, last, edge, f"The mouse drags a tab to {place_name(edge)}")
 
 
 # Checks under the name that the drag has ended without docking: no area, the tabs in their order, and no tab docked,
 # also after the pointer moves on and the button comes up.
 def check_nothing_docked(page, results, mouse, name, names):
     ended = page.waits_for(NO_AREA, True)
-    mouse.move(drop_point(page, "Right"))
+    mouse.move(drop_point(page, Edge.RIGHT))
     mouse.release()
     time.sleep(SETTLE_SECONDS)
     state = page.value(f"[{NO_AREA}, {DOCKED_EDGE}, {NAMES}]")
@@ -258,22 +157,20 @@ def check_ends(page, results):
     names = page.value(NAMES)
     last = FEW_TABS - 1
     mouse = Mouse(page)
-    drag_over_pages(page, mouse, last, "Left")
+    drag_over_pages(page, mouse, last, Edge.LEFT)
     page.press_key("Escape")
     check_nothing_docked(page, results, mouse, "Escape over the pages docks nothing", names)
-    mouse.press(page.area_of(tab_at(last)).center)
-    mouse.move(halfway_down(page.area_of(tab_at(0)), BEFORE_THE_MIDDLE))
-    reordered = page.waits_for(NAMES, [last, *range(last), FEW_TABS])
+    reordered = drag_to_first(page, mouse)
     page.press_key("Escape")
     back = page.waits_for(NAMES, names)
     results.check("Escape over the strip puts the tab back", reordered and back,
         f"the tab was the first one: {reordered}, and the entries are {page.value(NAMES)}")
     check_nothing_docked(page, results, mouse, "Escape over the strip ends the drag", names)
-    drag_over_pages(page, mouse, last, "Left")
+    drag_over_pages(page, mouse, last, Edge.LEFT)
     page.value("dispatchEvent(new Event('blur'))")
     check_nothing_docked(page, results, mouse, "A window that loses the focus docks nothing", names)
-    drag_over_pages(page, mouse, last, "Left")
-    mouse.move(Point(-NEAR_EDGE, drop_point(page, "Left").top))
+    drag_over_pages(page, mouse, last, Edge.LEFT)
+    mouse.move(Point(-NEAR_EDGE, drop_point(page, Edge.LEFT).top))
     page.wait_for(NO_AREA, True)
     mouse.release()
     results.check_value(page, "A release outside the window docks nothing", f"[{DOCKED_EDGE}, {NAMES}]", [None, names])
@@ -283,7 +180,7 @@ def check_ends(page, results):
 def check_page_below(page, results, hand):
     page.click_element(tab_at(FEW_TABS - 1))
     page.value("getSelection().removeAllRanges()")
-    button = page.area_of(page_button(PAGES[1])).center
+    button = page.area_of(page_button(PAGE)).center
 
     with hand.screen():
         hand.press(page.area_of(tab_at(FEW_TABS - 1)).center)
@@ -308,13 +205,13 @@ def check_least_window(page, results):
     page.value(NAME_ENTRIES)
     mouse = Mouse(page)
 
-    for size, hand, edge in product((STANDARD, LARGE), (mouse, Finger(page)), (*EDGES, None)):
+    for size, hand, edge in product((STANDARD, LARGE), (mouse, Finger(page)), EVERY_PLACE):
         page.set_text_size(size)
         check_drop(page, results, hand, 0, edge,
-            f"In the least window at a text size of {size} pixels {hand.name} drags a tab to {edge or 'the middle'}",
+            f"In the least window at a text size of {size} pixels {hand.name} drags a tab to {place_name(edge)}",
             True)
 
-    drag_over_pages(page, mouse, 0, "Left")
+    drag_over_pages(page, mouse, 0, Edge.LEFT)
     check_highlight(page, results, "The highlighted area in a contrast theme")
     page.press_key("Escape")
     mouse.release()
@@ -326,15 +223,14 @@ def check_large_text(page, results):
     page.set_text_size(LARGE)
     page.emulate_contrast_theme(True)
 
-    for edge in ("Left", "Right", None):
+    for edge in (Edge.LEFT, Edge.RIGHT, None):
         check_drop(page, results, Mouse(page), 0, edge,
-            f"With large text the mouse drags a tab to {edge or 'the middle'}")
+            f"With large text the mouse drags a tab to {place_name(edge)}")
 
 
 # Runs every check of this file on the page once the app runs.
 def check_tab_drag(page, results):
-    wait_for_start(page)
-    page.emulate_focus()
+    start_with_focus(page)
     add_tabs(page, FEW_TABS)
     check_mouse(page, results)
     check_ends(page, results)
@@ -343,8 +239,8 @@ def check_tab_drag(page, results):
     for hand in (mouse, finger):
         check_page_below(page, results, hand)
 
-    for edge in (*EDGES, None):
-        check_drop(page, results, finger, 0, edge, f"A finger drags a tab to {edge or 'the middle'}")
+    for edge in EVERY_PLACE:
+        check_drop(page, results, finger, 0, edge, f"A finger drags a tab to {place_name(edge)}")
 
     check_large_text(page, results)
     check_least_window(page, results)

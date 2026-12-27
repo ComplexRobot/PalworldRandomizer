@@ -3,21 +3,20 @@
 # the settings of Chromium do and read what the page draws.
 import json
 
-from browser_app import (ALL_TOASTS, LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, TOAST_STACK, meet_error, page_button,
-    wait_for_start)
+from browser_app import (ALL_TOASTS, IS_VISIBLE, LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, TOAST_STACK, meet_error,
+    page_button, wait_for_start)
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE
 from cases.new_tab_page import PAGES
+from desktop.least_window import START_SIZE
 
 # The text size of the browser in CSS pixels: the standard one and one of 200 percent.
 STANDARD = 16
 LARGE = 32
 
-# The width and the height of the page in CSS pixels: that of a new page, that of the desktop window at its start and
-# that of a phone.
+# The width and the height of the page in CSS pixels: that of a new page and that of a phone.
 WIDE = (PAGE_WIDTH, PAGE_HEIGHT)
-WINDOW = (1000, 700)
-NARROW = (360, 640)
+PHONE = (360, 640)
 
 # How many errors the checks make the page meet, which is the most toasts that it shows.
 ERRORS = 10
@@ -74,7 +73,7 @@ CUT_TEXTS = """(() => {
         const range = document.createRange();
         range.selectNodeContents(text);
 
-        if (text.parentElement.checkVisibility({ visibilityProperty: true })
+        if (""" + IS_VISIBLE + """(text.parentElement)
             && text.parentElement.closest('.tab-title, textarea, select') === null
             && isCut(text.parentElement, range.getBoundingClientRect())) {
             cut.push(text.data);
@@ -116,7 +115,7 @@ def check_sizes(page, results):
 def check_new_tab_page(page, results):
     page.value(SET_HISTORY)
 
-    for pixels, size in ((pixels, size) for pixels in (STANDARD, LARGE) for size in (WIDE, NARROW)):
+    for pixels, size in ((pixels, size) for pixels in (STANDARD, LARGE) for size in (WIDE, PHONE)):
         state = f"at a text size of {pixels} pixels in a window {size[0]} wide"
         page.set_text_size(pixels)
         page.set_size(*size)
@@ -133,7 +132,7 @@ def check_new_tab_page(page, results):
 # tabs show the titles whole, in English and in German.
 def check_long_titles(page, results):
     page.set_text_size(STANDARD)
-    page.set_size(*WINDOW)
+    page.set_size(*START_SIZE)
     titles = PAGES[:2]
     page.click_element(page_button(titles[0]))
     page.click_element(PLUS)
@@ -165,12 +164,12 @@ def check_many_toasts(page, results):
     page.turn_wheel(page.area_of(NEWEST_TOAST).center, -WHEEL_DISTANCE)
     results.check_value(page, "The oldest of many toasts after the wheel", f"{SHOWN_TOASTS}[0]", True)
     page.save_screenshot("Many-toasts-scrolled")
-    page.set_size(*NARROW)
+    page.set_size(*PHONE)
 
     for pixels in (STANDARD, LARGE):
         page.set_text_size(pixels)
         results.check_value(page, f"Toasts whole in a narrow window at a text size of {pixels} pixels", CUT_TEXTS, [])
-        page.save_screenshot(f"Many-toasts-{pixels}-{NARROW[0]}")
+        page.save_screenshot(f"Many-toasts-{pixels}-{PHONE[0]}")
 
 
 # Runs every check of this file on the page once the app runs.
