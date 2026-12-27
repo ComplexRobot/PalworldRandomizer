@@ -17,13 +17,13 @@ def names(profile: TargetProfile) -> list[str]:
 
 # The cases of each target.
 class CatalogTests(unittest.TestCase):
-    # Each target gets the cases of the tabs, the search box, the drops and the language list and those of its
-    # shortcuts, and Firefox that of its layout.
+    # Each target gets the cases of the tabs, the search box, the drops, the language list and the panels and those of
+    # its shortcuts, and Firefox that of its layout.
     def test_each_target_gets_the_cases_of_its_system_and_browser(self) -> None:
-        self.assertEqual(18, len(names(CHROME_ON_WINDOWS)))
-        self.assertEqual(19, len(names(CHROME_ON_LINUX)))
-        self.assertEqual(19, len(names(FIREFOX_ON_LINUX)))
-        self.assertEqual(21, len(names(SAFARI_ON_MAC)))
+        self.assertEqual(19, len(names(CHROME_ON_WINDOWS)))
+        self.assertEqual(20, len(names(CHROME_ON_LINUX)))
+        self.assertEqual(20, len(names(FIREFOX_ON_LINUX)))
+        self.assertEqual(22, len(names(SAFARI_ON_MAC)))
 
     # Only Linux pastes on a middle click, and Firefox only on one into a text box. Only Firefox gets the case of the
     # wrapped tabs, since the web views of the desktop app are those of the other browsers.

@@ -10,6 +10,9 @@
 .docked-panel,
 .panel-strip {
     position: absolute;
+
+    /* The area cuts what lies past its edges, so the ring of the focus lies inside. */
+    outline-offset: calc(-1 * var(--focus-width));
 }
 
 /*

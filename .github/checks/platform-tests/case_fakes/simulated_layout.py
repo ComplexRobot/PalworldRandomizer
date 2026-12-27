@@ -6,6 +6,8 @@ from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
 from case_fakes.simulated_tab import SimulatedTab
 from cases.geometry import bottom, contains, right
+from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL
+from cases.panel_cases import HIDE_PANEL
 from cases.tab_cases import MOVE_RIGHT
 from cases.window_button import WindowButton
 from cases.window_cases import STRIP_END_NAMES, STRIP_END_SPACE
@@ -28,13 +30,19 @@ CLOSE_BUTTON_SIZE = 16
 CLOSE_BUTTON_RIGHT = 4
 CLOSE_BUTTON_TOP = 7
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
+PAGE_BUTTON = Rectangle(100, 150, 300, 30)
+# The top of the panel in the window, the size of its button and the height of its strip, which is as wide as that
+# button.
+PANEL_TOP = 100
+PANEL_BUTTON_SIZE = 30
+PANEL_STRIP_HEIGHT = 300
 
 
 # The simulated app window's controls and the regions that its input lands on, for one state of the app: the strip's
 # entries in rows beside the room of the icon, two trailing buttons, the window buttons when the app draws them, the
-# rows of the open language list, the row MOVE_RIGHT of the open menu of a tab, and the search box of the selected tab's
-# page. The rows of the menu and of the list lie above all, and the entries above the buttons, so that they take the
-# input where they overlap.
+# rows of the open language list, the row MOVE_RIGHT of the open menu of a tab, and the page of the selected tab. The
+# rows of the menu and of the list lie above all, and the entries above the buttons, so that they take the input where
+# they overlap.
 class SimulatedLayout:
     # Lays the entries out in the window's bounds. The first row ends before the trailing buttons. Of the faults, one
     # ends it at the window's right edge when the entries do not fit, and one moves the trailing buttons into the last
@@ -64,14 +72,11 @@ class SimulatedLayout:
             children=(Control(Role.OTHER, "", window, children=tabs),))
         strip_buttons = Control(Role.OTHER, tab_list.name, Rectangle(start, window.top + strip_height, 0, 0),
             children=tuple(control for control in entry_controls if control.role == Role.BUTTON))
-        search = Rectangle(window.left + SEARCH_BOX.left, window.top + SEARCH_BOX.top, SEARCH_BOX.width,
-            SEARCH_BOX.height)
-        self._regions.append(Region(RegionKind.SEARCH_BOX, search))
+        page_controls = self._page(window, selected, search_focused)
         self._regions.append(Region(RegionKind.PAGE, window))
-        search_control = Control(Role.TEXT_BOX, "Search", search, selected.text, selected.caret, search_focused)
         self.root = Control(Role.DOCUMENT, APP_TITLE, window, children=(
             Control(Role.OTHER, "", window, children=(tab_list, strip_buttons, *header)),
-            Control(Role.OTHER, "", window, children=(search_control,))))
+            Control(Role.OTHER, "", window, children=page_controls)))
 
     # The first region under the point, or None outside the window.
     def region_at(self, point: Point) -> Region | None:
@@ -82,6 +87,24 @@ class SimulatedLayout:
         region = self.region_at(point)
         return region if region is not None and region.kind in (RegionKind.TAB, RegionKind.UNDO_ITEM,
             RegionKind.PLUS) else None
+
+    # Adds the regions of the page of the tab and returns their controls: the search box and the button of FOUND_PAGE on
+    # the New Tab page, and on an opened page the button that hides its panel or, while it is hidden, its strip.
+    def _page(self, window: Rectangle, tab: SimulatedTab, search_focused: bool) -> tuple[Control, ...]:
+        panel = tab.panel
+
+        if panel is None:
+            search, button = _inside(window, SEARCH_BOX), _inside(window, PAGE_BUTTON)
+            self._regions.append(Region(RegionKind.SEARCH_BOX, search))
+            self._regions.append(Region(RegionKind.PAGE_BUTTON, button))
+            return (Control(Role.TEXT_BOX, "Search", search, tab.text, tab.caret, search_focused),
+                Control(Role.BUTTON, FOUND_PAGE, button))
+
+        place = Rectangle(0, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_STRIP_HEIGHT) if panel.is_hidden \
+            else Rectangle(panel.width - PANEL_BUTTON_SIZE, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
+        area = _inside(window, place)
+        self._regions.append(Region(RegionKind.PANEL_BUTTON, area))
+        return (Control(Role.BUTTON, FOUND_PANEL if panel.is_hidden else HIDE_PANEL, area, focused=panel.has_keys),)
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
     def _window_buttons(self, window: Rectangle, button_room: float) -> list[Control]:
@@ -137,6 +160,11 @@ class SimulatedLayout:
         self._regions.append(Region(RegionKind.PLUS, places[-1]))
         controls.append(Control(Role.BUTTON, "New tab", places[-1]))
         return controls
+
+
+# The area that lies at the place in the window.
+def _inside(window: Rectangle, place: Rectangle) -> Rectangle:
+    return Rectangle(window.left + place.left, window.top + place.top, place.width, place.height)
 
 
 # The places of entries of the widths in rows from the start: the first row ends at first_row_end, the others start
