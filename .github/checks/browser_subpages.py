@@ -30,6 +30,9 @@ def check_subpages(page, results, title, panels):
 
     places = page.value(PLACES)
     page.click_element(button_of(FORWARD))
+    right_click(page, FORWARD)
+    check_open(page, results, f"Subpage of {title} after a click on forward", FORWARD, ["Fifth", "Sixth"])
+    page.press_key("Escape")
     check_near(page, results, f"Hidden panels of {title} on the subpage after", PLACES, places)
     page.save_screenshot(f"Subpage-of-{title}")
 
