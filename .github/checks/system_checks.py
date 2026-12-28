@@ -83,6 +83,73 @@ class Step:
     environment: dict[str, str] = field(default_factory=dict)
 
 
+# The steps that publish the app for the system with the given name and check its licenses, and the cases of that check.
+def publish_steps(system: str) -> list[Step]:
+    return [
+        Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True, environment=NO_LINT),
+        Step("Licenses of everything in the desktop app",
+            [PYTHON, "-B", f"{CHECKS}/notices.py", DESKTOP], needs_all=True),
+        Step("Licenses of everything in the desktop app, failing cases",
+            [BASH, f"{CHECKS}/notices_cases.sh", DESKTOP, PYTHON], systems=(LINUX,), needs_all=True),
+    ]
+
+
+# The steps that check the Rust code of the app, and the cases of one of these checks, with the variable of the Python
+# packages.
+def rust_steps(packages: dict[str, str]) -> list[Step]:
+    return [
+        Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
+            needs_all=True, folder=DESKTOP_HOST),
+        Step("Unused private Rust names",
+            [PYTHON, "-B", f"{CHECKS}/rust_unused.py", DESKTOP_HOST, RUST_TARGET], needs_all=True,
+            environment=packages),
+        Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
+            systems=(LINUX,), environment=packages),
+    ]
+
+
+# The steps that prepare the desktop of a Mac for the steps that drive the app.
+def mac_desktop_steps() -> list[Step]:
+    return [
+        Step("Dismiss the Local Network alert",
+            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
+        Step("Small icons in the Dock", [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_dock.py"],
+            systems=(MACOS,)),
+        Step("Release each key and mouse button",
+            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_held_input.py"], systems=(MACOS,)),
+    ]
+
+
+# The steps that drive the published app, on Linux under the first window manager, with the variables of the driver, of
+# the Python packages and of the folder of .NET.
+def live_steps(driver: dict[str, str], packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
+    return [
+        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], session=XFWM4,
+            environment={**driver, **runtime}),
+        Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
+            session=XFWM4, environment={**packages, **runtime}),
+        Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], session=XFWM4,
+            environment={**driver, **runtime}),
+        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], session=XFWM4,
+            environment={**driver, **runtime}),
+    ]
+
+
+# The steps that compare the start of the app at the path with that of an app of the base branch, and those that test
+# this comparison, with the variables of the Python packages and of the folder of .NET.
+def speed_steps(app: str, packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
+    speed = {"PYTHONPATH": os.pathsep.join([packages["PYTHONPATH"], PLATFORM_TESTS])}
+    return [
+        Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
+            environment=speed),
+        Step("Choice of the app to compare with, passing and failing cases",
+            [BASH, f"{CHECKS}/base_app_download_cases.sh"], systems=(LINUX,)),
+        Step("Desktop start speed against the base branch",
+            [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
+            needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
+    ]
+
+
 # The steps that drive the app on Linux under the second window manager, with the variables of the driver.
 def mutter_steps(driver: dict[str, str]) -> list[Step]:
     return [
@@ -115,56 +182,9 @@ def file_name_steps() -> list[Step]:
         for part, system in ((BUILT, WINDOWS), (DESKTOP, MACOS)) for tests in FILE_NAME_TESTS]
 
 
-# The steps of all systems in their order, for the system with the given name.
-def steps(system: str) -> list[Step]:
-    app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
-    packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
-    driver = {**packages, "DESKTOP_APP": app, "APP_STATE": APP_STATE}
-    speed = {"PYTHONPATH": os.pathsep.join([packages["PYTHONPATH"], PLATFORM_TESTS])}
-    # The folder in which the app finds .NET on a Mac of GitHub.
-    runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
+# The steps of the part platform, with the variable of the Python packages.
+def platform_steps(packages: dict[str, str]) -> list[Step]:
     return [
-        Step("Install SciPy, psutil and Tree-sitter, and the package of the system's driver or pictures, from PyPI",
-            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
-            environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
-        Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True, environment=NO_LINT),
-        Step("Licenses of everything in the desktop app",
-            [PYTHON, "-B", f"{CHECKS}/notices.py", DESKTOP], needs_all=True),
-        Step("Licenses of everything in the desktop app, failing cases",
-            [BASH, f"{CHECKS}/notices_cases.sh", DESKTOP, PYTHON], systems=(LINUX,), needs_all=True),
-        Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
-            needs_all=True, folder=DESKTOP_HOST),
-        Step("Unused private Rust names",
-            [PYTHON, "-B", f"{CHECKS}/rust_unused.py", DESKTOP_HOST, RUST_TARGET], needs_all=True,
-            environment=packages),
-        Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
-            systems=(LINUX,), environment=packages),
-        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
-            needs_all=True, needs_app_change=True, environment=NO_LINT),
-        Step("Dismiss the Local Network alert",
-            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
-        Step("Small icons in the Dock", [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_dock.py"],
-            systems=(MACOS,)),
-        Step("Release each key and mouse button",
-            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_held_input.py"], systems=(MACOS,)),
-        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], session=XFWM4,
-            environment={**driver, **runtime}),
-        Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
-            session=XFWM4, environment={**packages, **runtime}),
-        Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], session=XFWM4,
-            environment={**driver, **runtime}),
-        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], session=XFWM4,
-            environment={**driver, **runtime}),
-        Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
-            environment=speed),
-        Step("Choice of the app to compare with, passing and failing cases",
-            [BASH, f"{CHECKS}/base_app_download_cases.sh"], systems=(LINUX,)),
-        Step("Desktop start speed against the base branch",
-            [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
-            needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
-        *mutter_steps(driver),
-        *built_steps(packages),
-        *file_name_steps(),
         Step("Install comtypes for the Windows driver from PyPI",
             [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
             f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
@@ -173,6 +193,31 @@ def steps(system: str) -> list[Step]:
         Step("Shared cases in Safari",
             [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", SCREENSHOTS],
             PLATFORM, systems=(MACOS,), folder=os.environ.get(BROWSER_CHECKOUT, "."), environment=packages),
+    ]
+
+
+# The steps of all systems in their order, for the system with the given name.
+def steps(system: str) -> list[Step]:
+    app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
+    packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
+    driver = {**packages, "DESKTOP_APP": app, "APP_STATE": APP_STATE}
+    # The folder in which the app finds .NET on a Mac of GitHub.
+    runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
+    return [
+        Step("Install SciPy, psutil, Tree-sitter, Pillow, and PyGObject on Linux or comtypes on Windows, from PyPI",
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
+            environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
+        *publish_steps(system),
+        *rust_steps(packages),
+        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
+            needs_all=True, needs_app_change=True, environment=NO_LINT),
+        *mac_desktop_steps(),
+        *live_steps(driver, packages, runtime),
+        *speed_steps(app, packages, runtime),
+        *mutter_steps(driver),
+        *built_steps(packages),
+        *file_name_steps(),
+        *platform_steps(packages),
     ]
 
 
