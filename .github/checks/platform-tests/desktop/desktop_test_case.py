@@ -38,6 +38,7 @@ class DesktopTestCase(unittest.TestCase):
         keep_game_files()
         self.clock = Clock()
         self.system = this_system(self.clock)
+        self.addCleanup(self.system.close)
         self.target = self.new_target()
 
     # A driver for one more start of the app, which saves the state of the app when a test fails.

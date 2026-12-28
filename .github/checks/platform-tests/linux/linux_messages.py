@@ -1,3 +1,4 @@
+from collections.abc import Callable
 from dataclasses import dataclass
 
 from driver.app_messages import AppMessages
@@ -15,7 +16,10 @@ class _StartedApp:
     process_id: int
 
 
-# The messages of the app with the process id, which are alerts of GTK.
-def linux_messages(process_id: int, clock: Clock) -> AppMessages:
+# The messages of the app with the process id, which are alerts of GTK. Hands defer what closes the connection to the X
+# server.
+def linux_messages(process_id: int, clock: Clock, defer: Callable[..., object]) -> AppMessages:
+    server = XServer()
+    defer(server.close)
     reader = AtspiControlReader(AccessibleWindows(Atspi.Role.ALERT), _StartedApp(process_id))
-    return AppMessages(reader, XTestInputDevice(XServer(), clock), clock)
+    return AppMessages(reader, XTestInputDevice(server, clock), clock)

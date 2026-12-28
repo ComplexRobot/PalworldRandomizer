@@ -179,7 +179,7 @@ class FailedStartTests(unittest.TestCase):
         app = LaunchedProcess(desktop_executable())
         app.start()
         self.addCleanup(app.stop)
-        messages = app_messages(app.process_id, self.clock)
+        messages = app_messages(app.process_id, self.clock, self.addCleanup)
 
         try:
             text, buttons = messages.wait_for_message(START_SECONDS)

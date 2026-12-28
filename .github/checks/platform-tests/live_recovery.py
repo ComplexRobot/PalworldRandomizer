@@ -75,13 +75,17 @@ class StartedAppsTestCase(unittest.TestCase):
 
         self.assertEqual([], end_processes(app_processes(self.executable), STOP_SECONDS))
 
+        # psutil saw the apps end. Python warns of a process when the object that started it did not see that too.
+        for app in self.apps:
+            app.stop()
+
         if sys.platform == MAC:
             self.close_messages()
 
     # Closes the messages that the ended apps left open. macOS keeps those, and the next test would read one as the
     # message of its own app.
     def close_messages(self) -> None:
-        messages = app_messages(0, self.clock)
+        messages = app_messages(0, self.clock, self.addCleanup)
 
         # Clicks the button that leaves the app running in a message that stands still, and returns whether it did.
         def close() -> bool:
@@ -144,7 +148,7 @@ class RecoveryTests(StartedAppsTestCase):
     # Waits until the app says that it does not respond and logs it, which is the entry of this number, chooses the
     # restart and waits until the app is gone.
     def restart(self, app: psutil.Process, limit_seconds: float, entries: int = 1) -> None:
-        messages = app_messages(app.pid, self.clock)
+        messages = app_messages(app.pid, self.clock, self.addCleanup)
         text, buttons = messages.wait_for_message(limit_seconds)
         self.assertIn(NO_ANSWER, text)
         self.assertEqual({RESTART, WAIT}, buttons.keys())
@@ -198,7 +202,7 @@ class RecoveryTests(StartedAppsTestCase):
         app = self.start()
         self.wait_for_ui(1)
         pages = self.freeze(app)
-        messages = app_messages(app.pid, self.clock)
+        messages = app_messages(app.pid, self.clock, self.addCleanup)
         _, buttons = messages.wait_for_message(MESSAGE_SECONDS)
 
         for page in pages:
@@ -292,7 +296,7 @@ class WebViewTests(StartedAppsTestCase):
     def test_a_start_without_webview2_says_what_to_install(self) -> None:
         with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {WEBVIEW_FOLDER: empty})):
             app = self.start()
-            messages = app_messages(app.pid, self.clock)
+            messages = app_messages(app.pid, self.clock, self.addCleanup)
             text, buttons = messages.wait_for_message(WAIT_SECONDS)
             self.assertIn(WEBVIEW_NAME, text)
             self.assertIn(WEBVIEW_ADDRESS, text)

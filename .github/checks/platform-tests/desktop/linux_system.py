@@ -6,6 +6,7 @@ from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
 from desktop.system_traits import SystemTraits
+from driver.clock import Clock
 from driver.desktop_target import DesktopTarget
 from driver.rectangle import Rectangle
 from linux.app_windows import AppWindows
@@ -23,6 +24,15 @@ PANEL_HEIGHTS = (40, 160)
 
 # Linux with the window manager of its session.
 class LinuxSystem(DesktopSystem[LinuxAppProcess]):
+    # Connects to the X server until close, and measures time with the clock.
+    def __init__(self, clock: Clock) -> None:
+        super().__init__(clock)
+        self._server = XServer()
+
+    # DesktopSystem: closes the connection to the X server.
+    def close(self) -> None:
+        self._server.close()
+
     # DesktopSystem: the traits of Linux. The app hands a press on an edge to the window manager, which takes it only
     # when the pointer is still near. Mutter multiplies the width of a moved window by the part of it that lies left of
     # the press, and drops the fraction of the difference to the place of the pointer. WebKitGTK lists no text of a
@@ -34,16 +44,15 @@ class LinuxSystem(DesktopSystem[LinuxAppProcess]):
 
     # DesktopSystem: the Linux driver.
     def new_target(self, executable: Path) -> DesktopTarget[LinuxAppProcess]:
-        return linux_target(XServer(), executable, self._clock)
+        return linux_target(self._server, executable, self._clock)
 
     # DesktopSystem: the dialog of GTK.
     def file_dialog(self, target: DesktopTarget[LinuxAppProcess]) -> LinuxFileDialog:
-        server = XServer()
-        return LinuxFileDialog(server, AppWindows(server), target.app, target.input_device, self._clock)
+        return LinuxFileDialog(self._server, AppWindows(self._server), target.app, target.input_device, self._clock)
 
     # DesktopSystem: a plain window of the test process.
     def other_window(self) -> OtherWindow:
-        return LinuxOtherWindow(XServer())
+        return LinuxOtherWindow(self._server)
 
     # DesktopSystem: what the window manager says.
     def free_area(self) -> Rectangle:

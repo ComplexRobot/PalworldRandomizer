@@ -28,6 +28,10 @@ class DesktopSystem[App: DesktopApp](ABC):
     def __init__(self, clock: Clock) -> None:
         self._clock = clock
 
+    # Closes what the system keeps open for the test. Does nothing unless the system overrides this.
+    def close(self) -> None:
+        pass
+
     # The numbers and names of the system.
     @property
     @abstractmethod
