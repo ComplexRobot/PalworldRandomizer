@@ -1,9 +1,10 @@
 from functools import cached_property
 
+from driver.app_window_reader import AppWindowReader
+from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.show_state import ShowState
 from driver.window_owner import WindowOwner
-from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from macos.accessibility import Accessibility
 from macos.accessibility_attributes import MINIMIZED, POSITION, SIZE, TITLE
@@ -22,7 +23,7 @@ TOLERANCE = 1.0
 # Reads the app window's title, place, minimized state and focus from the accessibility interface, whether it is on
 # the screen from the window server's list, and whether it is zoomed by comparing its place with the main screen's
 # area for windows.
-class MacWindowReader(WindowReader):
+class MacWindowReader(AppWindowReader):
     # Reads the window of the process.
     def __init__(self, accessibility: Accessibility, window: AppWindow, graphics: CoreGraphics,
         process: WindowOwner) -> None:
@@ -44,6 +45,11 @@ class MacWindowReader(WindowReader):
 
         return MacWindowState(title if isinstance(title, str) else "", bounds, self._is_on_screen(bounds), foreground,
             self._show_state(bounds, minimized), focus)
+
+    # AppWindowReader: whether the element that a click at the point reaches belongs to the app's process.
+    def takes_pointer_at(self, point: Point) -> bool:
+        with self._accessibility.element_at(point) as element:
+            return self._accessibility.process_id(element) == self._process.process_id
 
     # Whether the window server lists a window of the app's process with the bounds on the screen.
     def _is_on_screen(self, bounds: Rectangle) -> bool:

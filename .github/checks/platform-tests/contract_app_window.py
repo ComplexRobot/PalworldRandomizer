@@ -1,6 +1,6 @@
-# Contract tests of what the macOS driver says about the focus of the app window and about the element at a point. They
-# run the driver's own code on every system, on stand-ins for the accessibility calls and for the command that lists the
-# running apps.
+# Contract tests of what the macOS driver says about the focus of the app window, about the element at a point and about
+# the app that takes the pointer there. They run the driver's own code on every system, on stand-ins for the
+# accessibility calls and for the command that lists the running apps.
 import subprocess
 import unittest
 from contextlib import nullcontext
@@ -12,9 +12,12 @@ from fakes.fake_clock import FakeClock
 from macos.accessibility import INVALID_ELEMENT, NOT_IMPLEMENTED, SUCCESS, Accessibility
 from macos.accessibility_attributes import FOCUSED_WINDOW, FRONTMOST
 from macos.app_window import AppWindow
+from macos.mac_window_reader import MacWindowReader
 
 WINDOW = 1
 OTHER_WINDOW = 2
+APP = 7
+OTHER_APP = 8
 FRONT_APP = "ASN:0x0-0xd00d:"
 ANSWERS = {
     ("front",): f"{FRONT_APP}\n",
@@ -66,3 +69,14 @@ class AppWindowTests(unittest.TestCase):
         load.return_value.AXUIElementCopyMultipleAttributeValues.return_value = INVALID_ELEMENT
         wait_until(clock, "look at the point", "no subrole", lambda: window.subrole_at(Point(10, 20)),
             lambda subrole: subrole is None, 1)
+
+    # The app takes the pointer at a point where the element is its own, and not where it is that of another app.
+    def test_the_app_takes_the_pointer_where_no_other_app_covers_it(self) -> None:
+        accessibility = mock.Mock()
+        reader = MacWindowReader(accessibility, mock.Mock(), mock.Mock(), mock.Mock(process_id=APP))
+
+        for owner in (APP, OTHER_APP):
+            with self.subTest(owner=owner):
+                accessibility.element_at.return_value = nullcontext(WINDOW)
+                accessibility.process_id.return_value = owner
+                self.assertEqual(owner == APP, reader.takes_pointer_at(Point(10, 20)))

@@ -2,11 +2,11 @@ from collections.abc import Callable
 from dataclasses import dataclass
 
 from driver.app_process import AppProcess
+from driver.app_window_reader import AppWindowReader
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.page_account import PageAccount
 from driver.screen_camera import ScreenCamera
-from driver.window_reader import WindowReader
 
 
 # One system's driver for one way of running the app, such as the desktop app on macOS or Firefox on Linux.
@@ -14,7 +14,7 @@ from driver.window_reader import WindowReader
 class Target:
     input_device: InputDevice
     control_reader: ControlReader
-    window_reader: WindowReader
+    window_reader: AppWindowReader
     app: AppProcess
     # Takes the picture that the evidence of a failed case names, or None when the driver takes none.
     camera: ScreenCamera | None = None

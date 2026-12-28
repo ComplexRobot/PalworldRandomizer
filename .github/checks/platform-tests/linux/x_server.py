@@ -8,6 +8,7 @@ from Xlib.protocol.event import ClientMessage
 from Xlib.xobject.drawable import Window
 
 from driver.driver_error import DriverError
+from driver.point import Point
 from driver.rectangle import Rectangle
 
 XTEST = "XTEST"
@@ -105,6 +106,13 @@ class XServer:
             place = self._root.translate_coords(self._window(window), 0, 0)
 
         return Rectangle(place.x, place.y, size.width, size.height)
+
+    # The top-level window that takes the pointer at the point on the screen, None when none does.
+    def window_at(self, point: Point) -> int | None:
+        with x_call(f"look for the window at {point}"):
+            found = self._root.translate_coords(self._root, round(point.left), round(point.top)).child
+
+        return found.id if isinstance(found, Window) else None
 
     # Where the pointer is on the screen.
     def pointer_position(self) -> tuple[int, int]:

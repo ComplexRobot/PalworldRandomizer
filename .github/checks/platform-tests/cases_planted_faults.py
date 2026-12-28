@@ -132,6 +132,9 @@ PLANTED = (
     (Fault.DRAG_SURVIVES_A_RELEASE_OVER_ANOTHER_WINDOW, WINDOWS_DESKTOP,
         "A release over another window ends a tab drag",
         "move the pointer across the strip after the release: expected tab, tab*, tab, plus unchanged"),
+    (Fault.ANOTHER_WINDOW_COVERS_THE_APP, SAFARI_ON_MAC, "A drop changes nothing but the text of a text box",
+        "to Point(left=500.0, top=640): expected the app window and no other one at the place of the drop within 1 "
+        "seconds; last observed False"),
     (Fault.TYPING_IGNORES_THE_CARET, MAC_DESKTOP, "Alt+Left and Alt+Right move the caret by a word",
         "type 'x': expected the search box with the keys, holding 'alpha xbeta' with the caret at 7 within"),
     (Fault.WORD_MOVES_BY_ONE_CHARACTER, SAFARI_ON_MAC, "Alt+Left and Alt+Right move the caret by a word",

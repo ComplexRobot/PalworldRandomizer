@@ -61,8 +61,8 @@ class SimulatedTarget:
 
         screen = SimulatedScreen(device, self.app, self.clock, faults)
         self.target = Target(screen, self.app, self.app, self.app)
-        self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app), self._reload,
-            SimulatedPageContents(self.app), screen.picture)
+        self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app, self.clock),
+            self._reload, SimulatedPageContents(self.app), screen.picture)
         self.output = io.StringIO()
 
     # Loads the page of the session again: with the reload key of the browser, and in the desktop app, which has no such

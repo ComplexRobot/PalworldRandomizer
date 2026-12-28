@@ -13,6 +13,7 @@ from unittest import mock
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.phases import UI_SHOWN
+from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.synchronizer import wait_until
@@ -75,6 +76,19 @@ class WindowsDriverTests(unittest.TestCase):
         control = WindowsControlReader(lambda: window.handle).read_controls()
 
         self.assertEqual((Role.OTHER, AREA), (control.role, control.bounds))
+
+    # A window takes the pointer where it lies over the others, and not beside its area.
+    def test_a_window_takes_the_pointer_in_its_area_alone(self) -> None:
+        from windows.pop_up_window import PopUpWindow
+        from windows.windows_window_reader import WindowsWindowReader
+
+        window = PopUpWindow(AREA)
+        self.addCleanup(window.close)
+        window.show()
+        reader = WindowsWindowReader(lambda: window.handle)
+
+        self.assertTrue(reader.takes_pointer_at(AREA.center))
+        self.assertFalse(reader.takes_pointer_at(Point(AREA.left - 10, AREA.top)))
 
     # A fault: the other window does not show in time. It still closes, so that it covers no later case.
     def test_another_window_that_shows_too_late_is_closed(self) -> None:

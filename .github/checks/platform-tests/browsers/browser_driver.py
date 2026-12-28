@@ -4,11 +4,11 @@ from dataclasses import dataclass
 from browsers.browser_launcher import BrowserLauncher
 from browsers.file_dialog import FileDialog
 from cases.shortcut import Chord
+from driver.app_window_reader import AppWindowReader
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.screen_camera import ScreenCamera
-from driver.window_reader import WindowReader
 
 # The title of the toast with which the app tells that the browser does not let .NET run.
 BLOCKED_TITLE = "The browser blocks a part of the app"
@@ -19,7 +19,7 @@ BLOCKED_TITLE = "The browser blocks a part of the app"
 class BrowserDriver:
     launcher: BrowserLauncher
     input_device: InputDevice
-    window_reader: WindowReader
+    window_reader: AppWindowReader
     # Reads the whole browser window. It reports the page as a control with the role DOCUMENT below the window.
     window_controls: ControlReader
     # Takes the pictures of the screen for the evidence of failed cases.

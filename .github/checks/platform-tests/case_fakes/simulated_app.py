@@ -29,6 +29,7 @@ from cases.tab_cases import MOVE_RIGHT
 from cases.target_profile import TargetProfile
 from cases.window_edge import DOCK_ROWS, UNDOCK, WindowEdge
 from driver.app_process import AppProcess
+from driver.app_window_reader import AppWindowReader
 from driver.clock import Clock
 from driver.control import Control
 from driver.control_reader import ControlReader
@@ -39,7 +40,6 @@ from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.show_state import ShowState
-from driver.window_reader import WindowReader
 from driver.window_state import WindowState
 from fakes.controls import APP_TITLE
 
@@ -63,7 +63,7 @@ KEPT_FOCUS = frozenset({FocusPlace.SEARCH_BOX, FocusPlace.CONTENTS, FocusPlace.P
 # pointer is, keys go to the control with the focus unless a shortcut takes them, and every read reports the state at
 # once. Each fault in faults changes one behavior. A late reaction waits on the clock. Its window keeps its place and
 # state, which the live tests of the desktop app cover.
-class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
+class SimulatedApp(InputDevice, ControlReader, AppWindowReader, AppProcess):
     # Behaves as the app on the target of the profile, and draws window buttons in the desktop app.
     def __init__(self, profile: TargetProfile, clock: Clock, faults: frozenset[Fault]) -> None:
         self._system = profile.operating_system
@@ -94,7 +94,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
         self._opened_address: str | None = None
         self._foreground = True
         self._shown = True
-        self._cover: Rectangle | None = None
+        self._cover: Rectangle | None = BOUNDS if Fault.ANOTHER_WINDOW_COVERS_THE_APP in self._faults else None
         self._pointer = Point(0, 0)
         self._held_keys: set[Key | str] = set()
         self._tab_drag = SimulatedTabDrag(self._faults)
@@ -156,6 +156,10 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
     # WindowReader: the window's state now.
     def read_window(self) -> WindowState:
         return WindowState(APP_TITLE, BOUNDS, True, self._foreground, ShowState.NORMAL)
+
+    # AppWindowReader: whether the other window does not lie over the point.
+    def takes_pointer_at(self, point: Point) -> bool:
+        return self._cover is None or not contains(self._cover, point)
 
     # Opens another window over the area, which takes the foreground.
     def cover(self, area: Rectangle) -> None:
@@ -354,7 +358,7 @@ class SimulatedApp(InputDevice, ControlReader, WindowReader, AppProcess):
 
     # Whether the other window lies under the pointer.
     def _covered(self) -> bool:
-        return self._cover is not None and contains(self._cover, self._pointer)
+        return not self.takes_pointer_at(self._pointer)
 
     # Whether a click of the button is a right click: on a Mac, one of the left button is too while Control is held,
     # unless the matching fault is planted.
