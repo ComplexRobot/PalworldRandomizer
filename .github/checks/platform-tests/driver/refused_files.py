@@ -7,6 +7,7 @@ class GameFileState(StrEnum):
     UNREADABLE = "Unreadable"
     OUT_OF_DATE = "OutOfDate"
     NOT_TESTED = "NotTested"
+    UNOPENED = "Unopened"
 
 
 # The text by which an entry of the error log tells that .NET refused the game files in these states.

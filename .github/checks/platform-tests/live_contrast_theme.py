@@ -2,8 +2,9 @@
 from cases.contrast_marks import FILES_NEEDED, wait_for_marks
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.limits import WAIT_SECONDS
+from desktop.setup_texts import CHOOSE
 from driver.app_data import settings_path
-from live_game_files import CHOOSE, NAMES
+from live_game_files import NAMES
 from windows.contrast_theme import contrast_theme
 
 
@@ -15,7 +16,7 @@ class ContrastThemeTests(DesktopTestCase):
 
         with contrast_theme(self.clock) as highlight, self.session() as session:
             self.wait_for_shown(session)
-            wait_for_marks(session, "start without files", tuple(CHOOSE.format(name) for name in NAMES), highlight,
+            wait_for_marks(session, "start without files", tuple(f"{CHOOSE} {name}" for name in NAMES), highlight,
                 FILES_NEEDED, WAIT_SECONDS)
             # An app that ends while it first writes its .NET program leaves a part of it for the later tests (#588).
             self.wait_for_answer(session, "start the .NET program", WAIT_SECONDS)

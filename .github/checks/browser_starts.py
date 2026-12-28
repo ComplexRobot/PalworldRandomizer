@@ -9,8 +9,8 @@ from browser_app import (ERROR_LOG, ERROR_LOG_KEY, LOG_SECONDS, PAGE_ERROR, PLUS
 from browser_files import check_unkept_drop, missing_file_toast
 from browser_language_list import choose_second_language
 from browser_pages import ERROR_TITLE
-from browser_servers import DOTNET_SCRIPT
 from browsers.browser_driver import BLOCKED_TITLE
+from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.page_toasts import LATE_TOAST, MISSING_TITLE
 from browsers.planted_files import PLANTED_FILES
 from browsers.settings_key import SETTINGS_KEY

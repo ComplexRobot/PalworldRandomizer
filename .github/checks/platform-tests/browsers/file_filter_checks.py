@@ -5,10 +5,11 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
-from browsers.file_buttons import CHOOSE, find_button
+from browsers.file_buttons import find_button
 from browsers.file_dialog import FileDialog
 from browsers.file_filter import ARCHIVE, FIRST_FILE, OTHER_FILE, wait_for_choice
 from browsers.written_files import write_files
+from desktop.setup_texts import CHOOSE
 from driver.clock import Clock
 from driver.session import Session
 from text_files import ENCODING

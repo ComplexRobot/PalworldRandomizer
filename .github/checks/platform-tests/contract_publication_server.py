@@ -20,12 +20,14 @@ from driver.driver_error import DriverError
 from fakes.fake_publication import PAGE, FakePublication, request
 from fakes.page_messages import PageMessages
 
+# The paths of the report script, of the reports and of the present order below the address of the server.
+SCRIPT_PATH = REPORT_FOLDER + REPORT_SCRIPT
+REPORTS_PATH = f"{REPORT_FOLDER}reports"
+ORDER_PATH = f"{REPORT_FOLDER}order"
+
 # The page with the tags of the report script and of the report on the icons right after its head tag.
 REPORTED_PAGE = PAGE.replace(b"<head>",
-    b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>' + ICONS_TAG)
-
-# The path of the report script below the address of the server.
-SCRIPT_PATH = REPORT_FOLDER + REPORT_SCRIPT
+    f'<head><script type="module" src="{SCRIPT_PATH}"></script>'.encode() + ICONS_TAG)
 
 # The name of the contents in the orders, and the selector of the element that gets them.
 CONTENTS = "Text box"
@@ -90,7 +92,7 @@ class PublicationServerTests(unittest.TestCase):
         server = self.plain_server()
 
         self.assertEqual(404, request(server.address + SCRIPT_PATH)[0])
-        self.assertEqual(501, request(f"{server.address}{REPORT_FOLDER}reports", "")[0])
+        self.assertEqual(501, request(server.address + REPORTS_PATH, "")[0])
 
     # The server starts without a look for the name of the computer, which takes 35 seconds on macOS.
     def test_the_start_looks_for_no_name(self) -> None:
@@ -140,7 +142,7 @@ class PublicationServerTests(unittest.TestCase):
         reloaded = PageMessages(2.5).next(ReportKind.STARTED, Isolated=False)
 
         for message in (reloaded, third, second, first):
-            self.assertEqual(200, request(server.address + "page-reports/reports", message)[0])
+            self.assertEqual(200, request(server.address + REPORTS_PATH, message)[0])
 
         self.assertEqual(["KeyT up", "focus lost", "Archive saved for the next visit", "page loaded"],
             [str(report) for report in self.reports.all()])
@@ -148,7 +150,7 @@ class PublicationServerTests(unittest.TestCase):
 
     # The server gives the present order, each with a higher number, and an empty text without one.
     def test_the_page_reads_the_present_order(self) -> None:
-        address = self.server_with_reports().address + "page-reports/order"
+        address = self.server_with_reports().address + ORDER_PATH
 
         self.assertEqual((200, "application/json", b""), request(address))
         self.assertEqual(1, self.orders.order_put(CONTENTS, SELECTOR, False))
@@ -178,7 +180,7 @@ class PublicationServerTests(unittest.TestCase):
 
         for message in bad:
             with self.subTest(message):
-                self.assertEqual(400, request(server.address + "page-reports/reports", message)[0])
+                self.assertEqual(400, request(server.address + REPORTS_PATH, message)[0])
                 self.assertIn(message, self.reports.errors()[-1])
 
         self.assertEqual(len(bad), len(self.reports.errors()))

@@ -13,7 +13,7 @@ from browsers.reporting_handler import ReportingHandler
 from driver.systems import WINDOWS
 
 # The names of the script that starts .NET and of its WebAssembly file, whose name holds the hash of its content.
-SCRIPT = "dotnet.js"
+DOTNET_SCRIPT = "dotnet.js"
 WASM = "dotnet.native.*.wasm"
 
 # The option of a socket that has its close break the connection, in the form that the system reads.
@@ -88,4 +88,4 @@ class FaultyDotnetHandler(ReportingHandler):
 
     # Whether the request is for the file that the fault is about.
     def _is_faulty(self) -> bool:
-        return fnmatch(os.path.basename(self.path), WASM if self._fault is DotnetFault.BROKEN else SCRIPT)
+        return fnmatch(os.path.basename(self.path), WASM if self._fault is DotnetFault.BROKEN else DOTNET_SCRIPT)

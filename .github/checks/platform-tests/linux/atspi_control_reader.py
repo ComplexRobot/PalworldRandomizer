@@ -41,21 +41,22 @@ PLACE_OF_CHOICE = "posinset"
 NO_CARET = -1
 
 
-# Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
-# control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text and
-# caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected, and so does a switch that
-# is on. A document is one that the window shows, since Firefox also lists the pages of its other tabs. A control
-# without a name that holds no other is named by its text, because Firefox lists a text only as that of the control
-# around it. The value of a dropdown is the name of the choice that it shows, and that of a number box its number.
+# Reads the live controls of one window of the app's process from the AT-SPI accessibility bus: its frame, a dialog for
+# files, the open list of such a dialog or an alert, with every control it holds, each with its role, name, place on the
+# screen, focus and selection, and for a text box its text and caret from the AT-SPI text interface. A row of a menu
+# with a check mark counts as selected, and so does a switch that is on. A document is one that the window shows, since
+# Firefox also lists the pages of its other tabs. A control without a name that holds no other is named by its text,
+# because Firefox lists a text only as that of the control around it. The value of a dropdown is the name of the choice
+# that it shows, and that of a number box its number.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the one window of the app's process among the windows.
     def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:
         self._windows = windows
         self._app = app
 
-    # RepeatingControlReader: the app's frame with its controls. Fails unless the app has exactly one frame on the
-    # bus. Asks for the attributes of the frame first, as a screen reader does, because Chrome lists what a frame holds
-    # only once it was asked for them.
+    # RepeatingControlReader: the frame, dialog, list or alert of the app with its controls. Fails unless the app has
+    # exactly one on the bus. Asks for the attributes of the window first, as a screen reader does, because Chrome lists
+    # what a frame holds only once it was asked for them.
     def _read_once(self) -> Control:
         frame = self._windows.only_window(self._app.process_id)
 
@@ -76,9 +77,14 @@ def _caret(text_box: Atspi.Accessible, value: str) -> int | None:
     return None if value else 0
 
 
+# The whole text of the accessible, without a look whether it has the AT-SPI text interface.
+def _whole_text(accessible: Atspi.Accessible) -> str:
+    return Atspi.Text.get_text(accessible, *WHOLE_TEXT)
+
+
 # The text of the accessible, empty when it has none.
 def _text(accessible: Atspi.Accessible) -> str:
-    return Atspi.Text.get_text(accessible, *WHOLE_TEXT) if accessible.get_text_iface() is not None else ""
+    return _whole_text(accessible) if accessible.get_text_iface() is not None else ""
 
 
 # The text of a text box or the number of a number box. Empty for the other roles.
@@ -86,7 +92,7 @@ def _value(accessible: Atspi.Accessible, role: Role) -> str:
     if role is Role.NUMBER_BOX:
         return number_text(Atspi.Value.get_current_value(accessible))
 
-    return Atspi.Text.get_text(accessible, *WHOLE_TEXT) if role is Role.TEXT_BOX else ""
+    return _whole_text(accessible) if role is Role.TEXT_BOX else ""
 
 
 # The role of the accessible, whose states are given.

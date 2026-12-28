@@ -21,6 +21,7 @@ from desktop.dialog_wait import DialogWait
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.setup_texts import CHOOSE, EMPTY_TEXT, UNOPENED
 from desktop.type_list_dialog import TypeListDialog
 from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
@@ -39,19 +40,14 @@ from text_files import ENCODING
 NAMES = tuple(FILE_NAMES.values())
 ARCHIVE, MAPPINGS = range(len(NAMES))
 
-# What the warning beside a box says about a file that the user did not choose, about one that is not there, about a
-# folder and about a file that the system does not let the app read.
-EMPTY = "The app needs {0} to read the game data. Choose the file in its box on Setup."
+# What the warning beside a box says about a file that is not there and about a folder.
 MISSING = "{0} is not at its place anymore, or the path is wrong. Choose the file again."
 IS_FOLDER = "You chose a folder. Choose the file {0} in it."
-UNREADABLE = "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
 
-# What the error log says about such a file, before the error of the system.
+# What the error log says about a file that the system does not let the app read, before the error of the system.
 NOT_READ = "The app cannot read {0}: "
 
-# The names of the button that opens the dialog for a file and of the switch on a Mac, and the name that the dialog
-# gives the type of the archive.
-CHOOSE = "Choose file {0}"
+# The name of the switch on a Mac, and the name that the dialog gives the type of the archive.
 ALL_FILES_SWITCH = "Show all files in the dialog"
 ARCHIVE_TYPE = "Archives"
 
@@ -124,7 +120,7 @@ class GameFilesTests(WindowTestCase):
     # A session of an app that starts as for a new user, who chose no file yet and has no folder of the settings.
     def new_user_session(self) -> AbstractContextManager[Session]:
         self.remove_folder(settings_path().parent)
-        return self.setup_session(["", ""], [EMPTY.format(name) for name in NAMES])
+        return self.setup_session(["", ""], [EMPTY_TEXT.format(name) for name in NAMES])
 
     # Lets the app start as after one in which the user chose the archive at the path.
     def keep_archive(self, path: str) -> None:
@@ -143,7 +139,7 @@ class GameFilesTests(WindowTestCase):
 
     # The button of the box that opens the dialog, by its name, which holds that of the file.
     def dialog_button(self, session: Session, box: int) -> Control:
-        button, = self.wait_for_buttons(session, "look for the button of the box", CHOOSE.format(NAMES[box]), 1)
+        button, = self.wait_for_buttons(session, "look for the button of the box", f"{CHOOSE} {NAMES[box]}", 1)
         return button
 
     # Scrolls to the box and returns its button for the dialog. A drop there leaves room at the right for the window of
@@ -158,7 +154,7 @@ class GameFilesTests(WindowTestCase):
     def look(self, session: Session, step: str, glowing: tuple[int, ...], over: int | None = None) -> DragLook:
         locators = Locators(session.read_controls())
         page = locators.page_area(SETTINGS_PAGE)
-        buttons = {box: locators.button(CHOOSE.format(name)) for box, name in enumerate(NAMES)}
+        buttons = {box: locators.button(f"{CHOOSE} {name}") for box, name in enumerate(NAMES)}
         shown = {box: button for box, button in buttons.items() if shows_whole(page, button.bounds)}
         self.assertIn(MAPPINGS if over is None else over, shown)
         return box_look(session, step, {NAMES[box]: button for box, button in shown.items()},
@@ -251,7 +247,7 @@ class GameFilesTests(WindowTestCase):
     # until it has its file. The next start has the files and opens the New Tab page.
     def test_typed_paths_are_there_at_the_next_start(self) -> None:
         archive, mappings = self.files
-        missing, empty = str(self.folder / "Gone" / NAMES[ARCHIVE]), EMPTY.format(NAMES[MAPPINGS])
+        missing, empty = str(self.folder / "Gone" / NAMES[ARCHIVE]), EMPTY_TEXT.format(NAMES[MAPPINGS])
 
         with self.new_user_session() as session:
             self.look(session, "start without files", (ARCHIVE, MAPPINGS)).check()
@@ -278,12 +274,12 @@ class GameFilesTests(WindowTestCase):
     @unittest.skipIf(sys.platform == MAC, "The Tab key of macOS leaves out the buttons in its first settings.")
     def test_the_tab_key_goes_on_from_a_typed_path(self) -> None:
         archive, _ = self.files
-        step, next_button = "press Tab after a typed path", CHOOSE.format(NAMES[MAPPINGS])
+        step, next_button = "press Tab after a typed path", f"{CHOOSE} {NAMES[MAPPINGS]}"
 
         with self.new_user_session() as session:
             self.write_path(session, NAMES[ARCHIVE], archive)
             session.actions.press_keys(Key.TAB)
-            self.wait_for_boxes(session, step, [archive, ""], [EMPTY.format(NAMES[MAPPINGS])])
+            self.wait_for_boxes(session, step, [archive, ""], [EMPTY_TEXT.format(NAMES[MAPPINGS])])
             session.waits.wait_until(step, f"the button {next_button!r} with the keys",
                 lambda: [control.name for control in Locators(session.read_controls()).focused()],
                 lambda names: names == [next_button], WAIT_SECONDS)
@@ -294,7 +290,7 @@ class GameFilesTests(WindowTestCase):
 
         with self.new_user_session() as session:
             self.choose(session, ARCHIVE, archive)
-            self.wait_for_boxes(session, "choose the archive", [archive, ""], [EMPTY.format(NAMES[MAPPINGS])])
+            self.wait_for_boxes(session, "choose the archive", [archive, ""], [EMPTY_TEXT.format(NAMES[MAPPINGS])])
 
             # The dialog for an empty box starts in the folder of the other file.
             dialog = self.open_dialog(session, MAPPINGS)
@@ -426,7 +422,7 @@ class GameFilesTests(WindowTestCase):
         with self.system.unreadable(archive):
             self.assertRaises(PermissionError, archive.read_bytes)
 
-            with self.setup_session(self.files, [UNREADABLE.format(NAMES[ARCHIVE])], NOT_READ.format(archive)):
+            with self.setup_session(self.files, [UNOPENED.format(NAMES[ARCHIVE])], NOT_READ.format(archive)):
                 pass
 
 

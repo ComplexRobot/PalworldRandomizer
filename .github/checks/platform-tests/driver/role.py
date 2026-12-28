@@ -13,3 +13,7 @@ class Role(Enum):
     NUMBER_BOX = "spinbutton"
     SWITCH = "switch"
     OTHER = "other"
+
+
+# The roles of the controls with a value.
+VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX, Role.NUMBER_BOX)

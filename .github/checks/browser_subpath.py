@@ -69,7 +69,7 @@ from browser_randomizer_sizes import check_randomizer_phone, check_randomizer_si
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_scrolled_parts import check_scrolled_parts
-from browser_servers import DOTNET_SCRIPT, UI_FILES, Servers
+from browser_servers import UI_FILES, Servers
 from browser_settings_panels import check_settings_panels
 from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER_TOAST, HOLD_LONG_TIMERS,
@@ -83,6 +83,7 @@ from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
+from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.page_toasts import MISSING_TITLE, NOT_LOADED_TOAST
 from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH

@@ -4,7 +4,7 @@ from driver.control import Control
 from driver.control_left_error import ControlLeftError
 from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
-from driver.role import Role
+from driver.role import VALUE_ROLES, Role
 from windows.ui_automation import INTERFACES, COMError, new_automation
 
 CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_ControlTypePropertyId,
@@ -20,8 +20,6 @@ ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_But
     INTERFACES.UIA_SpinnerControlTypeId: Role.NUMBER_BOX}
 # The role that the page gives a switch. The system lists it as a button that can be on.
 SWITCH_ROLE = "switch"
-# The roles of the controls with a value.
-VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX, Role.NUMBER_BOX)
 # Whether the list of a dropdown is open, by its state. Every other state tells nothing about a list.
 EXPANDED = {INTERFACES.ExpandCollapseState_Collapsed: False, INTERFACES.ExpandCollapseState_Expanded: True}
 WHOLE_TEXT = -1

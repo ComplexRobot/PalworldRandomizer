@@ -1,9 +1,9 @@
 import tempfile
-from pathlib import Path
 
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
+from cases.dropped_page import write_dropped_page
 from cases.geometry import bottom
 from cases.operating_system import OperatingSystem
 from cases.search_cases import TYPED
@@ -29,8 +29,7 @@ def drops_change_only_the_text_of_a_text_box(context: CaseContext) -> None:
     takes_text = not context.profile.is_desktop or context.profile.operating_system is OperatingSystem.LINUX
 
     with tempfile.TemporaryDirectory() as folder:
-        file = Path(folder).resolve() / "Dropped.html"
-        file.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
+        file = write_dropped_page(folder)
         _drop(context, "drop a file on the page", DragKind.ADDRESS, file.as_uri(), page, "")
         _drop(context, "drop a file on the search box", DragKind.ADDRESS, file.as_uri(), search_box, "")
         _drop(context, "drop a link on the page", DragKind.ADDRESS, LINK, page, "")

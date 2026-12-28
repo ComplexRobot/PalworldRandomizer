@@ -3,7 +3,8 @@
 import json
 from pathlib import Path
 
-from browsers.planted_files import GAME_VERSION, constant
+from browsers.planted_files import GAME_VERSION
+from browsers.script_constants import constant
 from desktop.setup_texts import READY
 
 ICONS_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/IconStore.ts").read_text(encoding="utf-8")

@@ -16,39 +16,32 @@ from browser_pages import SCROLLER
 from browser_phone import UPRIGHT_SIZE
 from browser_starts import FULL_ERROR, NOT_STARTED_TOAST
 from browser_strip_layout import SETTINGS_BUTTON
+from browsers.database_requests import RESULT_OF
+from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, ready
-from browsers.planted_files import PLANTED_FILES, constant
+from browsers.planted_files import PLANTED_FILES
+from browsers.script_constants import constant
 from browsers.settings_key import SETTINGS_KEY
-from browsers.start_limits import DOTNET_SECONDS
-from desktop.setup_texts import (LOADING, LOADING_FAILED, LOADING_FAILED_TITLE, MAPPINGS_ADVICE, OLD_MAPPINGS,
-    OLD_MAPPINGS_TITLE, STOPPED, VERSION_TEXT, VERSION_TITLE, WAITING)
-from driver.refused_files import refusal_of
-from game_file_state import GameFileState
+from browsers.start_limits import DOTNET_SECONDS, LOAD_SECONDS
+from desktop.setup_texts import (ARCHIVE_DAMAGED, ENDED_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE,
+    MAPPINGS_ADVICE, MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TOAST, PASSED_TITLE, REFUSED_TITLE, STOPPED, UNOPENED,
+    VERSION_TEXT, VERSION_TITLE, WAITING, WORKS)
+from driver.refused_files import GameFileState, refusal_of
 from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, GAME_VERSION,
     LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE, write_files)
-
-# The seconds to wait for the end of a loading, and of one that can begin with the start of .NET. The limits only end a
-# hang.
-LOAD_SECONDS = 60
-FIRST_LOAD_SECONDS = DOTNET_SECONDS + LOAD_SECONDS
 
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
 TESTING = "Testing the files."
-BROKEN_ARCHIVE = f"{ARCHIVE} is damaged or not the game's archive. Repair the game, or choose another file."
-BROKEN_MAPPINGS = f"{MAPPINGS} is damaged or no mapping file. Download it again, or choose another file."
-UNOPENED = "The app is not allowed to read {}, or another program blocks it. Close the game, or choose a copy."
+BROKEN_ARCHIVE = f"{ARCHIVE_DAMAGED.format(ARCHIVE)} Repair the game, or choose another file."
+BROKEN_MAPPINGS = f"{MAPPINGS_DAMAGED.format(MAPPINGS)} Download it again, or choose another file."
 UNTESTED = "{} could not be tested yet, because the test needs the other file."
-WORKS = "{} works."
 
 # The title and the text of each toast about the files.
-PASSED_TOAST = ["The game files work", "Both files passed the test. Open a new tab to go on."]
-REFUSED_TITLE = "The game files did not pass the test"
-OLD_MAPPINGS_TOAST = [OLD_MAPPINGS_TITLE, OLD_MAPPINGS]
+PASSED_TOAST = [PASSED_TITLE, "Both files passed the test. Open a new tab to go on."]
 FAILED_TOAST = [LOADING_FAILED_TITLE, LOADING_FAILED]
 VERSION_TOAST = [VERSION_TITLE, VERSION_TEXT.format(LATER_VERSION)]
-ENDED_TOAST = ["The app cannot work on the game files",
-    "The part of the app for this work has stopped. Reload the page to start it again."]
+ENDED_TOAST = [ENDED_TITLE, "The part of the app for this work has stopped. Reload the page to start it again."]
 
 # Run before every document: keeps each text of the status of the files and each toast that showed, in their order,
 # also those that are gone again.
@@ -149,7 +142,7 @@ END_START = f"""{{
     globalThis.Worker = class extends Worker {{
         constructor(...options) {{
             super(...options);
-            framework ??= import(new URL('_framework/dotnet.js', document.baseURI));
+            framework ??= import(new URL('_framework/{DOTNET_SCRIPT}', document.baseURI));
             this.addEventListener('message', async event => {{
                 if (Object.values(event.data ?? {{}}).some(part => part?.monoCmd === 'ioStarted')) {{
                     const {{ exit }} = await framework;
@@ -194,10 +187,7 @@ ASK_OFTEN = f"""{{
 # place of each when told so.
 OLD_ICON = "(OLD)"
 ICONS = f"""(async replaces => {{
-    const resultOf = request => new Promise((resolve, reject) => {{
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => reject(request.error);
-    }});
+    const resultOf = {RESULT_OF};
     const database = await resultOf(indexedDB.open('{ICON_DATABASE}'));
 
     try {{
@@ -254,7 +244,7 @@ def drop_pair(page, folder):
 
 # Checks under the name what Setup says about the files.
 def check_status(page, results, name, expected):
-    results.check_value(page, name, STATUS, expected, FIRST_LOAD_SECONDS)
+    results.check_value(page, name, STATUS, expected, LOAD_SECONDS)
 
 
 # Drops the pair of the folder, checks under the name that its game data loads, and waits for the saved version of the
@@ -448,7 +438,7 @@ def check_ended_dotnet(cause, end, texts, page, results):
 
     with made_up_folder() as folder:
         drop_pair(page, folder)
-        page.wait_for(IS_HELD, True, FIRST_LOAD_SECONDS)
+        page.wait_for(IS_HELD, True, LOAD_SECONDS)
         page.wait_for(STATUS, LOADING)
         page.value(FORGET_TOLD)
         print(f"The page gives this for {cause}: {page.described(end)}")
@@ -482,7 +472,7 @@ def check_long_loading(page, results):
 
     with made_up_folder() as folder:
         drop_pair(page, folder)
-        page.wait_for(IS_HELD, True, FIRST_LOAD_SECONDS)
+        page.wait_for(IS_HELD, True, LOAD_SECONDS)
         questions = page.value(QUESTIONS) + MOST_UNANSWERED + 2
         asked = page.waits_for(f"{QUESTIONS} >= {questions}", True)
         results.check("Questions during a long loading", asked,

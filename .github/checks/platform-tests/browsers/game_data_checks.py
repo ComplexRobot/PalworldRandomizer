@@ -22,10 +22,10 @@ from cases.messages import close_messages
 from cases.new_tab_page import SETTINGS_PAGE
 from cases.plus_highlight import TakePicture, wait_for_highlight
 from cases.settings_page import shows_whole
-from desktop.kept_files import ARCHIVE_WITHOUT_TABLE, MISSING_TABLE
+from desktop.kept_files import MISSING_TABLE
 from desktop.newest_files import NewestFiles, write_archives
-from desktop.setup_texts import (LOADING_FAILED, MAPPINGS_ADVICE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE,
-    TEST_AGAIN, VERSION_TEXT, VERSION_TITLE)
+from desktop.setup_texts import (LOADING_FAILED, MAPPINGS_ADVICE, OLD_MAPPINGS_TOAST, PASSED_TITLE, TEST_AGAIN,
+    UNKEPT_NOTE, VERSION_TEXT, VERSION_TITLE)
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
@@ -34,15 +34,13 @@ from driver.refused_files import GameFileState, refusal_of
 from driver.session import Session
 from driver.step_failure import StepFailure
 from driver.systems import LINUX, WINDOWS
-from made_up_game_files import LATER_VERSION, made_up_archive
+from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE,
+    made_up_archive)
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
 
 # The warning about an archive that changed in a browser that does not keep it.
 CHANGED = f"{ARCHIVE} has changed since you chose it. Choose the file again now."
-
-# What stands below the box of a file that the browser does not keep.
-UNKEPT_NOTE = "The app cannot remember {}. Choose the file again the next time you open the app."
 
 # The game version of the archive that replaces the first one. It is longer than that of the first, so that the archive
 # has another end, as one of the game has after an update. A made-up archive holds no checksum there.
@@ -56,9 +54,7 @@ ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000}
 # The seconds for each loading of these archives. The limit only ends a hang.
 MANY_ICONS_SECONDS = 2 * LOAD_SECONDS
 
-# The toast about a mapping file from before an update of the game, and the one about the version after it, which
-# advises a new mapping file.
-OLD_MAPPINGS_TOAST = [OLD_MAPPINGS_TITLE, OLD_MAPPINGS]
+# The toast about the version after an update of the game, which advises a new mapping file.
 VERSION_TOAST = [VERSION_TITLE, f"{VERSION_TEXT.format(LATER_VERSION)}{MAPPINGS_ADVICE}"]
 
 # How far above the end of the page a button has to end, because a bar of the app covers what is lower.
@@ -155,10 +151,10 @@ class GameDataChecks:
             with tempfile.TemporaryDirectory(dir=Path.home()) as name:
                 self._choose_files(session, write_files(name).values())
                 self._check_refusal(session, "choose an old mapping file",
-                    write_other_file(name, "mappings_old.usmap", MAPPINGS), OLD_MAPPINGS_TOAST)
+                    write_other_file(name, OLD_MAPPINGS_FILE, MAPPINGS), OLD_MAPPINGS_TOAST)
                 close_messages(session, STEP_SECONDS)
                 self._check_refusal(session, "choose the archive of an updated game",
-                    write_other_file(name, "archive_updated.pak", ARCHIVE), OLD_MAPPINGS_TOAST, VERSION_TOAST)
+                    write_other_file(name, UPDATED_ARCHIVE_FILE, ARCHIVE), OLD_MAPPINGS_TOAST, VERSION_TOAST)
 
             return f"{OLD_MAPPINGS_TOAST} and {VERSION_TOAST}"
 
@@ -190,7 +186,7 @@ class GameDataChecks:
     def _check_failed_loading(self, session: Session, folder: str, archive: Path) -> None:
         step = "choose an archive whose loading fails"
         session.waits.expect_error(MISSING_TABLE)
-        choose_file(session, self._dialog, write_other_file(folder, ARCHIVE_WITHOUT_TABLE, ARCHIVE))
+        choose_file(session, self._dialog, write_other_file(folder, ARCHIVE_WITHOUT_CAGES_FILE, ARCHIVE))
         wait_for_text(session, step, LOADING_FAILED, LOAD_SECONDS)
         session.waits.wait_for_expected_errors(step, STEP_SECONDS)
         self._check_highlight(session, step, False)

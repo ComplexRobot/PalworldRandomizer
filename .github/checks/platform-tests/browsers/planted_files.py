@@ -5,9 +5,10 @@
 # uses of a handle. The settings of the app hold the version of the game, which the app saves once it loaded the files.
 import base64
 import json
-import re
 from pathlib import Path
 
+from browsers.database_requests import RESULT_OF
+from browsers.script_constants import constant
 from browsers.settings_key import SETTINGS_KEY
 from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES
 from made_up_game_files import FILES, GAME_VERSION
@@ -31,32 +32,18 @@ FILE_AS_HANDLE = b"<script>File.prototype.getFile = function () { return Promise
 
 # The script of the app that keeps the handles, whose constants name the database, its version and its part for them.
 HANDLES_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/KeptHandles.ts").read_text(encoding="utf-8")
-
-
-# The value of the constant of the script, as the script writes it.
-def constant(name: str, script: str = HANDLES_SCRIPT) -> str:
-    return re.search(f"const {name} = (.+);", script)[1]
-
-
-STORE = constant("_storeName")
+DATABASE = constant("_databaseName", HANDLES_SCRIPT)
+DATABASE_VERSION = constant("_databaseVersion", HANDLES_SCRIPT)
+STORE = constant("_storeName", HANDLES_SCRIPT)
 
 # The names under which the database holds a file, in a page in which the app has started and so made the database.
-KEPT_NAMES = f"""new Promise((resolve, reject) => {{
-    const request = indexedDB.open({constant("_databaseName")});
-    request.onerror = () => {{
-        reject(request.error);
-    }};
-    request.onsuccess = () => {{
-        const names = request.result.transaction({STORE}).objectStore({STORE}).getAllKeys();
-        names.onerror = () => {{
-            reject(names.error);
-        }};
-        names.onsuccess = () => {{
-            resolve(names.result);
-        }};
-        request.result.close();
-    }};
-}})"""
+KEPT_NAMES = f"""(async () => {{
+    const resultOf = {RESULT_OF};
+    const database = await resultOf(indexedDB.open({DATABASE}));
+    const names = resultOf(database.transaction({STORE}).objectStore({STORE}).getAllKeys());
+    database.close();
+    return await names;
+}})()"""
 
 # The page at PLANT_PATH.
 PLANT_PAGE = f"""<!doctype html>
@@ -67,12 +54,7 @@ PLANT_PAGE = f"""<!doctype html>
     </head>
     <body>
         <script type="module">
-            const settled = (target, end) => new Promise((resolve, reject) => {{
-                target.addEventListener(end, resolve);
-                ["error", "abort"].forEach(type => target.addEventListener(type, () => {{
-                    reject(target.error);
-                }}));
-            }});
+            const resultOf = {RESULT_OF};
 
             try {{
                 localStorage[{json.dumps(SETTINGS_KEY)}] ??= {json.dumps(SETTINGS)};
@@ -87,12 +69,12 @@ PLANT_PAGE = f"""<!doctype html>
                     await target?.close();
                     return [key, handle, file];
                 }}));
-                const request = indexedDB.open({constant("_databaseName")}, {constant("_databaseVersion")});
+                const request = indexedDB.open({DATABASE}, {DATABASE_VERSION});
                 request.addEventListener("upgradeneeded", () => {{
                     request.result.createObjectStore({STORE});
                 }});
-                await settled(request, "success");
-                const transaction = request.result.transaction({STORE}, "readwrite");
+                const database = await resultOf(request);
+                const transaction = database.transaction({STORE}, "readwrite");
                 const store = transaction.objectStore({STORE});
                 files.forEach(([key, handle, file]) => {{
                     try {{
@@ -101,8 +83,13 @@ PLANT_PAGE = f"""<!doctype html>
                         store.put(file, key);
                     }}
                 }});
-                await settled(transaction, "complete");
-                request.result.close();
+                await new Promise((resolve, reject) => {{
+                    transaction.addEventListener("complete", resolve);
+                    ["error", "abort"].forEach(type => transaction.addEventListener(type, () => {{
+                        reject(transaction.error);
+                    }}));
+                }});
+                database.close();
             }} catch (error) {{
                 console.warn(`The browser remembers no file: ${{error}}`);
             }}

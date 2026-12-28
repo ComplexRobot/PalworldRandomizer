@@ -9,7 +9,7 @@ from http.client import IncompleteRead
 from urllib.parse import urlsplit
 
 from browsers.dotnet_fault import DotnetFault
-from browsers.faulty_dotnet_handler import BREAK_AT_CLOSE, SCRIPT, FaultyDotnetHandler
+from browsers.faulty_dotnet_handler import BREAK_AT_CLOSE, DOTNET_SCRIPT, FaultyDotnetHandler
 from browsers.file_request import FileRequest
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
@@ -37,7 +37,7 @@ class FaultyDotnetHandlerTests(unittest.TestCase):
         self.files = FakePublication()
         self.addCleanup(self.files.remove)
         self.requests: list[FileRequest] = []
-        self.contents = {SCRIPT: b"dotnet();", WASM: b"\0asm" * 1000}
+        self.contents = {DOTNET_SCRIPT: b"dotnet();", WASM: b"\0asm" * 1000}
 
         for name, content in self.contents.items():
             (self.files.publication / name).write_bytes(content)
@@ -73,25 +73,26 @@ class FaultyDotnetHandlerTests(unittest.TestCase):
         address = self.address(DotnetFault.REFUSED)
 
         self.assertEqual(self.contents[WASM], request(address + WASM)[2])
-        self.assertEqual(404, self.held_answer(address + SCRIPT)[0])
-        self.require_one_request(SCRIPT, "refused with 404")
+        self.assertEqual(404, self.held_answer(address + DOTNET_SCRIPT)[0])
+        self.require_one_request(DOTNET_SCRIPT, "refused with 404")
 
     # The connection breaks in the middle of the WebAssembly file, whose length the answer tells before.
     def test_the_connection_breaks_in_the_middle(self) -> None:
         address = self.address(DotnetFault.BROKEN)
 
-        self.assertEqual(self.contents[SCRIPT], request(address + SCRIPT)[2])
+        self.assertEqual(self.contents[DOTNET_SCRIPT], request(address + DOTNET_SCRIPT)[2])
         self.assertRaises((ConnectionError, IncompleteRead), request, address + WASM)
         self.require_one_request(WASM, "connection broken after 2,000 of 4,000 bytes")
 
     # The script that starts .NET comes whole once it is released.
     def test_the_script_comes_late(self) -> None:
-        self.assertEqual(self.contents[SCRIPT], self.held_answer(self.address(DotnetFault.LATE) + SCRIPT)[2])
-        self.require_one_request(SCRIPT, "sent whole")
+        self.assertEqual(self.contents[DOTNET_SCRIPT],
+            self.held_answer(self.address(DotnetFault.LATE) + DOTNET_SCRIPT)[2])
+        self.require_one_request(DOTNET_SCRIPT, "sent whole")
 
     # A request has no end while the server holds the file back, and tells when the browser closes the connection.
     def test_the_browser_closes_the_connection(self) -> None:
-        parts = urlsplit(self.address(DotnetFault.LATE) + SCRIPT)
+        parts = urlsplit(self.address(DotnetFault.LATE) + DOTNET_SCRIPT)
 
         with socket.create_connection((parts.hostname, parts.port)) as connection:
             connection.sendall(f"GET {parts.path} HTTP/1.0\r\n\r\n".encode())
@@ -99,4 +100,4 @@ class FaultyDotnetHandlerTests(unittest.TestCase):
                 lambda requests: len(requests) == 1 and requests[0].endswith(": no end yet"), HELD_SECONDS / 2)
             connection.setsockopt(socket.SOL_SOCKET, socket.SO_LINGER, BREAK_AT_CLOSE)
 
-        self.require_one_request(SCRIPT, r"the browser closed the connection, \w+\(.*\),")
+        self.require_one_request(DOTNET_SCRIPT, r"the browser closed the connection, \w+\(.*\),")

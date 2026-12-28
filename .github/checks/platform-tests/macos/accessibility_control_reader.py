@@ -2,7 +2,7 @@ from driver.control import Control
 from driver.control_left_error import ControlLeftError
 from driver.number_text import number_text
 from driver.repeating_control_reader import RepeatingControlReader
-from driver.role import Role
+from driver.role import VALUE_ROLES, Role
 from macos.accessibility import Accessibility, Element
 from macos.accessibility_attributes import (BUTTON_ROLE, CHILDREN, DESCRIPTION, FOCUSED, FULL_SCREEN_BUTTON, POSITION,
     ROLE, ROLE_DESCRIPTION, SELECTED, SIZE, SUBROLE, TEXT_RANGE, TITLE, VALUE, WINDOW_ROLE, ZOOM_BUTTON)
@@ -14,6 +14,7 @@ from macos.places import NO_AREA, area_of
 ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED, SELECTED, TEXT_RANGE, CHILDREN,
     ROLE_DESCRIPTION)
 STATIC_TEXT = "AXStaticText"
+RADIO_BUTTON = "AXRadioButton"
 UNKNOWN_SUBROLE = "AXUnknown"
 # The role of each accessibility role that maps to one other than OTHER. A tab is a radio button to the system: AppKit
 # gives it the subrole AXTabButton and WebKit gives it none. So an option of a setting counts as a tab too.
@@ -22,7 +23,7 @@ ROLES = {
     "AXWebArea": Role.DOCUMENT,
     BUTTON_ROLE: Role.BUTTON,
     "AXTabGroup": Role.TAB_LIST,
-    "AXRadioButton": Role.TAB,
+    RADIO_BUTTON: Role.TAB,
     "AXTextField": Role.TEXT_BOX,
     "AXTextArea": Role.TEXT_BOX,
     "AXPopUpButton": Role.COMBO_BOX,
@@ -31,11 +32,9 @@ ROLES = {
 }
 # The subrole that tells a switch from a check box.
 SWITCH_SUBROLE = "AXSwitch"
-# The roles of the controls with a value.
-VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX, Role.NUMBER_BOX)
 # The accessibility roles of what gives the value 1 while it is chosen or on: a tab, a row of a menu with a check mark,
 # and a check box or a switch.
-CHOICES = ("AXRadioButton", "AXMenuItem", "AXCheckBox")
+CHOICES = (RADIO_BUTTON, "AXMenuItem", "AXCheckBox")
 # The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
 # one that zooms while Option is down and in a window without full screen.
 WINDOW_BUTTONS = {

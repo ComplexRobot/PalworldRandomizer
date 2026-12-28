@@ -4,7 +4,6 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
-from browsers.file_buttons import CHOOSE
 from browsers.file_drops import drop_file
 from browsers.game_data_checks import wait_for_text
 from browsers.loaded_game_data import ready
@@ -13,6 +12,7 @@ from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
 from browsers.written_files import write_files
 from cases.contrast_marks import FILES_NEEDED, NEW_TAB_NEXT, wait_for_marks
 from cases.foreign_drag import ForeignDrag
+from desktop.setup_texts import CHOOSE
 from driver.clock import Clock
 from driver.picture import Color
 from driver.session import Session

@@ -19,34 +19,25 @@ from cases.plus_highlight import wait_for_highlight
 from desktop.app_processes import dotnet_programs
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
-from desktop.kept_files import (ARCHIVE_WITHOUT_TABLE, FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE,
-    keep_game_files, paths_in)
+from desktop.kept_files import FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE, keep_game_files, paths_in
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.newest_files import SECOND_CHOICE, NewestFiles, write_archives
-from desktop.setup_texts import (EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE, MAPPINGS_ADVICE,
-    OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, STOPPED, TEST_AGAIN, VERSION_TEXT, VERSION_TITLE,
-    other_texts)
+from desktop.setup_texts import (ARCHIVE_DAMAGED, EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE,
+    MAPPINGS_ADVICE, MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, REFUSED_TITLE, STOPPED,
+    TEST_AGAIN, VERSION_TEXT, VERSION_TITLE, WORKS, other_texts)
 from driver.app_data import CLOSE_MESSAGE, images_folder, settings_path
 from driver.key import Key
 from driver.refused_files import GameFileState, refusal_of
 from driver.screen_picture import take_picture
 from driver.session import Session
 from driver.systems import WINDOWS
-from made_up_game_files import ASSETS, FILES, GAME_VERSION, LATER_VERSION, PAL_ICON, WEAPON_ICON, made_up_archive
+from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, ASSETS, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, FILES,
+    GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, PAL_ICON, UPDATED_ARCHIVE_FILE, WEAPON_ICON,
+    made_up_archive)
 from text_files import ENCODING
 
 # The names of the two files on the disk.
 ARCHIVE, MAPPINGS = FILE_NAMES.values()
-
-# The title of the message about files that did not pass, and what a message and Setup say about a damaged file of each
-# kind and about one that works.
-REFUSED_TITLE = "The game files did not pass the test"
-ARCHIVE_DAMAGED = f"{ARCHIVE} is damaged or not the game's archive."
-MAPPINGS_DAMAGED = f"{MAPPINGS} is damaged or no mapping file."
-WORKS = "{0} works."
-
-# The made-up archive of a later version of the game.
-LATER_ARCHIVE = "archive_later_version.pak"
 
 # So many more Pals that the app still loads the game data when a test has read on Setup that it does.
 MANY_PALS = {f"MadeUpPal{number}": {"IsPal": 1, "ZukanIndex": number, "Hp": 70} for number in range(2, 10000)}
@@ -192,7 +183,7 @@ class GameDataTests(DesktopTestCase):
 
             with self.frozen_loading(session, archive):
                 archive.unlink()
-                self.replace_file(archive, LATER_ARCHIVE)
+                self.replace_file(archive, LATER_ARCHIVE_FILE)
 
             self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
             self.wait_for_messages(session, step, (PASSED_TITLE,))
@@ -226,8 +217,8 @@ class GameDataTests(DesktopTestCase):
     # new mapping file.
     def test_an_update_of_the_game_shows_both_messages(self) -> None:
         old_mappings, updated_archive = self.folder / MAPPINGS, self.folder / ARCHIVE
-        self.replace_file(old_mappings, "mappings_old.usmap")
-        self.replace_file(updated_archive, "archive_updated.pak")
+        self.replace_file(old_mappings, OLD_MAPPINGS_FILE)
+        self.replace_file(updated_archive, UPDATED_ARCHIVE_FILE)
         refusal = refusal_of(GameFileState.PASSED, GameFileState.OUT_OF_DATE)
 
         with self.session() as session:
@@ -271,10 +262,10 @@ class GameDataTests(DesktopTestCase):
     # Requires the app to tell of the failure and the button to lose the highlight, and closes the message.
     def check_failed_loading(self, session: Session, folder: Path) -> None:
         step = "replace the archive by one whose loading fails"
-        self.replace_file(folder / ARCHIVE_WITHOUT_TABLE, ARCHIVE_WITHOUT_TABLE)
+        self.replace_file(folder / ARCHIVE_WITHOUT_CAGES_FILE, ARCHIVE_WITHOUT_CAGES_FILE)
         close_messages(session, WAIT_SECONDS)
         session.waits.expect_error(MISSING_TABLE)
-        self.enter_path(session, ARCHIVE, str(folder / ARCHIVE_WITHOUT_TABLE))
+        self.enter_path(session, ARCHIVE, str(folder / ARCHIVE_WITHOUT_CAGES_FILE))
         self.check_failure(session, step, LOADING_FAILED_TITLE, LOADING_FAILED)
         wait_for_highlight(session, take_picture, step, False)
         close_messages(session, WAIT_SECONDS)
@@ -282,21 +273,22 @@ class GameDataTests(DesktopTestCase):
     # Replaces the files in the folder while the app shows Setup, and tests them again after each time.
     def check_changes(self, session: Session, folder: Path) -> None:
         step = "replace the archive"
-        self.replace_file(folder / ARCHIVE, LATER_ARCHIVE)
+        self.replace_file(folder / ARCHIVE, LATER_ARCHIVE_FILE)
         self.try_again(session)
         self.wait_for_messages(session, step, (PASSED_TITLE, VERSION_TITLE), VERSION_TEXT.format(LATER_VERSION))
         self.wait_for_setup(session, step, START_SECONDS, READY.format(LATER_VERSION))
-        self.replace_file(folder / MAPPINGS, "mappings_damaged.usmap")
+        self.replace_file(folder / MAPPINGS, DAMAGED_MAPPINGS_FILE)
         self.check_refusal(session, "damage the mapping file",
             refusal_of(GameFileState.PASSED, GameFileState.UNREADABLE), REFUSED_TITLE, WORKS.format(ARCHIVE),
-            MAPPINGS_DAMAGED)
-        self.replace_file(folder / MAPPINGS, "mappings_old.usmap")
+            MAPPINGS_DAMAGED.format(MAPPINGS))
+        self.replace_file(folder / MAPPINGS, OLD_MAPPINGS_FILE)
         self.check_refusal(session, "replace the mapping file by an old one",
             refusal_of(GameFileState.PASSED, GameFileState.OUT_OF_DATE), OLD_MAPPINGS_TITLE, OLD_MAPPINGS)
         self.replace_file(folder / MAPPINGS, MADE_UP_NAMES["Mappings"])
-        self.replace_file(folder / ARCHIVE, "archive_cut_short.pak")
+        self.replace_file(folder / ARCHIVE, CUT_ARCHIVE_FILE)
         self.check_refusal(session, "damage the archive",
-            refusal_of(GameFileState.UNREADABLE, GameFileState.NOT_TESTED), REFUSED_TITLE, ARCHIVE_DAMAGED)
+            refusal_of(GameFileState.UNREADABLE, GameFileState.NOT_TESTED), REFUSED_TITLE,
+            ARCHIVE_DAMAGED.format(ARCHIVE))
 
     # Tests the files again, and requires the app to tell of the file at fault, with the error in the error log.
     def check_refusal(self, session: Session, step: str, error: str, title: str, *texts: str) -> None:

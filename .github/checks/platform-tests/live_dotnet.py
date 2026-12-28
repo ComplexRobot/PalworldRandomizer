@@ -10,7 +10,7 @@ from unittest import mock
 
 from cases.case_context import CaseContext
 from cases.focus_steps import go_to
-from cases.geometry import bottom
+from cases.geometry import lies_in
 from cases.window_cases import TOLERANCE
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
@@ -128,7 +128,7 @@ class DotnetTests(DesktopTestCase):
             f"the button with the focus, {height} high inside {window}", lambda: self.setup_button(session),
             lambda button: button is not None and button.focused
                 and abs(button.bounds.height - height) <= TOLERANCE
-                and window.top <= button.bounds.top and bottom(button.bounds) <= bottom(window), WAIT_SECONDS)
+                and lies_in(button.bounds, window, 0), WAIT_SECONDS)
 
     # Clicks the button of the toast that opens Microsoft's page. A program in the place of xdg-open, which opens pages
     # on Linux, writes down the address that it gets.

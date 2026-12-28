@@ -1,10 +1,11 @@
 from pathlib import Path
 
-from browsers.file_buttons import CHOOSE, find_button
+from browsers.file_buttons import find_button
 from browsers.start_limits import STEP_SECONDS
 from cases.drag_kind import DragKind
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
+from desktop.setup_texts import CHOOSE
 from driver.rectangle import Rectangle
 from driver.session import Session
 

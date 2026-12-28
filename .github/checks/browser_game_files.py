@@ -11,10 +11,11 @@ from pathlib import Path
 from browser_app import wait_for_start
 from browser_chromium import TEMP
 from browser_dotnet_main import MAIN_ENDED
-from browser_game_data import ICONS, LOAD_SECONDS
+from browser_game_data import ICONS
+from browsers.database_requests import RESULT_OF
 from browsers.loaded_game_data import ICON_DATABASE
-from browsers.start_limits import DOTNET_SECONDS
-from game_file_state import GameFileState
+from browsers.start_limits import DOTNET_SECONDS, LOAD_WITH_DOTNET_SECONDS
+from driver.refused_files import GameFileState
 from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, MAPPINGS_FILE, write_files
 
 # The milliseconds between two looks at the clock by the script of the check, and the time between two looks at which
@@ -97,16 +98,14 @@ LATER_SECONDS = 10
 # Opens a connection of the check to the database of the icons and notes when the browser has ended it. The browser ends
 # every connection to a database whose data it clears, that of the app too.
 CONNECTION_ENDED = "globalThis.browserCheckConnectionEnded === true"
-WATCH_CONNECTION = f"""new Promise((resolve, reject) => {{
-    const request = indexedDB.open('{ICON_DATABASE}');
-    request.onerror = () => reject(request.error);
-    request.onsuccess = () => {{
-        request.result.onclose = () => {{
-            globalThis.browserCheckConnectionEnded = true;
-        }};
-        resolve(null);
+WATCH_CONNECTION = f"""(async () => {{
+    const resultOf = {RESULT_OF};
+    const database = await resultOf(indexedDB.open('{ICON_DATABASE}'));
+    database.onclose = () => {{
+        globalThis.browserCheckConnectionEnded = true;
     }};
-}})"""
+    return null;
+}})()"""
 
 
 # The state of a request with the further fields.
@@ -143,7 +142,7 @@ def load(page, request, archive, mappings, version=""):
 
 # Checks under the name that .NET told exactly these states since the last look, and forgets them.
 def check_states(page, results, name, expected):
-    results.check_value(page, name, STATES, expected, LOAD_SECONDS)
+    results.check_value(page, name, STATES, expected, LOAD_WITH_DOTNET_SECONDS)
     page.value(FORGET_STATES)
 
 
@@ -215,7 +214,7 @@ def check_repeated_loadings(page, results):
 
     for request in range(101, 101 + LOADINGS):
         load(page, request, archive, mappings, GAME_VERSION)
-        ended += page.waits_for(STATES, loaded(request), LOAD_SECONDS)
+        ended += page.waits_for(STATES, loaded(request), LOAD_WITH_DOTNET_SECONDS)
         page.value(FORGET_STATES)
 
     results.check("Loadings one after the other", ended == LOADINGS, f"{ended} of {LOADINGS} loadings ended with Ready")

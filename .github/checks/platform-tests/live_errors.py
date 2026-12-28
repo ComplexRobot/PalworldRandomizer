@@ -21,6 +21,7 @@ from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
+from desktop.setup_texts import ENDED_TITLE
 from driver.app_data import DOTNET_VERSION, app_data_folder, dotnet_folder, web_views_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
@@ -35,9 +36,6 @@ NOT_READ = "failed to read directory"
 
 # What the error log says when a test ended the .NET program or that program crashed.
 KILLED = PROGRAM_ENDED + ("ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
-
-# The title of the toast about that.
-KILLED_TITLE = "The app cannot work on the game files"
 
 # What the error log says when the app cannot remove the file that a web view holds open, and the folder of that file in
 # the numbered folder of a web view.
@@ -93,7 +91,7 @@ class LoggedErrorTests(DesktopTestCase):
 
             # A toast tells of the end of the program, and the window still shows its tab.
             if KILLED in texts:
-                self.wait_for_messages(session, step, (KILLED_TITLE,))
+                self.wait_for_messages(session, step, (ENDED_TITLE,))
                 self.assertEqual(1, self.tab_count(session))
 
     # Removes the folders of the web views. On Windows an app that ended just now can still use them for a moment.

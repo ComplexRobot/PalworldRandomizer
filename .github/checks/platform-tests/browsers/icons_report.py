@@ -4,19 +4,13 @@
 # report of the report script, so that it takes no part in the order of those.
 import json
 
+from browsers.database_requests import RESULT_OF
 from browsers.loaded_game_data import ICON_DATABASE, ICON_PART, ready
 from browsers.report_kind import ReportKind
 from browsers.reporting_handler import REPORT_ADDRESS
 
 ICONS_TAG = f"""<script type="module">
-    const settled = request => new Promise((resolve, reject) => {{
-        request.onsuccess = () => {{
-            resolve(request.result);
-        }};
-        request.onerror = () => {{
-            reject(request.error);
-        }};
-    }});
+    const resultOf = {RESULT_OF};
 
     const readNames = async () => {{
         const databases = await indexedDB.databases();
@@ -25,9 +19,9 @@ ICONS_TAG = f"""<script type="module">
             return [];
         }}
 
-        const database = await settled(indexedDB.open({json.dumps(ICON_DATABASE)}));
+        const database = await resultOf(indexedDB.open({json.dumps(ICON_DATABASE)}));
         const icons = database.transaction({json.dumps(ICON_PART)}).objectStore({json.dumps(ICON_PART)});
-        const names = await settled(icons.getAllKeys());
+        const names = await resultOf(icons.getAllKeys());
         database.close();
         return names;
     }};

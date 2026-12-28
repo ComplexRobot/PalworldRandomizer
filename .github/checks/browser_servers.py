@@ -5,11 +5,10 @@ import os
 import threading
 
 from browser_reported_app import ReportedApp
+from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.publication_handler import PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
 from browsers.reporting_handler import WORKER_PATH
-
-DOTNET_SCRIPT = "dotnet.js"
 
 # The folder of the files of .NET, and the pattern of the names of those in WebAssembly. They are the assemblies and one
 # other file, whose name starts with NATIVE_FILE.
@@ -53,7 +52,7 @@ class LastAssembly:
 
 # Answers as PublicationHandler does, but holds back the file of .NET for whose name is_held gives true: sets the event
 # requested on the request for it, and sends it only once the event released is set.
-class HeldDotnetHandler(PublicationHandler):
+class _HeldDotnetHandler(PublicationHandler):
     # Answers the one request that the further arguments hold.
     def __init__(self, is_held, requested, released, *arguments, **options):
         self._is_held = is_held
@@ -71,7 +70,7 @@ class HeldDotnetHandler(PublicationHandler):
 
 
 # Answers as PublicationHandler does, but sends IDLE_WORKER in the place of the service worker's script.
-class IdleWorkerHandler(PublicationHandler):
+class _IdleWorkerHandler(PublicationHandler):
     # Sends IDLE_WORKER or the file.
     def send_file(self):
         if self.path != WORKER_PATH:
@@ -87,7 +86,7 @@ class _HeldDotnetServer(PublicationServer):
         self._requested = threading.Event()
         self._released = threading.Event()
         super().__init__(PUBLICATION,
-            handler=functools.partial(HeldDotnetHandler, is_held, self._requested, self._released))
+            handler=functools.partial(_HeldDotnetHandler, is_held, self._requested, self._released))
 
     # Whether a page asks for the file within the seconds.
     def holds_dotnet(self, seconds):
@@ -109,7 +108,7 @@ class Servers:
     def __init__(self):
         self.app = PublicationServer(PUBLICATION)
         self.without_worker = PublicationServer(PUBLICATION, frozenset({os.path.basename(WORKER_PATH)}))
-        self.idle_worker = PublicationServer(PUBLICATION, handler=IdleWorkerHandler)
+        self.idle_worker = PublicationServer(PUBLICATION, handler=_IdleWorkerHandler)
         self.held_dotnet_at_start = _HeldDotnetServer(is_dotnet_script)
         self.held_dotnet_with_files = _HeldDotnetServer(is_dotnet_script)
         self.held_assembly = _HeldDotnetServer(LastAssembly().is_last)

@@ -4,11 +4,9 @@ from pathlib import Path
 from browsers.file_dialog import FileDialog
 from browsers.start_limits import STEP_SECONDS
 from cases.locators import Locators
+from desktop.setup_texts import CHOOSE
 from driver.control import Control
 from driver.session import Session
-
-# How the name of the button starts that opens the first dialog for a file, before the name of the file.
-CHOOSE = "Choose file"
 
 
 # The one button of the page with the name, once it shows.

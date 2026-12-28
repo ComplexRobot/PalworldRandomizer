@@ -7,24 +7,26 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
-from browsers.file_buttons import CHOOSE, choose_file, find_button
+from browsers.file_buttons import choose_file, find_button
 from browsers.file_dialog import FileDialog
 from browsers.game_data_checks import wait_for_text
 from browsers.loaded_game_data import ready
 from browsers.page_control_reader import controls_outside_page
 from browsers.page_toasts import page_toasts
 from browsers.planted_files import PLANTED_FILES
+from browsers.refused_folder import REFUSED_FOLDER
 from browsers.report_kind import ReportKind
 from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
 from browsers.written_files import write_files
 from cases.box_marks import BoxMarks
 from cases.drag_kind import DragKind
 from cases.drag_look import NO_LOOK, DragLook
+from cases.dropped_page import write_dropped_page
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
 from desktop.box_look import box_look
-from desktop.setup_texts import GAME_FILES_SECTION, section_controls
+from desktop.setup_texts import CHOOSE, GAME_FILES_SECTION, UNKEPT_NOTE, section_controls
 from driver.clock import Clock
 from driver.control import Control
 from driver.point import Point
@@ -55,10 +57,7 @@ DROPPED_VERSION = "1.2.4.7"
 # Whether a picture of the screen shows the page. It shows an empty one in Safari on the Macs that the tests use.
 PICTURES_SHOW_PAGE = sys.platform != MAC
 
-# The page that a user drops in a jump of the pointer. A browser that the app does not stop opens it.
-DROPPED_PAGE = "Dropped.html"
-
-# What the error log says once .NET refused that page as the mapping file.
+# What the error log says once .NET refused a dropped page as the mapping file.
 PAGE_REFUSED = refusal_of(GameFileState.PASSED, GameFileState.UNREADABLE)
 
 # The step before a check loads the page again, so that no reload ends a loading. Safari reported an error at a reload
@@ -67,9 +66,6 @@ LOAD_STEP = "load the game data of both files"
 
 # The seconds for which nothing may change after a drop beside the boxes and on a page with allowed files.
 HOLD_SECONDS = 2
-
-# What Setup says below the box of a file that the browser does not remember.
-UNKEPT_NOTE = "The app cannot remember {}. Choose the file again the next time you open the app."
 
 # The toast that tells that the browser opens no dialog.
 SMALL_WINDOW_TOAST = ["The window is too small for the dialog",
@@ -94,9 +90,8 @@ def refused_folder() -> Path:
     if sys.platform == WINDOWS:
         return Path(os.environ["ProgramFiles(x86)"])
 
-    folder = Path.home() / ".local" / "share"
-    folder.mkdir(parents=True, exist_ok=True)
-    return folder
+    REFUSED_FOLDER.mkdir(parents=True, exist_ok=True)
+    return REFUSED_FOLDER
 
 
 # The checks of the choice of the game files in one real browser, with the dialogs of the system, drags from another
@@ -254,8 +249,7 @@ class FileChecks:
     # The pointer comes from the other of the two places in one move, and the button is released without a further one.
     # Then waits until the error log tells that .NET refused the page.
     def _drop_after_jumps(self, session: Session, folder: str, is_kept: bool) -> None:
-        page = Path(folder).resolve() / DROPPED_PAGE
-        page.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
+        page = write_dropped_page(folder)
         beside = Locators(session.read_controls()).strip().tab(0).bounds.center
         self._drag.drop(DragKind.ADDRESS, page.as_uri(), session.read_window().bounds, beside,
             jump_from=_place_of_drop(session, MAPPINGS), look=_look(session, "hold a page beside the boxes"))

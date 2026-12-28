@@ -7,7 +7,6 @@ from typing import TextIO
 
 from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
-from browsers.file_buttons import CHOOSE
 from browsers.file_drops import drop_file
 from browsers.game_data_checks import wait_for_text
 from browsers.loaded_game_data import ready
@@ -23,6 +22,7 @@ from cases.settings_page import scroll_to_button, scroll_to_text_box
 from cases.shortcuts import TAB_MODIFIERS
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
+from desktop.setup_texts import CHOOSE
 from drag_source import SIZE
 from driver.clock import Clock
 from driver.session import Session

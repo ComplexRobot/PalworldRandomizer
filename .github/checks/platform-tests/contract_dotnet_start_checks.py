@@ -4,7 +4,7 @@ import io
 import unittest
 
 from browsers.dotnet_start_checks import DotnetStartChecks
-from browsers.faulty_dotnet_handler import SCRIPT
+from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.page_toasts import LATE_TOAST, MISSING_TITLE, NOT_LOADED_TOAST
 from browsers.report_kind import ReportKind
 from driver.app_data import CLOSE_MESSAGE
@@ -32,7 +32,7 @@ class DotnetStartChecksTests(unittest.TestCase):
     def setUp(self) -> None:
         self.browser = FakeBrowser(page_with())
         self.addCleanup(self.browser.files.remove)
-        (self.browser.files.publication / SCRIPT).write_bytes(b"dotnet();")
+        (self.browser.files.publication / DOTNET_SCRIPT).write_bytes(b"dotnet();")
         self.browser.launcher.show = self.load
         self.clock = self.browser.fake.clock
         self.messages = PageMessages()
@@ -55,7 +55,7 @@ class DotnetStartChecksTests(unittest.TestCase):
 
     # Has the page load its .NET, which the server holds back until the check saw its toast, and show the toasts then.
     def load_dotnet(self, *toasts: list[str]) -> None:
-        self.assertEqual(200, request(self.browser.address + SCRIPT)[0])
+        self.assertEqual(200, request(self.browser.address + DOTNET_SCRIPT)[0])
         self.send(ReportKind.DOTNET_LOADED)
         self.show(*toasts)
 
@@ -86,10 +86,10 @@ class DotnetStartChecksTests(unittest.TestCase):
         self.assertFalse(self.checks.check_refused_file())
         self.assertIn("The browser did not ask for it.", self.output.getvalue())
 
-        self.clock.act_at(0, lambda: request(self.browser.address + SCRIPT))
+        self.clock.act_at(0, lambda: request(self.browser.address + DOTNET_SCRIPT))
 
         self.assertFalse(self.checks.check_refused_file())
-        self.assertRegex(self.output.getvalue(), f"{SCRIPT}, asked for at .*: refused with 404 at ")
+        self.assertRegex(self.output.getvalue(), f"{DOTNET_SCRIPT}, asked for at .*: refused with 404 at ")
 
     # A fault: the toast shows, and the page reports no error.
     def test_a_failure_without_an_error_fails(self) -> None:

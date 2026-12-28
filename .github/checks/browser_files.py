@@ -19,15 +19,15 @@ from browser_contrast import COMPUTED_COLOR
 from browser_page import AREA
 from browser_strip_layout import STRIP
 from browser_text_size import SHOWN_TOASTS
-from browsers.planted_files import KEPT_NAMES, PLANTED_CONTENTS, PLANTED_FILES
+from browsers.planted_files import KEPT_NAMES, PLANTED_FILES
+from browsers.refused_folder import REFUSED_FOLDER
+from browsers.written_files import write_files
 from cases.geometry import bottom, overlaps, right
 from desktop.least_window import START_SIZE
+from desktop.setup_texts import EMPTY_TEXT, EMPTY_TITLE
 from driver.rectangle import Rectangle
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
-
-# The folder of the user that Chromium refuses, in which Steam puts the games on Linux.
-REFUSED_FOLDER = Path.home() / ".local" / "share"
 
 # Run before every document: takes what Firefox and Safari do not have from the page.
 WITHOUT_HANDLES = "delete globalThis.showOpenFilePicker; delete DataTransferItem.prototype.getAsFileSystemHandle;"
@@ -88,7 +88,7 @@ def box_marks(name):
 
 # The title and the text of the toast for the file with the name when no visit before chose it.
 def missing_file_toast(name):
-    return [f"{name} is missing", f"The app needs {name} to read the game data. Choose the file in its box on Setup."]
+    return [EMPTY_TITLE.format(name), EMPTY_TEXT.format(name)]
 
 
 # The state of a box without a file.
@@ -121,9 +121,7 @@ def game_folder(parent):
     parent.mkdir(parents=True, exist_ok=True)
 
     with tempfile.TemporaryDirectory(dir=parent) as folder:
-        for key, name in PLANTED_FILES.items():
-            Path(folder, name).write_bytes(PLANTED_CONTENTS[key])
-
+        write_files(folder)
         yield Path(folder)
 
 
