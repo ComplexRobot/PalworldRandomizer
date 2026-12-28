@@ -29,5 +29,5 @@ def linux_browser_driver(server: XServer, program: BrowserProgram, last_tab_modi
     window = LinuxBrowserWindow(processes, windows, accessible_windows)
     driver = tabbed_browser_driver(OperatingSystem.LINUX, processes, AtspiControlReader(accessible_windows, window),
         X11WindowReader(server, windows, window), XTestInputDevice(server, clock), last_tab_modifier, window.activate,
-        clock, camera)
+        window.place, clock, camera)
     return replace(driver, file_filter=partial(KeyedFileFilter, all_files_key=program.all_files_key))

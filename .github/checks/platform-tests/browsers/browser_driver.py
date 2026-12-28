@@ -11,6 +11,7 @@ from driver.clock import Clock
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.key import Key
+from driver.rectangle import Rectangle
 from driver.screen_camera import ScreenCamera
 
 # The title of the toast with which the app tells that the browser does not let .NET run.
@@ -33,6 +34,8 @@ class BrowserDriver:
     # in Safari, which selects the last tab, the app's own. Every other chord that the browser keeps must take the focus
     # from the page.
     unseen_chords: frozenset[Chord]
+    # Asks the system to give the window the bounds. The browser can keep a larger least size.
+    place_window: Callable[[Rectangle], None]
     # The keys that load the page again without its service worker, by default those of Chrome and Firefox.
     hard_reload: Chord = (Key.CONTROL, Key.SHIFT, "r")
     # The title of the toast that the app shows when the browser blocks the storage of every site. Chrome and Firefox

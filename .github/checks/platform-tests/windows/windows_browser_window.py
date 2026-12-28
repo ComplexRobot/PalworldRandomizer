@@ -1,4 +1,5 @@
 from browsers.profile_processes import ProfileProcesses
+from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from windows import win32
 from windows.shown_windows import shown_windows, window_titles
@@ -27,3 +28,7 @@ class WindowsBrowserWindow:
     # Asks the system to bring the window to the foreground.
     def activate(self) -> None:
         win32.request_foreground(self.handle())
+
+    # Gives the window the bounds, as far as the browser allows a window so small.
+    def place(self, bounds: Rectangle) -> None:
+        win32.place_window(self.handle(), bounds)

@@ -6,6 +6,7 @@ from pathlib import Path
 
 from driver.c_calls import declare
 from driver.driver_error import DriverError
+from driver.picture import COLOR_BYTES, Color
 from driver.point import Point
 from driver.rectangle import Rectangle
 from windows.input_record import InputRecord
@@ -46,6 +47,13 @@ MESSAGE_FAILED = -1
 HIT_TEST = 0x0084
 LEFT_BUTTON = 1
 MOVING_OR_SIZING = 2
+KEEP_ORDER = 0x0004
+READ_CONTRAST = 0x0042
+SET_CONTRAST = 0x0043
+SAVE_AND_ANNOUNCE = 0x3
+CONTRAST_ON = 0x1
+CONTRAST_AVAILABLE = 0x2
+HIGHLIGHT = 13
 
 _WINDOW_CALLBACK = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
 
@@ -62,6 +70,11 @@ class _WindowClass(ctypes.Structure):
 class _GuiThreadInfo(ctypes.Structure):
     _fields_ = [("cbSize", wintypes.DWORD), ("flags", wintypes.DWORD), ("windows", wintypes.HWND * 6),
         ("rcCaret", wintypes.RECT)]
+
+
+# The system's HIGHCONTRASTW structure, which describes the setting of the contrast theme.
+class _HighContrast(ctypes.Structure):
+    _fields_ = [("cbSize", wintypes.UINT), ("dwFlags", wintypes.DWORD), ("lpszDefaultScheme", wintypes.LPWSTR)]
 
 
 _send_input = declare(_user32.SendInput, wintypes.UINT, wintypes.UINT, ctypes.c_void_p, ctypes.c_int)
@@ -82,6 +95,9 @@ _get_gui_thread_info = declare(_user32.GetGUIThreadInfo, wintypes.BOOL, wintypes
 _is_hung_app_window = declare(_user32.IsHungAppWindow, wintypes.BOOL, wintypes.HWND)
 _set_foreground_window = declare(_user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
 _show_window = declare(_user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
+_set_window_pos = declare(_user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
+    ctypes.c_int, ctypes.c_int, wintypes.UINT)
+_get_sys_color = declare(_user32.GetSysColor, wintypes.DWORD, ctypes.c_int)
 _vk_key_scan = declare(_user32.VkKeyScanW, ctypes.c_short, wintypes.WCHAR)
 _map_virtual_key = declare(_user32.MapVirtualKeyW, wintypes.UINT, wintypes.UINT, wintypes.UINT)
 _get_async_key_state = declare(_user32.GetAsyncKeyState, ctypes.c_short, ctypes.c_int)
@@ -313,6 +329,13 @@ def show_window(handle: int, command: int) -> None:
     _show_window(handle, command)
 
 
+# Gives the window the bounds, which include the invisible resize borders. A window can keep a larger least size.
+def place_window(handle: int, bounds: Rectangle) -> None:
+    if not _set_window_pos(handle, None, round(bounds.left), round(bounds.top), round(bounds.width),
+        round(bounds.height), KEEP_ORDER):
+        raise _fail("SetWindowPos")
+
+
 # The visible frame of the window, without the invisible resize borders.
 def frame_bounds(handle: int) -> Rectangle:
     frame = wintypes.RECT()
@@ -332,6 +355,30 @@ def work_area() -> Rectangle:
         raise _fail("SystemParametersInfoW")
 
     return _rectangle(area)
+
+
+# The flags of the setting of the contrast theme, and the name of its theme, empty without one.
+def contrast_setting() -> tuple[int, str]:
+    setting = _HighContrast(cbSize=ctypes.sizeof(_HighContrast))
+
+    if not _system_parameters_info(READ_CONTRAST, setting.cbSize, ctypes.byref(setting), 0):
+        raise _fail("SystemParametersInfoW of SPI_GETHIGHCONTRAST")
+
+    return setting.dwFlags, setting.lpszDefaultScheme or ""
+
+
+# Asks the system to give the setting of the contrast theme the flags and the theme of the name, and to tell the running
+# apps. The call can report a timeout although the system changes the setting, so only contrast_setting tells the end.
+def request_contrast(flags: int, theme: str) -> None:
+    setting = _HighContrast(ctypes.sizeof(_HighContrast), flags, theme)
+    _system_parameters_info(SET_CONTRAST, setting.cbSize, ctypes.byref(setting), SAVE_AND_ANNOUNCE)
+
+
+# The color that the present theme gives the part of the windows with the index, such as HIGHLIGHT. The system holds its
+# red in the lowest byte.
+def system_color(index: int) -> Color:
+    red, green, blue = _get_sys_color(index).to_bytes(COLOR_BYTES, "little")
+    return red, green, blue
 
 
 # The virtual key that types the character on the keyboard layout, and the modifiers it needs as the bits Shift 1,

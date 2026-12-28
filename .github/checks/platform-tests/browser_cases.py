@@ -1,18 +1,20 @@
 # Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome, Firefox or Safari> <folder>
 # Runs every shared platform test case that applies to the browser on the published browser app, in the browser that is
 # installed on this system, with real keys and clicks, and then the checks of the app's start, of the choice of the game
-# files, of the loading of their data and of the files that the dialog offers. Saves a picture of the screen at each
-# failure in the folder. Run it from the repo's root with the browser publication and the page report scripts in their
-# places and the packages psutil and Pillow installed, on Linux also PyGObject, Xlib and GTK 3, in the session that
-# linux_session.sh starts with xfwm4.
-# Exits 0 when at least one case ran and every case and check passed, else 1.
+# files, of the loading of their data, of the files that the dialog offers and of Setup at the size of a phone and, on
+# Windows, in a contrast theme. Saves a picture of the screen at each failure in the folder. Run it from the repo's root
+# with the browser publication and the page report scripts in their places and the packages psutil and Pillow installed,
+# on Linux also PyGObject, Xlib and GTK 3, in the session that linux_session.sh starts with xfwm4. Exits 0 when at least
+# one case ran and every case and check passed, else 1.
 import sys
 from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+from browsers.browser_driver import BrowserDriver
 from browsers.browser_system import BrowserSystem
 from browsers.browser_target import BrowserTarget, browser_target
+from browsers.contrast_checks import ContrastChecks
 from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.file_checks import FileChecks
 from browsers.file_dialog import FileDialog
@@ -20,6 +22,7 @@ from browsers.file_filter_checks import FileFilterChecks
 from browsers.game_data_checks import GameDataChecks
 from browsers.later_visit_checks import LaterVisitChecks
 from browsers.page_loads import PageLoads
+from browsers.phone_checks import PhoneChecks
 from browsers.reporting_handler import ReportingHandler
 from browsers.small_window_launcher import SmallWindowLauncher
 from browsers.start_checks import WORKER_SECONDS, StartChecks
@@ -62,15 +65,26 @@ def main(browser: Browser, pictures: Path) -> int:
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
         check_files(keeps_files, system, target_of(plants_files=False), clock),
         check_game_data(keeps_files, system, target_of(plants_files=False), clock),
-        check_file_filter(system, target_of(plants_files=False), clock)]
+        check_file_filter(system, target_of(plants_files=False), clock),
+        check_phone(system, profile, clock, PillowCamera(pictures))]
 
     # Chrome alone opens no dialog in a small window, for the same reason on every system.
     if browser == Browser.CHROME and system.operating_system == OperatingSystem.LINUX:
-        driver = system.driver(browser, False, clock, PillowCamera(pictures))
-        small = replace(driver, launcher=SmallWindowLauncher(driver.launcher))
+        small = small_driver(system, browser, clock, PillowCamera(pictures))
         passed.append(file_checks(system, browser_target(small, clock), clock).check_small_window())
 
+    # On the other systems no contrast theme of the system reaches the page.
+    if system.operating_system == OperatingSystem.WINDOWS:
+        passed.append(check_contrast(system, target_of(plants_files=False), clock))
+
     return 0 if all(passed) else 1
+
+
+# The driver of the browser, whose window can be small. That of Chrome then has no tabs, because Chrome makes no window
+# with tabs less than 500 pixels wide.
+def small_driver(system: BrowserSystem, browser: Browser, clock: Clock, camera: PillowCamera) -> BrowserDriver:
+    driver = system.driver(browser, False, clock, camera)
+    return replace(driver, launcher=SmallWindowLauncher(driver.launcher)) if browser == Browser.CHROME else driver
 
 
 # What the system supplies to the cases beside the target.
@@ -114,6 +128,23 @@ def check_game_data(keeps_files: bool, system: BrowserSystem, target: BrowserTar
 # whether it passed.
 def check_file_filter(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
     return FileFilterChecks(target, dialog_of(system, target, clock), clock, sys.stdout).check_archive_dialog()
+
+
+# Runs the check of Setup at the size of a phone in the browser of the profile, which starts without remembered files.
+# Returns whether it passed.
+def check_phone(system: BrowserSystem, profile: TargetProfile, clock: Clock, camera: PillowCamera) -> bool:
+    target = browser_target(small_driver(system, profile.browser, clock, camera), clock, plants_files=False)
+    return PhoneChecks(target, profile, supplies_of(system, target, clock), clock, sys.stdout).check_setup()
+
+
+# Runs the check of Setup in a contrast theme of Windows on the target, which starts without remembered files. Returns
+# whether it passed.
+def check_contrast(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
+    from windows.contrast_theme import contrast_theme
+    checks = ContrastChecks(target, supplies_of(system, target, clock).foreign_drag, clock, sys.stdout)
+
+    with contrast_theme(clock) as highlight:
+        return checks.check_marks(highlight)
 
 
 # The dialog of the system in which the user of the browser chooses a file.

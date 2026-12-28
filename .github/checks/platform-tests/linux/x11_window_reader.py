@@ -3,13 +3,11 @@ from driver.point import Point
 from driver.show_state import ShowState
 from driver.window_owner import WindowOwner
 from driver.window_state import WindowState
-from linux.app_windows import AppWindows
+from linux.app_windows import MAXIMIZED, STATE, AppWindows
 from linux.x_server import XServer
 
 TITLE = "_NET_WM_NAME"
-STATE = "_NET_WM_STATE"
 HIDDEN = "_NET_WM_STATE_HIDDEN"
-MAXIMIZED = ("_NET_WM_STATE_MAXIMIZED_VERT", "_NET_WM_STATE_MAXIMIZED_HORZ")
 
 
 # Reads the app window's state from the X server: its title, place and size, visible while the X server maps it, and in

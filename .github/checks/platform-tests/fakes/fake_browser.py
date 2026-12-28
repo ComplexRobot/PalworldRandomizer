@@ -26,7 +26,7 @@ class FakeBrowser:
     def target(self, window_controls: ControlReader | None = None, **options: object) -> BrowserTarget:
         driver = BrowserDriver(self.launcher, self.fake.input_device, self.fake.window_reader,
             window_controls or self.fake.control_reader, FakeCamera(self.fake.events), lambda: "1 browser tab",
-            frozenset())
+            frozenset(), lambda bounds: None)
         return browser_target(driver, self.fake.clock, self.files.publication, self.files.scripts, **options)
 
     # Goes from the page at the address, which has the browser remember the game files, to that of the app.

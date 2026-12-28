@@ -30,7 +30,7 @@ def windows_browser_driver(program: BrowserProgram, clock: Clock, camera: Screen
     dialog = WindowsFileDialog(lambda handle: win32.owner_of(handle) in window.handles(), device, clock,
         program.all_files_key)
     driver = tabbed_browser_driver(OperatingSystem.WINDOWS, processes, WindowsControlReader(window.handle),
-        WindowsWindowReader(window.handle), device, TAB_MODIFIERS[OperatingSystem.WINDOWS], window.activate, clock,
-        camera)
+        WindowsWindowReader(window.handle), device, TAB_MODIFIERS[OperatingSystem.WINDOWS], window.activate,
+        window.place, clock, camera)
     return replace(driver, file_dialog=partial(WindowsBrowserFileDialog, dialog.choose, dialog.wait_for_close),
         file_filter=partial(ListedFileFilter, dialog))

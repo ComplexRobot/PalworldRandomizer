@@ -63,13 +63,21 @@ class XServer:
 
         return "" if found is None else bytes(found.value).decode("utf-8")
 
-    # Sends the window manager the message of the name about the window, as a taskbar does. The value is its first one.
-    def ask_manager(self, name: str, window: int, value: int) -> None:
-        data = (MESSAGE_BITS, [value] + [0] * (MESSAGE_VALUES - 1))
+    # Sends the window manager the message of the name about the window, as a taskbar does. The message starts with the
+    # values.
+    def ask_manager(self, name: str, window: int, *values: int) -> None:
+        data = (MESSAGE_BITS, [*values, *[0] * (MESSAGE_VALUES - len(values))])
 
         with x_call(f"send {name}"):
             message = ClientMessage(window=self._window(window), client_type=self._display.intern_atom(name), data=data)
             self._root.send_event(message, X.SubstructureRedirectMask | X.SubstructureNotifyMask)
+            self._display.sync()
+
+    # Asks for the bounds of the window, which the window manager then gives it as far as the window allows them.
+    def place(self, window: int, bounds: Rectangle) -> None:
+        with x_call(f"place window {window:#x}"):
+            self._window(window).configure(x=round(bounds.left), y=round(bounds.top), width=round(bounds.width),
+                height=round(bounds.height))
             self._display.sync()
 
     # The number of the atom with the name.

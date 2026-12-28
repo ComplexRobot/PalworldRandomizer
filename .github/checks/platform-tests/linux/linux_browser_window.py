@@ -1,4 +1,5 @@
 from browsers.profile_processes import ProfileProcesses
+from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from driver.window_owner import WindowOwner
 from linux.accessible_windows import AccessibleWindows
@@ -31,3 +32,7 @@ class LinuxBrowserWindow(WindowOwner):
     # Asks the window manager to bring the window to the foreground.
     def activate(self) -> None:
         self._windows.restore(self.process_id)
+
+    # Gives the window the bounds, as far as the browser allows a window so small.
+    def place(self, bounds: Rectangle) -> None:
+        self._windows.place(self.process_id, bounds)

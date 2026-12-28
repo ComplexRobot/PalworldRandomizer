@@ -52,7 +52,7 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
         AccessibilityControlReader(accessibility, core, window),
         MacWindowReader(accessibility, window, graphics, processes),
         AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
-        TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, clock, camera, OPENED_TAB)
+        TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, window.set_bounds, clock, camera, OPENED_TAB)
     dialog = MacFileDialog(processes, QuartzInputDevice(graphics, clock), clock)
     return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE,
         describe_screen=graphics.describe_screen, file_filter=partial(UntakenFileFilter, dialog))
