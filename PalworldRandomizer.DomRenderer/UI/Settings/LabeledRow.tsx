@@ -4,7 +4,7 @@ import { RowTexts } from "./RowTexts.tsx";
 import type { SharedAttributes } from "./SharedAttributes.ts";
 
 /** What a row with its controls below or beside its texts shows. */
-interface ILabeledRowProperties extends IRowLook, Pick<ComponentProps<typeof RowTexts>, "ControlId"> {
+interface ILabeledRowProperties extends IRowLook, Pick<ComponentProps<typeof RowTexts>, "ControlId" | "NameButton"> {
     /** Draws the controls of the row, which take the attributes. */
     readonly children: (attributes: SharedAttributes) => ReactNode;
 }
@@ -15,7 +15,7 @@ export function LabeledRow(properties: ILabeledRowProperties): ReactNode {
     const descriptionId = useId();
     return <div className="setting-row" data-disabled={isDisabled}>
         <RowTexts Label={label} ControlId={properties.ControlId} Description={properties.Description}
-            DescriptionId={descriptionId} />
+            DescriptionId={descriptionId} NameButton={properties.NameButton} />
         <div className="setting-control">
             {properties.children({ "aria-label": label, "aria-describedby": descriptionId, disabled: isDisabled })}
         </div>

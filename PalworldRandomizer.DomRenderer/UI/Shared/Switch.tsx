@@ -1,7 +1,10 @@
 import type { ComponentProps, ReactNode } from "react";
 
-/** What a switch shows and does: the attributes of an input of HTML, whether it is on, and its action. */
-interface ISwitchProperties extends Omit<ComponentProps<"input">, "type" | "role" | "checked" | "onChange"> {
+/**
+ * What a switch shows and does: the attributes of an input of HTML, whether it is on, and its action. Its role is that
+ * of a switch unless another one is given.
+ */
+interface ISwitchProperties extends Omit<ComponentProps<"input">, "type" | "checked" | "onChange"> {
     /** Whether the switch is on. */
     readonly IsOn: boolean;
 

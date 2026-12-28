@@ -1,0 +1,15 @@
+.warning-block {
+    display: flex;
+    gap: var(--space-m);
+    margin: 0;
+    padding: var(--space-m) var(--space-l);
+    border: var(--line-width) solid var(--color-warning);
+    border-radius: var(--radius-m);
+    background: color-mix(in srgb, var(--color-warning) 10%, transparent);
+    overflow-wrap: anywhere;
+}
+
+.warning-block > .symbol {
+    flex: none;
+    color: var(--color-warning);
+}

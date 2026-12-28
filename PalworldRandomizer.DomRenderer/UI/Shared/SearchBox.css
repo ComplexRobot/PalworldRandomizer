@@ -1,0 +1,28 @@
+/* A search box with the button that empties it over its end. The text of the box ends before the button. */
+.clearable-search {
+    --clear-button-width: calc(var(--symbol-size) + 2 * var(--space-m));
+
+    display: grid;
+    align-items: center;
+}
+
+.clearable-search > * {
+    grid-area: 1 / 1;
+}
+
+.clearable-search > .search-box {
+    appearance: none;
+    padding-inline-end: calc(var(--clear-button-width) + 2 * var(--space-s));
+}
+
+/* The browser's own button, which only some browsers have and no key reaches. */
+.clearable-search > .search-box::-webkit-search-cancel-button {
+    display: none;
+}
+
+.clear-button {
+    justify-self: end;
+    justify-content: center;
+    width: var(--clear-button-width);
+    margin-inline-end: var(--space-s);
+}

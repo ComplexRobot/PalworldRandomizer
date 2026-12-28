@@ -1,6 +1,7 @@
 /*
-    A switch: a track with a thumb, which lies at the end of the filled track while the switch is on. The colors of the
-    states stand in variables, which a contrast theme of the system replaces.
+    A switch: a track with a thumb, which lies at the end of the filled track while the switch is on. A mixed switch has
+    a dash in the middle of the filled track in place of the thumb. The colors of the states stand in variables, which a
+    contrast theme of the system replaces.
 */
 .switch {
     --switch-line: var(--color-text-dim);
@@ -28,7 +29,8 @@
     background: var(--switch-thumb);
 }
 
-.switch:checked {
+.switch:checked,
+.switch:indeterminate {
     --switch-line: var(--color-accent);
     --switch-track: var(--color-accent);
     --switch-thumb: var(--color-page);
@@ -36,12 +38,23 @@
     justify-content: end;
 }
 
+.switch:indeterminate {
+    justify-content: center;
+}
+
+.switch:indeterminate::before {
+    width: 0.875rem;
+    height: 0.1875rem;
+    border-radius: 0;
+}
+
 .switch:disabled {
     --switch-line: var(--color-disabled);
     --switch-thumb: var(--color-disabled);
 }
 
-.switch:checked:disabled {
+.switch:checked:disabled,
+.switch:indeterminate:disabled {
     --switch-track: var(--color-disabled);
     --switch-thumb: var(--color-page);
 }
@@ -59,13 +72,15 @@
         --switch-thumb: ButtonText;
     }
 
-    .switch:checked:enabled {
+    .switch:checked:enabled,
+    .switch:indeterminate:enabled {
         --switch-line: ButtonText;
         --switch-track: Highlight;
         --switch-thumb: HighlightText;
     }
 
-    .switch:checked:disabled {
+    .switch:checked:disabled,
+    .switch:indeterminate:disabled {
         --switch-thumb: Canvas;
     }
 }

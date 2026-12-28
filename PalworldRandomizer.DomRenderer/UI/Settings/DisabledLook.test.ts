@@ -10,6 +10,7 @@ const _grayParts = [
     ["OptionRows.css", ".option-button:checked:disabled"],
     ["../Shared/Switch.css", ".switch:disabled"],
     ["../Shared/Switch.css", ".switch:checked:disabled"],
+    ["../Shared/Switch.css", ".switch:indeterminate:disabled"],
     ["../Shared/ControlBox.css", ".select-box:disabled"],
 ] as const;
 

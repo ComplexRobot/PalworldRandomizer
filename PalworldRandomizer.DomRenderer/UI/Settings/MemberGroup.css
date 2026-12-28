@@ -1,0 +1,31 @@
+/*
+    The name of a group, a button as wide as the texts, whose symbol points at the name while the group is closed. The
+    symbol turns around its middle, which lies left of that of its box.
+*/
+.group-button {
+    display: flex;
+    align-items: center;
+    gap: var(--space-m);
+    width: 100%;
+    min-height: var(--small-control-size);
+    border-radius: var(--radius-s);
+}
+
+.group-button:hover {
+    background: var(--color-hover);
+}
+
+.group-button > .symbol {
+    flex: none;
+}
+
+.group-button[aria-expanded="false"] > .symbol {
+    rotate: -90deg;
+    transform-origin: 0.3em 50%;
+}
+
+/* The description and the members begin where the name does. */
+.group-button + .setting-description,
+.setting-row + .long-list {
+    padding-inline-start: calc(var(--symbol-size) + var(--space-m));
+}
