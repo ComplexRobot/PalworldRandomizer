@@ -14,11 +14,30 @@ env:
 jobs:
   merge-check:
     runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      # The action keeps each program that has the hash in its own list, and downloads every other one from its site.
+      - name: Download Weave and Mergiraf from an earlier run
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash .github/checks/artifact_download.sh merge-programs "$RUNNER_TEMP/merge-checker/bin"
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: ComplexRobot/merge-checker@v1
+      # Each run uploads them again, so that the newest artifact does not expire as long as runs go on.
+      - name: Upload Weave and Mergiraf for later runs
+        continue-on-error: true
+        uses: actions/upload-artifact@v7
+        with:
+          name: merge-programs
+          path: ${{ runner.temp }}/merge-checker/bin
+          if-no-files-found: error
+          retention-days: 30
   build:
     runs-on: windows-latest
     steps:
