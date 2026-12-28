@@ -8,6 +8,9 @@ from git import fetch, git
 
 AUTHOR = ("-c", "user.name=Checks on macOS", "-c", "user.email=checks@localhost")
 
+# The exit code of git merge-tree when it found a conflict.
+MERGE_CONFLICT = 1
+
 
 # The head and its base branch changed the same lines.
 class Conflict(Exception):
@@ -72,14 +75,28 @@ def merge_plainly(head: str, base: str, folder: Path) -> None:
         raise
 
 
-# Makes each commit of the head the only parent of the commit of the base that holds the same files. A pull request
-# lands as one new commit, so without this git finds a conflict in a head that contains the landed one and changes its
-# lines.
+# When a commit of the head landed as a new commit of the base, makes it the second parent of the new one. Without this
+# git finds a conflict in a head that contains the landed commit and changes its lines. Begins with the oldest commit of
+# the base, because git needs its new parent to recognize the next one.
 def join_landed(head: str, base: str, folder: Path) -> None:
-    contained = dict(line.split() for line in git(folder, "log", "--format=%T %H", f"{base}..{head}").splitlines())
+    contained = git(folder, "rev-list", f"{base}..{head}").splitlines()
 
-    for line in git(folder, "log", "--format=%T %H", f"{head}..{base}").splitlines():
-        files, landed = line.split()
+    for landed in git(folder, "rev-list", "--reverse", f"{head}..{base}").splitlines():
+        joined = next((commit for commit in contained if landed_as(commit, landed, folder)), None)
 
-        if files in contained:
-            git(folder, "replace", "--graft", landed, contained[files])
+        if joined is not None:
+            git(folder, "replace", "--graft", landed, f"{landed}^", joined)
+
+
+# Whether the commit landed as the other one, which then holds the files of a merge of the commit into its own parent.
+# These include what other pull requests changed before.
+def landed_as(commit: str, landed: str, folder: Path) -> bool:
+    try:
+        merged = git(folder, "merge-tree", "--write-tree", f"{landed}^", commit)
+    except subprocess.CalledProcessError as failure:
+        if failure.returncode != MERGE_CONFLICT:
+            raise
+
+        return False
+
+    return merged == git(folder, "rev-parse", f"{landed}^{{tree}}")
