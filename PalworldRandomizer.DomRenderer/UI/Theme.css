@@ -50,11 +50,14 @@
     --space-xl: 16px;
     --space-2xl: 24px;
     --space-3xl: 32px;
-    --text-box-padding: 10px var(--space-l);
+    --text-box-block-padding: 10px;
+    --text-box-padding: var(--text-box-block-padding) var(--space-l);
     --list-row-padding: 6px var(--space-m);
     --least-target-size: 24px;
     --small-control-size: max(1.5rem, var(--least-target-size));
     --line-width: 1px;
+    --text-box-height: calc(var(--line-height) * var(--text-size)
+        + 2 * (var(--text-box-block-padding) + var(--line-width)));
     --focus-width: 2px;
     --focus-ring: var(--focus-width) solid var(--color-accent);
     --radius-s: 4px;

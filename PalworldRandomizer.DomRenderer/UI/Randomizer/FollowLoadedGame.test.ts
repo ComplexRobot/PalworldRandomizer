@@ -1,24 +1,9 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { setImmediate as NextTurn } from "node:timers/promises";
-import { GameFilesCommands } from "../GameFiles/GameFilesCommands.ts";
 import type { GameDataState } from "../Host/GameDataState.js";
 import type { IGameLists } from "../Host/IGameLists.js";
-import { TestGameData, TestGameFiles } from "../Host/TestHost.ts";
-import { Fail, NewSettings } from "../Settings/TestSettings.ts";
-import { FollowLoadedGame } from "./FollowLoadedGame.ts";
-
-/** The game files of a test, what the settings of the randomizer got, and what tells a state of the newest test. */
-interface IFollowedGame {
-    /** The game files. */
-    readonly Files: GameFilesCommands;
-
-    /** The lists that the settings got so far, in their order. */
-    readonly Handed: readonly (IGameLists | null)[];
-
-    /** Has .NET tell the state of the newest test. */
-    readonly Tell: (state: GameDataState) => void;
-}
+import { StartFollowedGame } from "./TestFollowedGame.ts";
 
 /** The last state of a loading that went well, whose lists hold one area with the key. */
 function LoadedGame(key: string): GameDataState & { readonly Kind: "Ready" } {
@@ -28,17 +13,11 @@ function LoadedGame(key: string): GameDataState & { readonly Kind: "Ready" } {
     };
 }
 
-/** Starts the app with both files of the last session, whose test has begun. */
-async function Start(): Promise<IFollowedGame> {
-    const data = TestGameData();
-    const host = TestGameFiles({ ReadKept: name => Promise.resolve({ Text: name }) });
-    const files = new GameFilesCommands(host, data, NewSettings("en"), { Log: () => undefined, Show: Fail });
+/** Starts the app with both files of the last session, and returns it with the lists that the settings got so far. */
+async function Start() {
     const handed: (IGameLists | null)[] = [];
-    FollowLoadedGame(files, { UseGameLists: lists => handed.push(lists) });
-    files.Start();
-    files.ShowPage();
-    await NextTurn();
-    return { Files: files, Handed: handed, Tell: state => data.Requests.at(-1)?.Tell(state) };
+    const game = await StartFollowedGame({ UseGameLists: lists => handed.push(lists) });
+    return { ...game, Handed: handed };
 }
 
 await test("the settings get the lists once with the end of the loading, and nothing before", async () => {

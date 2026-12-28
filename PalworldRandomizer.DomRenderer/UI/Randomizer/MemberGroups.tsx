@@ -5,12 +5,12 @@ import { MemberGroup } from "../Settings/MemberGroup.tsx";
 import { SearchBox } from "../Shared/SearchBox.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { DisabledNow, GroupStateOf } from "./GroupState.ts";
+import { GameNote } from "./GameNote.tsx";
 import { FirstGroupsView, IsGroupOpen, IsSearching, WithGroupOpen, WithSearch } from "./GroupsView.ts";
 import { ListedMembersOf, MatchingMembers } from "./ListedMembers.ts";
 import type { MemberKind } from "./MemberKind.ts";
 import { MemberList } from "./MemberList.tsx";
 import { MemberTextNames } from "./MemberTexts.ts";
-import { MissingGameNote } from "./MissingGameNote.tsx";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import { RandomizerSettings, SettingsOf } from "./RandomizerSettings.ts";
 import { RowDescription, RowName, RowWarning } from "./SettingTexts.ts";
@@ -55,8 +55,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
         matching === null || !IsSearching(searchText) || matching.has(group));
     return <>
         {matching === null
-            ? <MissingGameNote Kind={kind} Texts={texts}
-                OnOpenSetup={services.GameFiles === null ? null : properties.OnOpenSetup} />
+            ? <GameNote Kind={kind} Files={services.GameFiles} Texts={texts} OnOpenSetup={properties.OnOpenSetup} />
             : <SearchBox Hint={TextOf(texts, MemberTextNames(kind).SearchHint)} Text={view.SearchText}
                 ClearLabel={TextOf(texts, "ClearSearchName")} OnSearch={text => {
                     setView(before => WithSearch(before, text));

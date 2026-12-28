@@ -67,6 +67,29 @@ export function HasBothFiles(boxes: Boxes): boolean {
 }
 
 /**
+ * Whether the app has both files and gets the game data from them without a step of the user. The test of files that
+ * the app can open begins as soon as it has looked at both. It waits by itself for .NET, unless .NET cannot run.
+ */
+export function IsLoadingGame({ Boxes: boxes, Test: test }: IGameFilesState): boolean {
+    if (test === null) {
+        return HasBothFiles(boxes) && GameFileNames.every(name => boxes[name].Problem === null);
+    }
+
+    switch (test.State?.Kind) {
+        case undefined:
+        case "Waiting":
+        case "Testing":
+        case "Loading":
+        case "Ready":
+            return true;
+        case "Stopped":
+        case "Refused":
+        case "LoadingFailed":
+            return false;
+    }
+}
+
+/**
  * The files that a drop on the box puts into boxes, each with the name of its box. A single file goes into that box,
  * and each of several into the box for its ending, the first one when more have the same.
  */

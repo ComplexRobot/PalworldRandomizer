@@ -12,6 +12,14 @@
     border-radius: var(--radius-s);
 }
 
+/* Without a list, the name is as high as the button, so that the rows do not move when the lists arrive. */
+.member-group .setting-label:not(.group-button) {
+    display: flex;
+    align-items: center;
+    width: fit-content;
+    min-height: var(--small-control-size);
+}
+
 .group-button:hover {
     background: var(--color-hover);
 }

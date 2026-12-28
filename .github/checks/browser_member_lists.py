@@ -34,7 +34,7 @@ JAPANESE = "日本語"
 NAME_SELECTOR = ".member-title"
 
 # The note that shows without the game files, its button and whether the warning about the symbols shows.
-NOTE = f"{CATEGORY}.querySelector('.missing-game-note')"
+NOTE = f"{CATEGORY}.querySelector('.game-note')"
 SETUP_BUTTON = f"{NOTE}.querySelector('button')"
 WARNING = f"{group_of(ADDITIONAL_SYMBOLS)}.querySelector('.warning-block')"
 SHOWS_WARNING = f"{WARNING}.innerText.includes('Many of these symbols do not work')"

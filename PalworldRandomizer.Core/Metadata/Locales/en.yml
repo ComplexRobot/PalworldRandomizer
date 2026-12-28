@@ -82,6 +82,7 @@ NoMatchingAreas: No area matches the search.
 NoMatchingCharacters: No character matches the search.
 AreasNeedGameText: The app needs the game files to show the single areas of each group.
 CharactersNeedGameText: The app needs the game files to show the single characters of each group.
+GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.
 OpenSetupName: Choose game files
 BossMarker: Boss
 AreaSelectionsCategoryName: Area Selections
@@ -281,7 +282,7 @@ SpawnPalsSettingName: Pals
 SpawnPalsSettingDescription: Normal Pals. Does not include regular boss pals.
 SpawnHumansSettingName: Humans (Aggressive)
 SpawnHumansSettingDescription: >-
-    Aggressive humans such as Syndicate, Free Pal Alliance, Brothers of the Eternal Fire Martyr, etc.
+    Aggressive humans such as Syndicate, Free Pal Alliance, Brothers of the Eternal Pyre Martyr, etc.
 SpawnPoliceSettingName: Police
 SpawnPoliceSettingDescription: Police that are aggressive if provoked.
 SpawnGuardsSettingName: Guards

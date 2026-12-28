@@ -1,0 +1,17 @@
+/* The button stands below the text at the left, because the toasts about the missing files lie over the right side. */
+.game-note {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--space-m);
+}
+
+.game-note > p {
+    margin: 0;
+}
+
+/* The note is as high as the search box, which takes its place after the loading, so that the groups do not move. */
+.game-note[data-is-loading="true"] {
+    justify-content: center;
+    min-height: var(--text-box-height);
+}
