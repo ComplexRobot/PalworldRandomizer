@@ -17,10 +17,13 @@ from browsers.planted_files import PLANTED_FILES
 from browsers.report_kind import ReportKind
 from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
 from browsers.written_files import write_files
+from cases.box_marks import BoxMarks
 from cases.drag_kind import DragKind
+from cases.drag_look import NO_LOOK, DragLook
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
 from cases.new_tab_page import SETTINGS_PAGE
+from desktop.box_look import box_look
 from desktop.setup_texts import GAME_FILES_SECTION, section_controls
 from driver.clock import Clock
 from driver.control import Control
@@ -29,7 +32,8 @@ from driver.refused_files import GameFileState, refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
-from driver.systems import WINDOWS
+from driver.systems import MAC, WINDOWS
+from made_up_game_files import made_up_archive
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
 
@@ -42,6 +46,14 @@ GUARD_SECONDS = 1
 
 # How the name of the button starts that opens the ordinary dialog of Chrome for a file, before the name of the file.
 CHOOSE_UNKEPT = "Choose from a blocked folder"
+
+# The game versions in the archives of a folder that Chrome refuses: in the one that the user chooses and in the one
+# that the user drops. Setup shows them, and so tells which archive the app has read.
+CHOSEN_VERSION = "1.2.4.6"
+DROPPED_VERSION = "1.2.4.7"
+
+# Whether a picture of the screen shows the page. It shows an empty one in Safari on the Macs that the tests use.
+PICTURES_SHOW_PAGE = sys.platform != MAC
 
 # The page that a user drops in a jump of the pointer. A browser that the app does not stop opens it.
 DROPPED_PAGE = "Dropped.html"
@@ -101,19 +113,24 @@ class FileChecks:
         self._clock = clock
         self._output = output
 
-    # Requires Chrome to refuse a file in a folder of Steam, Setup to offer the ordinary dialog for it, and the browser
-    # to remember the files of other folders: after one question on a later visit, and without one on the visit after
-    # that. A file that is gone by then is missing.
+    # Requires Chrome to refuse a file in a folder of Steam, Setup to offer the ordinary dialog for it, the game data to
+    # load from it, and the browser to remember the files of other folders: after one question on a later visit, and
+    # without one on the visit after that. A file that is gone by then is missing. Requires the marks of the boxes too.
     def check_remembered_files(self) -> bool:
         # Chooses, drops and loads the page again.
         def steps(session: Session) -> str:
             with (tempfile.TemporaryDirectory(dir=Path.home()) as folder,
                 tempfile.TemporaryDirectory(dir=refused_folder()) as refused):
                 files = write_files(folder)
-                self._use_refused_folder(session, files[ARCHIVE], write_files(refused)[ARCHIVE])
+                refused_archive = Path(refused).resolve() / ARCHIVE
+                refused_archive.write_bytes(made_up_archive(CHOSEN_VERSION))
+                self._check_empty_boxes(session)
+                self._choose_refused(session, refused_archive)
                 self._drop_after_jumps(session, folder, is_kept=True)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=True)
-                wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
+                wait_for_text(session, "load the archive chosen in the refused folder", ready(CHOSEN_VERSION),
+                    LOAD_SECONDS)
+                self._replace_refused(session, files[ARCHIVE], refused_archive)
                 loads = self._allow_every_visit(session)
                 files[ARCHIVE].unlink()
                 self._reload(session)
@@ -124,20 +141,20 @@ class FileChecks:
         return self._passes("the browser remembers the game files", steps)
 
     # Requires a browser that remembers no file to take one from its dialog and one from a drag for this visit, to say
-    # so, and to load their game data.
+    # so, and to load their game data. Requires the marks of the boxes too.
     def check_files_of_one_visit(self) -> bool:
         # Chooses, drops and loads the page again.
         def steps(session: Session) -> str:
             with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
                 files = write_files(folder)
+                self._check_empty_boxes(session)
                 choose_file(session, self._dialog, files[ARCHIVE])
                 self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
                 self._drop_after_jumps(session, folder, is_kept=False)
                 self._drop(session, MAPPINGS, files[MAPPINGS], is_kept=False)
                 wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
                 self._reload(session)
-                self._wait(session, "load the page again", "two empty boxes",
-                    lambda: [_box(session, name).value for name in files], lambda values: values == ["", ""])
+                self._wait_for_empty_boxes(session, "load the page again")
 
             return "both files for one visit, with their game data"
 
@@ -161,24 +178,43 @@ class FileChecks:
 
         return self._passes("a click in a small window brings a dialog or a toast", steps)
 
+    # Waits until both boxes show and are empty.
+    def _wait_for_empty_boxes(self, session: Session, step: str) -> None:
+        self._wait(session, step, "two empty boxes",
+            lambda: [_box(session, name).value for name in PLANTED_FILES.values()], lambda values: values == ["", ""])
+
+    # Requires both boxes to be empty at the start and to glow.
+    def _check_empty_boxes(self, session: Session) -> None:
+        step = "start without files"
+        self._wait_for_empty_boxes(session, step)
+        _look(session, step).check()
+
     # Runs the steps in a session of the name.
     def _passes(self, name: str, steps: Callable[[Session], str]) -> bool:
         return passes(name, self._browser.target, self._clock, self._output, steps)
 
     # Chooses the archive of the refused folder in the first dialog, which Chrome refuses, and in the ordinary one,
-    # which takes it for this visit. Then chooses the other archive in the first dialog, which remembers it, drops the
-    # one of the refused folder, which Chrome can read on this visit alone, and at last the other one again.
-    def _use_refused_folder(self, session: Session, archive: Path, refused: Path) -> None:
+    # which takes it for this visit.
+    def _choose_refused(self, session: Session, refused: Path) -> None:
         choose_file(session, self._dialog, refused)
         self._click_in_browser(session, "end the refusal of the folder", CANCEL, REFUSAL)
         self._wait(session, "end the refusal of the folder", "an empty box", lambda: _box(session, ARCHIVE).value,
             lambda value: value == "")
         choose_file(session, self._dialog, refused, CHOOSE_UNKEPT)
         self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=False)
+
+    # Chooses the other archive in the first dialog, which remembers it, drops a new one of the refused folder, which
+    # Chrome can read on this visit alone, and at last the other one again. Requires the game data of each to load.
+    def _replace_refused(self, session: Session, archive: Path, refused: Path) -> None:
         choose_file(session, self._dialog, archive)
         self._wait_for_box(session, ARCHIVE, ARCHIVE, is_kept=True)
+        wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
+        refused.write_bytes(made_up_archive(DROPPED_VERSION))
         self._drop(session, ARCHIVE, refused, is_kept=False)
+        wait_for_text(session, "load the archive dropped from the refused folder", ready(DROPPED_VERSION),
+            LOAD_SECONDS)
         self._drop(session, ARCHIVE, archive, is_kept=True)
+        wait_for_text(session, LOAD_STEP, ready(), LOAD_SECONDS)
 
     # Loads the page again until Chrome needs the permission to read the remembered files, and returns how many loads
     # that took. Setup is open then. Requires the game data to load on each visit without the need. Fails the step when
@@ -222,7 +258,7 @@ class FileChecks:
         page.write_text("<!DOCTYPE html><title>Dropped</title><p>Dropped</p>")
         beside = Locators(session.read_controls()).strip().tab(0).bounds.center
         self._drag.drop(DragKind.ADDRESS, page.as_uri(), session.read_window().bounds, beside,
-            jump_from=_place_of_drop(session, MAPPINGS))
+            jump_from=_place_of_drop(session, MAPPINGS), look=_look(session, "hold a page beside the boxes"))
         session.waits.hold("drop a page beside the boxes after a jump", "an empty box",
             lambda: _box(session, MAPPINGS).value, lambda value: value == "", HOLD_SECONDS)
         session.waits.expect_error(PAGE_REFUSED)
@@ -234,7 +270,7 @@ class FileChecks:
     def _drop(self, session: Session, name: str, file: Path, is_kept: bool, jump_from: Point | None = None) -> None:
         saves = self._saves_of(name)
         self._drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, _place_of_drop(session, name),
-            jump_from)
+            jump_from, _look(session, f"hold {file.name} over the box of {name}", name))
         self._wait_for_box(session, name, file.name, is_kept)
 
         if is_kept:
@@ -296,6 +332,19 @@ def _toast_buttons(session: Session, name: str) -> list[Control]:
 # Where a drop on the box of the file ends: at its button, which the window of the drag does not cover.
 def _place_of_drop(session: Session, name: str) -> Point:
     return _named(session, f"{CHOOSE} {name}")[0].bounds.center
+
+
+# A look at the marks of the boxes as they are at rest or while the user holds a file, over the box of the name if one
+# is given. An empty box glows, because the app needs its file, and no other one does. The box of the name alone has the
+# dashed line. No look where pictures do not show the page.
+def _look(session: Session, step: str, over: str | None = None) -> DragLook:
+    if not PICTURES_SHOW_PAGE:
+        return NO_LOOK
+
+    locators = Locators(session.read_controls())
+    names = PLANTED_FILES.values()
+    return box_look(session, step, {name: locators.button(f"{CHOOSE} {name}") for name in names},
+        {name: BoxMarks(locators.text_box(name).value == "", name == over) for name in names})
 
 
 # The text box of the file. Fails the step when the page shows none.

@@ -8,10 +8,14 @@ from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
 
+from cases.box_marks import BoxMarks
 from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
+from cases.drag_look import DragLook
 from cases.locators import Locators
-from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box
+from cases.new_tab_page import SETTINGS_PAGE
+from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box, shows_whole
+from desktop.box_look import box_look
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
@@ -139,6 +143,24 @@ class GameFilesTests(WindowTestCase):
         button, = self.wait_for_buttons(session, "look for the button of the box", CHOOSE.format(NAMES[box]), 1)
         return button
 
+    # Scrolls to the box and returns its button for the dialog. A drop there leaves room at the right for the window of
+    # the drag, clear of the left ends of the boxes, which show their marks.
+    def button_in_view(self, session: Session, steps: CaseContext, box: int) -> Control:
+        scroll_back_to_text_box(steps, NAMES[box])
+        return self.dialog_button(session, box)
+
+    # A look at the marks of the boxes that the page shows, of which those in glowing glow and the box over, if any,
+    # alone has the dashed line, because the user holds a file over it. The page has to show that box, or else the last
+    # one. On a page of a large scale, the other box can lie outside.
+    def look(self, session: Session, step: str, glowing: tuple[int, ...], over: int | None = None) -> DragLook:
+        locators = Locators(session.read_controls())
+        page = locators.page_area(SETTINGS_PAGE)
+        buttons = {box: locators.button(CHOOSE.format(name)) for box, name in enumerate(NAMES)}
+        shown = {box: button for box, button in buttons.items() if shows_whole(page, button.bounds)}
+        self.assertIn(MAPPINGS if over is None else over, shown)
+        return box_look(session, step, {NAMES[box]: button for box, button in shown.items()},
+            {NAMES[box]: BoxMarks(box in glowing, box == over) for box in shown})
+
     # Types the text in the place of the one in the box, and presses Enter.
     def type_path(self, session: Session, box: int, text: str) -> None:
         self.enter_path(session, NAMES[box], text)
@@ -186,14 +208,14 @@ class GameFilesTests(WindowTestCase):
         self.wait_for_boxes(session, PICK_OTHER_FILE, [str(self.other), self.files[MAPPINGS]], [])
         session.waits.wait_for_expected_errors(PICK_OTHER_FILE, START_SECONDS)
 
-    # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone takes it
-    # and that the error log tells once that .NET refused the files.
+    # Drops a new file on each box and one on the tab strip, and checks that the box under the pointer alone is marked
+    # before the drop and takes the file, and that the error log tells once that .NET refused the files.
     def check_drops(self, session: Session, steps: CaseContext, name: str) -> None:
         drag = SystemDrag(self.system.free_input_device(self.target), self.target.window_reader, self.clock)
         expected, _ = read_boxes(session)
 
         for box in (ARCHIVE, MAPPINGS, None):
-            target = first_tab(session) if box is None else scroll_back_to_text_box(steps, NAMES[box])
+            target = first_tab(session) if box is None else self.button_in_view(session, steps, box)
             file = self.folder / f"{name} {box}{OTHER_FILE}"
             file.write_text(OTHER_FILE, ENCODING)
 
@@ -203,7 +225,8 @@ class GameFilesTests(WindowTestCase):
                     else GameFileState.UNREADABLE)
                 session.waits.expect_error(refusal_of(GameFileState.UNREADABLE, mappings_state))
 
-            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, target.bounds.center)
+            drag.drop(DragKind.ADDRESS, file.as_uri(), session.read_window().bounds, target.bounds.center,
+                look=self.look(session, f"hold {file.name!r}", (), box))
             step = f"drop {file.name!r}"
             self.wait_for_boxes(session, step, expected, [])
             session.waits.hold(step, f"the boxes with {expected}", lambda: read_boxes(session)[0],
@@ -221,13 +244,14 @@ class GameFilesTests(WindowTestCase):
                 self.scale_page(session, key, presses, scale, width)
                 self.check_drops(session, steps, f"{scale}")
 
-    # A new user types a path that leads nowhere, one that leads to a folder and then those of the files. The next start
-    # has the files and opens the New Tab page.
+    # A new user types a path that leads nowhere, one that leads to a folder and then those of the files. Each box glows
+    # until it has its file. The next start has the files and opens the New Tab page.
     def test_typed_paths_are_there_at_the_next_start(self) -> None:
         archive, mappings = self.files
         missing, empty = str(self.folder / "Gone" / NAMES[ARCHIVE]), EMPTY.format(NAMES[MAPPINGS])
 
         with self.new_user_session() as session:
+            self.look(session, "start without files", (ARCHIVE, MAPPINGS)).check()
             self.type_path(session, ARCHIVE, missing)
             self.wait_for_boxes(session, "type a path without a file", [missing, ""],
                 [MISSING.format(NAMES[ARCHIVE]), empty])
@@ -236,8 +260,10 @@ class GameFilesTests(WindowTestCase):
                 [IS_FOLDER.format(NAMES[ARCHIVE]), empty])
             self.type_path(session, ARCHIVE, archive)
             self.wait_for_boxes(session, "type the path of the archive", [archive, ""], [empty])
+            self.look(session, "type the path of the archive", (MAPPINGS,)).check()
             self.type_path(session, MAPPINGS, mappings)
             self.wait_for_boxes(session, "type the path of the mapping file", self.files, [])
+            self.look(session, "type the path of the mapping file", ()).check()
             session.waits.wait_until("type both paths", f"{self.files} in the settings", kept_paths,
                 lambda paths: paths == self.files, WAIT_SECONDS)
 

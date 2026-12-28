@@ -1,4 +1,5 @@
 from cases.drag_kind import DragKind
+from cases.drag_look import NO_LOOK, DragLook
 from cases.foreign_drag import ForeignDrag
 from cases.geometry import bottom, contains, right
 from drag_source import SIZE, DragSource
@@ -26,19 +27,21 @@ class SystemDrag(ForeignDrag):
         self._device = device
 
     # ForeignDrag: fails also when the drag ends more than END_ERROR away from the point, and before the drag when its
-    # window would cover a place of the drag. Leaves no button held.
+    # window would cover a place of the drag or of the look. Leaves no button held.
     def drop(self, kind: DragKind, value: str, app_window: Rectangle, end: Point,
-        jump_from: Point | None = None) -> None:
+        jump_from: Point | None = None, look: DragLook = NO_LOOK) -> None:
         actions = InputActions(self._device, self._window_reader)
         stop = end if jump_from is None else jump_from
         step = f"drag {value!r} to {end}"
+        points = look.points | {stop, end}
 
-        with DragSource(kind, value, _corner(step, app_window, {stop, end}), stop) as source:
+        with DragSource(kind, value, _corner(step, app_window, stop, points), stop) as source:
             start = source.start
 
             try:
                 drag(actions, self._clock, start, stop.left - start.left, stop.top - start.top, 0,
-                    DROP_REST_SECONDS, source.wait_until_taken_over, None if jump_from is None else end)
+                    DROP_REST_SECONDS, source.wait_until_taken_over, None if jump_from is None else end,
+                    look.check)
             finally:
                 actions.release_held()
 
@@ -50,9 +53,11 @@ class SystemDrag(ForeignDrag):
             self._require_app_at(step, end)
 
 
-# The upper left corner of the window of a drag to the points: over the lower left corner of the app window, or over its
-# lower right corner when the window would cover one of the points. Fails the step when it would cover one there too.
-def _corner(step: str, app_window: Rectangle, points: set[Point]) -> Point:
+# The upper left corner of the window of a drag, which leaves the points clear: over the lower left or the lower right
+# corner of the app window. Of two such places, takes the one farther from the stop, where the first move of the drag
+# ends, so that the pointer makes many of its steps over the app. After a step or two, the app may not know yet what the
+# user drags. Fails the step when the window would cover one of the points at both places.
+def _corner(step: str, app_window: Rectangle, stop: Point, points: frozenset[Point]) -> Point:
     top = bottom(app_window) - INSET - SIZE
     corners = [Point(left, top) for left in (app_window.left + INSET, right(app_window) - INSET - SIZE)]
     covered = [[point for point in points if contains(Rectangle(corner.left, corner.top, SIZE, SIZE), point)]
@@ -62,4 +67,5 @@ def _corner(step: str, app_window: Rectangle, points: set[Point]) -> Point:
         raise StepFailure(step, "a window of the drag that covers no place of the drag",
             f"one that covers {covered[0]} at the lower left corner of {app_window} and {covered[1]} at the right one")
 
-    return corners[covered.index([])]
+    clear = (corner for corner, places in zip(corners, covered, strict=True) if not places)
+    return max(clear, key=lambda corner: abs(corner.left + SIZE / 2 - stop.left))

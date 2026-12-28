@@ -67,6 +67,8 @@ $form.Add_Shown({ [Console]::WriteLine('ready') })
 [System.Windows.Forms.Application]::Run($form)
 """
 
+# The drag carries a small picture with the pointer in its middle, wherever in the window it starts. A large one covers
+# parts of the page that a test looks at before the drop.
 # The first numbers are constants of AppKit: NSUTF8StringEncoding, NSDragOperationCopy, NSWindowOcclusionStateVisible,
 # NSApplicationActivationPolicyAccessory, NSWindowStyleMaskBorderless, NSBackingStoreBuffered and NSFloatingWindowLevel.
 MAC_PROGRAM = r"""
@@ -78,6 +80,7 @@ const accessoryPolicy = 1;
 const borderlessStyle = 0;
 const bufferedStore = 2;
 const floatingLevel = 3;
+const pictureSize = 16;
 const read = name => ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey(name));
 const [left, top, size] = ["DRAG_LEFT", "DRAG_TOP", "DRAG_SIZE"].map(name => Number(read(name)));
 const value = $(read("DRAG_VALUE"));
@@ -106,7 +109,10 @@ ObjC.registerSubclass({
             types: ["void", ["id"]],
             implementation: function (event) {
                 const item = $.NSDraggingItem.alloc.initWithPasteboardWriter(data);
-                item.setDraggingFrameContents($.NSMakeRect(0, 0, size, size), $.NSImage.imageNamed("NSCaution"));
+                const pointer = event.locationInWindow;
+                const corner = [pointer.x - pictureSize / 2, pointer.y - pictureSize / 2];
+                item.setDraggingFrameContents($.NSMakeRect(...corner, pictureSize, pictureSize),
+                    $.NSImage.imageNamed("NSCaution"));
                 view.beginDraggingSessionWithItemsEventSource($.NSArray.arrayWithObject(item), event, view);
             },
         },
@@ -201,7 +207,7 @@ class DragSource:
     # Waits under Mutter until it has taken the drag over, and returns at once elsewhere. The pointer must be in the
     # window until then. Fails when Mutter does not take the drag over.
     def wait_until_taken_over(self) -> None:
-        if _runs_mutter():
+        if runs_mutter():
             self._read(TAKEN_OVER, "Mutter did not take the drag over")
 
     # Waits for the end of a drag from the window and returns where it ended. Fails when none ends, as when the press
@@ -242,7 +248,7 @@ class DragSource:
 
 
 # Whether Mutter manages the windows.
-def _runs_mutter() -> bool:
+def runs_mutter() -> bool:
     if sys.platform != LINUX:
         return False
 
