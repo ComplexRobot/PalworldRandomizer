@@ -14,7 +14,8 @@ from browsers.planted_files import FILE_AS_HANDLE, PLANT_PAGE, PLANT_PATH
 from browsers.publication_handler import PublicationHandler
 from browsers.publication_server import PublicationServer
 from browsers.report_kind import ReportKind
-from browsers.reporting_server import reporting_server
+from browsers.reporting_handler import REPORT_FOLDER
+from browsers.reporting_server import REPORT_SCRIPT, reporting_server
 from driver.driver_error import DriverError
 from fakes.fake_publication import PAGE, FakePublication, request
 from fakes.page_messages import PageMessages
@@ -22,6 +23,9 @@ from fakes.page_messages import PageMessages
 # The page with the tags of the report script and of the report on the icons right after its head tag.
 REPORTED_PAGE = PAGE.replace(b"<head>",
     b'<head><script type="module" src="page-reports/PageReports/ReportPage.js"></script>' + ICONS_TAG)
+
+# The path of the report script below the address of the server.
+SCRIPT_PATH = REPORT_FOLDER + REPORT_SCRIPT
 
 # The name of the contents in the orders, and the selector of the element that gets them.
 CONTENTS = "Text box"
@@ -85,8 +89,8 @@ class PublicationServerTests(unittest.TestCase):
     def test_the_server_without_reports_takes_no_message(self) -> None:
         server = self.plain_server()
 
-        self.assertEqual(404, request(server.address + "page-reports/PageReports/ReportPage.js")[0])
-        self.assertEqual(501, request(server.address + "page-reports/reports", "")[0])
+        self.assertEqual(404, request(server.address + SCRIPT_PATH)[0])
+        self.assertEqual(501, request(f"{server.address}{REPORT_FOLDER}reports", "")[0])
 
     # The server starts without a look for the name of the computer, which takes 35 seconds on macOS.
     def test_the_start_looks_for_no_name(self) -> None:
@@ -121,8 +125,7 @@ class PublicationServerTests(unittest.TestCase):
 
         self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address))
         self.assertEqual((200, "text/html", REPORTED_PAGE), request(server.address + "index.html"))
-        self.assertEqual((200, "text/javascript", b"report();"),
-            request(server.address + "page-reports/PageReports/ReportPage.js"))
+        self.assertEqual((200, "text/javascript", b"report();"), request(server.address + SCRIPT_PATH))
         self.assertEqual((200, "text/javascript", b"start();"), request(server.address + "Host.js"))
         self.assertEqual(PAGE, (self.files.publication / "index.html").read_bytes())
         self.assertEqual({"index.html", "Host.js"}, {file.name for file in self.files.publication.iterdir()})

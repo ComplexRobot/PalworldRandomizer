@@ -65,18 +65,14 @@ class WindowsInputDevice(InputDevice):
             _normalized(target[0] - screen.left, screen.width), _normalized(target[1] - screen.top, screen.height))
         move = RepeatedEvent(self._clock, lambda: win32.send_input([record]), POINTER_REPEAT_SECONDS)
 
-        # Where the pointer is. Asks for the move again when that is not the target.
-        def read_position() -> tuple[int, int]:
-            position = win32.cursor_position()
-
-            if position != target:
-                move.send()
-
-            return position
+        # Whether the position is the target.
+        def is_target(position: tuple[int, int]) -> bool:
+            return position == target
 
         move.send()
-        wait_until(self._clock, "move the pointer", f"the pointer at {target}", read_position,
-            lambda position: position == target, POINTER_LIMIT_SECONDS, pause_seconds=POLL_SECONDS)
+        wait_until(self._clock, "move the pointer", f"the pointer at {target}",
+            move.repeating_read(win32.cursor_position, is_target), is_target, POINTER_LIMIT_SECONDS,
+            pause_seconds=POLL_SECONDS)
 
     # Clicks the button count times in one SendInput call, so that the system counts them as one multiple click.
     def click(self, button: MouseButton, count: int) -> None:

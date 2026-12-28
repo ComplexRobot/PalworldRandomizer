@@ -22,3 +22,16 @@ class RepeatedEvent:
         if now - self._sent >= self._pause_seconds:
             self._sent = now
             self._send()
+
+    # A read for a wait. It returns the state that read gives, and sends the event when accept does not take that state.
+    def repeating_read[Value](self, read: Callable[[], Value], accept: Callable[[Value], bool]) -> Callable[[], Value]:
+        # Reads the state once.
+        def read_and_send() -> Value:
+            value = read()
+
+            if not accept(value):
+                self.send()
+
+            return value
+
+        return read_and_send

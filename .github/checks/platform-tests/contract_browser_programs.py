@@ -1,4 +1,4 @@
-# Contract tests of the commands that start the browsers.
+# Contract tests of the commands that start the browsers and of the profiles that the browsers start with.
 import unittest
 from pathlib import Path
 
@@ -9,8 +9,8 @@ FEATURES_OFF = "--disable-features="
 ADDRESSES = ("about:blank", "http://127.0.0.1:8000/")
 
 
-# The commands of all browsers.
-class CommandTests(unittest.TestCase):
+# The commands and the profiles of the browsers.
+class BrowserProgramTests(unittest.TestCase):
     # One command opens every address, in the order given.
     def test_a_command_ends_with_every_address(self) -> None:
         for browser, program in BROWSER_PROGRAMS.items():
@@ -19,9 +19,6 @@ class CommandTests(unittest.TestCase):
 
                 self.assertEqual(ADDRESSES, command[-len(ADDRESSES):])
 
-
-# The command of Chrome.
-class ChromeCommandTests(unittest.TestCase):
     # Chrome takes the ports of its connections in turn, since Windows refuses some of the connections with a random
     # port. One argument alone turns features off, because Chrome reads only the last one.
     def test_chrome_asks_windows_for_no_random_port(self) -> None:
@@ -30,9 +27,6 @@ class ChromeCommandTests(unittest.TestCase):
 
         self.assertIn("TcpPortRandomizationWin", off.split(","))
 
-
-# The profiles that block the storage.
-class BlockedStorageTests(unittest.TestCase):
     # Each browser keeps every file and every line of its usual profile and gets the preference beside them.
     def test_a_profile_that_blocks_the_storage_keeps_the_usual_settings(self) -> None:
         for browser, preference in ((Browser.CHROME, '"cookies": 2'), (Browser.FIREFOX, 'cookieBehavior", 2')):

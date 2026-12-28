@@ -1,4 +1,5 @@
 import { act } from "@testing-library/react";
+import { Watchers } from "../../Renderer/Watchers.ts";
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
 
@@ -8,7 +9,7 @@ export class TestDotNetSetup implements IDotNetSetup {
     private _state: DotNetState | null = null;
 
     /** What gets each state. */
-    private readonly _watchers = new Set<(state: DotNetState) => void>();
+    private readonly _watchers = new Watchers<DotNetState>();
 
     /** The number of tries that the user asked for. */
     public Retries = 0;
@@ -21,15 +22,13 @@ export class TestDotNetSetup implements IDotNetSetup {
 
     /** Hands the callback each state until the returned call, and the present one now if the test told one. */
     public Watch(changed: (state: DotNetState) => void): () => void {
-        this._watchers.add(changed);
+        const stop = this._watchers.Add(changed);
 
         if (this._state !== null) {
             changed(this._state);
         }
 
-        return () => {
-            this._watchers.delete(changed);
-        };
+        return stop;
     }
 
     /** Counts the try. */
@@ -46,9 +45,7 @@ export class TestDotNetSetup implements IDotNetSetup {
     public Change(state: DotNetState): void {
         this._state = state;
         act(() => {
-            this._watchers.forEach(changed => {
-                changed(state);
-            });
+            this._watchers.Tell(state);
         });
     }
 }

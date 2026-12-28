@@ -53,17 +53,12 @@ class WindowsAppProcess(LaunchedDesktopApp):
 
         request = RepeatedEvent(self._clock, lambda: win32.request_foreground(handle), FOREGROUND_REPEAT_SECONDS)
 
-        # The window in the foreground. Asks Windows for the app's window when that is another one.
-        def read_foreground() -> int:
-            foreground = win32.foreground_window()
-
-            if foreground != handle:
-                request.send()
-
-            return foreground
+        # Whether the window in the foreground is the app's.
+        def is_shown(foreground: int) -> bool:
+            return foreground == handle
 
         wait_until(self._clock, "bring the window to the foreground", f"window {handle} in the foreground",
-            read_foreground, lambda foreground: foreground == handle, FOREGROUND_LIMIT_SECONDS,
+            request.repeating_read(win32.foreground_window, is_shown), is_shown, FOREGROUND_LIMIT_SECONDS,
             self._process.require_running)
 
     # DesktopApp: asks Windows to minimize the app's window.

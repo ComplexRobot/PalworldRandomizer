@@ -16,6 +16,7 @@ from macos.accessibility_attributes import WINDOWS
 
 with mock.patch.dict(sys.modules, {"psutil": mock.Mock(Process=object)}):
     from macos import safari_processes
+    from macos.safari_processes import end_safari
 
 ADDRESS = "http://127.0.0.1:1/"
 APPLICATION = 1
@@ -23,7 +24,7 @@ WINDOW = 2
 BUTTON = 3
 
 
-# The launch of Safari and the end of a start.
+# The launch of Safari, the end of a start and the end of Safari.
 class SafariProcessesTests(unittest.TestCase):
     # Builds the processes of a Safari that opens a window at its launch and closes it on a press of its button.
     def setUp(self) -> None:
@@ -133,18 +134,11 @@ class SafariProcessesTests(unittest.TestCase):
 
         self.end_safari.assert_called_once()
 
-
-
-# The end of a Safari that runs.
-class SafariEndTests(unittest.TestCase):
     # A Safari that ends passes. A fault: it still runs after the limit. The end fails as a driver does.
     def test_a_safari_that_does_not_end_fails_as_a_driver_does(self) -> None:
-        process = mock.Mock()
-
-        with (mock.patch.object(safari_processes, "_safari", return_value=process),
-            mock.patch.object(safari_processes, "end_processes", return_value=[]) as end):
-            safari_processes.end_safari()
-            end.return_value = [process]
+        with mock.patch.object(safari_processes, "end_processes", return_value=[]) as end:
+            end_safari()
+            end.return_value = [self.safari]
 
             with self.assertRaisesRegex(DriverError, "Safari still ran"):
-                safari_processes.end_safari()
+                end_safari()

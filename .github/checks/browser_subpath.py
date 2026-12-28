@@ -82,6 +82,7 @@ from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
 from driver.step_failure import StepFailure
+from text_files import ENCODING
 
 # The path of a first visit, on which the browser remembers no game file.
 FIRST_VISIT = ""
@@ -314,7 +315,7 @@ def check_uncaught(chromiums, results):
         for chromium in chromiums for event in chromium.events_of("Runtime.exceptionThrown")]
 
     for chromium in chromiums:
-        with open(chromium.log_name, encoding="utf-8", errors="replace") as log:
+        with open(chromium.log_name, encoding=ENCODING, errors="replace") as log:
             thrown += [line.strip() for line in log if "Uncaught" in line]
 
     results.check("No uncaught error", not thrown, f"uncaught errors: {thrown}")
@@ -324,7 +325,7 @@ def check_uncaught(chromiums, results):
 def print_log(chromium):
     print(f"Chromium's log {chromium.log_name}:")
 
-    with open(chromium.log_name, encoding="utf-8", errors="replace") as log:
+    with open(chromium.log_name, encoding=ENCODING, errors="replace") as log:
         print(log.read())
 
 

@@ -124,8 +124,9 @@ def fill_storage(key):
 
         for (let size = {FIRST_FILL}; size >= 1; size /= 2) {{
             try {{
-                localStorage.setItem({json.dumps(key)}, text + 'x'.repeat(size));
-                text += 'x'.repeat(size);
+                const longer = `${{text}}${{'x'.repeat(size)}}`;
+                localStorage.setItem({json.dumps(key)}, longer);
+                text = longer;
             }} catch (error) {{
                 if (error.name !== '{FULL_ERROR}') {{
                     throw error;

@@ -104,7 +104,7 @@ await test("the toast of a failed test and Setup say which file failed, and the 
 
 await test("a start tells of a new game version and an old mapping file at once, and of nothing else", async () => {
     const { Tell: tell, Requests: requests } = await StartWithKept("1.0");
-    Assert.deepEqual(requests.map(request => request.GameVersion), ["1.0"]);
+    Assert.deepEqual(requests.map(request => request.SavedGameVersion), ["1.0"]);
     tell(_outOfDate);
     Assert.deepEqual(ToastTitles(), ["Mappings.usmap looks out of date", "The game has a new version"]);
     Assert.match(ToastText("The game has a new version") ?? "", /version 1\.1/);

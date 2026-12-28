@@ -6,6 +6,7 @@ import { DockedEdge } from "./DockedTabs.ts";
 import type { IDragAreas } from "./IDragAreas.ts";
 import { TabCommands } from "./TabCommands.ts";
 import { TabDrag } from "./TabDrag.ts";
+import { Ids } from "./TestTabs.ts";
 
 /** The width of each entry in the tests. */
 const _width = 100;
@@ -76,7 +77,7 @@ class DraggedTabs {
 
     /** The numbers of the tabs, with the closed ones, in the order of the strip. */
     public get Order(): readonly number[] {
-        return this.Tabs.State.getState().Tabs.map(tab => tab.Id);
+        return Ids(this.Tabs);
     }
 
     /** Presses the left button in the middle of the entry at the place, which is the tab of the number. */

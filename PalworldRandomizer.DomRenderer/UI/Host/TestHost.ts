@@ -78,7 +78,7 @@ interface ITestRequest {
     readonly Files: GameFilePair;
 
     /** The version of the last loading. */
-    readonly GameVersion: string;
+    readonly SavedGameVersion: string;
 
     /** Tells the UI the state. */
     readonly Tell: (state: GameDataState) => void;
@@ -102,7 +102,7 @@ export function TestGameData(): ITestGameData {
         /** Notes the request. */
         Load(files, savedGameVersion, changed) {
             const request: ITestRequest = {
-                Files: files, GameVersion: savedGameVersion, Tell: changed, IsEnded: false,
+                Files: files, SavedGameVersion: savedGameVersion, Tell: changed, IsEnded: false,
             };
             requests.push(request);
             return () => {

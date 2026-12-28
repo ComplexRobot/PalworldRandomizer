@@ -9,8 +9,10 @@ import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { PageName } from "./PageName.ts";
 import { TestPageArea } from "./TestPageArea.tsx";
 
-/** The titles of the panel of the Spawn Editor and of that of both pages with settings. */
+/** The title of the panel of the Spawn Editor. */
 const _spawnAreas = "Spawn areas";
+
+/** The title of the panel of both pages with settings. */
 const _categories = "Categories";
 
 /** Draws the page area of a window with one tab for each of the pages, of which the last one is selected. */

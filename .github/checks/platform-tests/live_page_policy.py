@@ -19,9 +19,10 @@ from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
 from driver.synchronizer import wait_until
 from driver.systems import WINDOWS
+from text_files import ENCODING
 
 HOST = Path("PalworldRandomizer.Desktop").resolve()
-CARGO = Path(Path(__file__).parents[1].joinpath("CargoFolder.txt").read_text(encoding="utf-8")).resolve()
+CARGO = Path(Path(__file__).parents[1].joinpath("CargoFolder.txt").read_text(encoding=ENCODING)).resolve()
 BUILT = CARGO.parent
 EXECUTABLE = CARGO / "release" / f"PalworldRandomizer{'.exe' if sys.platform == WINDOWS else ''}"
 RUN_SECONDS = 90
@@ -116,15 +117,15 @@ addEventListener("load", async () => {
 def build_planted_host() -> None:
     shutil.rmtree(PLANTED_PAGE, ignore_errors=True)
     shutil.copytree(BUILT / "page", PLANTED_PAGE)
-    (PLANTED_PAGE / SCRIPT).write_text(PLANTED_CODE, encoding="utf-8")
-    text = (PLANTED_PAGE / PAGE).read_text(encoding="utf-8")
+    (PLANTED_PAGE / SCRIPT).write_text(PLANTED_CODE, encoding=ENCODING)
+    text = (PLANTED_PAGE / PAGE).read_text(encoding=ENCODING)
 
     if text.count(HEAD) != 1:
         raise ValueError(f"{PAGE} does not hold {HEAD!r} once.")
 
     planted = text.replace(HEAD, f'{HEAD}<script src="{SCRIPT}"></script>\n')
-    (PLANTED_PAGE / PAGE).write_text(planted, encoding="utf-8")
-    settings = json.loads((BUILT / "HostSettings.json").read_text(encoding="utf-8"))
+    (PLANTED_PAGE / PAGE).write_text(planted, encoding=ENCODING)
+    settings = json.loads((BUILT / "HostSettings.json").read_text(encoding=ENCODING))
     settings["build"] = {"frontendDist": Path(os.path.relpath(PLANTED_PAGE, HOST)).as_posix()}
     subprocess.run(["cargo", "build", "--release", "--locked", "--config", UNOPTIMIZED, "--target-dir",
         str(CARGO)], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)

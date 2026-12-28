@@ -1,11 +1,11 @@
 # Tests of how the cases read a browser driver's measure of each key press: where the key went, in the browser's state
 # at the press, on scripted observers and the simulated browsers. No live result counts on them.
 import unittest
-from collections.abc import Callable
 from unittest import mock
 
 from case_fakes.deliveries import deliveries
 from case_fakes.profiles import CHROME_ON_WINDOWS, SAFARI_ON_MAC
+from case_fakes.scripted_observer import ScriptedObserver
 from case_fakes.simulated_browser import START_STATE
 from case_fakes.simulated_target import SimulatedTarget
 from cases.browser import Browser
@@ -16,7 +16,6 @@ from cases.key_observation import KeyObservation
 from cases.key_observer import KeyObserver
 from cases.key_press_record import KeyPressRecord
 from cases.operating_system import OperatingSystem
-from cases.shortcut import Chord
 from cases.supplies import Supplies
 from driver.key import Key
 from driver.session import Session
@@ -33,21 +32,6 @@ SELECT_FIRST_KEPT = {(Browser.CHROME, OperatingSystem.WINDOWS): frozenset({"Cont
 # An observation of SELECT_FIRST with the facts given.
 def observed(received: bool | None, handled: bool | None, focused: bool | None) -> KeyObservation:
     return KeyObservation(SELECT_FIRST, START_STATE, received, handled, focused, "scripted")
-
-
-# A key observer that presses the given number of times and reports the observation it was given.
-class ScriptedObserver(KeyObserver):
-    # Reports the observation after the presses.
-    def __init__(self, observation: KeyObservation, presses: int = 1) -> None:
-        self._observation = observation
-        self._presses = presses
-
-    # KeyObserver: presses as scripted and reports the scripted observation.
-    def observe(self, chord: Chord, press: Callable[[], None]) -> KeyObservation:
-        for _ in range(self._presses):
-            press()
-
-        return self._observation
 
 
 # Presses SELECT_FIRST through a case context on Chrome on Windows with the observer, with the headless tests given,

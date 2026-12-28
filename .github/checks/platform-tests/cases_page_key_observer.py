@@ -32,7 +32,14 @@ NEW_TAB = (Key.CONTROL, "t")
 UNSEEN_CHORDS: frozenset[Chord] = frozenset((Key.COMMAND, digit) for digit in UNSEEN_DIGITS)
 
 
-# PageKeyObserver on scripted reports of a press of Control+T.
+# The input device whose page reports each key, and the key observer that reads the reports.
+def observed_by_reports(browser: SimulatedBrowser, app: SimulatedApp, clock: Clock) -> tuple[InputDevice, KeyObserver]:
+    reports = PageReports()
+    return ReportedPage(browser, app, reports), PageKeyObserver(reports, clock, lambda: START_STATE, UNSEEN_CHORDS)
+
+
+# PageKeyObserver on scripted reports of a press of Control+T, and with the shared cases on the reports of the simulated
+# browsers' page.
 class PageKeyObserverTests(unittest.TestCase):
     # Starts a page that reported nothing.
     def setUp(self) -> None:
@@ -162,16 +169,7 @@ class PageKeyObserverTests(unittest.TestCase):
                     str(raised.exception))
                 self.assertIn(reported, str(raised.exception))
 
-
-# The input device whose page reports each key, and the key observer that reads the reports.
-def observed_by_reports(browser: SimulatedBrowser, app: SimulatedApp, clock: Clock) -> tuple[InputDevice, KeyObserver]:
-    reports = PageReports()
-    return ReportedPage(browser, app, reports), PageKeyObserver(reports, clock, lambda: START_STATE, UNSEEN_CHORDS)
-
-
-# The shared cases with a PageKeyObserver on the reports of the simulated browsers' page.
-class CasesWithPageReportsTests(unittest.TestCase):
-    # Each case passes, and each press went where the simulated browser itself says it went.
+    # Each shared case passes, and each press went where the simulated browser itself says it went.
     def test_every_case_reads_each_press_as_the_browser_does(self) -> None:
         for profile in (CHROME_ON_WINDOWS, FIREFOX_ON_LINUX, SAFARI_ON_MAC):
             for case in cases_for(profile):

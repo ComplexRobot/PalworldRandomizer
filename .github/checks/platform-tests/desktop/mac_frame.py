@@ -84,17 +84,12 @@ class MacFrame(WindowFrame):
         goal = (round(center.left - width / 2), round(center.top - height / 2), width, height)
         request = RepeatedEvent(self._clock, lambda: self._place_window(Rectangle(*goal)), PLACE_REPEAT_SECONDS)
 
-        # The window's state. Asks for the goal when the window is elsewhere.
-        def read_window() -> WindowState:
-            window = session.read_window()
+        # Whether the window is at the goal.
+        def is_placed(window: WindowState) -> bool:
+            return place(window) == goal
 
-            if place(window) != goal:
-                request.send()
-
-            return window
-
-        session.waits.wait_until("place the window", f"the window at {goal}", read_window,
-            lambda window: place(window) == goal, WAIT_SECONDS)
+        session.waits.wait_until("place the window", f"the window at {goal}",
+            request.repeating_read(session.read_window, is_placed), is_placed, WAIT_SECONDS)
 
     # WindowFrame: takes a place that keeps CLEARANCE from the edges of the free area.
     def check_room(self, step: str, before: tuple[float, ...], after: tuple[float, ...]) -> None:

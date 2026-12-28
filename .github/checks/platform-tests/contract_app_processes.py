@@ -6,11 +6,11 @@ from unittest import mock
 
 
 # The error of psutil for a process that ended.
-class ProcessEndedError(Exception):
+class _ProcessEndedError(Exception):
     pass
 
 
-psutil = mock.Mock(Error=ProcessEndedError, NoSuchProcess=ProcessEndedError)
+psutil = mock.Mock(Error=_ProcessEndedError, NoSuchProcess=_ProcessEndedError)
 
 with mock.patch.dict(sys.modules, {"psutil": psutil}):
     from desktop import app_processes
@@ -29,7 +29,7 @@ def running(name: str, *arguments: str) -> mock.Mock:
 # A process of a page that ends once the call of the method reads it.
 def ending(method: str) -> mock.Mock:
     process = running(app_processes.PAGE_PROCESS, app_processes.PAGE_ARGUMENT, FOLDER)
-    getattr(process, method).side_effect = ProcessEndedError
+    getattr(process, method).side_effect = _ProcessEndedError
     return process
 
 

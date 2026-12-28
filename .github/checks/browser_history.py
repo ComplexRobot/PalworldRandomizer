@@ -6,11 +6,8 @@ import json
 
 from browser_app import LEAVE_OUT_POSITION_AREA, MENU, SET_HISTORY, TOLERANCE, start_with_focus
 from browser_page import RIGHT_BUTTON
+from cases.category_cases import BACK, FORWARD
 from cases.new_tab_page import NEW_TAB
-
-# The buttons by their names.
-BACK = "Back"
-FORWARD = "Forward"
 
 # Keeps for each right-click whether the app canceled the menu of the browser.
 WATCH_RIGHT_CLICKS = """(() => {
