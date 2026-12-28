@@ -7,8 +7,8 @@ import struct
 
 from browser_app import wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES
-from browser_randomizer_parts import (AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, NUMBER_ROLE,
-    PERCENT_UNIT, PROBABILITY, RANDOMIZE, SPAWN_GROUPS, SWITCH_ROLE, WEIGHT_ROW, WEIGHTS, open_category,
+from browser_randomizer_parts import (ADDITIONAL, AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, NUMBER_ROLE,
+    PERCENT_UNIT, PROBABILITY, SPAWN_GROUPS, SWITCH_ROLE, WEIGHT_ROW, WEIGHTS, open_category,
     open_randomizer)
 from cases.border_cases import MAIN_PART
 from cases.randomizer_cases import CAP_LEVEL
@@ -49,12 +49,12 @@ GROUP_COUNTS = {AREA_GROUPS: 1, SPAWN_GROUPS: 1, PROBABILITY: 2}
 # The least and the greatest number of some controls at a first start, by their category. The levels go up to 80 while
 # the switch of the level cap is off, and a maximum goes down to its minimum.
 LIMITS = {
-    RANDOMIZE: {"Random Seed: Seed": (0, 999999999)},
     SPAWN_GROUPS: {"Randomized Group Size (Bosses): Maximum": (3, 99), "Bosses Everywhere: Percentage": (1, 100),
         "Minimum Level For Rare Pals: Rarity 8+": (1, 80), "Max Cage Rarity": (1, 20)},
     PROBABILITY: {WEIGHTS[-1]: (0, 9999), "Night-Only Weight Multiplier": (0, 99999)},
     LEVELS: {"Dungeon": (0, 9999), CAP_LEVEL: (1, 999), "Level Range: Maximum": (1, 80)},
     COUNTS: {"Predator": (0, 999), "Count Min/Max: Minimum": (0, 99)},
+    ADDITIONAL: {"Random Seed: Seed": (0, 999999999)},
 }
 
 

@@ -17,6 +17,9 @@ const _missing: readonly Case[] = [
     // The default option comes after this one, so it stays on.
     [{ GroupVanilla: true }, {}],
     [{ PredatorChance: 40, Other: null }, {}],
+    // Neither a file of version 2.x nor one from before the setting holds SpawnAdditionalSymbols.
+    [{ SpawnPals: false, SpawnVillagers: false },
+        { SpawnPals: false, SpawnVillagers: false, SpawnAdditionalSymbols: false }],
 ];
 
 /** Files with values that .NET reads from a text or not at all. */

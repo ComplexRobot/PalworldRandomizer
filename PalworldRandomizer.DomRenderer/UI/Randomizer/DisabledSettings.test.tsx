@@ -6,14 +6,21 @@ import type { SettingValues } from "./SettingValues.ts";
 import { ValuesWith } from "./TestRandomizerValues.ts";
 
 /** The settings that have no effect with the default values, in the order of the page. */
-const _disabledAtFirst: readonly string[] = ["RandomSeed", "SpawnListSize", "VanillaPlusChance", "VanillaPlusFilter",
+const _disabledAtFirst: readonly string[] = ["SpawnListSize", "VanillaPlusChance", "VanillaPlusFilter",
     "VanillaMergeFilter", "Rarity8UpSanity", "EqualizeAreaRarity", "WeightUniformMin", "WeightUniformMax",
-    "LevelCap", "ForceAddLevel", "RandomLevelMin", "RandomLevelMax"];
+    "LevelCap", "ForceAddLevel", "RandomLevelMin", "RandomLevelMax", "RandomSeed"];
 
 /** The changes that turn off all eight switches of the areas. */
 const _noAreas: SettingValues = {
     RandomizeField: false, RandomizeDungeons: false, RandomizeDungeonBosses: false, RandomizeFieldBosses: false,
     RandomizeCages: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false,
+};
+
+/** The changes that turn off the ten switches of the humans that are on at first. */
+const _noHumans: SettingValues = {
+    SpawnHumans: false, SpawnPolice: false, SpawnGuards: false, SpawnTraders: false, SpawnPalTraders: false,
+    SpawnHumanBosses: false, SpawnSpecial: false, SpawnTowerHumans: false, SpawnUselessHumans: false,
+    SpawnVillagers: false,
 };
 
 /** Changes of the default values, each with the settings that they disable and those that they enable. */
@@ -46,7 +53,7 @@ const _changes: readonly (readonly [SettingValues, readonly string[], readonly s
         ["GroupMin", "GroupMax", "GroupMinBoss", "GroupMaxBoss", "Rarity8UpSolo", "MixHumanAndPal",
             "SeparateAggroHumans", "BossesEverywhere", "BossesEverywhereChance", "BossesEverywhereDungeons",
             "BossesEverywhereDungeonsChance", "BossEggs", "BossEggsChance", "SeparateFlying", "AllowCagedHumans",
-            "StartSheepBall", "MaxCageRarity", "SpawnAlphas", "SpawnRaidBosses", "SpawnPredators", "SpawnHumanBosses",
+            "MaxCageRarity", "SpawnAlphas", "SpawnRaidBosses", "SpawnPredators", "SpawnHumanBosses",
             "SpawnTerrariaBosses", "FieldLevel", "DungeonLevel", "FieldBossLevel", "DungeonBossLevel", "CageLevel",
             "BossAddLevel", "FieldCount", "DungeonCount", "FieldBossCount", "DungeonBossCount", "NightOnly",
             "NightOnlyDungeons", "NightOnlyDungeonBosses", "NightOnlyBosses"],
@@ -55,17 +62,12 @@ const _changes: readonly (readonly [SettingValues, readonly string[], readonly s
         ["GroupMin", "GroupMax", "GroupMinBoss", "GroupMaxBoss", "Rarity8UpSolo", "MixHumanAndPal",
             "SeparateAggroHumans", "BossesEverywhere", "BossesEverywhereChance", "BossesEverywhereDungeons",
             "BossesEverywhereDungeonsChance", "BossEggs", "BossEggsChance", "SeparateFlying", "AllowCagedHumans",
-            "StartSheepBall", "MaxCageRarity", "FieldLevel", "DungeonLevel", "FieldBossLevel", "DungeonBossLevel",
+            "MaxCageRarity", "FieldLevel", "DungeonLevel", "FieldBossLevel", "DungeonBossLevel",
             "CageLevel", "BossAddLevel", "FieldCount", "DungeonCount", "FieldBossCount", "DungeonBossCount",
             "NightOnly", "NightOnlyDungeons", "NightOnlyDungeonBosses", "NightOnlyBosses"],
         ["EqualizeAreaRarity"]],
-    [
-        { SpawnHumans: false, SpawnPolice: false, SpawnGuards: false, SpawnTraders: false, SpawnPalTraders: false,
-            SpawnHumanBosses: false, SpawnSpecial: false, SpawnTowerHumans: false, SpawnUselessHumans: false,
-            SpawnVillagers: false },
-        ["AllowCagedHumans", "HumanRarity", "HumanBossRarity", "HumanWeight", "HumanWeightAggro"],
-        [],
-    ],
+    [_noHumans, ["AllowCagedHumans", "HumanRarity", "HumanBossRarity", "HumanWeight", "HumanWeightAggro"], []],
+    [{ ..._noHumans, SpawnAdditionalSymbols: true }, [], []],
     [{ VanillaPlus: true, RarityLevelBoost: false, BossEggs: false, NightOnly: false },
         ["Rarity67MinLevel", "Rarity8UpMinLevel", "BossEggsChance", "WeightNightOnly", "OverflowFixMode"],
         ["VanillaPlusChance", "VanillaPlusFilter", "ForceAddLevel"]],

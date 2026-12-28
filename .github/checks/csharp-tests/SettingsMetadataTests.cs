@@ -8,12 +8,12 @@ namespace CSharpTests;
 /// </summary>
 public sealed class SettingsMetadataTests {
     /// <summary>
-    /// The settings are those of version 2.16.6 without its seven hidden ones.
+    /// The settings are those of version 2.16.6 without its seven hidden ones, and <c>SpawnAdditionalSymbols</c>.
     /// </summary>
     [Test]
-    public void OnlySettingsOfTheReleasedVersionExist() {
+    public void NoHiddenSettingOfTheReleasedVersionExists() {
         IEnumerable<string> names = new SettingsMetadata().Defaults().Values.Keys;
-        Assert.That(names.Count(), Is.EqualTo(116));
+        Assert.That(names.Count(), Is.EqualTo(117));
         Assert.That(names.Where(name => name.EndsWith("DamageCap", StringComparison.Ordinal)
             || name.StartsWith("RandomizeHumanBoss", StringComparison.Ordinal) || name == "MinOneCountSolo"), Is.Empty);
     }

@@ -8,10 +8,13 @@ from cases.damaged_settings import DAMAGED_SETTINGS, DAMAGED_TITLE, RANDOMIZER_D
 from desktop.kept_files import ENCODING
 from desktop.randomizer_files import RELEASED_FILE, config_path, file_state, released_content, setting_names
 from desktop.randomizer_steps import SEED, enter_number, require_number
-from desktop.randomizer_test_case import (AUTO_RESTORE_NAME, CHOSEN_SEED, FIRST_SEED, SEED_LOCK_NAME, SEED_NAME,
-    VALUES_NAME, RandomizerTestCase)
+from desktop.randomizer_test_case import (AUTO_RESTORE_NAME, CHANGED_MEMBERS_NAME, CHOSEN_SEED, FIRST_SEED,
+    SEED_LOCK_NAME, SEED_NAME, VALUES_NAME, RandomizerTestCase)
 from driver.app_data import CLOSE_MESSAGE, RANDOMIZER_FILE
 from driver.session import Session
+
+# The one setting that no file of version 2.x holds. It is off at first.
+NEW_NAME = "SpawnAdditionalSymbols"
 
 # The text of the message about a file of version 2.x that the app could not read, and the title and the text of the one
 # about a change that it could not save.
@@ -47,8 +50,8 @@ class RandomizerSettingsTests(RandomizerTestCase):
             steps = self.open_randomizer(session, values[SEED_NAME], True)
             self.assertFalse(self.randomizer_file.exists())
             saved = self.save_seed_lock(session, steps, False)
-            self.assertEqual({AUTO_RESTORE_NAME: True, VALUES_NAME: {name: values[name] for name in setting_names()}
-                | {SEED_LOCK_NAME: False}}, saved)
+            expected = {name: values.get(name) for name in setting_names()} | {SEED_LOCK_NAME: False, NEW_NAME: False}
+            self.assertEqual({AUTO_RESTORE_NAME: True, VALUES_NAME: expected, CHANGED_MEMBERS_NAME: {}}, saved)
 
         self.assertEqual((content, state), (released.read_bytes(), file_state(released)))
         released.write_text(json.dumps({**values, SEED_NAME: CHOSEN_SEED}), ENCODING)

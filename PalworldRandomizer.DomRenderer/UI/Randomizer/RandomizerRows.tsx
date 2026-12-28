@@ -12,6 +12,7 @@ import type { Texts } from "../Texts/Texts.ts";
 import { CategoryBlocks } from "./CategoryBlocks.ts";
 import { ChosenOption } from "./ChosenOption.ts";
 import { DisabledSettings, IsRowDisabled } from "./DisabledSettings.ts";
+import { CountedValues } from "./GroupState.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerRow } from "./IRandomizerRow.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
@@ -123,10 +124,11 @@ function RandomizerRow({ Row: row, View: view }: IRowProperties): ReactNode {
  */
 export function RandomizerRows(properties: IRandomizerRowsProperties): ReactNode {
     const { Randomizer: randomizer, Texts: texts } = properties;
-    const { Values: values } = useStore(randomizer.State);
+    const state = useStore(randomizer.State);
+    const members = useStore(randomizer.Members);
     const view: IRandomizerView = {
-        Values: values,
-        Disabled: DisabledSettings(RandomizerSettings, values),
+        Values: state.Values,
+        Disabled: DisabledSettings(RandomizerSettings, CountedValues(RandomizerSettings, state, members)),
         Texts: texts,
 
         /** Hands the change to the settings, which keep every value good. */

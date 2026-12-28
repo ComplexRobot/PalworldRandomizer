@@ -4,6 +4,8 @@
 #
 # A group holds these fields:
 # - category: the name of the category. The text with its title has this name without spaces and CategoryName after it.
+# - members: areas or characters, when each of its settings is the switch for some of them. These are the members of the
+#     setting, each of which the user can also turn on or off alone.
 # - settings: the entries of its settings, one per setting. The page adds a switch to those of Additional Settings.
 #
 # Beside its name, type and default, an entry can hold these fields:
@@ -19,28 +21,17 @@
 # - places: the rarities with a weight, which are the places in the list, counted from 0.
 # - strict: whether 2.16.6 lowered a greater number in a file to max. It kept such a number of the other settings.
 # - unreadable: the limit, min or max, that 2.16.6 took for a number that it could not read, instead of the default.
+# - keptArea: the key of the area that stays as it is in the game while the setting is on. The page then disables the
+#     switch of this area, which does not count as a member. Such a setting has no noEffect, because the user has to
+#     turn it off before choosing the area.
 # - noEffect: the condition under which the setting has no effect, and the page disables it.
 #
 # A condition names settings with a value each and holds while all of them have it. Under the name not, it can hold
-# another condition, which then may not hold. A list of conditions holds while one of them does.
--   category: "Randomize"
+# another condition, which then may not hold. A list of conditions holds while one of them does. A setting with
+# members counts as true while one of them is on.
+-   category: "Area Selections"
+    members: areas
     settings:
-        -   name: RandomSeed
-            type: int
-            default: 0
-            min: 0
-            max: 999999999
-            control: Seed
-            noEffect:
-                - {MethodNone: true}
-                - {RandomSeedLocked: false}
-        -   name: RandomSeedLocked
-            type: bool
-            default: false
-            row: RandomSeed
-            control: SeedLock
-            noEffect:
-                - {MethodNone: true}
         -   name: RandomizeField
             type: bool
             default: true
@@ -370,11 +361,11 @@
                     SpawnUselessHumans: false
                     SpawnVillagers: false
                     SpawnHumanBosses: false
+                    SpawnAdditionalSymbols: false
         -   name: StartSheepBall
             type: bool
             default: true
-            noEffect:
-                - {RandomizeField: false, RandomizeFieldBosses: false, RandomizeSingleSpawns: false}
+            keptArea: "BP_PalSpawner_Sheets_green_A_SheepBall.uasset"
         -   name: MaxCageRarity
             type: int
             default: 9
@@ -517,6 +508,7 @@
                         - {BossesEverywhere: true, NightOnly: true, not: *NoOverworld}
                         - {BossesEverywhereDungeons: true, NightOnlyDungeons: true, not: *NoDungeons}
 -   category: "Possible Pal Spawns"
+    members: characters
     settings:
         -   name: SpawnPals
             type: bool
@@ -585,6 +577,9 @@
         -   name: SpawnVillagers
             type: bool
             default: true
+        -   name: SpawnAdditionalSymbols
+            type: bool
+            default: false
 -   category: "Level Adjustment"
     settings:
         -   name: FieldLevel
@@ -837,6 +832,22 @@
             unreadable: min
 -   category: "Additional Settings"
     settings:
+        -   name: RandomSeed
+            type: int
+            default: 0
+            min: 0
+            max: 999999999
+            control: Seed
+            noEffect:
+                - {MethodNone: true}
+                - {RandomSeedLocked: false}
+        -   name: RandomSeedLocked
+            type: bool
+            default: false
+            row: RandomSeed
+            control: SeedLock
+            noEffect:
+                - {MethodNone: true}
         -   name: NightOnly
             type: bool
             default: true

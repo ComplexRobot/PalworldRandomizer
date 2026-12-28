@@ -8,7 +8,6 @@ import { ChoiceName, ControlName, RowDescription, RowName } from "./SettingTexts
 
 /** The settings of each row that has several. */
 const _sharedRows: readonly (readonly string[])[] = [
-    ["RandomSeed", "RandomSeedLocked"],
     ["MethodCustomSize", "SpawnListSize"],
     ["VanillaPlus", "VanillaPlusChance"],
     ["GroupMin", "GroupMax"],
@@ -25,6 +24,7 @@ const _sharedRows: readonly (readonly string[])[] = [
     ["CountClampFirstMin", "CountClampFirstMax"],
     ["CountClampBossMin", "CountClampBossMax"],
     ["CountClampFirstBossMin", "CountClampFirstBossMax"],
+    ["RandomSeed", "RandomSeedLocked"],
     ["EggRespawnHours", "EggRespawnMinutes", "EggRespawnSeconds"],
 ];
 

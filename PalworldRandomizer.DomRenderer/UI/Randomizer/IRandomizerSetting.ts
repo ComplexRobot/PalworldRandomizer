@@ -1,4 +1,5 @@
 import type { INumberLimits } from "../Shared/INumberLimits.ts";
+import type { MemberKind } from "./MemberKind.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingCondition } from "./SettingCondition.ts";
 import type { SettingType } from "./SettingType.ts";
@@ -30,6 +31,12 @@ export interface IRandomizerSetting {
     /** The category of the page that shows the setting. */
     readonly Category: RandomizerCategory;
 
+    /**
+     * What its members are, or null for a setting without members. A setting with members is the switch of a group of
+     * them, and the user can also turn each of them on or off alone.
+     */
+    readonly MemberKind: MemberKind | null;
+
     /** The group of options of which exactly one is on, or null for a setting that is no option. */
     readonly Group: string | null;
 
@@ -56,6 +63,9 @@ export interface IRandomizerSetting {
 
     /** The limit that version 2.16.6 took for a number that it could not read, or null when it took the default. */
     readonly Unreadable: keyof INumberLimits | null;
+
+    /** The key of the area that stays as it is in the game while the setting is on, or null without one. */
+    readonly KeptArea: string | null;
 
     /** The condition under which the setting has no effect. An empty list never holds. */
     readonly NoEffect: SettingCondition;

@@ -10,6 +10,6 @@ import { ValuesWith } from "./TestRandomizerValues.ts";
  * on an error of the saving.
  */
 export function NewRandomizer(changes: SettingValues = {}, texts: string[] = []): IRandomizerCommands {
-    return new RandomizerCommands({ AutoRestore: true, Values: ValuesWith(changes) }, MemoryStorage(texts),
-        RandomizerRules(), { Fail, Succeed: () => undefined });
+    return new RandomizerCommands({ AutoRestore: true, Values: ValuesWith(changes), ChangedMembers: {} },
+        MemoryStorage(texts), RandomizerRules(), { Fail, Succeed: () => undefined });
 }

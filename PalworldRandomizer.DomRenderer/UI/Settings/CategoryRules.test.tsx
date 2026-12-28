@@ -17,7 +17,8 @@ function ShownCategory(history: IHistory): SettingsCategory {
 }
 
 await test("each page with categories opens with its first one, and no other page has a category", () => {
-    Assert.deepEqual(AppPages.map(page => FirstEntry(page).Category), ["Randomize", undefined, undefined, "Setup"]);
+    Assert.deepEqual(AppPages.map(page => FirstEntry(page).Category),
+        ["AreaSelections", undefined, undefined, "Setup"]);
 });
 
 await test("each opened category is an entry of the history, and back shows the one before", () => {

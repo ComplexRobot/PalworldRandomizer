@@ -9,10 +9,10 @@ import type { SettingValues } from "./SettingValues.ts";
 import { FirstValues, NewRules } from "./TestRandomizer.ts";
 
 /** The settings of a first start. */
-const _firstState: IRandomizerState = { AutoRestore: true, Values: FirstValues };
+const _firstState: IRandomizerState = { AutoRestore: true, Values: FirstValues, ChangedMembers: {} };
 
 /** The settings of each start while the switch is off. */
-const _stateWhileOff: IRandomizerState = { AutoRestore: false, Values: FirstValues };
+const _stateWhileOff: IRandomizerState = { ..._firstState, AutoRestore: false };
 
 /** The start of each error about the saved settings, after the name of its text for the user. */
 const _savedError = "RandomizerSettings.json RandomizerSettings.json";
@@ -63,7 +63,7 @@ await test("a change shows at once, the first one saves all values, and the next
     const texts: string[] = [];
     const [settings] = await Start(MemoryStorage(texts));
     settings.ChangeValue("SpawnListSize", 8);
-    const expected = { AutoRestore: true, Values: { ...FirstValues, SpawnListSize: 8 } };
+    const expected = { ..._firstState, Values: { ...FirstValues, SpawnListSize: 8 } };
     Assert.deepEqual(settings.State.getState(), expected);
     await WaitForStorage();
     Assert.deepEqual(SavedIn(texts), expected);
@@ -119,14 +119,14 @@ await test("turning the switch on saves all values that show, and none from befo
     await WaitForStorage();
     const [restarted] = await Start(MemoryStorage(texts));
     Assert.deepEqual(restarted.State.getState(),
-        { AutoRestore: true, Values: { ...FirstValues, WeightNightOnly: 2.5 } });
+        { ..._firstState, Values: { ...FirstValues, WeightNightOnly: 2.5 } });
 });
 
 await test("the file of version 2.x gives the values at each start until the first change saves them all", async () => {
     const texts: string[] = [];
     await Start(MemoryStorage(texts), _released);
     const [settings, told] = await Start(MemoryStorage(texts), _released);
-    Assert.deepEqual(settings.State.getState(), { AutoRestore: true, Values: _releasedValues });
+    Assert.deepEqual(settings.State.getState(), { ..._firstState, Values: _releasedValues });
     await WaitForStorage();
     Assert.deepEqual([texts, told], [[], []]);
     settings.ChangeValue("WeightNightOnly", 2.5);
@@ -140,7 +140,7 @@ await test("the switch as the first change ends the use of the file of version 2
     const [settings] = await Start(MemoryStorage(texts), _released);
     settings.ChooseAutoRestore(false);
     await WaitForStorage();
-    Assert.deepEqual(SavedIn(texts), { AutoRestore: false, Values: _releasedValues });
+    Assert.deepEqual(SavedIn(texts), { ..._stateWhileOff, Values: _releasedValues });
     const [restarted] = await Start(MemoryStorage(texts), _released);
     Assert.deepEqual(restarted.State.getState(), _stateWhileOff);
 });
@@ -155,7 +155,7 @@ await test("saved settings that cannot be read are reported and replaced by the 
         Assert.deepEqual(texts, [text]);
         settings.ChangeValue("SpawnListSize", 8);
         await WaitForStorage();
-        Assert.deepEqual(SavedIn(texts), { AutoRestore: true, Values: { ...FirstValues, SpawnListSize: 8 } }, text);
+        Assert.deepEqual(SavedIn(texts), { ..._firstState, Values: { ...FirstValues, SpawnListSize: 8 } }, text);
     }));
 });
 
@@ -203,7 +203,7 @@ await test("a change that is not saved stays and is reported, and the next one s
     await WaitForStorage();
     Assert.deepEqual(told, ["Fail Error: full", "Succeed"]);
     const expected: SettingValues = { ...FirstValues, SpawnListSize: 8, WeightNightOnly: 2.5 };
-    Assert.deepEqual(SavedIn(texts), { AutoRestore: true, Values: expected });
+    Assert.deepEqual(SavedIn(texts), { ..._firstState, Values: expected });
 });
 
 await test("a change keeps what another copy of the app saved, and an option replaces that of the copy", async () => {

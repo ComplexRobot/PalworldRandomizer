@@ -36,6 +36,9 @@ export function NewRules(): IRandomizerRules {
         ],
         SavedValues: GoodValues,
         ReleasedValues: GoodValues,
+        SavedMembers: () => ({}),
+        GroupStateOf: () => "On",
+        SettledGroups: state => state,
 
         /** Gives the setting the value, and turns the other options off for one that is chosen. */
         ChangedValues(values, name, value) {

@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent } from "@testing-library/react";
+import { act, cleanup, fireEvent } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { Settle } from "../GameFiles/TestSettle.ts";
@@ -17,6 +17,7 @@ import { ControlName, RowDescription, RowName } from "./SettingTexts.ts";
 import type { SettingValue } from "./SettingValue.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { DrawCategory, GroupMaximum, GroupMinimum } from "./TestCategory.tsx";
+import { SmallGame } from "./TestGameLists.ts";
 import { ValuesWith } from "./TestRandomizerValues.ts";
 import { DefaultWeights } from "./TestWeights.ts";
 
@@ -58,8 +59,9 @@ const _dungeonLevel = "Dungeon (%)";
 
 /** One change by each kind of control, alone in its row and beside others. */
 const _changes: readonly IControlChange[] = [
-    { Category: "Randomize", Control: "Overworld Pals", Entry: null, Setting: "RandomizeField", Value: false },
-    { Category: "Randomize", Control: _seedLock, Entry: null, Setting: "RandomSeedLocked", Value: true },
+    { Category: "AreaSelections", Control: "Overworld Pals", Entry: null, Setting: "RandomizeField", Value: false },
+    { Category: "PossiblePalSpawns", Control: "Additional Symbols", Entry: null, Setting: "SpawnAdditionalSymbols",
+        Value: true },
     { Category: "AreaGroupType", Control: "Global Species Swap", Entry: null, Setting: "MethodGlobalSwap",
         Value: true },
     { Category: "SpawnGroupSettings", Control: "Boss Eggs: Percentage (%)", Entry: "40", Setting: "BossEggsChance",
@@ -73,6 +75,7 @@ const _changes: readonly IControlChange[] = [
     { Category: "LevelAdjustment", Control: _dungeonLevel, Entry: "250", Setting: "DungeonLevel", Value: 250 },
     { Category: "IndividualCountMultiplier", Control: "Count Min/Max: Maximum", Entry: "9", Setting: "CountClampMax",
         Value: 9 },
+    { Category: "AdditionalSettings", Control: _seedLock, Entry: null, Setting: "RandomSeedLocked", Value: true },
     { Category: "AdditionalSettings", Control: "Egg Respawn Time: Minutes", Entry: "30", Setting: "EggRespawnMinutes",
         Value: 30 },
 ];
@@ -256,8 +259,19 @@ await test("a change disables and enables other settings on the page at once, wh
     Assert.deepEqual(names.map(LookOf), first);
 });
 
+await test("a member that is on enables what depends on its group", () => {
+    const randomizer = DrawCategory("SpawnGroupSettings", { RandomizeCages: false });
+    const name = "Max Cage Rarity";
+    Assert.deepEqual(LookOf(name), ["9", true, true]);
+    act(() => {
+        randomizer.UseGameLists(SmallGame);
+        randomizer.ChangeMember({ Group: "RandomizeCages", Name: "Cage:A", IsOn: true });
+    });
+    Assert.deepEqual(LookOf(name), ["9", false, false]);
+});
+
 await test("a row of several controls is gray only while none of them has an effect", async () => {
-    DrawCategory("Randomize", { RandomSeed: 5 });
+    DrawCategory("AdditionalSettings", { RandomSeed: 5 });
     Assert.deepEqual(LookOf(_seed), ["5", true, false]);
     await Use(_seedLock);
     Assert.deepEqual(LookOf(_seed), ["5", false, false]);

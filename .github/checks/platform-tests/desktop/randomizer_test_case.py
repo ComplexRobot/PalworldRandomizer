@@ -3,12 +3,12 @@ from collections.abc import Callable
 from pathlib import Path
 
 from cases.case_context import CaseContext
-from cases.randomizer_cases import AUTO_RESTORE
+from cases.randomizer_cases import ADDITIONAL_SETTINGS, AUTO_RESTORE
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.kept_files import ENCODING, VERSION_NAME, keep_game_files
 from desktop.randomizer_files import DRAFT_ENDING, config_path, file_state
-from desktop.randomizer_steps import (SEED, SEED_LOCK, enter_number, open_randomizer_page, require_number,
-    require_switch, turn_switch)
+from desktop.randomizer_steps import (SEED, SEED_LOCK, enter_number, open_category, open_randomizer_page,
+    require_number, require_switch, turn_switch)
 from desktop.replaced_file import read_replaced_file
 from driver.app_data import RANDOMIZER_FILE, settings_path
 from driver.session import Session
@@ -22,6 +22,9 @@ SEED_LOCK_NAME = "RandomSeedLocked"
 # a start brings them back.
 VALUES_NAME = "Values"
 AUTO_RESTORE_NAME = "AutoRestore"
+
+# The name that the file gives the areas and characters that the user turned on or off alone.
+CHANGED_MEMBERS_NAME = "ChangedMembers"
 
 # The number at a first start and the one that the tests type.
 FIRST_SEED = 0
@@ -48,12 +51,15 @@ class RandomizerTestCase(DesktopTestCase):
         kept = json.loads(settings.read_text(ENCODING))
         settings.write_text(json.dumps({**kept, VERSION_NAME: GAME_VERSION}), ENCODING)
 
-    # Opens the page in the started app, and requires that it shows the number and the switch.
+    # Opens the page in the started app and then its category ADDITIONAL_SETTINGS, and requires that this shows the
+    # number and the switch.
     def open_randomizer(self, session: Session, seed: int, is_locked: bool) -> CaseContext:
         steps = self.shared_steps(session)
+        step = f"open {ADDITIONAL_SETTINGS!r}"
         open_randomizer_page(steps)
-        require_number(steps, "open the page", SEED, seed)
-        require_switch(steps, "open the page", SEED_LOCK, is_locked)
+        open_category(steps, ADDITIONAL_SETTINGS)
+        require_number(steps, step, SEED, seed)
+        require_switch(steps, step, SEED_LOCK, is_locked)
         return steps
 
     # Makes the change on the page, waits until the app replaced its file, and returns what the file holds then. No

@@ -11,7 +11,7 @@ from browser_history import BACK, check_open, right_click
 from browser_page import AREA_IN_REACH, shown
 from browser_pages import SCROLLER
 from browser_panel_parts import hide_button, open_in_new_tab, strip_of
-from browser_randomizer_parts import (CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, RANDOMIZE, SPAWNS, SWITCH_ROLE,
+from browser_randomizer_parts import (AREAS, CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, SPAWNS, SWITCH_ROLE,
     control_of, value_of)
 from browser_text_size import LARGER_PHONE
 from cases.border_cases import PANEL
@@ -42,7 +42,7 @@ SWITCHES = (f"{CONTROLS}.filter(control => control.role === '{SWITCH_ROLE}' && !
     f" && {AREA_IN_REACH}(control) !== null).map({NAME_OF})")
 
 # The category with which each page opens, and another one of the page.
-PAGE_CATEGORIES = {SETTINGS_PAGE: (SETUP, LICENSES_CATEGORY), RANDOMIZER_PAGE: (RANDOMIZE, SPAWNS)}
+PAGE_CATEGORIES = {SETTINGS_PAGE: (SETUP, LICENSES_CATEGORY), RANDOMIZER_PAGE: (AREAS, SPAWNS)}
 
 
 # Checks under the name that the category alone shows and that the app has stored nothing since.
@@ -76,7 +76,7 @@ def check_two_clicks(page, results):
     page.click(page.area_of(category_button(COUNTS)).center)
     check_category(page, results, "Second one of two quick clicks", COUNTS)
     right_click(page, BACK)
-    check_open(page, results, "Both of two quick clicks", BACK, [LEVELS, RANDOMIZE])
+    check_open(page, results, "Both of two quick clicks", BACK, [LEVELS, AREAS])
     page.press_key("Escape")
 
 

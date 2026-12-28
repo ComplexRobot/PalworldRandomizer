@@ -8,8 +8,8 @@ from cases.randomizer_cases import ADDITIONAL_SETTINGS, LEVEL_ADJUSTMENT, PROBAB
 
 # The titles of the categories of each of the two pages, in the order of its list.
 SETTINGS_CATEGORIES = (SETUP, LICENSES_CATEGORY)
-RANDOMIZER_CATEGORIES = ("Randomize", "Area Group Type", "Spawn Group Settings", PROBABILITY, "Possible Pal Spawns",
-    LEVEL_ADJUSTMENT, "Individual Count Multiplier", ADDITIONAL_SETTINGS)
+RANDOMIZER_CATEGORIES = ("Area Selections", "Area Group Type", "Spawn Group Settings", PROBABILITY,
+    "Possible Pal Spawns", LEVEL_ADJUSTMENT, "Individual Count Multiplier", ADDITIONAL_SETTINGS)
 
 # The dropdown of the language on the page of the selected tab.
 DROPDOWN = f"{SHOWN_PAGE}?.querySelector('.setup select')"

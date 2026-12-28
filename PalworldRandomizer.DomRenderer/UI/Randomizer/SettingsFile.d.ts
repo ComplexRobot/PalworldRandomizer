@@ -18,6 +18,9 @@ declare module "*/Metadata/Settings.yaml" {
         readonly [name: string]: SingleValue | SettingCondition;
     };
 
+    /** What the members of a setting are. */
+    export type MemberKind = "areas" | "characters";
+
     /** The entry of one setting. */
     export interface ISettingEntry {
         /** The internal name of the setting. */
@@ -68,6 +71,9 @@ declare module "*/Metadata/Settings.yaml" {
         /** The limit that version 2.16.6 took for a number that it could not read. */
         readonly unreadable?: "min" | "max";
 
+        /** The key of the area that stays as it is in the game while the setting is on. */
+        readonly keptArea?: string;
+
         /** The condition under which the setting has no effect. */
         readonly noEffect?: SettingCondition;
     }
@@ -76,6 +82,9 @@ declare module "*/Metadata/Settings.yaml" {
     export interface ISettingGroup {
         /** The name of the category, with spaces. */
         readonly category: string;
+
+        /** What the members of each of its settings are. */
+        readonly members?: MemberKind;
 
         /** The entries of its settings, in the order in which the page shows them. */
         readonly settings: readonly ISettingEntry[];

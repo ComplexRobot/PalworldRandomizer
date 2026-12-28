@@ -45,7 +45,7 @@ async function ReleasedState(rules: IRandomizerRules, released: Pick<ISettingsSt
  */
 export async function ReadRandomizer(rules: IRandomizerRules, storage: ISettingsStorage,
     released: Pick<ISettingsStorage, "Read"> | null, report: ReadReport): Promise<IRandomizerState> {
-    const first: IRandomizerState = { AutoRestore: true, Values: rules.SavedValues({}) };
+    const first: IRandomizerState = { AutoRestore: true, Values: rules.SavedValues({}), ChangedMembers: {} };
 
     try {
         const text = await storage.Read();

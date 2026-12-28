@@ -1,4 +1,8 @@
+import type { ChangedMembers } from "./ChangedMembers.ts";
+import type { GroupMembers } from "./GroupMembers.ts";
+import type { GroupState } from "./GroupState.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
+import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { SettingValue } from "./SettingValue.ts";
 import type { SettingValues } from "./SettingValues.ts";
 
@@ -18,4 +22,19 @@ export interface IRandomizerRules {
 
     /** The values of all settings after the user gave the setting of the name the value. */
     ChangedValues(values: SettingValues, name: string, value: SettingValue): SettingValues;
+
+    /**
+     * The changed members of every group in those that the app saved, by the internal names of the settings. A group
+     * has an empty list when it is missing or no list of names is there.
+     */
+    SavedMembers(saved: object): ChangedMembers;
+
+    /** What the switch of the group shows, whose members the loaded game gives, or null while none is loaded. */
+    GroupStateOf(state: IRandomizerState, members: GroupMembers | null, group: string): GroupState;
+
+    /**
+     * The settings with the switch of each group turned whose members all have the other state. The loaded game gives
+     * the members, which are null while none is loaded.
+     */
+    SettledGroups(state: IRandomizerState, members: GroupMembers | null): IRandomizerState;
 }

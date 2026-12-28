@@ -1,10 +1,15 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import type { IGameLists } from "../Host/IGameLists.js";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import { ChangedText } from "../Settings/SavedSettings.ts";
+import { WithGroup } from "./ChangedMembers.ts";
+import { type GroupMembers, MembersIn } from "./GroupMembers.ts";
+import type { IMemberChoice } from "./IMemberChoice.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { ISaveListener } from "./ISaveListener.ts";
+import { WithMember } from "./MemberRules.ts";
 import { SameJson } from "./SameJson.ts";
 import { ChangedState } from "./SavedRandomizer.ts";
 import type { SettingValue } from "./SettingValue.ts";
@@ -14,6 +19,9 @@ import type { StateChange } from "./StateChange.ts";
 export class RandomizerCommands implements IRandomizerCommands {
     /** The settings. */
     private readonly _store: StoreApi<IRandomizerState>;
+
+    /** The members of each group in the loaded game, or null while none is loaded. */
+    private readonly _members: StoreApi<GroupMembers | null> = createStore<GroupMembers | null>(() => null);
 
     /** The place that keeps the settings. */
     private readonly _storage: ISettingsStorage;
@@ -44,12 +52,46 @@ export class RandomizerCommands implements IRandomizerCommands {
         return this._store;
     }
 
+    /** The members of each group in the loaded game, or null while none is loaded. */
+    public get Members(): IRandomizerCommands["Members"] {
+        return this._members;
+    }
+
+    /** Takes the lists of the loaded game, or null once it is no longer loaded. This changes no setting. */
+    public UseGameLists(lists: IGameLists | null): void {
+        this._members.setState(lists === null ? null : MembersIn(lists), true);
+    }
+
     /**
-     * Gives the setting of the name the value, and other settings those that then fit. Does nothing when the setting
-     * has the value already.
+     * Gives the setting of the name the value, and other settings those that then fit. All members of a group take the
+     * value of its setting. Does nothing when the setting and its members have the value already.
      */
     public ChangeValue(name: string, value: SettingValue): void {
-        this.Change(state => ({ ...state, Values: this._rules.ChangedValues(state.Values, name, value) }));
+        this.ChangeGroups(state => ({
+            ...state,
+            Values: this._rules.ChangedValues(state.Values, name, value),
+            ChangedMembers: WithGroup(state.ChangedMembers, name, []),
+        }));
+    }
+
+    /** Turns all members of the group off when all of them are on, and on otherwise. */
+    public SwitchGroup(group: string): void {
+        const shown = this._rules.GroupStateOf(this._store.getState(), this._members.getState(), group);
+        this.ChangeValue(group, shown !== "On");
+    }
+
+    /**
+     * Turns the member of a group on or off alone. Once all members of the group have the same state, its setting takes
+     * it. Throws for a member that the group does not have in the loaded game, and then changes nothing.
+     */
+    public ChangeMember(choice: IMemberChoice): void {
+        const { Group: group, Name: name } = choice;
+
+        if (this._members.getState()?.get(group)?.includes(name) !== true) {
+            throw new Error(`The group ${group} of the loaded game has no member with the name ${name}.`);
+        }
+
+        this.ChangeGroups(state => WithMember(state, choice));
     }
 
     /**
@@ -57,8 +99,14 @@ export class RandomizerCommands implements IRandomizerCommands {
      * off, each start has the default ones.
      */
     public ChooseAutoRestore(isOn: boolean): void {
-        const { Values: present } = this._store.getState();
-        this.Change(state => ({ AutoRestore: isOn, Values: isOn ? present : state.Values }));
+        const present = this._store.getState();
+        this.Change(state => isOn ? { ...present, AutoRestore: true } : { ...state, AutoRestore: false });
+    }
+
+    /** Makes the change, after which the setting of a group takes the state that all of its members then have. */
+    private ChangeGroups(change: StateChange): void {
+        const members = this._members.getState();
+        this.Change(state => this._rules.SettledGroups(change(state), members));
     }
 
     /** Changes the settings at once and saves them after the changes before. A change that is not saved stays. */

@@ -17,13 +17,13 @@ from driver.app_data import RANDOMIZER_FILE, SETTINGS_FOLDER
 from driver.role import Role
 
 # The titles of the categories, one by one.
-(RANDOMIZE, AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, SPAWNS, LEVELS, COUNTS,
+(AREAS, AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, SPAWNS, LEVELS, COUNTS,
     ADDITIONAL) = RANDOMIZER_CATEGORIES
 
 # How many controls each category has. The weights of the rarities are 11 of those under Probability, and the switch
 # Auto-Restore Settings is one of the additional ones.
-CONTROL_COUNTS = MappingProxyType({RANDOMIZE: 10, AREA_GROUPS: 11, SPAWN_GROUPS: 27, PROBABILITY: 25, SPAWNS: 18,
-    LEVELS: 13, COUNTS: 15, ADDITIONAL: 8})
+CONTROL_COUNTS = MappingProxyType({AREAS: 8, AREA_GROUPS: 11, SPAWN_GROUPS: 27, PROBABILITY: 25, SPAWNS: 19,
+    LEVELS: 13, COUNTS: 15, ADDITIONAL: 10})
 
 # Two options of one group.
 NO_RANDOMIZATION = "No Randomization"
@@ -96,7 +96,7 @@ def shown_range(ends):
 # Opens the Randomizer Settings page from the New Tab page, with the way to press a button.
 def open_randomizer(page, press):
     press(page_button(RANDOMIZER_PAGE))
-    page.wait_for(CATEGORIES, categories_with(RANDOMIZE))
+    page.wait_for(CATEGORIES, categories_with(AREAS))
 
 
 # Opens the category with the title by the list, with the way to press a button. The list first opens from its strip

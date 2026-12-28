@@ -10,8 +10,8 @@ from browser_category_parts import RANDOMIZER_CATEGORIES
 from browser_contrast import LINE_CONTRAST, TEXT_CONTRAST, contrast_of
 from browser_page import Page, shown
 from browser_randomizer_looks import BAR_COUNT, SWITCH, bars_of, states_of, texts_of
-from browser_randomizer_parts import (ADDITIONAL, ALL_SPECIES, AREA_GROUPS, CONTROLS, COUNTS, DISABLED, DRAG,
-    GROUP_MAXIMUM, GROUP_MINIMUM, LEVELS, NAME_OF, NO_RANDOMIZATION, PROBABILITY, RANDOMIZE, SAVED, SPAWN_GROUPS,
+from browser_randomizer_parts import (ADDITIONAL, ALL_SPECIES, AREA_GROUPS, AREAS, CONTROLS, COUNTS, DISABLED,
+    DRAG, GROUP_MAXIMUM, GROUP_MINIMUM, LEVELS, NAME_OF, NO_RANDOMIZATION, PROBABILITY, SAVED, SPAWN_GROUPS,
     VALUES, WEIGHTS, choose, click_control, control_of, disable_most, open_category, open_randomizer)
 from cases.randomizer_cases import (CAP_LEVEL, CHOSEN_SCALE_MODE, FIRST_SCALE_MODE, LEAST_WEIGHT, LEVEL_CAP,
     RANDOM_WEIGHTS, RARITY_WEIGHTS, SCALE_MODE)
@@ -45,11 +45,11 @@ OVERWORLD = ("Overworld Pals", "Solo Spawns", "Global Spawns")
 # The disabled settings of a first start by their category, which facts about the randomizer of version 2.16.6 give.
 AT_FIRST = {
     **dict.fromkeys(RANDOMIZER_CATEGORIES, frozenset()),
-    RANDOMIZE: {SEED},
     AREA_GROUPS: {CUSTOM_GROUPS_COUNT, VANILLA_ADDED_SHARE, VANILLA_FILTER, "Filter Vanilla Before Merging"},
     SPAWN_GROUPS: {RARE_SANITY},
     PROBABILITY: {GLOBAL_RARITY, *WEIGHT_RANGE},
     LEVELS: {CAP_LEVEL, VANILLA_BOSS_LEVELS, *LEVEL_RANGE},
+    ADDITIONAL: {SEED},
 }
 
 # The keys that change a control.
@@ -90,10 +90,10 @@ def option_change(category, first, name, disables, enables):
 
 # The changes, one after the other, each from the state of a first start.
 CHANGES = (
-    switch_change(RANDOMIZE, False, [SEED_LOCK], {}, {RANDOMIZE: (SEED,)}),
-    switch_change(RANDOMIZE, True, ["Cages"],
+    switch_change(ADDITIONAL, False, [SEED_LOCK], {}, {ADDITIONAL: (SEED,)}),
+    switch_change(AREAS, True, ["Cages"],
         {SPAWN_GROUPS: ("Allow Caged Humans", "Max Cage Rarity"), LEVELS: ("Cage",)}, {}),
-    switch_change(RANDOMIZE, True, OVERWORLD,
+    switch_change(AREAS, True, OVERWORLD,
         {SPAWN_GROUPS: ("Bosses Everywhere", "Bosses Everywhere: Percentage"),
             ADDITIONAL: ("Nocturnal Pals Are Night-Only (Overworld)",)}, {}),
     switch_change(AREA_GROUPS, False, [VANILLA_ADDED], {PROBABILITY: ("Night-Only Weight Multiplier",)},
@@ -101,8 +101,8 @@ CHANGES = (
     option_change(AREA_GROUPS, ALL_SPECIES, CUSTOM_GROUPS, {},
         {AREA_GROUPS: (CUSTOM_GROUPS_COUNT,), PROBABILITY: (GLOBAL_RARITY,)}),
     option_change(AREA_GROUPS, ALL_SPECIES, NO_RANDOMIZATION,
-        {RANDOMIZE: (SEED_LOCK,), AREA_GROUPS: (VANILLA_ADDED, "Merge Vanilla"), COUNTS: BASE_COUNT,
-            LEVELS: ("w/Boss Level Scale",)},
+        {AREA_GROUPS: (VANILLA_ADDED, "Merge Vanilla"), COUNTS: BASE_COUNT, LEVELS: ("w/Boss Level Scale",),
+            ADDITIONAL: (SEED_LOCK,)},
         {LEVELS: (VANILLA_BOSS_LEVELS,)}),
     option_change(SPAWN_GROUPS, "Randomized", "Vanilla-Based",
         {SPAWN_GROUPS: (*GROUP_SIZES, *GROUP_RULES), COUNTS: BASE_COUNT}, {LEVELS: (VANILLA_BOSS_LEVELS,)}),

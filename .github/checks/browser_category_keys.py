@@ -4,18 +4,20 @@
 # controls in it and shows a ring, also where every control is disabled. A tab keeps the place and the focus of its main
 # part.
 from browser_app import APP_RING, IS_AT_END, IS_AT_TOP, IS_VISIBLE, focus_and_ring, is_focused, start_with_focus
-from browser_category_parts import RANDOMIZER_CATEGORIES, category_button
+from browser_category_parts import RANDOMIZER_CATEGORIES, SETUP, category_button
 from browser_key_presses import press_to_next
 from browser_menu import tab_at
 from browser_page import SHIFT, shown
 from browser_pages import LOW_PAGE, SCROLLED, SCROLLER, scroll_down
 from browser_panel_parts import open_in_new_tab
-from browser_randomizer_parts import (AREA_GROUPS, CONTROLS, NO_RANDOMIZATION, PROBABILITY, click_control,
+from browser_randomizer_parts import (ADDITIONAL, AREA_GROUPS, CONTROLS, NO_RANDOMIZATION, PROBABILITY, click_control,
     open_category)
 from cases.new_tab_page import RANDOMIZER_PAGE, SETTINGS_PAGE
 
-# The selectors of a heading, of a description and of a name that is the label of no control, on each page that has one.
-TEXTS = {SETTINGS_PAGE: ("h2", "p"), RANDOMIZER_PAGE: ("h2", ".setting-description", "span.setting-label")}
+# A category of each page, with the selectors of a heading, of a description and of a name that is the label of no
+# control, as far as the category has one.
+TEXTS = {SETTINGS_PAGE: (SETUP, ("h2", "p")),
+    RANDOMIZER_PAGE: (ADDITIONAL, ("h2", ".setting-description", "span.setting-label"))}
 
 # Whether the main part is at its top, at its end, or below its top.
 TOP = f"{IS_AT_TOP}({SCROLLER})"
@@ -72,12 +74,14 @@ def check_keys(page, results, state, focus=WITHOUT_RING):
     results.check_value(page, f"Focus on the main part after the keys {state}", FOCUS_AND_RING, focus)
 
 
-# Opens the page in a new tab, and checks the keys then and after a click on each kind of text.
+# Opens the page in a new tab, and checks the keys then and after a click on each kind of text of its category.
 def check_texts(page, results, title):
+    category, selectors = TEXTS[title]
     open_in_new_tab(page, title)
     check_keys(page, results, f"after {title} opens")
+    open_category(page, category, page.click_element)
 
-    for selector in TEXTS[title]:
+    for selector in selectors:
         page.value(f"{SCROLLER}.closest('.page').querySelector('.category').focus()")
         page.click_element(shown(page, text_of(selector)))
         check_keys(page, results, f"after a click on {selector} of {title}")

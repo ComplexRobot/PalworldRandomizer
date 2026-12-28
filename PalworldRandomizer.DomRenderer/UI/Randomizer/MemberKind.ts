@@ -1,0 +1,1 @@
+export type { MemberKind } from "../../../PalworldRandomizer.Core/Metadata/Settings.yaml";

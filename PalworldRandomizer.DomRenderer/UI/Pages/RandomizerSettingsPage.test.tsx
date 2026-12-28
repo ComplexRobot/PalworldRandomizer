@@ -17,8 +17,8 @@ import { NewServices } from "./TestServices.ts";
 
 /** The titles of the categories, in the order of the list. */
 const _titles: readonly string[] = [
-    "Randomize", "Area Group Type", "Spawn Group Settings", "Probability", "Possible Pal Spawns", "Level Adjustment",
-    "Individual Count Multiplier", "Additional Settings",
+    "Area Selections", "Area Group Type", "Spawn Group Settings", "Probability", "Possible Pal Spawns",
+    "Level Adjustment", "Individual Count Multiplier", "Additional Settings",
 ];
 
 /** The headings in the main part of the page. */
@@ -38,9 +38,9 @@ AddLayout();
 AddPopovers();
 afterEach(cleanup);
 
-await test("the page opens with Randomize, and each category opens in the same tab under its title", async () => {
+await test("the page opens with Area Selections, and each category opens in the same tab under its title", async () => {
     const { Tabs: tabs } = DrawPage("RandomizerSettings");
-    RequireShown("Randomize");
+    RequireShown("Area Selections");
     Assert.ok(within(screen.getByRole("region", { name: "Categories" })).getByRole("list"));
 
     for (const title of _titles) {
@@ -60,9 +60,9 @@ await test("back, forward and a pick in the list of back go through the opened c
     RequireShown("Probability");
     await Click("Forward");
     RequireShown("Level Adjustment");
-    Assert.deepEqual(await BackTitles(), ["Probability", "Randomize"]);
-    await userEvent.click(screen.getByRole("menuitem", { name: "Randomize" }));
-    RequireShown("Randomize");
+    Assert.deepEqual(await BackTitles(), ["Probability", "Area Selections"]);
+    await userEvent.click(screen.getByRole("menuitem", { name: "Area Selections" }));
+    RequireShown("Area Selections");
 });
 
 await test("each opened category starts at its top, also after a click on back", async () => {
@@ -79,15 +79,16 @@ await test("the list, the heading and the history name the categories in the lan
     const page = DrawPage("RandomizerSettings");
     await userEvent.click(CategoryButton("Probability"));
     await BackTitles();
-    page.DrawIn({ ...EnglishTexts, RandomizeCategoryName: "Zufall", ProbabilityCategoryName: "Wahrscheinlichkeit" });
-    Assert.deepEqual(OpenTitles(), ["Zufall"]);
+    page.DrawIn({
+        ...EnglishTexts, AreaSelectionsCategoryName: "Gebiete", ProbabilityCategoryName: "Wahrscheinlichkeit",
+    });
+    Assert.deepEqual(OpenTitles(), ["Gebiete"]);
     Assert.deepEqual(Headings(), ["Wahrscheinlichkeit"]);
     Assert.equal(MarkedTitles()[3], "Wahrscheinlichkeit*");
 });
 
 await test("a page or a category that opens gives the focus to no number box", async () => {
     DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ RandomSeedLocked: true }) }));
-    Assert.ok(screen.getByRole("spinbutton", { name: "Random Seed: Seed" }).matches(":enabled"));
     Assert.ok(HasFocus(Scroller()));
 
     for (const title of _titles) {
@@ -96,6 +97,7 @@ await test("a page or a category that opens gives the focus to no number box", a
         Assert.ok(HasFocus(button), title);
     }
 
+    Assert.ok(screen.getByRole("spinbutton", { name: "Random Seed: Seed" }).matches(":enabled"));
     await Click("Back");
     Assert.ok(HasFocus(screen.getByRole("button", { name: "Back" })));
 });
@@ -119,14 +121,14 @@ await test("a category has the focus after a click on a text, and the Tab key st
     DrawPage("RandomizerSettings");
     const description = screen.getByText(/^Affects all spawns outside/);
 
-    for (const text of [screen.getByRole("heading", { name: "Randomize" }), description]) {
-        CategoryButton("Randomize").focus();
+    for (const text of [screen.getByRole("heading", { name: "Area Selections" }), description]) {
+        CategoryButton("Area Selections").focus();
         await userEvent.click(text);
         Assert.ok(HasFocus(Scroller()));
     }
 
     await userEvent.tab();
-    Assert.ok(HasFocus(screen.getByRole("switch", { name: /Lock Seed/ })));
+    Assert.ok(HasFocus(screen.getByRole("switch", { name: "Overworld Pals" })));
     await userEvent.tab({ shift: true });
     Assert.ok(HasFocus(Scroller()));
     await userEvent.tab({ shift: true });
@@ -160,7 +162,7 @@ await test("in a small page, a second click changes no setting and opens no cate
         DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({}, texts) }));
         reportSize(...SmallPage);
         DoubleClick(pointer, screen.getByRole("button", { name: "Categories" }), () => CategoryButton("Probability"));
-        Assert.equal(MarkedTitles()[0], "Randomize*");
+        Assert.equal(MarkedTitles()[0], "Area Selections*");
         Assert.equal(getComputedStyle(Scroller()).visibility, "hidden");
         DoubleClick(pointer, CategoryButton("Possible Pal Spawns"),
             () => screen.getByRole("switch", { name: "Humans (Aggressive)" }));

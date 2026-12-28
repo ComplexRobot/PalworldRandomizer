@@ -7,6 +7,7 @@ import type { SettingCondition } from "./SettingCondition.ts";
 import { SettingNamed } from "./SettingNamed.ts";
 import type { SettingType } from "./SettingType.ts";
 import type { SettingValue } from "./SettingValue.ts";
+import { LamballArea } from "./TestGameLists.ts";
 
 /** The name under which a condition holds another one. */
 const _not = "not";
@@ -17,15 +18,15 @@ const _valueTypes: ReadonlyMap<SettingType, string> = new Map<SettingType, strin
 ]);
 
 /** The categories in the order of the first setting of each. */
-const _categories: readonly RandomizerCategory[] = ["Randomize", "AreaGroupType", "SpawnGroupSettings", "Probability",
-    "PossiblePalSpawns", "LevelAdjustment", "IndividualCountMultiplier", "AdditionalSettings"];
+const _categories: readonly RandomizerCategory[] = ["AreaSelections", "AreaGroupType", "SpawnGroupSettings",
+    "Probability", "PossiblePalSpawns", "LevelAdjustment", "IndividualCountMultiplier", "AdditionalSettings"];
 
 /**
  * The least and the greatest number of each setting with numbers in version 2.16.6, and the setting that held the
  * minimum of its range, or null for a setting that was no maximum of a range.
  */
 const _numbers: readonly (readonly [string, number, number, string | null])[] = [
-    ["RandomSeed", 0, 999_999_999, null], ["SpawnListSize", 1, 999, null], ["VanillaPlusChance", 1, 99, null],
+    ["SpawnListSize", 1, 999, null], ["VanillaPlusChance", 1, 99, null],
     ["GroupMin", 1, 99, null], ["GroupMax", 1, 99, "GroupMin"], ["GroupMinBoss", 1, 99, null],
     ["GroupMaxBoss", 1, 99, "GroupMinBoss"], ["Rarity67MinLevel", 1, 999, null], ["Rarity8UpMinLevel", 1, 999, null],
     ["BossesEverywhereChance", 1, 100, null], ["BossesEverywhereDungeonsChance", 1, 100, null],
@@ -42,7 +43,8 @@ const _numbers: readonly (readonly [string, number, number, string | null])[] = 
     ["CountClampFirstMin", 0, 99, null], ["CountClampFirstMax", 1, 99, "CountClampFirstMin"],
     ["CountClampBossMin", 0, 99, null], ["CountClampBossMax", 1, 99, "CountClampBossMin"],
     ["CountClampFirstBossMin", 0, 99, null], ["CountClampFirstBossMax", 1, 99, "CountClampFirstBossMin"],
-    ["EggRespawnHours", 0, 99, null], ["EggRespawnMinutes", 0, 99, null], ["EggRespawnSeconds", 0, 99, null],
+    ["RandomSeed", 0, 999_999_999, null], ["EggRespawnHours", 0, 99, null], ["EggRespawnMinutes", 0, 99, null],
+    ["EggRespawnSeconds", 0, 99, null],
 ];
 
 /** The internal names of the settings. */
@@ -83,11 +85,11 @@ function CheckConditions(setting: IRandomizerSetting): void {
     Assert.ok(ConditionNames(setting.NoEffect).every(name => name === _not), setting.Name);
 }
 
-await test("the page has 116 settings, each with a name of its own, in eight categories", () => {
+await test("the page has 117 settings, each with a name of its own, in eight categories", () => {
     Assert.equal(new Set(_names).size, _names.length);
-    Assert.equal(_names.length, 116);
+    Assert.equal(_names.length, 117);
     Assert.deepEqual([...new Set(RandomizerSettings.map(setting => setting.Category))], _categories);
-    Assert.equal(RandomizerSettings.filter(setting => setting.Category === "AdditionalSettings").length, 7);
+    Assert.equal(RandomizerSettings.filter(setting => setting.Category === "AdditionalSettings").length, 9);
 });
 
 await test("each default value has the type of its setting and lies within its limits or among its choices", () => {
@@ -124,6 +126,17 @@ await test("the minimum of a range stands before its maximum, and a cap is a lev
     });
     Assert.deepEqual(RandomizerSettings.filter(setting => setting.Cap !== null).map(setting => setting.Name),
         ["Rarity67MinLevel", "Rarity8UpMinLevel", "RandomLevelMin", "RandomLevelMax"]);
+});
+
+await test("each area and each character belongs to a switch of its category, and one setting keeps an area", () => {
+    const switches = RandomizerSettings.filter(setting => setting.MemberKind !== null);
+    const kinds = Array.from(Map.groupBy(switches, setting => setting.MemberKind), ([kind, settings]) =>
+        [kind, settings.length, ...new Set(settings.map(setting => setting.Category))]);
+    Assert.deepEqual(kinds, [["areas", 8, "AreaSelections"], ["characters", 19, "PossiblePalSpawns"]]);
+    Assert.ok(switches.every(setting => setting.Type === "bool" && setting.Group === null));
+    const keepers = RandomizerSettings.filter(setting => setting.KeptArea !== null);
+    Assert.deepEqual(keepers.map(setting => [setting.Name, setting.KeptArea, setting.NoEffect]),
+        [["StartSheepBall", LamballArea, []]]);
 });
 
 await test("each condition names settings that exist, with a value that they can have, and no setting itself", () => {

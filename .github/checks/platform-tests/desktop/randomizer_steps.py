@@ -4,7 +4,7 @@ from cases.scrolling import scroll_to
 from driver.control import Control
 from driver.key import Key
 
-# The names of the number and of the switch in the first row of the first category, which the tests change.
+# The names of the number and of the switch in the first row of ADDITIONAL_SETTINGS, which the tests change.
 SEED = "Random Seed: Seed"
 SEED_LOCK = "Random Seed: Lock Seed"
 

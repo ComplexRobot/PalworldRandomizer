@@ -75,7 +75,7 @@ RandomizerGeneratePageDescription: Order templates, resolve overlaps and generat
 SpawnEditorPageDescription: Inspect and edit spawn tables as YAML or JSON.
 SettingsPageDescription: Set up game files, language, appearance and the text editor.
 NoMatchingPages: No page matches the search.
-RandomizeCategoryName: Randomize
+AreaSelectionsCategoryName: Area Selections
 AreaGroupTypeCategoryName: Area Group Type
 SpawnGroupSettingsCategoryName: Spawn Group Settings
 ProbabilityCategoryName: Probability
@@ -88,9 +88,6 @@ LanguageDescription: The language of the app. The button at the top right choose
 LicensesCategoryName: Licenses
 LicensesLoadingText: Loading the licenses.
 LicensesFailedText: The licenses could not be loaded. Close this section and open it again to try once more.
-RandomSeedSettingName: Random Seed
-RandomSeedSettingDescription: >-
-    A "seed" used by the randomizer to start the generation process. Locking this will ensure consistent results.
 RandomizeFieldSettingName: Overworld Pals
 RandomizeFieldSettingDescription: Affects all spawns outside of dungeons except for bosses.
 RandomizeDungeonsSettingName: Dungeon Pals
@@ -319,6 +316,11 @@ SpawnUselessHumansSettingDescription: >-
     added in 1.0.
 SpawnVillagersSettingName: Villagers
 SpawnVillagersSettingDescription: The generic villager NPC models from each area in the game.
+SpawnAdditionalSymbolsSettingName: Additional Symbols
+SpawnAdditionalSymbolsSettingDescription: Every other character in the game files.
+SpawnAdditionalSymbolsWarning: >-
+    Many of these symbols do not work or repeat a character above. Turning one on does not guarantee that it appears in
+    the game.
 FieldLevelSettingName: Overworld
 FieldLevelSettingDescription: &FieldLevel >-
     Multiply the level of all spawns. Boss or non-boss settings will apply individually on a pal-to-pal basis. In a
@@ -394,6 +396,9 @@ CountClampBossMinSettingName: Boss Min/Max
 CountClampBossMinSettingDescription: *CountClampMin
 CountClampFirstBossMinSettingName: First Boss Min/Max
 CountClampFirstBossMinSettingDescription: *CountClampMin
+RandomSeedSettingName: Random Seed
+RandomSeedSettingDescription: >-
+    A "seed" used by the randomizer to start the generation process. Locking this will ensure consistent results.
 NightOnlySettingName: Nocturnal Pals Are Night-Only (Overworld)
 NightOnlySettingDescription: &NightOnly >-
     With this selected, Pals marked as Nocturnal in the game data will appear only at night and other pals will appear

@@ -6,10 +6,10 @@ from cases.damaged_settings import DAMAGED_FILE, DAMAGED_SETTINGS, DAMAGED_TEXT,
 from cases.date_cases import CHOSEN_CLOCK, choose_date_form, require_date_form, type_bad_format
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
-from cases.randomizer_cases import ADDITIONAL_SETTINGS, AUTO_RESTORE
+from cases.randomizer_cases import AUTO_RESTORE
 from desktop.kept_files import FILE_NAMES
 from desktop.limits import START_SECONDS
-from desktop.randomizer_steps import open_category, require_switch
+from desktop.randomizer_steps import require_switch
 from desktop.randomizer_test_case import CHOSEN_SEED, FIRST_SEED, SEED_NAME, VALUES_NAME, RandomizerTestCase
 from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import EMPTY_TITLE
@@ -66,17 +66,11 @@ class SettingsTests(RandomizerTestCase):
 
         type_bad_format(steps)
 
-    # Turns the switch for bringing back the values off.
-    def turn_auto_restore_off(self, session: Session, steps: CaseContext) -> None:
-        open_category(steps, ADDITIONAL_SETTINGS)
-        self.save_auto_restore(session, steps, False)
-
     # Turns the switch beside the number on in a start with the default values, and then the switch for bringing back
     # the values, which has to be off still. That saves what the page shows.
     def turn_auto_restore_on(self, session: Session, steps: CaseContext) -> None:
         self.save_seed_lock(session, steps, True)
-        open_category(steps, ADDITIONAL_SETTINGS)
-        require_switch(steps, f"open {ADDITIONAL_SETTINGS!r}", AUTO_RESTORE, False)
+        require_switch(steps, "turn another switch", AUTO_RESTORE, False)
         saved = self.save_auto_restore(session, steps, True)
         self.assertEqual(FIRST_SEED, saved[VALUES_NAME][SEED_NAME])
 
@@ -96,7 +90,7 @@ class SettingsTests(RandomizerTestCase):
 
         with self.session() as session:
             steps = self.open_randomizer(session, CHOSEN_SEED, True)
-            self.turn_auto_restore_off(session, steps)
+            self.save_auto_restore(session, steps, False)
             require_date_form(steps)
 
         with self.session() as session:
