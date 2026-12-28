@@ -26,7 +26,7 @@ def in_a_browser(profile: TargetProfile) -> bool:
 
 # The cases that belong to a system or a browser, each with whether a target gets it. Only Linux pastes on a middle
 # click, and Firefox only on one into a text box. The driver of the desktop app brings no contents into its page. Only
-# Firefox gets the case of the wrapped tabs, since the web views of the desktop app are those of the other browsers.
+# Firefox and Safari get the case of the wrapped tabs, for the reasons that window_cases names.
 OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     "A middle click on the selected tab pastes nothing":
         lambda profile: profile.operating_system == OperatingSystem.LINUX and profile.browser != Browser.FIREFOX,
@@ -39,7 +39,7 @@ OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     CONTROLS_CASE_NAME: in_a_browser,
     SAVING_CASE_NAME: in_a_browser,
     "Wrapped tabs leave the language and the settings button at the end of the first row":
-        lambda profile: profile.browser == Browser.FIREFOX,
+        lambda profile: profile.browser in (Browser.FIREFOX, Browser.SAFARI),
 }
 
 

@@ -33,7 +33,7 @@ from driver.rectangle import Rectangle
 from driver.refused_files import GameFileState, refusal_of
 from driver.session import Session
 from driver.step_failure import StepFailure
-from driver.systems import LINUX, WINDOWS
+from driver.systems import LINUX, MAC, WINDOWS
 from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE,
     made_up_archive)
 
@@ -48,8 +48,9 @@ CHANGED_VERSION = "1.2.4.15"
 
 # The icons of each archive in the check of the newest files, by the system. On the machines of GitHub the second choice
 # came 5 seconds after the loading began on Windows and 7 on Linux, most of which are waits for the dialog. The loading
-# lasted at least 23 seconds in Chrome and 39 in Firefox on Windows, and 26 and 29 on Linux.
-ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000}
+# lasted at least 23 seconds in Chrome and 39 in Firefox on Windows, and 26 and 29 on Linux. In Safari on an Intel Mac,
+# the second choice came after 23 to 26 seconds, and the loading lasted at least 65.
+ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000, MAC: 1500}
 
 # The seconds for each loading of these archives. The limit only ends a hang.
 MANY_ICONS_SECONDS = 2 * LOAD_SECONDS
@@ -76,10 +77,10 @@ class _Look(NamedTuple):
 # dialog of the system. Each returns whether it passed.
 class GameDataChecks:
     # Checks the target, whose browser remembers no files at first. keeps_files tells whether the browser gives the page
-    # what it needs to read a file again after a change, and take_picture is None where no picture shows the page. Uses
-    # the dialog, waits on the clock and prints to the output.
-    def __init__(self, browser: BrowserTarget, keeps_files: bool, take_picture: TakePicture | None,
-        dialog: FileDialog, clock: Clock, output: TextIO) -> None:
+    # what it needs to read a file again after a change. Looks at the page with take_picture, uses the dialog, waits on
+    # the clock and prints to the output.
+    def __init__(self, browser: BrowserTarget, keeps_files: bool, take_picture: TakePicture, dialog: FileDialog,
+        clock: Clock, output: TextIO) -> None:
         self._browser = browser
         self._keeps_files = keeps_files
         self._take_picture = take_picture
@@ -101,17 +102,13 @@ class GameDataChecks:
                 session.waits.wait_until("save the icons", f"a report of the page with the icons {ICON_NAMES}",
                     self._told_icons, lambda told: told == [ICON_NAMES], STEP_SECONDS)
                 self._check_highlight(session, "load the game data", True)
-
-                if self._take_picture is not None:
-                    self._check_failed_loading(session, name, files[ARCHIVE])
-
+                self._check_failed_loading(session, name, files[ARCHIVE])
                 files[ARCHIVE].write_bytes(made_up_archive(CHANGED_VERSION))
                 answer = ready(CHANGED_VERSION) if self._keeps_files else CHANGED
                 _test_again(session)
                 wait_for_text(session, "test the changed archive", answer, LOAD_SECONDS)
-
-                if self._take_picture is not None:
-                    self._check_click(session)
+                session.actions.click(Locators(session.read_controls()).strip().plus.bounds.center)
+                self._check_highlight(session, "click the New tab button", False)
 
             return f"{ready()} The database holds {len(ICON_NAMES)} icons. After a change of the archive: {answer}"
 
@@ -195,15 +192,9 @@ class GameDataChecks:
         wait_for_text(session, step, ready(), LOAD_SECONDS)
         self._check_highlight(session, step, True)
 
-    # Clicks the New tab button, which ends its highlight.
-    def _check_click(self, session: Session) -> None:
-        session.actions.click(Locators(session.read_controls()).strip().plus.bounds.center)
-        self._check_highlight(session, "click the New tab button", False)
-
-    # Waits until the New tab button is highlighted or no longer is, where a picture shows it.
+    # Waits until the New tab button is highlighted or no longer is.
     def _check_highlight(self, session: Session, step: str, highlighted: bool) -> None:
-        if self._take_picture is not None:
-            wait_for_highlight(session, self._take_picture, step, highlighted)
+        wait_for_highlight(session, self._take_picture, step, highlighted)
 
     # The names of the icons in each report of the page about them.
     def _told_icons(self) -> list[Sequence[str]]:

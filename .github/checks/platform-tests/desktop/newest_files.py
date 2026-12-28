@@ -38,7 +38,7 @@ class NewestFiles:
     # Waits after the first choice until Setup says that the app loads the data. Fails the step when it already says
     # that the loading is over.
     def wait_for_loading(self) -> None:
-        names = self._wait_for_any(FIRST_CHOICE, LOADING, FIRST_READY)
+        names, _ = self._wait_for_any(FIRST_CHOICE, LOADING, FIRST_READY)
         self._began = self._clock.now()
 
         if not holds_each(names, (LOADING,)):
@@ -60,10 +60,10 @@ class NewestFiles:
     # has_counted tells of for longer. Returns how long the choice and the loading took.
     def wait_for_newest(self, has_counted: Callable[[], bool]) -> str:
         chosen = self._clock.now()
-        names = self._wait_for_any(SECOND_CHOICE, NEWEST_READY, FIRST_READY, has_counted=has_counted)
+        names, counted = self._wait_for_any(SECOND_CHOICE, NEWEST_READY, FIRST_READY, has_counted=has_counted)
         loaded = self._clock.now()
 
-        if has_counted() or not holds_each(names, (NEWEST_READY,)):
+        if counted or not holds_each(names, (NEWEST_READY,)):
             raise StepFailure(SECOND_CHOICE, "no result of the first archive, because only the newest files count",
                 f"the version {GAME_VERSION} as loaded")
 
@@ -72,10 +72,12 @@ class NewestFiles:
         return (f"The second choice came {chosen - self._began:.1f} s after the first loading began, "
             f"and the second loading ended {loaded - chosen:.1f} s later.")
 
-    # Waits until Setup says one of the texts or has_counted returns true, and returns what Setup says then.
-    def _wait_for_any(self, step: str, *texts: str, has_counted: Callable[[], bool] = lambda: False) -> list[str]:
-        return self._session.waits.wait_until(step, f"{texts[0]!r} on Setup", self._texts,
-            lambda names: has_counted() or any(holds_each(names, (text,)) for text in texts), self._limit_seconds)
+    # Waits until Setup says one of the texts or has_counted returns true, and returns what Setup says then and what
+    # has_counted returned. The wait reads both, so that it goes on after a read of either that the system refused.
+    def _wait_for_any(self, step: str, *texts: str,
+        has_counted: Callable[[], bool] = lambda: False) -> tuple[list[str], bool]:
+        return self._session.waits.wait_until(step, f"{texts[0]!r} on Setup", lambda: (self._texts(), has_counted()),
+            lambda state: state[1] or any(holds_each(state[0], (text,)) for text in texts), self._limit_seconds)
 
     # The names of the controls in the section about the game files.
     def _texts(self) -> list[str]:

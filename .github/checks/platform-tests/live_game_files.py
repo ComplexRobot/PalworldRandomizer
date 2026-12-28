@@ -21,6 +21,7 @@ from desktop.dialog_wait import DialogWait
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import CHOOSE, EMPTY_TEXT, UNOPENED
 from desktop.type_list_dialog import TypeListDialog
 from desktop.window_steps import controls, wait_for_window
@@ -449,5 +450,5 @@ def read_boxes(session: Session) -> tuple[list[str], list[str]]:
 
 # The paths of the two files in the settings, None for one that is not there.
 def kept_paths() -> list[str | None]:
-    kept = json.loads(settings_path().read_text(ENCODING)) if settings_path().exists() else {}
+    kept = json.loads(read_replaced_file(settings_path())) if settings_path().exists() else {}
     return [kept.get(name) for name in FILE_NAMES]

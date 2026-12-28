@@ -97,10 +97,11 @@ def _wrapped(strip: StripView) -> bool:
     return any(entry.bounds.top >= first_row_bottom for entry in strip.entries)
 
 
-# The window case of Firefox, which runs in no desktop app, so that no live test covers its layout of wrapped tabs.
-# Every other target has none.
+# The window case of Firefox, which runs in no desktop app, so that no live test covers its layout of wrapped tabs, and
+# of Safari, whose first row holds no window buttons, unlike that of the desktop app on macOS. Every other target has
+# none.
 def window_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    if profile.browser is not Browser.FIREFOX:
+    if profile.browser not in (Browser.FIREFOX, Browser.SAFARI):
         return ()
 
     return (Case("Wrapped tabs leave the language and the settings button at the end of the first row",

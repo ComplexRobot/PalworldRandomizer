@@ -10,6 +10,7 @@ from desktop.kept_files import FILE_NAMES
 from desktop.limits import START_SECONDS
 from desktop.randomizer_steps import ADDITIONAL_SETTINGS, AUTO_RESTORE, open_category, require_switch
 from desktop.randomizer_test_case import CHOSEN_SEED, FIRST_SEED, SEED_NAME, RandomizerTestCase
+from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import EMPTY_TITLE
 from driver.app_data import settings_path
 from driver.session import Session
@@ -30,7 +31,7 @@ DAMAGED_SETTINGS = "{"
 class SettingsTests(RandomizerTestCase):
     # Waits until the step left the file holding the saved value.
     def wait_until_saved(self, steps: CaseContext, step: str, settings: Path, saved: str) -> None:
-        steps.wait(step, f"{saved} in {settings}", lambda: settings.read_text(ENCODING),
+        steps.wait(step, f"{saved} in {settings}", lambda: read_replaced_file(settings),
             lambda text: saved in text)
 
     # Chooses LANGUAGE in the list of the languages, and waits until the file holds it.

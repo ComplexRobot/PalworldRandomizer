@@ -11,6 +11,7 @@ from desktop.limits import WAIT_SECONDS
 from desktop.randomizer_files import DRAFT_ENDING, RANDOMIZER_FILE, config_path, file_state
 from desktop.randomizer_steps import (AUTO_RESTORE, SEED, SEED_LOCK, enter_number, open_randomizer_page,
     require_number, require_switch, turn_switch)
+from desktop.replaced_file import read_replaced_file
 from driver.app_data import settings_path
 from driver.session import Session
 from made_up_game_files import GAME_VERSION
@@ -61,7 +62,8 @@ class RandomizerTestCase(DesktopTestCase):
         session.waits.wait_until("change a setting", f"a new file {path}", lambda: file_state(path),
             lambda state: state not in (None, before), SAVED_SECONDS)
         self.assertFalse(path.with_name(path.name + DRAFT_ENDING).exists())
-        return json.loads(path.read_text(ENCODING))
+        return json.loads(session.waits.wait_until("change a setting", f"the text of {path}",
+            lambda: read_replaced_file(path), bool, SAVED_SECONDS))
 
     # Turns the switch beside the number, and requires that the file holds this.
     def save_seed_lock(self, session: Session, steps: CaseContext, is_on: bool) -> dict[str, object]:

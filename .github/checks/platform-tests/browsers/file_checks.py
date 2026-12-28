@@ -20,7 +20,7 @@ from browsers.start_limits import LOAD_SECONDS, STEP_SECONDS
 from browsers.written_files import write_files
 from cases.box_marks import BoxMarks
 from cases.drag_kind import DragKind
-from cases.drag_look import NO_LOOK, DragLook
+from cases.drag_look import DragLook
 from cases.dropped_page import write_dropped_page
 from cases.foreign_drag import ForeignDrag
 from cases.locators import Locators
@@ -34,7 +34,7 @@ from driver.refused_files import GameFileState, refusal_of
 from driver.role import Role
 from driver.session import Session
 from driver.step_failure import StepFailure
-from driver.systems import MAC, WINDOWS
+from driver.systems import WINDOWS
 from made_up_game_files import made_up_archive
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()
@@ -53,9 +53,6 @@ CHOOSE_UNKEPT = "Choose from a blocked folder"
 # that the user drops. Setup shows them, and so tells which archive the app has read.
 CHOSEN_VERSION = "1.2.4.6"
 DROPPED_VERSION = "1.2.4.7"
-
-# Whether a picture of the screen shows the page. It shows an empty one in Safari on the Macs that the tests use.
-PICTURES_SHOW_PAGE = sys.platform != MAC
 
 # What the error log says once .NET refused a dropped page as the mapping file.
 PAGE_REFUSED = refusal_of(GameFileState.PASSED, GameFileState.UNREADABLE)
@@ -330,11 +327,8 @@ def _place_of_drop(session: Session, name: str) -> Point:
 
 # A look at the marks of the boxes as they are at rest or while the user holds a file, over the box of the name if one
 # is given. An empty box glows, because the app needs its file, and no other one does. The box of the name alone has the
-# dashed line. No look where pictures do not show the page.
+# dashed line.
 def _look(session: Session, step: str, over: str | None = None) -> DragLook:
-    if not PICTURES_SHOW_PAGE:
-        return NO_LOOK
-
     locators = Locators(session.read_controls())
     names = PLANTED_FILES.values()
     return box_look(session, step, {name: locators.button(f"{CHOOSE} {name}") for name in names},

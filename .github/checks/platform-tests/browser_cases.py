@@ -29,7 +29,6 @@ from browsers.start_checks import WORKER_SECONDS, StartChecks
 from browsers.this_browser_system import this_browser_system
 from cases.browser import Browser
 from cases.operating_system import OperatingSystem
-from cases.plus_highlight import TakePicture
 from cases.runner import CaseRunner
 from cases.shortcuts import RELOAD_KEY, TAB_MODIFIERS
 from cases.supplies import Supplies
@@ -58,8 +57,6 @@ def main(browser: Browser, pictures: Path) -> int:
 
     # Only Chrome gives the page what it needs to read a file again on a later visit.
     keeps_files = browser == Browser.CHROME
-    # A picture of Safari shows nothing of the page on the Macs of GitHub, see #702.
-    page_camera = None if browser == Browser.SAFARI else take_picture
     case_target = target_of()
     runner = CaseRunner(profile, case_target.target, clock, sys.stdout, supplies_of(system, case_target, clock))
     passed = [runner.run() == 0,
@@ -67,7 +64,7 @@ def main(browser: Browser, pictures: Path) -> int:
         StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage(),
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
         check_files(keeps_files, system, target_of(plants_files=False), clock),
-        check_game_data(keeps_files, page_camera, system, target_of(plants_files=False), clock),
+        check_game_data(keeps_files, system, target_of(plants_files=False), clock),
         check_file_filter(system, target_of(plants_files=False), clock),
         check_phone(system, profile, clock, PillowCamera(pictures))]
 
@@ -114,17 +111,11 @@ def check_files(keeps_files: bool, system: BrowserSystem, target: BrowserTarget,
 
 
 # Runs the checks of the test and the loading of the game data on the target, which starts without remembered files, and
-# in a browser that keeps files that of a later visit as well. page_camera is None where no picture shows the page.
-# Returns whether they passed.
-def check_game_data(keeps_files: bool, page_camera: TakePicture | None, system: BrowserSystem, target: BrowserTarget,
-    clock: Clock) -> bool:
+# in a browser that keeps files that of a later visit as well. Returns whether they passed.
+def check_game_data(keeps_files: bool, system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
     dialog = dialog_of(system, target, clock)
-    checks = GameDataChecks(target, keeps_files, page_camera, dialog, clock, sys.stdout)
-    passed = [checks.check_loading()]
-
-    # Safari leaves these two out, because they take minutes there and would bring the shared Macs past their limit.
-    if system.operating_system != OperatingSystem.MACOS:
-        passed += [checks.check_newest_files(), checks.check_updated_game()]
+    checks = GameDataChecks(target, keeps_files, take_picture, dialog, clock, sys.stdout)
+    passed = [checks.check_loading(), checks.check_newest_files(), checks.check_updated_game()]
 
     if keeps_files:
         supplies = supplies_of(system, target, clock)

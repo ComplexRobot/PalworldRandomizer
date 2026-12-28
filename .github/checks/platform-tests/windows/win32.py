@@ -1,4 +1,5 @@
 import ctypes
+import msvcrt
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from ctypes import wintypes
@@ -32,6 +33,8 @@ PER_MONITOR_AWARE_V2 = -4
 ACCESS_DENIED = 5
 SHARING_VIOLATION = 32
 READ_AND_WRITE = 0xC0000000
+READ = 0x80000000
+SHARE_EVERY_USE = 0x7
 OPEN_EXISTING = 3
 INVALID_HANDLE = wintypes.HANDLE(-1).value
 CLASS_NAME_LENGTH = 256
@@ -434,6 +437,18 @@ def is_down(virtual_key: int) -> bool:
 # INVALID_HANDLE after a refusal.
 def _open_alone(path: Path) -> int:
     return _create_file(str(path), READ_AND_WRITE, 0, None, OPEN_EXISTING, 0, None)
+
+
+# Opens the file for reading and shares it with every use of other programs, also with one that renames or removes it,
+# which Python does not do. Returns a file descriptor as an opener of Python's open, which hands over the flags. Raises
+# the error of the system as Python does.
+def open_shared(path: str, flags: int) -> int:
+    handle = _create_file(path, READ, SHARE_EVERY_USE, None, OPEN_EXISTING, 0, None)
+
+    if handle == INVALID_HANDLE:
+        raise ctypes.WinError(ctypes.get_last_error())
+
+    return msvcrt.open_osfhandle(handle, flags)
 
 
 # Whether a process has the file open.

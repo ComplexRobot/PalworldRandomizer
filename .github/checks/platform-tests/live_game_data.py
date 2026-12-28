@@ -22,6 +22,7 @@ from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.kept_files import FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE, keep_game_files, paths_in
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.newest_files import SECOND_CHOICE, NewestFiles, write_archives
+from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import (ARCHIVE_DAMAGED, EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE,
     MAPPINGS_ADVICE, MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, REFUSED_TITLE, STOPPED,
     TEST_AGAIN, VERSION_TEXT, VERSION_TITLE, WORKS, other_texts)
@@ -314,4 +315,4 @@ class GameDataTests(DesktopTestCase):
 
 # The game version in the settings of the app, None while they hold none.
 def saved_version() -> str | None:
-    return json.loads(settings_path().read_text(ENCODING)).get("GameVersion")
+    return json.loads(read_replaced_file(settings_path())).get("GameVersion")

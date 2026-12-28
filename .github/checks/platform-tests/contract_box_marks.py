@@ -67,7 +67,7 @@ class BoxMarksTests(unittest.TestCase):
                 marks = BoxMarks(glows, False)
                 self.assertEqual(marks, read_marks(STEP, picture_of(marks, is_solid=True)))
 
-    # A fault: the picture shows no box, as one of Safari on a Mac that draws no page. The step fails.
+    # A fault: the picture shows no box, as one of a page that the browser did not draw. The step fails.
     def test_a_picture_without_a_box_fails_the_step(self) -> None:
         area = side_of_box(BUTTON)
         empty = Picture(area, bytes(PAGE) * int(area.width) * int(area.height))
