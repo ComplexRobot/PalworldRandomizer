@@ -1,364 +1,462 @@
-# The settings of the Pal spawn randomizer, one entry per setting. The randomizer reads a value by its name.
+# The settings of the Pal spawn randomizer, one entry per setting. The randomizer reads a value by its name, and the
+# page Pal Spawn Randomizer Settings draws its rows from the entries. The texts of the page stand in the language files.
+#
+# Beside its name, type and default, an entry can hold these fields:
+# - min and max: the least and the greatest number that the page offers.
+# - values: the choices. The files of version 2.x hold them too.
+# - group: the options of one group, of which exactly one is on.
+# - category: the category of the page. Additional Settings shows the entries without one.
+# - row: the setting whose row this one shares. Every other setting has a row of its own.
+# - control: which part of its row the setting is, for the settings of a row with several.
+# - rangeStart: the setting that holds the minimum of the range whose maximum this setting holds.
+# - cap: the setting that holds a level above which this one may not go.
+# - substitute: the value that stands in for a cap while the condition holds.
+# - places: the rarities with a weight, which are the places in the list, counted from 0.
+# - strict: whether 2.16.6 lowered a greater number in a file to max. It kept such a number of the other settings.
+# - unreadable: the limit that 2.16.6 took for a number that it could not read. It took the default without this field.
+# - noEffect: the condition under which the setting has no effect, and the page disables it.
+#
+# A condition names settings with a value each and holds while all of them have it. Under the name not, it can hold
+# another condition, which then may not hold. A list of conditions holds while one of them does.
 -   name: RandomSeed
-    label: "Random Seed:"
-    description: ""
     type: int
     default: 0
     min: 0
     max: 999999999
     category: "Randomize"
+    control: Seed
+    noEffect:
+        - {MethodNone: true}
+        - {RandomSeedLocked: false}
 -   name: RandomSeedLocked
-    label: "Lock Seed"
-    description: ""
     type: bool
     default: false
     category: "Randomize"
+    row: RandomSeed
+    control: SeedLock
+    noEffect:
+        - {MethodNone: true}
 -   name: RandomizeField
-    label: "Overworld Pals"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeDungeons
-    label: "Dungeon Pals"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeDungeonBosses
-    label: "Dungeon Bosses"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeFieldBosses
-    label: "Overworld Bosses"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeCages
-    label: "Cages"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeEggs
-    label: "Overworld Eggs"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeAllArea
-    label: "Global Spawns"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: RandomizeSingleSpawns
-    label: "Solo Spawns"
-    description: ""
     type: bool
     default: true
     category: "Randomize"
 -   name: EqualizeAreaRarity
-    label: "Equalize Global Rarity"
-    description: ""
     type: bool
     default: true
     category: "Probability"
+    noEffect:
+        - {MethodNone: true}
+        - {MethodFull: true}
+        - {MethodGlobalSwap: true}
+        - {VanillaRestrict: true}
 -   name: MethodFull
-    label: "All Species Everywhere"
-    description: ""
     type: bool
     default: true
     group: randomizationMethod
     category: "Area Group Type"
 -   name: MethodCustomSize
-    label: "Custom Groups Count (Per Area):"
-    description: ""
     type: bool
     default: false
     group: randomizationMethod
     category: "Area Group Type"
+    control: Option
 -   name: SpawnListSize
-    label: "Custom Groups Count (Per Area):"
-    description: ""
     type: int
     default: 50
     min: 1
     max: 999
     category: "Area Group Type"
+    row: MethodCustomSize
+    control: Count
+    noEffect:
+        - {MethodCustomSize: false}
+        -   FieldBossExtended: false
+            RandomizeField: false
+            RandomizeDungeons: false
+            RandomizeDungeonBosses: false
+            RandomizeCages: false
+            RandomizeEggs: false
+            RandomizeAllArea: false
+            RandomizeSingleSpawns: false
 -   name: MethodLocalSwap
-    label: "Match Vanilla Groups Count (Per Area)"
-    description: ""
     type: bool
     default: false
     group: randomizationMethod
     category: "Area Group Type"
 -   name: MethodGlobalSwap
-    label: "Global Species Swap"
-    description: ""
     type: bool
     default: false
     group: randomizationMethod
     category: "Area Group Type"
 -   name: MethodNone
-    label: "No Randomization"
-    description: ""
     type: bool
     default: false
     group: randomizationMethod
     category: "Area Group Type"
 -   name: VanillaPlus
-    label: "Add To Vanilla With Probability:"
-    description: ""
     type: bool
     default: false
     category: "Area Group Type"
+    control: Switch
+    noEffect:
+        - {MethodNone: true}
 -   name: VanillaPlusChance
-    label: "Add To Vanilla With Probability:"
-    description: ""
     type: int
     default: 50
     min: 1
     max: 99
     category: "Area Group Type"
+    row: VanillaPlus
+    control: Chance
+    strict: true
+    noEffect: &VanillaPlusChance
+        - {MethodNone: true}
+        - {VanillaPlus: false}
 -   name: VanillaMerge
-    label: "Merge Vanilla"
-    description: ""
     type: bool
     default: false
     category: "Area Group Type"
+    noEffect:
+        - {MethodNone: true}
 -   name: VanillaPlusFilter
-    label: "Filter Vanilla Before Adding"
-    description: ""
     type: bool
     default: true
     category: "Area Group Type"
+    noEffect: *VanillaPlusChance
 -   name: VanillaMergeFilter
-    label: "Filter Vanilla Before Merging"
-    description: ""
     type: bool
     default: true
     category: "Area Group Type"
+    noEffect:
+        - {MethodNone: true}
+        - {VanillaMerge: false}
 -   name: GroupVanilla
-    label: "Vanilla-Based"
-    description: ""
     type: bool
     default: false
     group: groupType
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
 -   name: GroupRandom
-    label: "Randomized"
-    description: ""
     type: bool
     default: true
     group: groupType
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
 -   name: FieldBossExtended
-    label: "Multiple Overworld Boss Spawns"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
 -   name: GroupMin
-    label: "Randomized Group Size:"
-    description: ""
     type: int
     default: 1
     min: 1
     max: 99
     category: "Spawn Group Settings"
+    control: Minimum
+    noEffect: &GroupMin
+        - {MethodNone: true}
+        - {GroupVanilla: true}
+        - {RandomizeField: false, RandomizeSingleSpawns: false, RandomizeAllArea: false, RandomizeDungeons: false}
 -   name: GroupMax
-    label: "Randomized Group Size:"
-    description: ""
     type: int
     default: 3
     min: 1
     max: 99
     category: "Spawn Group Settings"
+    row: GroupMin
+    control: Maximum
+    rangeStart: GroupMin
+    unreadable: Least
+    noEffect: *GroupMin
 -   name: GroupMinBoss
-    label: "Bosses:"
-    description: ""
     type: int
     default: 3
     min: 1
     max: 99
     category: "Spawn Group Settings"
+    control: Minimum
+    unreadable: Least
+    noEffect: &GroupMinBoss
+        - {MethodNone: true}
+        - {GroupVanilla: true}
+        -   MultiBoss: false
+            not:
+                - &VanillaSpecies {VanillaRestrict: true, MethodGlobalSwap: false}
+                - &BossAreas
+                    - {RandomizeDungeonBosses: true}
+                    - {RandomizeFieldBosses: true}
+                    - {RandomizeAllArea: true}
+                    - {BossesEverywhere: true, RandomizeField: true}
+                    - {BossesEverywhere: true, RandomizeSingleSpawns: true}
+                    - {BossesEverywhereDungeons: true, RandomizeDungeons: true}
+                    - {BossesEverywhereDungeons: true, RandomizeSingleSpawns: true}
 -   name: GroupMaxBoss
-    label: "Bosses:"
-    description: ""
     type: int
     default: 3
     min: 1
     max: 99
     category: "Spawn Group Settings"
+    row: GroupMinBoss
+    control: Maximum
+    rangeStart: GroupMinBoss
+    unreadable: Least
+    noEffect: *GroupMinBoss
 -   name: MultiBoss
-    label: "Boss Groups Are All Bosses"
-    description: ""
     type: bool
     default: false
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
+        - {GroupVanilla: true}
 -   name: VanillaRestrict
-    label: "Restrict To Vanilla"
-    description: ""
     type: bool
     default: false
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
+        -   MethodGlobalSwap: true
+            not:
+                -   BossesEverywhere: true
+                    not: &NoOverworld {RandomizeField: false, RandomizeSingleSpawns: false, RandomizeAllArea: false}
+                -   BossesEverywhereDungeons: true
+                    not: &NoDungeons {RandomizeDungeons: false, RandomizeSingleSpawns: false, RandomizeAllArea: false}
 -   name: RarityLevelBoost
-    label: "Minimum Level For Rare Pals:"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    control: Switch
+    noEffect:
+        - {MethodNone: true}
 -   name: Rarity67MinLevel
-    label: "6-7:"
-    description: ""
     type: int
     default: 18
     min: 1
     max: 999
     category: "Spawn Group Settings"
+    row: RarityLevelBoost
+    control: Rarity67
+    cap: LevelCap
+    noEffect: &Rarity67MinLevel
+        - {MethodNone: true}
+        - {RarityLevelBoost: false}
 -   name: Rarity8UpMinLevel
-    label: "8+:"
-    description: ""
     type: int
     default: 30
     min: 1
     max: 999
     category: "Spawn Group Settings"
+    row: RarityLevelBoost
+    control: Rarity8Up
+    cap: LevelCap
+    noEffect: *Rarity67MinLevel
 -   name: Rarity9UpBossOnly
-    label: "Rare (9+) Pals Are Boss-Only"
-    description: ""
     type: bool
     default: false
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
 -   name: Rarity8UpSolo
-    label: "Rare (8+) Pals Always Solo"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect: &Rarity8UpSolo
+        - {MethodNone: true}
+        - {GroupVanilla: true}
+        -   MultiBoss: false
+            RandomizeField: false
+            RandomizeDungeons: false
+            RandomizeDungeonBosses: false
+            RandomizeFieldBosses: false
+            RandomizeSingleSpawns: false
+            RandomizeAllArea: false
+            not: *VanillaSpecies
 -   name: Rarity8UpSanity
-    label: "Rare (8+) Pals Sanity"
-    description: ""
     type: bool
     default: false
     category: "Spawn Group Settings"
+    noEffect:
+        - *Rarity8UpSolo
+        - {Rarity8UpSolo: true}
 -   name: MixHumanAndPal
-    label: "Allow Mixed Pal/Human Groups"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect: *Rarity8UpSolo
 -   name: SeparateAggroHumans
-    label: "Non-Aggro Human Sanity"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect: *Rarity8UpSolo
 -   name: BossesEverywhere
-    label: "Bosses Everywhere:"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    control: Switch
+    noEffect: &BossesEverywhere
+        - {MethodNone: true}
+        - *NoOverworld
 -   name: BossesEverywhereChance
-    label: "Bosses Everywhere:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 100
     category: "Spawn Group Settings"
+    row: BossesEverywhere
+    control: Chance
+    strict: true
+    noEffect:
+        - *BossesEverywhere
+        - {BossesEverywhere: false}
 -   name: BossesEverywhereDungeons
-    label: "Bosses Everywhere (Dungeons):"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    control: Switch
+    noEffect: &BossesEverywhereDungeons
+        - {MethodNone: true}
+        - *NoDungeons
 -   name: BossesEverywhereDungeonsChance
-    label: "Bosses Everywhere (Dungeons):"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 100
     category: "Spawn Group Settings"
+    row: BossesEverywhereDungeons
+    control: Chance
+    strict: true
+    noEffect:
+        - *BossesEverywhereDungeons
+        - {BossesEverywhereDungeons: false}
 -   name: BossEggs
-    label: "Boss Eggs:"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    control: Switch
+    noEffect: &BossEggs
+        - {MethodNone: true}
+        - {RandomizeEggs: false}
 -   name: BossEggsChance
-    label: "Boss Eggs:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 100
     category: "Spawn Group Settings"
+    row: BossEggs
+    control: Chance
+    strict: true
+    noEffect:
+        - *BossEggs
+        - {BossEggs: false}
 -   name: SeparateFlying
-    label: "Flying Pal Sanity"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect: *Rarity8UpSolo
 -   name: AllowCagedHumans
-    label: "Allow Caged Humans"
-    description: ""
     type: bool
     default: false
     category: "Spawn Group Settings"
+    noEffect:
+        - {MethodNone: true}
+        - {RandomizeCages: false}
+        - &NoHumans
+            GroupVanilla: false
+            SpawnHumans: false
+            SpawnPolice: false
+            SpawnGuards: false
+            SpawnTraders: false
+            SpawnPalTraders: false
+            SpawnSpecial: false
+            SpawnTowerHumans: false
+            SpawnUselessHumans: false
+            SpawnVillagers: false
+            SpawnHumanBosses: false
 -   name: StartSheepBall
-    label: "Lamball At Start"
-    description: ""
     type: bool
     default: true
     category: "Spawn Group Settings"
+    noEffect:
+        - {RandomizeField: false, RandomizeFieldBosses: false, RandomizeSingleSpawns: false}
 -   name: WeightTypeUniform
-    label: "Random Weight Range:"
-    description: ""
     type: bool
     default: false
     group: weightType
     category: "Probability"
+    control: Option
+    noEffect:
+        - {MethodNone: true}
 -   name: WeightTypeCustom
-    label: "Rarity-Based Weights:"
-    description: ""
     type: bool
     default: true
     group: weightType
     category: "Probability"
+    noEffect:
+        - {MethodNone: true}
 -   name: WeightUniformMin
-    label: "Random Weight Range:"
-    description: ""
     type: int
     default: 10
     min: 1
     max: 9999
     category: "Probability"
+    row: WeightTypeUniform
+    control: Minimum
+    noEffect: &WeightUniformMin
+        - {MethodNone: true}
+        - {WeightTypeUniform: false}
 -   name: WeightUniformMax
-    label: "Random Weight Range:"
-    description: ""
     type: int
     default: 10
     min: 1
     max: 9999
     category: "Probability"
+    row: WeightTypeUniform
+    control: Maximum
+    rangeStart: WeightUniformMin
+    unreadable: Least
+    noEffect: *WeightUniformMin
 -   name: WeightCustom
-    label: "Rarity-Based Weights:"
-    description: ""
     type: int list
     default: [0, 60, 60, 60, 25, 25, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]
     min: 0
     max: 9999
     category: "Probability"
+    places: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20]
+    noEffect: &WeightCustom
+        - {MethodNone: true}
+        - {WeightTypeCustom: false}
 -   name: WeightCustomMode
-    label: "Group Weight Mode:"
-    description: ""
     type: choice
     default: "Weight Minimum"
     values:
@@ -372,69 +470,82 @@
         - "Weight Minimum"
         - "Weight Maximum"
     category: "Probability"
+    noEffect: *WeightCustom
 -   name: HumanRarity
-    label: "Human Rarity:"
-    description: ""
     type: int
     default: 4
     min: 1
     max: 20
     category: "Probability"
+    strict: true
+    noEffect:
+        - {MethodNone: true}
+        - *NoHumans
+        -   GroupVanilla: true
+            WeightTypeCustom: false
+            Rarity9UpBossOnly: false
+            not: &EqualAreas
+                EqualizeAreaRarity: true
+                MethodFull: false
+                MethodGlobalSwap: false
+                VanillaRestrict: false
 -   name: HumanBossRarity
-    label: "Human Boss:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 20
     category: "Probability"
+    strict: true
+    noEffect:
+        - {MethodNone: true}
+        - *NoHumans
+        - {GroupVanilla: true, WeightTypeCustom: false, not: *EqualAreas}
 -   name: MaxCageRarity
-    label: "Max Cage Rarity:"
-    description: ""
     type: int
     default: 9
     min: 1
     max: 20
     category: "Spawn Group Settings"
+    strict: true
+    noEffect:
+        - {MethodNone: true}
+        - {RandomizeCages: false}
 -   name: WeightAdjustProbability
-    label: "Convert Weights To Percentages"
-    description: ""
     type: bool
     default: true
     category: "Probability"
+    noEffect: *WeightCustom
 -   name: WeightPrioritizeBoss
-    label: "Prioritize Boss Rarity"
-    description: ""
     type: bool
     default: true
     category: "Probability"
+    noEffect: *WeightCustom
 -   name: HumanWeight
-    label: "Human Weight:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 99999
     category: "Probability"
+    noEffect: &HumanWeight
+        - {MethodNone: true}
+        - *NoHumans
 -   name: HumanWeightAggro
-    label: "Aggro Human Weight:"
-    description: ""
     type: int
     default: 25
     min: 0
     max: 99999
     category: "Probability"
+    noEffect: *HumanWeight
 -   name: WeightNightOnly
-    label: "Night-Only Weight Multiplier:"
-    description: ""
     type: decimal
     default: 1000
     min: 0
     max: 99999
     category: "Probability"
+    noEffect:
+        - {MethodNone: true}
+        - {VanillaPlus: true}
 -   name: OverflowFixMode
-    label: "Int Overflow Fix:"
-    description: ""
     type: choice
     default: "Dynamic (Multi-Pass)"
     values:
@@ -442,193 +553,201 @@
         - "Scale Night-Only"
         - "Dynamic (Multi-Pass)"
     category: "Probability"
+    noEffect:
+        - {MethodNone: true}
+        -   VanillaPlus: true
+            not:
+                - {BossesEverywhere: true, NightOnly: true, not: *NoOverworld}
+                - {BossesEverywhereDungeons: true, NightOnlyDungeons: true, not: *NoDungeons}
 -   name: SpawnPals
-    label: "Pals"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnHumans
-    label: "Humans (Aggressive)"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnPolice
-    label: "Police"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnGuards
-    label: "Guards"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnTraders
-    label: "Item Merchants"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnPalTraders
-    label: "Pal Merchants"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnTowerBosses
-    label: "Tower Bosses"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnAlphas
-    label: "Normal Bosses"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
+    noEffect: &SpawnAlphas
+        -   MethodFull: true
+            VanillaRestrict: false
+            not:
+                - &FilteredVanilla
+                    - {VanillaPlus: true, VanillaPlusFilter: true}
+                    - {VanillaMerge: true, VanillaMergeFilter: true}
+                - *BossAreas
+                - {BossEggs: true, RandomizeEggs: true}
 -   name: SpawnRaidBosses
-    label: "Raid Bosses"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
+    noEffect: *SpawnAlphas
 -   name: SpawnPredators
-    label: "Predators"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
+    noEffect: *SpawnAlphas
 -   name: SpawnHumanBosses
-    label: "Human Bosses"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
+    noEffect: *SpawnAlphas
 -   name: SpawnSpecial
-    label: "Dr. Brawn"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnTerraria
-    label: "Terraria Monsters"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnTerrariaBosses
-    label: "Terraria Bosses"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
+    noEffect: *SpawnAlphas
 -   name: SpawnTowerHumans
-    label: "Tower Humans"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnPolicePals
-    label: "Police Pals"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnUselessHumans
-    label: "Extra Humans"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: SpawnVillagers
-    label: "Villagers"
-    description: ""
     type: bool
     default: true
     category: "Possible Pal Spawns"
 -   name: FieldLevel
-    label: "Overworld:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect: &FieldLevel
+        - {LevelScaleMode: "Random"}
+        - &NoOverworldAreas
+            RandomizeField: false
+            RandomizeFieldBosses: false
+            RandomizeSingleSpawns: false
+            RandomizeAllArea: false
+            not: &VanillaGroups
+                - {MethodNone: true}
+                - *VanillaSpecies
+                - *FilteredVanilla
 -   name: DungeonLevel
-    label: "Dungeon:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect: &DungeonLevel
+        - {LevelScaleMode: "Random"}
+        - &NoDungeonAreas
+            RandomizeDungeons: false
+            RandomizeDungeonBosses: false
+            RandomizeSingleSpawns: false
+            RandomizeAllArea: false
 -   name: FieldBossLevel
-    label: "Overworld Boss:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect: *FieldLevel
 -   name: DungeonBossLevel
-    label: "Dungeon Boss:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect: *DungeonLevel
 -   name: PredatorLevel
-    label: "Predator:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect:
+        - {LevelScaleMode: "Random"}
 -   name: CageLevel
-    label: "Cage:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect:
+        - {LevelScaleMode: "Random"}
+        - {RandomizeCages: false}
 -   name: EnableLevelCap
-    label: "Level Cap:"
-    description: ""
     type: bool
     default: false
     category: "Level Adjustment"
+    control: Switch
 -   name: LevelCap
-    label: "Level Cap:"
-    description: ""
     type: int
     default: 80
     min: 1
     max: 999
     category: "Level Adjustment"
+    row: EnableLevelCap
+    control: Level
+    substitute:
+        when: {EnableLevelCap: false}
+        value: 80
+    noEffect:
+        - {EnableLevelCap: false}
 -   name: BossAddLevel
-    label: "w/Boss Level Scale:"
-    description: ""
     type: int
     default: 85
     min: 0
     max: 9999
     category: "Level Adjustment"
+    noEffect:
+        - {LevelScaleMode: "Random"}
+        - {MethodNone: true, ForceAddLevel: false}
+        - {MethodNone: false, GroupVanilla: false, MultiBoss: true, ForceAddLevel: false}
+        - {MethodNone: false, GroupVanilla: false, MultiBoss: true, not: *FilteredVanilla}
+        - &NoBossGroups
+            not:
+                - *BossAreas
+                - *VanillaGroups
+                - {GroupVanilla: true, MethodFull: false}
 -   name: ForceAddLevel
-    label: "Enforce Vanilla w/Boss Levels"
-    description: ""
     type: bool
     default: false
     category: "Level Adjustment"
+    noEffect:
+        - {LevelScaleMode: "Random"}
+        - {MethodNone: false, GroupVanilla: false, not: *FilteredVanilla}
+        - *NoBossGroups
 -   name: LevelScaleMode
-    label: "Scale Mode:"
-    description: ""
     type: choice
     default: "Full"
     values:
@@ -641,179 +760,191 @@
         - "Random"
     category: "Level Adjustment"
 -   name: RandomLevelMin
-    label: "Level Range:"
-    description: ""
     type: int
     default: 1
     min: 1
     max: 999
     category: "Level Adjustment"
+    control: Minimum
+    cap: LevelCap
+    noEffect: &RandomLevelMin
+        - not: {LevelScaleMode: "Random"}
 -   name: RandomLevelMax
-    label: "Level Range:"
-    description: ""
     type: int
     default: 65
     min: 1
     max: 999
     category: "Level Adjustment"
+    row: RandomLevelMin
+    control: Maximum
+    rangeStart: RandomLevelMin
+    cap: LevelCap
+    unreadable: Greatest
+    noEffect: *RandomLevelMin
 -   name: BaseCountMin
-    label: "Base Count:"
-    description: ""
     type: int
     default: 1
     min: 0
     max: 99
     category: "Individual Count Multiplier"
+    control: Minimum
+    noEffect: &BaseCountMin
+        - {MethodNone: true}
+        - {GroupVanilla: true}
 -   name: BaseCountMax
-    label: "Base Count:"
-    description: ""
     type: int
     default: 1
     min: 1
     max: 99
     category: "Individual Count Multiplier"
+    row: BaseCountMin
+    control: Maximum
+    rangeStart: BaseCountMin
+    unreadable: Least
+    noEffect: *BaseCountMin
 -   name: FieldCount
-    label: "Overworld:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 999
     category: "Individual Count Multiplier"
+    noEffect: &FieldCount
+        - *NoOverworldAreas
 -   name: DungeonCount
-    label: "Dungeon:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 999
     category: "Individual Count Multiplier"
+    noEffect: &DungeonCount
+        - *NoDungeonAreas
 -   name: FieldBossCount
-    label: "Overworld Boss:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 999
     category: "Individual Count Multiplier"
+    noEffect: *FieldCount
 -   name: DungeonBossCount
-    label: "Dungeon Boss:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 999
     category: "Individual Count Multiplier"
+    noEffect: *DungeonCount
 -   name: PredatorCount
-    label: "Predator:"
-    description: ""
     type: int
     default: 100
     min: 0
     max: 999
     category: "Individual Count Multiplier"
 -   name: CountClampMin
-    label: "Count Min/Max:"
-    description: ""
     type: int
     default: 0
     min: 0
     max: 99
     category: "Individual Count Multiplier"
+    control: Minimum
 -   name: CountClampMax
-    label: "Count Min/Max:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 99
     category: "Individual Count Multiplier"
+    row: CountClampMin
+    control: Maximum
+    rangeStart: CountClampMin
+    unreadable: Least
 -   name: CountClampFirstMin
-    label: "First Pal Min/Max:"
-    description: ""
     type: int
     default: 1
     min: 0
     max: 99
     category: "Individual Count Multiplier"
+    control: Minimum
+    unreadable: Least
 -   name: CountClampFirstMax
-    label: "First Pal Min/Max:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 99
     category: "Individual Count Multiplier"
+    row: CountClampFirstMin
+    control: Maximum
+    rangeStart: CountClampFirstMin
+    unreadable: Least
 -   name: CountClampBossMin
-    label: "Boss Min/Max:"
-    description: ""
     type: int
     default: 0
     min: 0
     max: 99
     category: "Individual Count Multiplier"
+    control: Minimum
 -   name: CountClampBossMax
-    label: "Boss Min/Max:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 99
     category: "Individual Count Multiplier"
+    row: CountClampBossMin
+    control: Maximum
+    rangeStart: CountClampBossMin
+    unreadable: Least
 -   name: CountClampFirstBossMin
-    label: "First Boss Min/Max:"
-    description: ""
     type: int
     default: 1
     min: 0
     max: 99
     category: "Individual Count Multiplier"
+    control: Minimum
+    unreadable: Least
 -   name: CountClampFirstBossMax
-    label: "First Boss Min/Max:"
-    description: ""
     type: int
     default: 5
     min: 1
     max: 99
     category: "Individual Count Multiplier"
+    row: CountClampFirstBossMin
+    control: Maximum
+    rangeStart: CountClampFirstBossMin
+    unreadable: Least
 -   name: NightOnly
-    label: "Nocturnal Pals Are Night-Only (Overworld)"
-    description: ""
     type: bool
     default: true
+    noEffect:
+        - *NoOverworld
 -   name: NightOnlyDungeons
-    label: "Nocturnal Pals Are Night-Only (Dungeons)"
-    description: ""
     type: bool
     default: false
+    noEffect:
+        - *NoDungeons
 -   name: NightOnlyDungeonBosses
-    label: "Nocturnal Pals Are Night-Only (Dungeon Bosses)"
-    description: ""
     type: bool
     default: false
+    noEffect:
+        - {RandomizeDungeonBosses: false, RandomizeAllArea: false}
 -   name: NightOnlyBosses
-    label: "Nocturnal Pals Are Night-Only (Overworld Bosses)"
-    description: ""
     type: bool
     default: false
+    noEffect:
+        - {RandomizeFieldBosses: false, RandomizeAllArea: false}
 -   name: EggRespawnHours
-    label: "Egg Respawn Time:"
-    description: ""
     type: int
     default: 3
     min: 0
     max: 99
+    control: Hours
 -   name: EggRespawnMinutes
-    label: "Egg Respawn Time:"
-    description: ""
     type: int
     default: 0
     min: 0
     max: 99
+    row: EggRespawnHours
+    control: Minutes
 -   name: EggRespawnSeconds
-    label: "Egg Respawn Time:"
-    description: ""
     type: int
     default: 0
     min: 0
     max: 99
+    row: EggRespawnHours
+    control: Seconds

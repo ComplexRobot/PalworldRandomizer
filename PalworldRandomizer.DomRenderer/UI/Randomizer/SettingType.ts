@@ -1,2 +1,1 @@
-/** The kind of value that a setting holds. */
-export type SettingType = "bool" | "int" | "decimal" | "choice" | "int list";
+export type { SettingType } from "../../../PalworldRandomizer.Core/Metadata/Settings.yaml";

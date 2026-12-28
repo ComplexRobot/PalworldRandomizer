@@ -88,6 +88,358 @@ LanguageDescription: The language of the app. The button at the top right choose
 LicensesCategoryName: Licenses
 LicensesLoadingText: Loading the licenses.
 LicensesFailedText: The licenses could not be loaded. Close this section and open it again to try once more.
+RandomSeedSettingName: Random Seed
+RandomSeedSettingDescription: >-
+    A "seed" used by the randomizer to start the generation process. Locking this will ensure consistent results.
+RandomizeFieldSettingName: Overworld Pals
+RandomizeFieldSettingDescription: Affects all spawns outside of dungeons except for bosses.
+RandomizeDungeonsSettingName: Dungeon Pals
+RandomizeDungeonsSettingDescription: Affects all spawns inside dungeons except for bosses.
+RandomizeDungeonBossesSettingName: Dungeon Bosses
+RandomizeDungeonBossesSettingDescription: Affects bosses inside dungeons.
+RandomizeFieldBossesSettingName: Overworld Bosses
+RandomizeFieldBossesSettingDescription: Affects bosses outside dungeons, not including tower bosses or raid bosses.
+RandomizeCagesSettingName: Cages
+RandomizeCagesSettingDescription: Locked cages of Pals found at enemy camps.
+RandomizeEggsSettingName: Overworld Eggs
+RandomizeEggsSettingDescription: Random eggs that spawn around the map.
+RandomizeAllAreaSettingName: Global Spawns
+RandomizeAllAreaSettingDescription: >-
+    Spawn tables that have spawners throughout the world. As of 1.0, this is a single spawn table: 1% chance level 55
+    Dupin spawn.
+RandomizeSingleSpawnsSettingName: Solo Spawns
+RandomizeSingleSpawnsSettingDescription: >-
+    Spawn tables that contain only one possible spawn group or species of which many exist as of 1.0. The level 55 Dupin
+    spawn is also a solo spawn, but the Global Spawns setting will take priority.
+EqualizeAreaRaritySettingName: Equalize Global Rarity
+EqualizeAreaRaritySettingDescription: >-
+    Will shuffle the global list of spawn groups of all areas to have consistent rarity composition between them.
+MethodFullSettingName: All Species Everywhere
+MethodFullSettingDescription: >-
+    All possible spawns will have a chance to appear in all areas. Random groups will be added until all species are in
+    every spawn table.
+MethodCustomSizeSettingName: Custom Groups Count (Per Area)
+MethodCustomSizeSettingDescription: >-
+    Sets an exact number of possible spawn groups in each area. Will fill each spawn table with the chosen number of
+    random spawn groups.
+MethodLocalSwapSettingName: Match Vanilla Groups Count (Per Area)
+MethodLocalSwapSettingDescription: >-
+    Each area will have the same number of groups as vanilla, swapped out with random ones.
+MethodGlobalSwapSettingName: Global Species Swap
+MethodGlobalSwapSettingDescription: >-
+    Every character in the vanilla spawn list will be matched with a random choice and changed one-to-one in every spawn
+    table. It depends only on the first pal in a group and pairs it with a random group.
+MethodNoneSettingName: No Randomization
+MethodNoneSettingDescription: >-
+    Don't randomize the groups, the chosen options will be filters that modify the vanilla spawn tables.
+VanillaPlusSettingName: Add To Vanilla With Probability
+VanillaPlusSettingDescription: >-
+    Randomized results are appended to the vanilla spawn lists. The chance of a non-vanilla group spawning is the
+    specified percentage.
+VanillaMergeSettingName: Merge Vanilla
+VanillaMergeSettingDescription: >-
+    Randomized results are merged with the vanilla spawn groups, making every group contain vanilla spawns at roughly
+    the same spawn probability as vanilla. This will make it so vanilla spawns have random pals spawned alongside them.
+    Warning! This will easily add a lot of extra pals to the groups and will add extra bosses to every boss spawn.
+VanillaPlusFilterSettingName: Filter Vanilla Before Adding
+VanillaPlusFilterSettingDescription: &VanillaPlusFilter >-
+    When enabled, the vanilla spawn lists will be filtered the same as "No Randomization" before adding to or merging
+    with the spawn list.
+VanillaMergeFilterSettingName: Filter Vanilla Before Merging
+VanillaMergeFilterSettingDescription: *VanillaPlusFilter
+GroupVanillaSettingName: Vanilla-Based
+GroupVanillaSettingDescription: >-
+    Generates groups similar to groups in the vanilla spawn tables. Will try to match existing vanilla groups as closely
+    as possible.
+GroupRandomSettingName: Randomized
+GroupRandomSettingDescription: Creates completely random groups, combining totally random Pals together.
+FieldBossExtendedSettingName: Multiple Overworld Boss Spawns
+FieldBossExtendedSettingDescription: >-
+    Normally, overworld bosses will only have one group. With this checked, there will instead be multiple possible
+    random boss spawns on a given overworld location.
+GroupMinSettingName: Randomized Group Size
+GroupMinSettingDescription: &GroupMin >-
+    Sets the number of pals in a group to be random between the minimum and maximum chosen.
+GroupMinBossSettingName: Randomized Group Size (Bosses)
+GroupMinBossSettingDescription: *GroupMin
+MultiBossSettingName: Boss Groups Are All Bosses
+MultiBossSettingDescription: >-
+    Normally, boss groups will contain only one boss Pal and possibly some normal Pals with it. With this checked, boss
+    groups will instead be composed of multiple bosses.
+VanillaRestrictSettingName: Restrict To Vanilla
+VanillaRestrictSettingDescription: >-
+    Makes areas contain only pals that appear in that area in vanilla. Could be used to make areas contain random groups
+    comprised only of vanilla characters.
+RarityLevelBoostSettingName: Minimum Level For Rare Pals
+RarityLevelBoostSettingDescription: Sets a minimum level for pals at or above a certain rarity to the numbers chosen.
+Rarity9UpBossOnlySettingName: Rare (9+) Pals Are Boss-Only
+Rarity9UpBossOnlySettingDescription: >-
+    Pals with a rarity of 9 or above will only be bosses and spawn only at boss locations. (This may prevent them from
+    appearing at all with certain settings. Use All Species Everywhere with Dungeon Bosses enabled or Multiple Overworld
+    Boss Spawns to ensure all are possible with this setting.)
+Rarity8UpSoloSettingName: Rare (8+) Pals Always Solo
+Rarity8UpSoloSettingDescription: >-
+    Pals with a rarity of 8 or above will always be in a solo group, overriding the chosen group settings.
+Rarity8UpSanitySettingName: Rare (8+) Pals Sanity
+Rarity8UpSanitySettingDescription: >-
+    An alternative to the always solo setting that ensures every group can have at most 1 Pal of rarity 8 or above.
+    Experimental setting: May make generation slow and more Pal species duplicates.
+MixHumanAndPalSettingName: Allow Mixed Pal/Human Groups
+MixHumanAndPalSettingDescription: >-
+    Spawn groups will have a chance to be a mix of pals and humans in the same group. Disable this to keep humans and
+    pals in separate groups.
+SeparateAggroHumansSettingName: Non-Aggro Human Sanity
+SeparateAggroHumansSettingDescription: >-
+    Prevent non-aggro humans (e.g., merchants or police) from being grouped with aggro pals/humans or bosses. This will
+    avoid a forced wanted level when retaliating against aggro characters.
+BossesEverywhereSettingName: Bosses Everywhere
+BossesEverywhereSettingDescription: >-
+    Bosses will spawn on the overworld at the specified percentage rate in non-boss areas. This appends a boss spawn
+    list to each non-boss area using all settings exactly like a boss area. This means bosses could spawn anywhere, not
+    just at the designated boss locations.
+BossesEverywhereDungeonsSettingName: Bosses Everywhere (Dungeons)
+BossesEverywhereDungeonsSettingDescription: >-
+    Bosses everywhere for dungeons. The normal "Bosses Everywhere" setting only affects the overworld.
+BossEggsSettingName: Boss Eggs
+BossEggsSettingDescription: >-
+    Allow overworld egg spawns to be bosses at the specified percentage chance. Works similarly to "Bosses Everywhere."
+SeparateFlyingSettingName: Flying Pal Sanity
+SeparateFlyingSettingDescription: >-
+    High-flying pals will only be grouped with other high-flying pals. Otherwise, it could have awkward pals on the
+    ground grouped with pals in the sky.
+AllowCagedHumansSettingName: Allow Caged Humans
+AllowCagedHumansSettingDescription: Disable this to prevent humans from appearing in cages.
+StartSheepBallSettingName: Lamball At Start
+StartSheepBallSettingDescription: >-
+    Guarantees Lamball spawns at the Plateau of Beginnings so the tutorial quest is completable. Note: This just makes
+    it so the spawn table "green_A_SheepBall" remains untouched.
+WeightTypeUniformSettingName: Random Weight Range
+WeightTypeUniformSettingDescription: >-
+    All pals will be given a random weight between the two chosen numbers. This makes complete chaos with no balance to
+    the spawns. A powerful legendary pal could spawn just as likely as a weak starting area pal.
+WeightTypeCustomSettingName: Rarity-Based Weights
+WeightTypeCustomSettingDescription: >-
+    Sets the weight of each group based on the pal's internal rarity number. This will make legendary pals much rarer to
+    spawn than weaker ones.
+WeightCustomSettingName: Weight Of Each Rarity
+WeightCustomSettingDescription: >-
+    These are the weights that will be set for each rarity value respectively. Setting a weight to 0 will remove all
+    pals of that rarity as possible spawns.
+WeightCustomModeSettingName: Group Weight Mode
+WeightCustomModeSettingDescription: >-
+    Determines how the weight will be set for groups of multiple pals.
+
+
+    - Weight Sum/Average/Minimum/Maximum: Does a simple operation of combining the weights of the pals in a group.
+
+    - Rarity Average: Gets the average rarity and then chooses the weight associated with that rarity. Rounded will
+    simply round to the closest rarity value. Blend Fractions will blend the weights for fractional rarities and Blend
+    10-20 will round for 1-10 and blend between 10-20.
+HumanRaritySettingName: Human Rarity
+HumanRaritySettingDescription: Set the rarity of humans which are normally all 1 in the game's data.
+HumanBossRaritySettingName: Human Boss Rarity
+HumanBossRaritySettingDescription: Set the rarity of human bosses which are normally all 1.
+MaxCageRaritySettingName: Max Cage Rarity
+MaxCageRaritySettingDescription: Will prevent Pals of a higher rarity than the number chosen from appearing in cages.
+WeightAdjustProbabilitySettingName: Convert Weights To Percentages
+WeightAdjustProbabilitySettingDescription: >-
+    Will make groups of a given weight have that weight as a percent chance to spawn. For example, a group with a weight
+    of 1 will have a 1% chance to spawn. All groups around the same weight will be put together and scaled to fit within
+    the 1% chance. This is repeated for 1%, 5%, 10%, and 25%, then higher weighted groups are scaled to fit into the
+    remaining 59%. The following weight values will be fit to the specified percentage: 1%: 1-4. 5%: 5-9, 10%: 10-15,
+    25%: 16-30, 59%: 31 and above.
+WeightPrioritizeBossSettingName: Prioritize Boss Rarity
+WeightPrioritizeBossSettingDescription: >-
+    When a group contains bosses and non-bosses together, only the boss pal(s) will be considered when choosing the
+    rarity of the group.
+HumanWeightSettingName: Human Weight
+HumanWeightSettingDescription: Multiplies the weight of regular non-aggro humans.
+HumanWeightAggroSettingName: Aggro Human Weight
+HumanWeightAggroSettingDescription: Multiplies the weight of aggressive humans.
+WeightNightOnlySettingName: Night-Only Weight Multiplier
+WeightNightOnlySettingDescription: >-
+    Multiplies the weight of night spawns. With a high number, this ensures diurnal pals only spawn during the day and
+    nocturnal pals spawn at night. If you would prefer to allow day pals to have a chance to spawn at night, reduce this
+    number to a small value like something between 1-10.
+OverflowFixModeSettingName: Int Overflow Fix
+OverflowFixModeSettingDescription: >-
+    If the sum of all weights in an area exceeds the max value of a signed 32-bit integer, it will cause a bug with
+    spawn probability in the game. It is unlikely for this to happen with normal settings, but I've included a fix for
+    it just in case.
+
+
+    Int Overflow Fix: Scale All will simply scale all weights to fit within the allowed sum. Night-Only will prioritize
+    scaling night weights first and Dynamic will try to scale day weights without changing probability and then fall
+    back to the other two methods.
+SpawnPalsSettingName: Pals
+SpawnPalsSettingDescription: Normal Pals. Does not include regular boss pals.
+SpawnHumansSettingName: Humans (Aggressive)
+SpawnHumansSettingDescription: >-
+    Aggressive humans such as Syndicate, Free Pal Alliance, Brothers of the Eternal Fire Martyr, etc.
+SpawnPoliceSettingName: Police
+SpawnPoliceSettingDescription: Police that are aggressive if provoked.
+SpawnGuardsSettingName: Guards
+SpawnGuardsSettingDescription: >-
+    Guards that appear at the entrance of cities, bodyguards, etc. Aggressive only if provoked.
+SpawnTradersSettingName: Item Merchants
+SpawnTradersSettingDescription: Various item-selling interactable merchants normally found around the map.
+SpawnPalTradersSettingName: Pal Merchants
+SpawnPalTradersSettingDescription: Various interactable merchants that sell Pals.
+SpawnTowerBossesSettingName: Tower Bosses
+SpawnTowerBossesSettingDescription: >-
+    Bosses found in the Towers, such as Axel & Orserk, Lily & Lyleen, Zoe & Grizzbolt, etc. will be added as possible
+    boss spawns. Non-alpha versions will also be added as regular Pal spawns (as of writing, this only includes Zoe &
+    Grizzbolt).
+SpawnAlphasSettingName: Normal Bosses
+SpawnAlphasSettingDescription: Normal boss Pals (Alphas) will be added as possible boss spawns.
+SpawnRaidBossesSettingName: Raid Bosses
+SpawnRaidBossesSettingDescription: Raid versions of Pals normally used in raids will be added as possible boss spawns.
+SpawnPredatorsSettingName: Predators
+SpawnPredatorsSettingDescription: Predator bosses added in Feybreak are added as possible boss spawns.
+SpawnHumanBossesSettingName: Human Bosses
+SpawnHumanBossesSettingDescription: Special human bosses added in Feybreak are added as possible boss spawns.
+SpawnSpecialSettingName: Dr. Brawn
+SpawnSpecialSettingDescription: A special doctor that will perform surgery on your Pals.
+SpawnTerrariaSettingName: Terraria Monsters
+SpawnTerrariaSettingDescription: >-
+    Monsters added in Tides of Terraria. E.g, Cave Bat, Slime, Enchanted Sword, Demon Eye, etc.
+SpawnTerrariaBossesSettingName: Terraria Bosses
+SpawnTerrariaBossesSettingDescription: Boss Monsters added in Tides of Terraria. This is just Eye Of Cthulhu (Alpha).
+SpawnTowerHumansSettingName: Tower Humans
+SpawnTowerHumansSettingDescription: >-
+    Boss humans from the towers but solo without a Pal (e.g., Zoe, Victor, Marcus, Saya, etc.). As of writing, only Zoe
+    is fully implemented. The others are missing names and Bjorn has incomplete rigging, but they are otherwise
+    functional.
+SpawnPolicePalsSettingName: Police Pals
+SpawnPolicePalsSettingDescription: >-
+    Pals with police riding on their backs called PIDF Riders. As of 1.0 this is just Rayhound and Nitewing.
+SpawnUselessHumansSettingName: Extra Humans
+SpawnUselessHumansSettingDescription: >-
+    Dozens of miscellaneous humans with no other purpose than looking pretty. Includes several multi-colored archetypes
+    added in 1.0.
+SpawnVillagersSettingName: Villagers
+SpawnVillagersSettingDescription: The generic villager NPC models from each area in the game.
+FieldLevelSettingName: Overworld
+FieldLevelSettingDescription: &FieldLevel >-
+    Multiply the level of all spawns. Boss or non-boss settings will apply individually on a pal-to-pal basis. In a
+    group with a boss and some additional pals, the boss setting only affects the pal that is actually a boss.
+DungeonLevelSettingName: Dungeon
+DungeonLevelSettingDescription: *FieldLevel
+FieldBossLevelSettingName: Overworld Boss
+FieldBossLevelSettingDescription: *FieldLevel
+DungeonBossLevelSettingName: Dungeon Boss
+DungeonBossLevelSettingDescription: *FieldLevel
+PredatorLevelSettingName: Predator
+PredatorLevelSettingDescription: *FieldLevel
+CageLevelSettingName: Cage
+CageLevelSettingDescription: *FieldLevel
+EnableLevelCapSettingName: Level Cap
+EnableLevelCapSettingDescription: >-
+    If unchecked: Spawns will be capped to the game's level cap. If checked: Spawns will be capped to this level. Do not
+    raise this higher than the game's level cap unless you know what you're doing.
+BossAddLevelSettingName: w/Boss Level Scale
+BossAddLevelSettingDescription: >-
+    Extra pals that spawn with a boss will have their levels set to this proportion of the boss's level.
+ForceAddLevelSettingName: Enforce Vanilla w/Boss Levels
+ForceAddLevelSettingDescription: >-
+    The w/Boss Level Scale won't normally apply to vanilla-based groups if they already exist in the vanilla spawn
+    tables. Enabling this option will force it to affect pals in vanilla-based boss groups. This also enables this
+    function for No Randomization. You should enable this if you are changing the w/Boss Level Scale to have a custom
+    effect on all boss groups.
+LevelScaleModeSettingName: Scale Mode
+LevelScaleModeSettingDescription: >-
+    Determines how the level scaling settings are applied. Base levels are taken from the weighted average of all
+    vanilla levels in a respective area.
+
+
+    - Full: Scale the minimum and maximum level of every spawn. Should be roughly equivalent to the in-game setting.
+
+    - Max. Level: Scale only the maximum level.
+
+    - Min. Level: Scale only the minimum level.
+
+    - Average Level: Scale the average level of each spawn while maintaining the same level range.
+
+    - Maximize Range: Scale the average and make the level range the maximum possible while maintaining that average.
+    Chaotic.
+
+    - Extend Min./Max.: Scale the average and increase the range while keeping either the maximum or minimum the same.
+    Which value stays the same depends upon if the scale increases or decreases the average. For example, you can double
+    the average level while keeping the minimum level the same.
+
+    - Random: Sets all spawns' minimum and maximum levels to the chosen values for completely unpredictable chaos.
+RandomLevelMinSettingName: Level Range
+RandomLevelMinSettingDescription: >-
+    Sets all spawns' minimum and maximum levels to the chosen values for completely unpredictable chaos.
+BaseCountMinSettingName: Base Count
+BaseCountMinSettingDescription: Sets a base count to be scaled for randomized groups.
+FieldCountSettingName: Overworld
+FieldCountSettingDescription: &FieldCount >-
+    Multiply the total spawn amount for individual pal spawns with greater flexibility than the in-game option.
+DungeonCountSettingName: Dungeon
+DungeonCountSettingDescription: *FieldCount
+FieldBossCountSettingName: Overworld Boss
+FieldBossCountSettingDescription: *FieldCount
+DungeonBossCountSettingName: Dungeon Boss
+DungeonBossCountSettingDescription: *FieldCount
+PredatorCountSettingName: Predator
+PredatorCountSettingDescription: *FieldCount
+CountClampMinSettingName: Count Min/Max
+CountClampMinSettingDescription: &CountClampMin >-
+    Clamps the values after scaling between the chosen values. First pal values are used only for the first pal of a
+    group.
+CountClampFirstMinSettingName: First Pal Min/Max
+CountClampFirstMinSettingDescription: *CountClampMin
+CountClampBossMinSettingName: Boss Min/Max
+CountClampBossMinSettingDescription: *CountClampMin
+CountClampFirstBossMinSettingName: First Boss Min/Max
+CountClampFirstBossMinSettingDescription: *CountClampMin
+NightOnlySettingName: Nocturnal Pals Are Night-Only (Overworld)
+NightOnlySettingDescription: &NightOnly >-
+    With this selected, Pals marked as Nocturnal in the game data will appear only at night and other pals will appear
+    only during the day.
+NightOnlyDungeonsSettingName: Nocturnal Pals Are Night-Only (Dungeons)
+NightOnlyDungeonsSettingDescription: *NightOnly
+NightOnlyDungeonBossesSettingName: Nocturnal Pals Are Night-Only (Dungeon Bosses)
+NightOnlyDungeonBossesSettingDescription: *NightOnly
+NightOnlyBossesSettingName: Nocturnal Pals Are Night-Only (Overworld Bosses)
+NightOnlyBossesSettingDescription: *NightOnly
+EggRespawnHoursSettingName: Egg Respawn Time
+EggRespawnHoursSettingDescription: >-
+    The amount of time before a new egg spawns after collecting it on the overworld map. This is 3 hours in vanilla.
+SeedControlName: Seed
+SeedLockControlName: Lock Seed
+OptionControlName: Use This Option
+CountControlName: Groups Count
+SwitchControlName: Enabled
+ChanceControlName: Percentage
+MinimumControlName: Minimum
+MaximumControlName: Maximum
+Rarity67ControlName: Rarity 6-7
+Rarity8UpControlName: Rarity 8+
+LevelControlName: Level
+HoursControlName: Hours
+MinutesControlName: Minutes
+SecondsControlName: Seconds
+WeightCustomModeWeightSumChoiceName: Weight Sum
+WeightCustomModeWeightAverageChoiceName: Weight Average
+WeightCustomModeRarityAverageRoundedChoiceName: Rarity Average (Rounded)
+WeightCustomModeRarityAverageBlendFractionsChoiceName: Rarity Average (Blend Fractions)
+WeightCustomModeRarityAverageBlend10to20ChoiceName: Rarity Average (Blend 10 to 20)
+WeightCustomModeRarityMinimumChoiceName: Rarity Minimum
+WeightCustomModeRarityMaximumChoiceName: Rarity Maximum
+WeightCustomModeWeightMinimumChoiceName: Weight Minimum
+WeightCustomModeWeightMaximumChoiceName: Weight Maximum
+OverflowFixModeScaleAllChoiceName: Scale All
+OverflowFixModeScaleNightOnlyChoiceName: Scale Night-Only
+OverflowFixModeDynamicMultiPassChoiceName: Dynamic (Multi-Pass)
+LevelScaleModeAverageLevelChoiceName: Average Level
+LevelScaleModeFullChoiceName: Full
+LevelScaleModeMaxLevelChoiceName: Max. Level
+LevelScaleModeExtendMinMaxChoiceName: Extend Min./Max.
+LevelScaleModeMaximizeRangeChoiceName: Maximize Range
+LevelScaleModeMinLevelChoiceName: Min. Level
+LevelScaleModeRandomChoiceName: Random
 DotNetSectionName: .NET
 DotNetInstallingTitle: Installing .NET
 DotNetInstallingText: Palworld Randomizer needs .NET from Microsoft to work on the game files. The rest works meanwhile.

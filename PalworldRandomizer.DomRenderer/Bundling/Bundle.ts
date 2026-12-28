@@ -14,8 +14,8 @@ const _folderNamespace = "language-folder";
 /** The modules that the scripts of the browser app load from the published page, by the paths that they name. */
 const _publishedModules: readonly string[] = ["./Assets/UI/StartUI.js", "./_framework/dotnet.js"];
 
-/** What the language file holds. */
-async function ReadLanguageFile(path: string): Promise<unknown> {
+/** What the YAML file holds. */
+async function ReadYamlFile(path: string): Promise<unknown> {
     return parse(await readFile(path, "utf8"));
 }
 
@@ -28,7 +28,7 @@ function JsonModule(content: unknown): OnLoadResult {
 async function ReadFolder(folder: string): Promise<Readonly<Record<string, unknown>>> {
     const files = (await readdir(folder)).filter(file => extname(file) === _languageFileEnding).sort();
     return Object.fromEntries(await Promise.all(files.map(async file =>
-        [basename(file, _languageFileEnding), await ReadLanguageFile(join(folder, file))] as const)));
+        [basename(file, _languageFileEnding), await ReadYamlFile(join(folder, file))] as const)));
 }
 
 /** Has the bundler make a module of the folder of the language files, which holds the texts by language. */
@@ -41,16 +41,16 @@ function LoadFolder(bundler: PluginBuild): void {
         async folder => JsonModule(await ReadFolder(folder.path)));
 }
 
-/** The plugin that makes a module of each language file, whose default export holds the texts by their names. */
-function LanguageFiles(): Plugin {
+/** The plugin that makes a module of each YAML file and of the folder of the language files. */
+function YamlFiles(): Plugin {
     return {
-        name: "language-files",
+        name: "yaml-files",
 
-        /** Has the bundler load each language file as JSON. */
+        /** Has the bundler load each YAML file as JSON. */
         setup(bundler) {
             LoadFolder(bundler);
-            bundler.onLoad({ filter: new RegExp(`\\${_languageFileEnding}$`) },
-                async file => JsonModule(await ReadLanguageFile(file.path)));
+            bundler.onLoad({ filter: /\.ya?ml$/ },
+                async file => JsonModule(await ReadYamlFile(file.path)));
         },
     };
 }
@@ -84,7 +84,7 @@ async function Bundle(): Promise<void> {
 
     const options: BuildOptions = {
         entryPoints: positionals, outdir: values.outdir, outbase: ".", bundle: true, format: "esm", logLevel: "warning",
-        metafile: true, plugins: [LanguageFiles()], ...values.tests ? TestOptions() : PageOptions(),
+        metafile: true, plugins: [YamlFiles()], ...values.tests ? TestOptions() : PageOptions(),
     };
     const { metafile } = await build(options);
 

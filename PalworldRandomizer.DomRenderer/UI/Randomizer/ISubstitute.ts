@@ -1,0 +1,1 @@
+export type { ISubstitute } from "../../../PalworldRandomizer.Core/Metadata/Settings.yaml";
