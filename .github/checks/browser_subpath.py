@@ -32,6 +32,7 @@ from browser_docking_together import check_docking_together
 from browser_dotnet_main import MAIN_ENDED, RECORD_MAIN
 from browser_drag_contents import check_dragged_contents, check_dragged_parts
 from browser_drag_slips import check_panel_slips, check_swipe_from_tab
+from browser_early_start import COUNT_STARTED_THREADS, check_early_start
 from browser_failed_ui import check_failed_ui
 from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
 from browser_first_start import RECORD_SPLASH_CLOSE, REFUSE_SETTINGS_WRITES, check_first_start
@@ -182,6 +183,8 @@ def cases_of(chromium, failing_chromium, blocked_chromium, servers):
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet_at_start), chromium,
             servers.held_dotnet_at_start, HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
+        Case("Early start case", partial(check_early_start, servers.held_assembly), chromium, servers.held_assembly,
+            COUNT_STARTED_THREADS),
         Case("Failed .NET case", partial(check_failed_dotnet, MISSING_SCRIPT, DOTNET_SCRIPT, 1,
             NOT_LOADED_TOAST), failing_chromium, servers.refused_dotnet, runs_dotnet=False),
         Case("Failed assembly case", partial(check_failed_dotnet, "a missing assembly", FAILED_DOWNLOAD, 2,

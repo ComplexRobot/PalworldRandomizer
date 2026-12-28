@@ -80,6 +80,15 @@ async function StartRuntime(end: (error: Error) => void) {
         .withDiagnosticTracing(false)
         .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
         .withModuleConfig({
+            /**
+             * Has .NET start only once every assembly is in its memory. By default, it starts after a few of them, and
+             * the page then takes memory for the others outside the lock of the allocator. An assembly can thus end up
+             * inside a block that a thread of .NET takes at the same moment, and .NET overwrites it.
+             */
+            onConfigLoaded({ resources }) {
+                resources.coreAssembly.push(...resources.assembly.splice(0));
+            },
+
             /** Changes how .NET loads its workers before it loads the first one. */
             preRun({ PThread: threads }) {
                 threads.loadWasmModuleToWorker = WithoutLoadMessage(threads.loadWasmModuleToWorker);

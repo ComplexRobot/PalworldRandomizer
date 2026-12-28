@@ -7,6 +7,15 @@ declare interface IMonoConfig {
     pthreadPoolInitialSize?: number;
 }
 
+/** The assemblies of the app, which the publication lists for the runtime. */
+declare interface IRuntimeResources {
+    /** The assemblies that are in the memory of the runtime before it starts. */
+    readonly coreAssembly: unknown[];
+
+    /** The assemblies that the runtime also loads while it starts. */
+    readonly assembly: unknown[];
+}
+
 /** The part of Emscripten that manages the workers of the runtime's threads. */
 declare interface IThreadPool {
     /** Loads the runtime in the worker, and gives the worker once it is ready. The runtime calls it for each worker. */
@@ -21,6 +30,9 @@ declare interface IEmscriptenModule {
 
 /** The settings of the Emscripten module that the scripts set. The runtime can tell its end more than once. */
 declare interface IModuleConfig {
+    /** Changes the settings of the publication before the runtime loads its files. */
+    onConfigLoaded?: (config: { readonly resources: IRuntimeResources }) => void;
+
     /** Runs before the runtime starts and before it loads a worker. */
     preRun?: (module: IEmscriptenModule) => void;
 
