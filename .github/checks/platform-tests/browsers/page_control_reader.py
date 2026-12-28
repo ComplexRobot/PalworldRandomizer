@@ -4,6 +4,7 @@ from driver.control import Control
 from driver.control_reader import ControlReader
 from driver.role import Role
 from driver.step_failure import StepFailure
+from driver.transient_error import TransientError
 
 
 # Reads the controls of the page in a browser window, with the page's document as their root, so that no control of the
@@ -13,17 +14,23 @@ class PageControlReader(ControlReader):
     def __init__(self, window_controls: ControlReader) -> None:
         self._window_controls = window_controls
 
-    # ControlReader: the page's document. Fails the step unless the window holds exactly one document, not counting the
-    # window itself and the documents inside a page.
+    # ControlReader: the page's document. Fails the step when the window holds none, not counting the window itself and
+    # the documents inside a page. Raises a TransientError when it holds several, because a browser can list a second
+    # one for a moment. A wait and a hold then read again.
     def read_controls(self) -> Control:
         window = self._window_controls.read_controls()
         documents = [document for child in window.children for document in _documents(child)]
 
-        if len(documents) != 1:
-            raise StepFailure("find the page", "exactly one document in the browser window",
-                f"{len(documents)} documents in\n" + "\n".join(window.outline(0)))
+        if len(documents) == 1:
+            return documents[0]
 
-        return documents[0]
+        failure = StepFailure("find the page", "exactly one document in the browser window",
+            f"{len(documents)} documents in\n" + "\n".join(window.outline(0)))
+
+        if documents:
+            raise TransientError(f"{failure}")
+
+        raise failure
 
 
 # The controls of the browser itself in the window, depth first: every control but the window and those of a page.

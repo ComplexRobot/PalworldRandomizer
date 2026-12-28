@@ -1,6 +1,8 @@
 # Contract tests of PageControlReader, which roots the controls of a browser window at its page, on trees built by hand
 # and on the simulated app's page.
 import unittest
+from itertools import chain, repeat
+from unittest import mock
 
 from browsers.page_control_reader import PageControlReader
 from case_fakes.simulated_dates import SimulatedDates
@@ -13,10 +15,16 @@ from driver.control import Control
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.step_failure import StepFailure
+from driver.synchronizer import Synchronizer
+from driver.transient_error import TransientError
 from fakes.controls import button, content
 from fakes.fake_control_reader import FakeControlReader
+from fakes.fake_target import FakeTarget
 
 WINDOW = Rectangle(0, 0, 1000, 700)
+
+# The seconds for which the page has to stay in the tests of a hold.
+HOLD_SECONDS = 2
 
 
 # A control of the role that holds the children.
@@ -39,6 +47,17 @@ class PageControlReaderTests(unittest.TestCase):
         reader = FakeControlReader([])
         reader.root = holder(window, *children)
         return PageControlReader(reader).read_controls()
+
+    # Requires the page to stay for HOLD_SECONDS, and returns it. The reads of the browser window find these windows in
+    # turn, and the last one from then on.
+    def hold(self, page: Control, *windows: Control) -> Control:
+        fake = FakeTarget()
+        fake.app.start()
+        reads = chain(windows, repeat(windows[-1]))
+
+        with mock.patch.object(fake.control_reader, "read_controls", side_effect=reads):
+            return Synchronizer(fake.clock, fake.app).hold("open a list", "the page",
+                PageControlReader(fake.control_reader).read_controls, lambda root: root is page, HOLD_SECONDS)
 
     # The browser's own tab strip, address bar and buttons carry the roles and names of the app's. The cases find the
     # app's alone.
@@ -73,9 +92,36 @@ class PageControlReaderTests(unittest.TestCase):
             "in\nother", str(raised.exception))
         self.assertIn("button 'Reload'", str(raised.exception))
 
-    # A fault: the window shows two pages, such as the app's and a side panel's. The read fails rather than picking one.
+    # A fault: the window shows two pages, such as the app's and a side panel's. The read fails rather than picking one,
+    # with an error after which a wait and a hold read again.
     def test_a_window_with_two_documents_fails(self) -> None:
-        with self.assertRaises(StepFailure) as raised:
+        with self.assertRaises(TransientError) as raised:
             self.read(content(button("New tab")), holder(Role.OTHER, content()))
 
         self.assertIn("last observed 2 documents in\n", str(raised.exception))
+
+    # The browser lists a second document at one read of a hold. The hold reads again and passes.
+    def test_a_hold_goes_on_after_one_read_with_two_documents(self) -> None:
+        page = content(button("New tab"))
+        one, two = holder(Role.OTHER, page), holder(Role.OTHER, page, content())
+
+        self.assertIs(page, self.hold(page, one, two, one))
+
+    # A fault: the window shows two pages at each read of a hold. The hold fails and says so.
+    def test_a_hold_on_a_window_with_two_documents_fails(self) -> None:
+        page = content(button("New tab"))
+
+        with self.assertRaises(StepFailure) as raised:
+            self.hold(page, holder(Role.OTHER, page, content()))
+
+        self.assertIn(f"open a list: expected the page for {HOLD_SECONDS} seconds; last observed find the page: "
+            "expected exactly one document in the browser window; last observed 2 documents in\n",
+            str(raised.exception))
+
+    # A fault: the window shows no page at one read of a hold. The hold fails at once, since the page did not stay.
+    def test_a_hold_fails_at_one_read_without_a_document(self) -> None:
+        page = content(button("New tab"))
+        one = holder(Role.OTHER, page)
+
+        with self.assertRaisesRegex(StepFailure, "last observed 0 documents in"):
+            self.hold(page, one, holder(Role.OTHER), one)
