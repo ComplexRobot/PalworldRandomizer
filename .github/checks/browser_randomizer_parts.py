@@ -1,16 +1,20 @@
 # The rows and controls of the Randomizer Settings page as several files of the browser checks read and use them: the
-# controls of the category that shows, by their names, with their values and which of them are disabled, and the way to
-# open a category, to press a control and to choose in a dropdown.
+# controls of the category that shows, by their names, with their values and which of them are disabled, a range of two
+# numbers, how far a drag changes a number, and the way to open a category, to press a control, to find the place of a
+# number and to choose in a dropdown.
 import json
+from types import MappingProxyType
 
 from browser_app import IS_VISIBLE, SHOWN_PAGE, page_button
 from browser_category_parts import CATEGORIES, RANDOMIZER_CATEGORIES, categories_with, category_button
 from browser_key_presses import repeat_until
 from browser_page import shown
 from browser_panel_parts import strip_of
-from browser_settings_panels import RANDOMIZER_PAGE
-from browsers.settings_key import SETTINGS_FOLDER
 from cases.border_cases import PANEL
+from cases.new_tab_page import RANDOMIZER_PAGE
+from cases.randomizer_cases import CHOSEN_SCALE_MODE, SCALE_MODE
+from driver.app_data import RANDOMIZER_FILE, SETTINGS_FOLDER
+from driver.role import Role
 
 # The titles of the categories, one by one.
 (RANDOMIZE, AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, SPAWNS, LEVELS, COUNTS,
@@ -18,32 +22,50 @@ from cases.border_cases import PANEL
 
 # How many controls each category has. The weights of the rarities are 11 of those under Probability, and the switch
 # Auto-Restore Settings is one of the additional ones.
-CONTROL_COUNTS = {RANDOMIZE: 10, AREA_GROUPS: 11, SPAWN_GROUPS: 27, PROBABILITY: 25, SPAWNS: 18, LEVELS: 13,
-    COUNTS: 15, ADDITIONAL: 8}
+CONTROL_COUNTS = MappingProxyType({RANDOMIZE: 10, AREA_GROUPS: 11, SPAWN_GROUPS: 27, PROBABILITY: 25, SPAWNS: 18,
+    LEVELS: 13, COUNTS: 15, ADDITIONAL: 8})
 
-# The names of controls that the checks use, and the choices of the dropdown at first and with random levels.
+# Two options of one group.
 NO_RANDOMIZATION = "No Randomization"
 ALL_SPECIES = "All Species Everywhere"
-SCALE_MODE = "Scale Mode"
-FULL_SCALE = "Full"
-RANDOM_SCALE = "Random"
 
-# The part of the page with the category, and the list of its controls in the order of the document.
-CATEGORY = f"{SHOWN_PAGE}.querySelector('.randomizer-category')"
+# The name of the row with the weights of the rarities, and those of its number boxes in the order of the rarities.
+WEIGHT_ROW = "Weight Of Each Rarity"
+WEIGHTS = tuple(f"{WEIGHT_ROW}: Rarity {rarity}" for rarity in (*range(1, 11), 20))
+
+# The two ends of a range.
+GROUP_MINIMUM = "Randomized Group Size: Minimum"
+GROUP_MAXIMUM = "Randomized Group Size: Maximum"
+
+# How far a drag goes sideways, in CSS pixels, and by how much it changes a number.
+DRAG = 40
+DRAG_STEPS = 8
+
+# The roles of a number box and of a switch.
+NUMBER_ROLE = Role.NUMBER_BOX.value
+SWITCH_ROLE = Role.SWITCH.value
+
+# The selector of the part of the page with the category, that part, and the list of its controls in the order of the
+# document.
+CATEGORY_SELECTOR = ".randomizer-category"
+CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll('input, select')]"
 
-# The function that gives the name of the control without the unit after it.
-NAME_OF = "(control => control.ariaLabel?.replace(/ \\(%\\)$/, '') ?? null)"
+# The unit at the end of the names of some controls, and the function that gives the name of the control without it.
+PERCENT_UNIT = " (%)"
+NAME_OF = f"(control => control.ariaLabel?.replace('{PERCENT_UNIT}', '') ?? null)"
 
-# The function that gives the value of the control: whether a switch or an option is on, or the text of any other one.
-VALUE_OF = "(control => ['checkbox', 'radio'].includes(control.type) ? control.checked : control.value)"
+# The function that tells whether the control is a switch or an option, and the one that gives the value of the control:
+# whether a switch or an option is on, or the text of any other one.
+IS_SWITCH_OR_OPTION = "(control => ['checkbox', 'radio'].includes(control.type))"
+VALUE_OF = f"(control => {IS_SWITCH_OR_OPTION}(control) ? control.checked : control.value)"
 
 # The value of each control by its name, and the names of the disabled ones.
 VALUES = f"Object.fromEntries({CONTROLS}.map(control => [{NAME_OF}(control), {VALUE_OF}(control)]))"
 DISABLED = f"{CONTROLS}.filter(control => control.disabled).map({NAME_OF})"
 
 # The text in which the browser keeps the settings of the randomizer, or null before the first change.
-SAVED = f"localStorage.getItem({json.dumps(f'{SETTINGS_FOLDER}RandomizerSettings.json')})"
+SAVED = f"localStorage.getItem({json.dumps(f'{SETTINGS_FOLDER}{RANDOMIZER_FILE}')})"
 
 
 # The control with the name on the page of the selected tab.
@@ -59,6 +81,16 @@ def value_of(name):
 # The saved value of the setting with the internal name, or null while none is saved.
 def saved_value(name):
     return f"JSON.parse({SAVED})?.Values[{json.dumps(name)}] ?? null"
+
+
+# What the boxes of the two ends of the range show and what the browser keeps of them.
+GROUP_RANGE = (f"[{value_of(GROUP_MINIMUM)}, {value_of(GROUP_MAXIMUM)}, {saved_value('GroupMin')},"
+    f" {saved_value('GroupMax')}]")
+
+
+# What GROUP_RANGE gives for the range once the browser keeps it.
+def shown_range(ends):
+    return [*map(str, ends), *ends]
 
 
 # Opens the Randomizer Settings page from the New Tab page, with the way to press a button.
@@ -80,6 +112,12 @@ def open_category(page, title, press):
     page.wait_for(CATEGORIES, categories_with(title))
 
 
+# The middle of the box of the number once it lies in the middle of the page.
+def middle_of(page, name):
+    page.value(f"{control_of(name)}.scrollIntoView({{ block: 'center' }})")
+    return page.area_of(control_of(name)).center
+
+
 # Clicks the switch or the option with the name, which is then on or off as told.
 def click_control(page, name, is_on):
     page.click_element(shown(page, control_of(name)))
@@ -97,4 +135,4 @@ def disable_most(page):
     open_category(page, AREA_GROUPS, page.click_element)
     click_control(page, NO_RANDOMIZATION, True)
     open_category(page, LEVELS, page.click_element)
-    choose(page, SCALE_MODE, RANDOM_SCALE, "ArrowDown")
+    choose(page, SCALE_MODE, CHOSEN_SCALE_MODE, "ArrowDown")

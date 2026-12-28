@@ -1,11 +1,12 @@
 import { type ReactNode, useId } from "react";
+import { CaptionedName } from "./CaptionedName.ts";
 import type { IRowPart } from "./IRowPart.ts";
-import type { LabeledControl } from "./LabeledControl.ts";
+import type { SharedAttributes } from "./SharedAttributes.ts";
 
 /** What the parts of a row share. */
 interface IRowProperties {
     /** The name of the row, the id of its description and whether the whole row is disabled. */
-    readonly Row: Omit<LabeledControl, "id">;
+    readonly Row: SharedAttributes;
 }
 
 /** What a part of a row shows. */
@@ -28,7 +29,7 @@ function RowPart(properties: IRowPartProperties): ReactNode {
     return <div className="row-part" data-disabled={isDisabled}>
         <label className="row-part-caption" htmlFor={controlId}>{part.Caption}</label>
         {part.Draw({
-            ...row, id: controlId, "aria-label": `${row["aria-label"]}: ${part.Caption}`, disabled: isDisabled,
+            ...row, id: controlId, "aria-label": CaptionedName(row["aria-label"], part.Caption), disabled: isDisabled,
         })}
     </div>;
 }

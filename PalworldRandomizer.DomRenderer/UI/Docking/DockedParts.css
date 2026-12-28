@@ -24,7 +24,7 @@
 }
 
 .docked-part[data-shows-focus] {
-    outline: var(--focus-width) solid var(--color-accent);
+    outline: var(--focus-ring);
 }
 
 .docked-panel,

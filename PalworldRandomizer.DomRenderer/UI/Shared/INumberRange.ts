@@ -1,11 +1,7 @@
+import type { INumberLimits } from "./INumberLimits.ts";
+
 /** The numbers that the user can choose from. */
-export interface INumberRange {
-    /** The least number. */
-    readonly Least: number;
-
-    /** The greatest number. */
-    readonly Greatest: number;
-
+export interface INumberRange extends INumberLimits {
     /** Whether a number may have decimals. Without this member the numbers are whole. */
     readonly IsDecimal?: boolean;
 }

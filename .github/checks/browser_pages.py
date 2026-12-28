@@ -4,9 +4,11 @@
 # before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 
-from browser_app import CLOSE_TOAST, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error, page_button, wait_for_start
+from browser_app import (APP_RING, CLOSE_TOAST, FONT_SIZE_OF, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error,
+    page_button, wait_for_start)
 from browser_category_parts import LICENSES_CATEGORY, category_button
 from browser_page import CONTROL, SHIFT
+from browser_panel_parts import open_in_new_tab
 from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
 from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, NEW_TAB, PAGES, SEARCH, SETTINGS_PAGE
@@ -121,16 +123,15 @@ SCROLLER = f"(page => page.querySelector('.docked-part') ?? page)({SHOWN_PAGE})"
 PLACE = f"""(page => [{SCROLLER}.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
     : null])({SHOWN_PAGE})"""
 
-# The height of the window at which the Settings page with its open licenses does not fit, and the pixels by which the
-# check scrolls that page down.
+# A height of the window that is too low for the Settings page with its open licenses and for each category of the
+# Randomizer Settings page, and the pixels by which the checks scroll a page down, both in CSS pixels.
 LOW_PAGE = 400
 SCROLLED = 40
 
 # The style and the width of the outline of the search box.
 SEARCH_OUTLINE = f"(style => [style.outlineStyle, style.outlineWidth])(getComputedStyle({SEARCH_BOX}))"
 
-# The size of the text in the search box in pixels, and the smallest one at which Safari on an iPhone does not zoom in.
-SEARCH_TEXT_SIZE = f"Number.parseFloat(getComputedStyle({SEARCH_BOX}).fontSize)"
+# The smallest size of a text in pixels at which Safari on an iPhone does not zoom in.
 UNZOOMED_TEXT_SIZE = 16
 
 # Makes the search for FAILING_SEARCH throw an error while the page is drawn, and ends that.
@@ -185,7 +186,7 @@ def check_focus_ring(page, results):
     page.save_screenshot("Search-box-in-contrast-theme")
     style, width = page.value(SEARCH_OUTLINE)
     page.emulate_contrast_theme(False)
-    results.check("Focus ring of the search box in a contrast theme", style == "solid" and width != "0px",
+    results.check("Focus ring of the search box in a contrast theme", style == APP_RING and width != "0px",
         f"the outline is {style} and {width} wide")
 
 
@@ -232,8 +233,7 @@ def check_symbols(page, results):
     others = [title for title in PAGES if title != FOUND_PAGE]
 
     for title in others:
-        page.click_element(PLUS)
-        page.click_element(page_button(title))
+        open_in_new_tab(page, title)
 
     looks = [[title, SYMBOLS[title], True] for title in (FOUND_PAGE, NEW_TAB, *others)]
     shown = page.waits_for(TAB_LOOKS, looks)
@@ -260,6 +260,12 @@ def check_licenses(page, results):
     results.check("Licenses in the open section", shown and asked,
         f"the section shows the licenses as a text that scrolls: {shown}, the page asked for them: {asked}")
     page.save_screenshot("Licenses")
+
+
+# Scrolls the main part of the page of the selected tab down by SCROLLED, and waits until it is there.
+def scroll_down(page):
+    page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
+    page.wait_for(f"{SCROLLER}.scrollTop", SCROLLED)
 
 
 # Checks that the selected page is at the place that PLACE gives.
@@ -306,14 +312,20 @@ def check_moved_tab(page, results):
     check_place(page, results, "Settings page at its own place after the drag of its tab", [SCROLLED, "summary"])
 
 
+# Checks under the name that the text of the box of the expression is large enough for Safari on an iPhone not to zoom
+# in. It waits for the size, since the text grows only once the touch screen is there.
+def check_text_size(page, results, name, box):
+    size = f"{FONT_SIZE_OF}({box})"
+    large = page.waits_for(f"{size} >= {UNZOOMED_TEXT_SIZE}", True)
+    results.check(name, large, f"the text is {page.value(size)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
+
+
 # Checks on a touch screen that the text of the search box is large enough for Safari on an iPhone not to zoom in, and
 # that a page that comes on the screen takes the focus itself, since the focus in its search box can bring up the
 # on-screen keyboard. The New Tab page that shows then gets the focus in its search box again.
 def check_touch_screen(page, results):
     with page.touch_screen():
-        large = page.waits_for(f"{SEARCH_TEXT_SIZE} >= {UNZOOMED_TEXT_SIZE}", True)
-        results.check("Text size of the search box on a touch screen", large,
-            f"the text is {page.value(SEARCH_TEXT_SIZE)} pixels large, expected at least {UNZOOMED_TEXT_SIZE}")
+        check_text_size(page, results, "Text size of the search box on a touch screen", SEARCH_BOX)
         page.press_key("Tab", CONTROL)
         page.press_key("Tab", CONTROL | SHIFT)
         check_place(page, results, "Focus on the New Tab page itself on a touch screen", [0, "div"])

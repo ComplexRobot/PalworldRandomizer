@@ -1,8 +1,8 @@
 import { type ReactNode, useId } from "react";
 import type { ISettingOption } from "./ISettingOption.ts";
-import type { LabeledControl } from "./LabeledControl.ts";
 import { RowParts } from "./RowParts.tsx";
 import { RowTexts } from "./RowTexts.tsx";
+import type { SharedAttributes } from "./SharedAttributes.ts";
 
 /** What the rows of a group of options show and do. */
 interface IOptionRowsProperties<Name extends string> {
@@ -39,9 +39,7 @@ function OptionRow(properties: IOptionRowProperties): ReactNode {
     const { Label: label, IsDisabled: isDisabled, Parts: parts } = properties.Option;
     const buttonId = useId();
     const descriptionId = useId();
-    const row: Omit<LabeledControl, "id"> = {
-        "aria-label": label, "aria-describedby": descriptionId, disabled: isDisabled,
-    };
+    const row: SharedAttributes = { "aria-label": label, "aria-describedby": descriptionId, disabled: isDisabled };
     return <div className="setting-row" data-disabled={isDisabled}>
         <div className="option-texts">
             <input type="radio" className="option-button" {...row} id={buttonId} name={properties.GroupName}

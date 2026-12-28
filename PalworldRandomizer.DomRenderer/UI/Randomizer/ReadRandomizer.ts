@@ -1,17 +1,13 @@
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
+import { Unreadable } from "../Settings/Unreadable.ts";
 import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { RandomizerSettingsName, ReleasedSettingsName } from "./RandomizerFiles.ts";
-import { ReleasedTemplate } from "./ReleasedTemplate.ts";
+import { ReleasedSettings } from "./ReleasedSettings.ts";
 import { SavedRandomizer } from "./SavedRandomizer.ts";
 
 /** Takes an error of reading, the name of the text that tells the user about it, and the name of the file. */
 type ReadReport = (error: Error, textName: string, fileName: string) => void;
-
-/** The error for a file that cannot be read. */
-function Unreadable(fileName: string, cause: unknown): Error {
-    return new Error(`${fileName} could not be read. ${String(cause)}`, { cause });
-}
 
 /** The saved settings, of which the values count only while the app restores them. Reports those that are not good. */
 function RestoredState(rules: IRandomizerRules, text: string, first: IRandomizerState,
@@ -36,7 +32,7 @@ async function ReleasedState(rules: IRandomizerRules, released: Pick<ISettingsSt
     try {
         const text = await released.Read();
         return text === null ? first
-            : { ...first, Values: rules.ReleasedValues(ReleasedTemplate(rules.Settings, text)) };
+            : { ...first, Values: rules.ReleasedValues(ReleasedSettings(rules.Settings, text)) };
     } catch (error: unknown) {
         report(Unreadable(ReleasedSettingsName, error), "UnreadableReleasedText", ReleasedSettingsName);
         return first;

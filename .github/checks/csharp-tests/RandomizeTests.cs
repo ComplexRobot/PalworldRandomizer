@@ -11,6 +11,12 @@ namespace CSharpTests;
 /// </summary>
 public sealed class RandomizeTests : GameAreaTests {
     /// <summary>
+    /// The rarity that only the pal of <see cref="GameAreaTests.PlainArea"/> has, as areas_archive of
+    /// made_up_game_files.py sets it.
+    /// </summary>
+    private const int _plainPalRarity = 2;
+
+    /// <summary>
     /// The bosses that Bosses Everywhere adds to an overworld area follow the night setting of overworld pals: the
     /// nocturnal ones spawn only at night.
     /// </summary>
@@ -92,14 +98,14 @@ public sealed class RandomizeTests : GameAreaTests {
     [Test]
     public void AGenerationLeavesItsSettingsUnchanged() {
         int[] weights = [.. new SettingsMetadata().Defaults().IntList(SettingNames.WeightCustom)];
-        weights[2] = 0;
+        weights[_plainPalRarity] = 0;
         SettingValues settings = Settings((SettingNames.RandomSeed, 1), (SettingNames.WeightCustom, weights));
-        string first = FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
-        string second = FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
+        string first = GeneratedCsv(settings);
+        string second = GeneratedCsv(settings);
 
         using (Assert.EnterMultipleScope()) {
             Assert.That(second, Is.EqualTo(first));
-            Assert.That(settings.IntList(SettingNames.WeightCustom)[2], Is.Zero);
+            Assert.That(settings.IntList(SettingNames.WeightCustom)[_plainPalRarity], Is.Zero);
         }
     }
 
@@ -108,6 +114,12 @@ public sealed class RandomizeTests : GameAreaTests {
     /// </summary>
     private List<AreaData> Generate(params (string Name, object Value)[] changes) =>
         Randomize.GeneratePalSpawns(Game, Settings(changes), false);
+
+    /// <summary>
+    /// The text of a CSV file for a generation with <paramref name="settings"/>.
+    /// </summary>
+    private string GeneratedCsv(SettingValues settings) =>
+        FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
 
     /// <summary>
     /// The default settings with groups of one character and <paramref name="changes"/>.

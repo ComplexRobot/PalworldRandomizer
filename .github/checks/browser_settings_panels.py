@@ -2,22 +2,19 @@
 # browser, for browser_subpath.py. On each page the mouse moves, resizes, hides and opens the panel. The user then opens
 # another category and goes back and forward, which leaves the panel as it is. A further tab with the same page begins
 # with the arrangement that the user gave this page last, and each of the two tabs then has its own.
-from browser_app import PLUS, check_near, page_button, wait_for_start
+from browser_app import check_near, page_button, wait_for_start
 from browser_border_parts import BORDER, DISTANCE, IS_OPEN, PAGE_SIZE, WIDTHS, check_widths, drag_drawn_border
 from browser_category_parts import RANDOMIZER_CATEGORIES, SETTINGS_CATEGORIES, category_button, check_category
 from browser_docked_parts import use_tab
 from browser_edge import Edge
 from browser_history import BACK, FORWARD, button_of
 from browser_page import NEXT_DRAWN
-from browser_panel_parts import MAIN, hide_button, open_by_strip
+from browser_panel_parts import MAIN, hide_button, open_by_strip, open_in_new_tab
 from browser_panel_places import AREA, NEAR_EDGE, drop_panel, part, shares_of, stands_at
 from cases.border_cases import PANEL
 from cases.geometry import right
-from cases.new_tab_page import PAGES, SETTINGS_PAGE
+from cases.new_tab_page import RANDOMIZER_PAGE, SETTINGS_PAGE
 from driver.point import Point
-
-# The title of the page with the settings of the randomizer.
-RANDOMIZER_PAGE = PAGES[0]
 
 # The header by which the mouse drags the panel.
 HANDLE = f"{AREA}.querySelector('.panel-handle')"
@@ -113,8 +110,7 @@ def check_other_category(page, results, first, other):
 def check_further_tab(page, results, title, place):
     opened = page.value(STATE)
     hidden = hide_panel(page)
-    page.click_element(PLUS)
-    page.click_element(page_button(title))
+    open_in_new_tab(page, title)
     page.area_of(AREA)
     check_state(page, results, f"{title} in a further tab with the panel hidden", hidden)
     open_by_strip(page, PANEL)
@@ -140,8 +136,7 @@ def check_settings_panels(page, results):
     check_other_category(page, results, *SETTINGS_CATEGORIES)
     page.save_screenshot("Categories-at-the-right")
     check_further_tab(page, results, SETTINGS_PAGE, 0)
-    page.click_element(PLUS)
-    page.click_element(page_button(RANDOMIZER_PAGE))
+    open_in_new_tab(page, RANDOMIZER_PAGE)
     check_panel(page, results, RANDOMIZER_PAGE)
     check_other_category(page, results, RANDOMIZER_CATEGORIES[0], RANDOMIZER_CATEGORIES[-1])
     page.save_screenshot("Categories-of-the-randomizer")

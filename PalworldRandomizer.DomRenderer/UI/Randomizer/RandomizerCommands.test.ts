@@ -1,11 +1,18 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
-import { MemoryStorage } from "../Settings/TestSettings.ts";
+import { MemoryStorage, RefusingStorage, WaitForStorage } from "../Settings/TestSettings.ts";
+import type { IRandomizerState } from "./IRandomizerState.ts";
 import { RandomizerCommands } from "./RandomizerCommands.ts";
 import { ReadRandomizer } from "./ReadRandomizer.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { FirstValues, NewRules } from "./TestRandomizer.ts";
+
+/** The settings of a first start. */
+const _firstState: IRandomizerState = { AutoRestore: true, Values: FirstValues };
+
+/** The settings of each start while the switch is off. */
+const _stateWhileOff: IRandomizerState = { AutoRestore: false, Values: FirstValues };
 
 /** The start of each error about the saved settings, after the name of its text for the user. */
 const _savedError = "RandomizerSettings.json RandomizerSettings.json";
@@ -34,13 +41,6 @@ async function Start(storage: ISettingsStorage,
     }), told];
 }
 
-/** Waits until the storage took or refused each change so far. */
-function WaitForStorage(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
-}
-
 /** The settings that the newest of the texts holds. */
 function SavedIn(texts: readonly string[]): unknown {
     return JSON.parse(texts.at(-1) ?? "");
@@ -54,7 +54,7 @@ function TextOfState(isOn: boolean, values: object): string {
 await test("a first start has the default values and the switch on, reports nothing and saves nothing", async () => {
     const texts: string[] = [];
     const [settings, told] = await Start(MemoryStorage(texts));
-    Assert.deepEqual(settings.State.getState(), { AutoRestore: true, Values: FirstValues });
+    Assert.deepEqual(settings.State.getState(), _firstState);
     await WaitForStorage();
     Assert.deepEqual([texts, told], [[], []]);
 });
@@ -103,11 +103,11 @@ await test("while the switch is off, each start has the default values and the s
     Assert.deepEqual(settings.State.getState().Values, { ...FirstValues, SpawnListSize: 8 });
     await WaitForStorage();
     const [second] = await Start(MemoryStorage(texts));
-    Assert.deepEqual(second.State.getState(), { AutoRestore: false, Values: FirstValues });
+    Assert.deepEqual(second.State.getState(), _stateWhileOff);
     second.ChangeValue("WeightNightOnly", 2.5);
     await WaitForStorage();
     const [third, told] = await Start(MemoryStorage(texts));
-    Assert.deepEqual(third.State.getState(), { AutoRestore: false, Values: FirstValues });
+    Assert.deepEqual(third.State.getState(), _stateWhileOff);
     Assert.deepEqual(told, []);
 });
 
@@ -142,21 +142,21 @@ await test("the switch as the first change ends the use of the file of version 2
     await WaitForStorage();
     Assert.deepEqual(SavedIn(texts), { AutoRestore: false, Values: _releasedValues });
     const [restarted] = await Start(MemoryStorage(texts), _released);
-    Assert.deepEqual(restarted.State.getState(), { AutoRestore: false, Values: FirstValues });
+    Assert.deepEqual(restarted.State.getState(), _stateWhileOff);
 });
 
 await test("saved settings that cannot be read are reported and replaced by the next change alone", async () => {
-    for (const text of ["", "{", "null", "[]", "{}", "{ \"AutoRestore\": true, \"Values\": [] }"]) {
+    await Promise.all(["", "{", "null", "[]", "{}", "{ \"AutoRestore\": true, \"Values\": [] }"].map(async text => {
         const texts = [text];
         const [settings, told] = await Start(MemoryStorage(texts), _released);
-        Assert.deepEqual(settings.State.getState(), { AutoRestore: true, Values: FirstValues }, text);
+        Assert.deepEqual(settings.State.getState(), _firstState, text);
         Assert.equal(told.length, 1, text);
         Assert.ok(told[0]?.startsWith(`UnreadableRandomizerText ${_savedError} could not be read. `), text);
         Assert.deepEqual(texts, [text]);
         settings.ChangeValue("SpawnListSize", 8);
         await WaitForStorage();
         Assert.deepEqual(SavedIn(texts), { AutoRestore: true, Values: { ...FirstValues, SpawnListSize: 8 } }, text);
-    }
+    }));
 });
 
 await test("a wrong saved value is reported alone, and the next change replaces it", async () => {
@@ -180,7 +180,7 @@ await test("a wrong saved switch is reported and counts as on, and one that is o
 
 await test("a file of version 2.x that cannot be read is reported and leaves the default values", async () => {
     const [settings, told] = await Start(MemoryStorage(), "{ \"SpawnListSize\": 7, \"WeightNightOnly\": null }");
-    Assert.deepEqual(settings.State.getState(), { AutoRestore: true, Values: FirstValues });
+    Assert.deepEqual(settings.State.getState(), _firstState);
     Assert.equal(told.length, 1);
     Assert.match(told[0] ?? "", /^UnreadableReleasedText AutoSavedTemplate\.json AutoSavedTemplate\.json could not /);
 });
@@ -194,17 +194,7 @@ await test("a refused read is reported, and the file of version 2.x does not cou
 
 await test("a change that is not saved stays and is reported, and the next one saves both", async () => {
     const texts = [TextOfState(true, FirstValues)];
-    const storage = MemoryStorage(texts);
-    const refusals = [new Error("full")];
-    const [settings, told] = await Start({
-        ...storage,
-
-        /** Refuses the first change. */
-        Change(change) {
-            const refusal = refusals.pop();
-            return refusal === undefined ? storage.Change(change) : Promise.reject(refusal);
-        },
-    });
+    const [settings, told] = await Start(RefusingStorage(MemoryStorage(texts), [new Error("full")]));
     settings.ChangeValue("SpawnListSize", 8);
     await WaitForStorage();
     Assert.equal(settings.State.getState().Values.SpawnListSize, 8);

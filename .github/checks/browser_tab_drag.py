@@ -12,7 +12,7 @@ from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_docked_parts import IN_USE
 from browser_drop_area import DROP_AREA, NO_AREA, check_highlight
 from browser_edge import Edge
-from browser_finger import Finger
+from browser_finger import SIDEWAYS, Finger
 from browser_menu import tab_at
 from browser_mouse import Mouse
 from browser_panel_parts import BORDER_WIDTH, LEAST_HEIGHT, LEAST_WIDTH, PAGE, TEXT_SIZE
@@ -205,7 +205,7 @@ def check_least_window(page, results):
     page.value(NAME_ENTRIES)
     mouse = Mouse(page)
 
-    for size, hand, edge in product((STANDARD, LARGE), (mouse, Finger(page)), EVERY_PLACE):
+    for size, hand, edge in product((STANDARD, LARGE), (mouse, Finger(page, SIDEWAYS)), EVERY_PLACE):
         page.set_text_size(size)
         check_drop(page, results, hand, 0, edge,
             f"In the least window at a text size of {size} pixels {hand.name} drags a tab to {place_name(edge)}",
@@ -234,7 +234,7 @@ def check_tab_drag(page, results):
     add_tabs(page, FEW_TABS)
     check_mouse(page, results)
     check_ends(page, results)
-    mouse, finger = Mouse(page), Finger(page)
+    mouse, finger = Mouse(page), Finger(page, SIDEWAYS)
 
     for hand in (mouse, finger):
         check_page_below(page, results, hand)

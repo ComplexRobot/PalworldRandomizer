@@ -9,10 +9,10 @@ from browser_edge import Edge
 from browser_panel_parts import ABOVE, MAIN, RIGHT, open_page, room_of
 from browser_panel_places import (BOTTOM_EDGE, HANDLE, LEFT_SIDE, RESULTS, RIGHT_SIDE, STATUS, areas_of, check_stands,
     drop_panel, move_by_menu, part)
+from cases.border_cases import MAIN_PART
 from cases.geometry import point_in, right
 
-# The name of a border after the main part, and the borders of the page by their names and their directions.
-AFTER_MAIN = "the main part"
+# The borders of the page by their names and their directions.
 BORDERS = f"""[...{SHOWN_PAGE}.querySelectorAll('.docked-border')]
     .map(border => [border.ariaLabel, border.ariaOrientation])"""
 
@@ -62,18 +62,18 @@ def check_header_drag(page, results):
     drag_panel(page, RIGHT_SIDE)
     check_stands(page, results, "Panel with a border dragged by its header", MAIN, Edge.RIGHT)
     check_sizes(page, results, "Sizes after a drag of the header", before, (width, 0, -width, 0, 0, 0))
-    results.check_value(page, "Borders after a drag of the header", BORDERS, [BELOW_STATUS, [AFTER_MAIN, "vertical"]])
+    results.check_value(page, "Borders after a drag of the header", BORDERS, [BELOW_STATUS, [MAIN_PART, "vertical"]])
     before = page.value(SIZES)
-    page.release(drag_border(page, border_after(AFTER_MAIN), -DISTANCE))
+    page.release(drag_border(page, border_after(MAIN_PART), -DISTANCE))
     check_sizes(page, results, "Border dragged after a drag of the header", before, (DISTANCE, 0, -DISTANCE, 0, 0, 0))
 
 
 # Checks that the keyboard alone moves the panel to the bottom edge and then the border above it.
 def check_keyboard(page, results):
     move_by_menu(page, results, BOTTOM_EDGE)
-    results.check_value(page, "Borders after a move by the menu", BORDERS, [BELOW_STATUS, [AFTER_MAIN, "horizontal"]])
+    results.check_value(page, "Borders after a move by the menu", BORDERS, [BELOW_STATUS, [MAIN_PART, "horizontal"]])
     before = page.value(SIZES)
-    page.value(f"{border_after(AFTER_MAIN)}.focus()")
+    page.value(f"{border_after(MAIN_PART)}.focus()")
     page.press_key("ArrowUp")
     check_sizes(page, results, "Border of a moved panel moved by a key", before, (0, KEY_STEP, 0, -KEY_STEP, 0, 0))
 

@@ -1,4 +1,7 @@
-/** The state of the controls of a name that the page of the app shows. Without exactly one, it is that of none. */
+/**
+ * The state of the controls of a name that the page of the app shows. Without exactly one, every member about a single
+ * control is empty, false or 0.
+ */
 export interface IControlState {
     /** How many controls of the name show. */
     readonly Count: number;

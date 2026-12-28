@@ -6,9 +6,14 @@ from driver.systems import MAC, WINDOWS
 
 APP_FOLDER = "Palworld-Randomizer"
 
-# The folder of the settings in the folder of the app, and the file in it.
+# The folder of the settings in the folder of the app, and the files in it: that with the settings of the app and that
+# with those of the randomizer.
 CONFIG_FOLDER = "Config"
 SETTINGS_FILE = "Setup.json"
+RANDOMIZER_FILE = "RandomizerSettings.json"
+
+# The folder with which the browser app starts the key of every settings file in the local storage of its page.
+SETTINGS_FOLDER = f"{APP_FOLDER}/{CONFIG_FOLDER}/"
 
 # The title of the app, which its window and its page have.
 APP_TITLE = "Palworld Randomizer"

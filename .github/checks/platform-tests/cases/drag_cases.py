@@ -61,5 +61,5 @@ def _drag_first_tab(context: CaseContext, point: Point) -> None:
 # The cases of the drag that docks a tab.
 DRAG_CASES = (
     Case(DRAG_CASE_NAME, dragging_a_tab_docks_it_and_brings_it_back),
-    Case(DRAGGED_CONTENTS_CASE_NAME, page_keeps_its_contents_while_a_drag_docks_its_tab, needs_contents=True),
+    Case(DRAGGED_CONTENTS_CASE_NAME, page_keeps_its_contents_while_a_drag_docks_its_tab, needs_page_orders=True),
 )

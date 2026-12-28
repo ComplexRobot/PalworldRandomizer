@@ -1,10 +1,9 @@
 import { memo, type ReactNode } from "react";
 import type { ErrorLog } from "../Host/ErrorLog.js";
-import { RandomizerCategories } from "../Randomizer/RandomizerCategory.ts";
+import { CategoriesOf } from "../Settings/CategoriesOf.ts";
 import { CategoryList } from "../Settings/CategoryList.tsx";
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
 import type { PageCategories } from "../Settings/PageCategories.ts";
-import { SettingsCategories } from "../Settings/SettingsCategory.ts";
 import { DrawingGuard } from "../Shared/DrawingGuard.tsx";
 import type { ITab } from "../Tabs/ITab.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
@@ -74,16 +73,16 @@ function CategoryPanel(categories: PageCategories, properties: ITabPagePropertie
 /** The page Randomizer Settings. */
 const _randomizerSettings: IPageDrawing = {
     Main: ({ Tab: tab, Services: services, Texts: texts }) => <RandomizerSettingsPage
-        Category={CurrentCategory(RandomizerCategories, tab.Page.History)} Randomizer={services.Randomizer}
+        Category={CurrentCategory(CategoriesOf.RandomizerSettings, tab.Page.History)} Randomizer={services.Randomizer}
         Texts={texts} />,
-    Panels: properties => CategoryPanel(RandomizerCategories, properties),
+    Panels: properties => CategoryPanel(CategoriesOf.RandomizerSettings, properties),
 };
 
 /** The Settings page. */
 const _settings: IPageDrawing = {
     Main: ({ Tab: tab, Services: services, Texts: texts }) => <SettingsPage
-        Category={CurrentCategory(SettingsCategories, tab.Page.History)} Services={services} Texts={texts} />,
-    Panels: properties => CategoryPanel(SettingsCategories, properties),
+        Category={CurrentCategory(CategoriesOf.Settings, tab.Page.History)} Services={services} Texts={texts} />,
+    Panels: properties => CategoryPanel(CategoriesOf.Settings, properties),
 };
 
 /** A page of the app that is not built yet, whose parts are empty. */

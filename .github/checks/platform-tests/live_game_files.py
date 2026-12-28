@@ -15,7 +15,8 @@ from cases.drag_look import DragLook
 from cases.locators import Locators
 from cases.messages import close_messages
 from cases.new_tab_page import SETTINGS_PAGE
-from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box, shows_whole
+from cases.scrolling import scroll_back_to_text_box, shows_whole
+from cases.settings_page import CLICK_SETTINGS_BUTTON
 from desktop.box_look import box_look
 from desktop.dialog_wait import DialogWait
 from desktop.file_dialog import FileDialog

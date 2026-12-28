@@ -2,19 +2,20 @@ from dataclasses import replace
 
 from case_fakes.fault import Fault
 from case_fakes.keyboard_app import KeyboardApp
+from case_fakes.setting_kind import SettingKind
 from case_fakes.simulated_contents import NOTCH_PIXELS
 from case_fakes.simulated_dates import SimulatedDates
 from case_fakes.simulated_languages import SimulatedLanguages
-from case_fakes.simulated_layout import PAGES_TOP, SEARCH_BOX, SEARCH_NAME
+from case_fakes.simulated_layout import PAGES_TOP, SEARCH_BOX, SEARCH_NAME, inside
 from case_fakes.simulated_randomizer import SimulatedRandomizer
-from case_fakes.simulated_setting import SETTINGS, SettingKind
+from case_fakes.simulated_setting import SETTINGS
 from case_fakes.simulated_window import BOUNDS
 from cases.control_state import ControlState
 from cases.damaged_settings import DAMAGED_TITLE
 from cases.geometry import bottom, contains
 from cases.new_tab_page import RANDOMIZER_PAGE
-from cases.randomizer_cases import (ADDITIONAL_SETTINGS, LEVEL_ADJUSTMENT, PROBABILITY, SETTINGS_ENTRY,
-    UNREADABLE_FILE, UNREADABLE_TEXT)
+from cases.randomizer_cases import (ADDITIONAL_SETTINGS, DAMAGED_RANDOMIZER_FILE, DAMAGED_RANDOMIZER_TEXT,
+    LEVEL_ADJUSTMENT, PROBABILITY, SETTINGS_ENTRY)
 from driver.app_data import CLOSE_MESSAGE
 from driver.control import Control
 from driver.key import Key
@@ -55,10 +56,10 @@ class RandomizerApp(KeyboardApp):
         self._randomizer = saved.restarted()
 
         if saved.is_damaged:
-            self._process.report(f"Error: {UNREADABLE_FILE}")
+            self._process.report(f"Error: {DAMAGED_RANDOMIZER_FILE}")
 
-    # Puts the text into the entry of the storage. The app takes every text of a case for damage to the settings.
-    def save_text(self, name: str, _text: str) -> None:
+    # Damages the entry of the storage, which counts only for that with the settings of the randomizer.
+    def damage_entry(self, name: str) -> None:
         if name == SETTINGS_ENTRY:
             self._randomizer.damage()
 
@@ -67,7 +68,7 @@ class RandomizerApp(KeyboardApp):
     def read_controls(self) -> Control:
         root = super().read_controls()
         buttons = tuple(Control(Role.BUTTON, name, area) for name, area in self._buttons().items())
-        texts = tuple(Control(Role.OTHER, text, BOUNDS) for text in (DAMAGED_TITLE, UNREADABLE_TEXT)
+        texts = tuple(Control(Role.OTHER, text, BOUNDS) for text in (DAMAGED_TITLE, DAMAGED_RANDOMIZER_TEXT)
             if self._randomizer.has_message)
 
         if not self._is_open:
@@ -81,8 +82,8 @@ class RandomizerApp(KeyboardApp):
     # The state of the control of the name in the page, as the page itself tells it.
     def control_state(self, name: str) -> ControlState:
         if name == SEARCH_NAME and not self._is_open:
-            text = self._parts.focus.selected.text
-            return _state_at(SEARCH_BOX, ControlState(1, text, "", False, True, True, 0, 0, 0, 0, 0))
+            return _state_at(SEARCH_BOX, value=self._parts.focus.selected.text, selected="", disabled=False,
+                focused=True, reachable=True)
 
         randomizer = self._randomizer
         area = (self._buttons() | self._settings()).get(name)
@@ -93,11 +94,12 @@ class RandomizerApp(KeyboardApp):
         place = Rectangle(area.left - BOUNDS.left, area.top - BOUNDS.top, area.width, area.height)
 
         if name not in SETTINGS:
-            return _state_at(place, ControlState(1, "", randomizer.selected, False, False, True, 0, 0, 0, 0, 0))
+            return _state_at(place, value="", selected=randomizer.selected, disabled=False, focused=False,
+                reachable=True)
 
-        is_reachable = place.top >= PAGES_TOP and bottom(place) <= BOUNDS.height
-        return _state_at(place, ControlState(1, randomizer.shown_value(name), randomizer.selected,
-            randomizer.is_disabled(name), name == randomizer.focused, is_reachable, 0, 0, 0, 0, 0))
+        return _state_at(place, value=randomizer.shown_value(name), selected=randomizer.selected,
+            disabled=randomizer.is_disabled(name), focused=name == randomizer.focused,
+            reachable=place.top >= PAGES_TOP and bottom(place) <= BOUNDS.height)
 
     # InputDevice: clicks where the pointer is, on a button or a control of the page if one lies there.
     def click(self, button: MouseButton, count: int) -> None:
@@ -175,12 +177,13 @@ class RandomizerApp(KeyboardApp):
         elif len(parts.tabs.entries) == 1 and parts.focus.selected.shows_new_tab_page and parts.menu.opened is None:
             places[RANDOMIZER_PAGE] = PAGE_BUTTON
 
-        return {name: _on_screen(place) for name, place in places.items()}
+        return {name: inside(BOUNDS, place) for name, place in places.items()}
 
     # The controls of the opened category by their names, with their places on the screen.
     def _settings(self) -> dict[str, Rectangle]:
-        return {name: _on_screen(Rectangle(SETTING_LEFT, setting.top - self._down, SETTING_WIDTH, SETTING_HEIGHT))
+        places = {name: Rectangle(SETTING_LEFT, setting.top - self._down, SETTING_WIDTH, SETTING_HEIGHT)
             for name, setting in SETTINGS.items() if self._is_open and setting.category == self._category}
+        return {name: inside(BOUNDS, place) for name, place in places.items()}
 
     # The name of the area under the pointer, or None without one and under another window.
     def _name_at_pointer(self, areas: dict[str, Rectangle]) -> str | None:
@@ -188,12 +191,8 @@ class RandomizerApp(KeyboardApp):
             if contains(area, self._mouse.place) and not self._mouse.is_covered), None)
 
 
-# The area on the screen of the place in the window.
-def _on_screen(place: Rectangle) -> Rectangle:
-    return replace(place, left=BOUNDS.left + place.left, top=BOUNDS.top + place.top)
-
-
-# The state with the place in the window and the width of the window.
-def _state_at(place: Rectangle, state: ControlState) -> ControlState:
-    return replace(state, left=place.left, top=place.top, width=place.width, height=place.height,
-        page_width=BOUNDS.width)
+# The state of the only control of a name, which lies at the place in the window.
+def _state_at(place: Rectangle, *, value: str, selected: str, disabled: bool, focused: bool,
+    reachable: bool) -> ControlState:
+    return ControlState(1, value, selected, disabled, focused, reachable, place.left, place.top, place.width,
+        place.height, BOUNDS.width)

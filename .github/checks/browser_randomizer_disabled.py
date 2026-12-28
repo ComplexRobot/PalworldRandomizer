@@ -2,7 +2,7 @@
 # change of one setting disables and enables the settings that depend on it at once, which keep their values. A disabled
 # setting stays readable, and neither a click nor a drag nor a key changes it.
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 
 from browser_app import SETTLE_SECONDS, wait_for_start
@@ -10,51 +10,65 @@ from browser_category_parts import RANDOMIZER_CATEGORIES
 from browser_contrast import LINE_CONTRAST, TEXT_CONTRAST, contrast_of
 from browser_page import Page, shown
 from browser_randomizer_looks import BAR_COUNT, SWITCH, bars_of, states_of, texts_of
-from browser_randomizer_parts import (ADDITIONAL, ALL_SPECIES, AREA_GROUPS, CONTROLS, COUNTS, DISABLED, FULL_SCALE,
-    LEVELS, NAME_OF, NO_RANDOMIZATION, PROBABILITY, RANDOM_SCALE, RANDOMIZE, SAVED, SCALE_MODE, SPAWN_GROUPS, VALUES,
-    choose, click_control, control_of, disable_most, open_category, open_randomizer)
+from browser_randomizer_parts import (ADDITIONAL, ALL_SPECIES, AREA_GROUPS, CONTROLS, COUNTS, DISABLED, DRAG,
+    GROUP_MAXIMUM, GROUP_MINIMUM, LEVELS, NAME_OF, NO_RANDOMIZATION, PROBABILITY, RANDOMIZE, SAVED, SPAWN_GROUPS,
+    VALUES, WEIGHTS, choose, click_control, control_of, disable_most, open_category, open_randomizer)
+from cases.randomizer_cases import (CAP_LEVEL, CHOSEN_SCALE_MODE, FIRST_SCALE_MODE, LEAST_WEIGHT, LEVEL_CAP,
+    RANDOM_WEIGHTS, RARITY_WEIGHTS, SCALE_MODE)
 from driver.point import Point
 
+# The settings that several changes or a first start name.
+SEED = "Random Seed: Seed"
+SEED_LOCK = "Random Seed: Lock Seed"
+CUSTOM_GROUPS = "Custom Groups Count (Per Area)"
+CUSTOM_GROUPS_COUNT = f"{CUSTOM_GROUPS}: Groups Count"
+VANILLA_ADDED = "Add To Vanilla With Probability"
+VANILLA_ADDED_SHARE = f"{VANILLA_ADDED}: Percentage"
+VANILLA_FILTER = "Filter Vanilla Before Adding"
+RARE_SOLO = "Rare (8+) Pals Always Solo"
+RARE_SANITY = "Rare (8+) Pals Sanity"
+GLOBAL_RARITY = "Equalize Global Rarity"
+VANILLA_BOSS_LEVELS = "Enforce Vanilla w/Boss Levels"
+
 # The settings that a change disables or enables together.
-GROUP_SIZES = ("Randomized Group Size: Minimum", "Randomized Group Size: Maximum",
-    "Randomized Group Size (Bosses): Minimum", "Randomized Group Size (Bosses): Maximum")
-GROUP_RULES = ("Boss Groups Are All Bosses", "Rare (8+) Pals Always Solo", "Allow Mixed Pal/Human Groups",
-    "Non-Aggro Human Sanity", "Flying Pal Sanity")
-WEIGHTS = tuple(f"Weight Of Each Rarity: Rarity {rarity}" for rarity in (*range(1, 11), 20))
+GROUP_SIZES = (GROUP_MINIMUM, GROUP_MAXIMUM, "Randomized Group Size (Bosses): Minimum",
+    "Randomized Group Size (Bosses): Maximum")
+GROUP_RULES = ("Boss Groups Are All Bosses", RARE_SOLO, "Allow Mixed Pal/Human Groups", "Non-Aggro Human Sanity",
+    "Flying Pal Sanity")
+BASE_COUNT = ("Base Count: Minimum", "Base Count: Maximum")
 WEIGHT_RULES = ("Group Weight Mode", "Convert Weights To Percentages", "Prioritize Boss Rarity")
-WEIGHT_RANGE = ("Random Weight Range: Minimum", "Random Weight Range: Maximum")
+WEIGHT_RANGE = (LEAST_WEIGHT, f"{RANDOM_WEIGHTS}: Maximum")
 LEVEL_SCALES = ("Overworld", "Dungeon", "Overworld Boss", "Dungeon Boss", "Predator", "Cage", "w/Boss Level Scale")
 LEVEL_RANGE = ("Level Range: Minimum", "Level Range: Maximum")
 OVERWORLD = ("Overworld Pals", "Solo Spawns", "Global Spawns")
 
 # The disabled settings of a first start by their category, which facts about the randomizer of version 2.16.6 give.
 AT_FIRST = {
-    RANDOMIZE: {"Random Seed: Seed"},
-    AREA_GROUPS: {"Custom Groups Count (Per Area): Groups Count", "Add To Vanilla With Probability: Percentage",
-        "Filter Vanilla Before Adding", "Filter Vanilla Before Merging"},
-    SPAWN_GROUPS: {"Rare (8+) Pals Sanity"},
-    PROBABILITY: {"Equalize Global Rarity", *WEIGHT_RANGE},
-    LEVELS: {"Level Cap: Level", "Enforce Vanilla w/Boss Levels", *LEVEL_RANGE},
+    **dict.fromkeys(RANDOMIZER_CATEGORIES, frozenset()),
+    RANDOMIZE: {SEED},
+    AREA_GROUPS: {CUSTOM_GROUPS_COUNT, VANILLA_ADDED_SHARE, VANILLA_FILTER, "Filter Vanilla Before Merging"},
+    SPAWN_GROUPS: {RARE_SANITY},
+    PROBABILITY: {GLOBAL_RARITY, *WEIGHT_RANGE},
+    LEVELS: {CAP_LEVEL, VANILLA_BOSS_LEVELS, *LEVEL_RANGE},
 }
 
-# How far a drag that must not change anything goes, in CSS pixels, and the keys that change a control.
-DRAG = 40
+# The keys that change a control.
 CHANGING_KEYS = ("ArrowUp", "ArrowDown", "Space")
 
 # The least number of disabled controls that the page has after disable_most.
-MANY = 60
+LEAST_DISABLED = 60
 
 
 # A change of the page: what it is, the category in which the user makes and takes it back, the two ways to do so, and
 # the settings that it then disables and enables, by their category.
 @dataclass(frozen=True)
-class Change:
+class _Change:
     name: str
     category: str
     make: Callable[[Page], None]
     take_back: Callable[[Page], None]
-    disables: dict[str, tuple[str, ...]]
-    enables: dict[str, tuple[str, ...]]
+    disables: Mapping[str, tuple[str, ...]]
+    enables: Mapping[str, tuple[str, ...]]
 
 
 # The change of the switch with the name, which is on or off at first, or of each of the switches.
@@ -64,45 +78,41 @@ def switch_change(category, is_on, names, disables, enables):
         for name in names:
             click_control(page, name, state)
 
-    return Change(f"{' and '.join(names)} turned {'off' if is_on else 'on'}", category,
+    return _Change(f"{' and '.join(names)} turned {'off' if is_on else 'on'}", category,
         lambda page: turn(page, not is_on), lambda page: turn(page, is_on), disables, enables)
 
 
 # The change from the option of a first start to the other one of its group.
 def option_change(category, first, name, disables, enables):
-    return Change(f"{name} chosen", category, lambda page: click_control(page, name, True),
+    return _Change(f"{name} chosen", category, lambda page: click_control(page, name, True),
         lambda page: click_control(page, first, True), disables, enables)
 
 
 # The changes, one after the other, each from the state of a first start.
 CHANGES = (
-    switch_change(RANDOMIZE, False, ["Random Seed: Lock Seed"], {}, {RANDOMIZE: ("Random Seed: Seed",)}),
+    switch_change(RANDOMIZE, False, [SEED_LOCK], {}, {RANDOMIZE: (SEED,)}),
     switch_change(RANDOMIZE, True, ["Cages"],
         {SPAWN_GROUPS: ("Allow Caged Humans", "Max Cage Rarity"), LEVELS: ("Cage",)}, {}),
     switch_change(RANDOMIZE, True, OVERWORLD,
         {SPAWN_GROUPS: ("Bosses Everywhere", "Bosses Everywhere: Percentage"),
             ADDITIONAL: ("Nocturnal Pals Are Night-Only (Overworld)",)}, {}),
-    switch_change(AREA_GROUPS, False, ["Add To Vanilla With Probability"],
-        {PROBABILITY: ("Night-Only Weight Multiplier",)},
-        {AREA_GROUPS: ("Add To Vanilla With Probability: Percentage", "Filter Vanilla Before Adding"),
-            LEVELS: ("Enforce Vanilla w/Boss Levels",)}),
-    option_change(AREA_GROUPS, ALL_SPECIES, "Custom Groups Count (Per Area)", {},
-        {AREA_GROUPS: ("Custom Groups Count (Per Area): Groups Count",), PROBABILITY: ("Equalize Global Rarity",)}),
+    switch_change(AREA_GROUPS, False, [VANILLA_ADDED], {PROBABILITY: ("Night-Only Weight Multiplier",)},
+        {AREA_GROUPS: (VANILLA_ADDED_SHARE, VANILLA_FILTER), LEVELS: (VANILLA_BOSS_LEVELS,)}),
+    option_change(AREA_GROUPS, ALL_SPECIES, CUSTOM_GROUPS, {},
+        {AREA_GROUPS: (CUSTOM_GROUPS_COUNT,), PROBABILITY: (GLOBAL_RARITY,)}),
     option_change(AREA_GROUPS, ALL_SPECIES, NO_RANDOMIZATION,
-        {RANDOMIZE: ("Random Seed: Lock Seed",),
-            AREA_GROUPS: ("Add To Vanilla With Probability", "Merge Vanilla"),
-            COUNTS: ("Base Count: Minimum", "Base Count: Maximum"),
+        {RANDOMIZE: (SEED_LOCK,), AREA_GROUPS: (VANILLA_ADDED, "Merge Vanilla"), COUNTS: BASE_COUNT,
             LEVELS: ("w/Boss Level Scale",)},
-        {LEVELS: ("Enforce Vanilla w/Boss Levels",)}),
+        {LEVELS: (VANILLA_BOSS_LEVELS,)}),
     option_change(SPAWN_GROUPS, "Randomized", "Vanilla-Based",
-        {SPAWN_GROUPS: (*GROUP_SIZES, *GROUP_RULES), COUNTS: ("Base Count: Minimum", "Base Count: Maximum")},
-        {LEVELS: ("Enforce Vanilla w/Boss Levels",)}),
-    switch_change(SPAWN_GROUPS, True, ["Rare (8+) Pals Always Solo"], {}, {SPAWN_GROUPS: ("Rare (8+) Pals Sanity",)}),
-    option_change(PROBABILITY, "Rarity-Based Weights", "Random Weight Range",
-        {PROBABILITY: (*WEIGHTS, *WEIGHT_RULES)}, {PROBABILITY: WEIGHT_RANGE}),
-    switch_change(LEVELS, False, ["Level Cap"], {}, {LEVELS: ("Level Cap: Level",)}),
-    Change("Random levels chosen", LEVELS, lambda page: choose(page, SCALE_MODE, RANDOM_SCALE, "ArrowDown"),
-        lambda page: choose(page, SCALE_MODE, FULL_SCALE, "ArrowUp"), {LEVELS: LEVEL_SCALES}, {LEVELS: LEVEL_RANGE}),
+        {SPAWN_GROUPS: (*GROUP_SIZES, *GROUP_RULES), COUNTS: BASE_COUNT}, {LEVELS: (VANILLA_BOSS_LEVELS,)}),
+    switch_change(SPAWN_GROUPS, True, [RARE_SOLO], {}, {SPAWN_GROUPS: (RARE_SANITY,)}),
+    option_change(PROBABILITY, RARITY_WEIGHTS, RANDOM_WEIGHTS, {PROBABILITY: (*WEIGHTS, *WEIGHT_RULES)},
+        {PROBABILITY: WEIGHT_RANGE}),
+    switch_change(LEVELS, False, [LEVEL_CAP], {}, {LEVELS: (CAP_LEVEL,)}),
+    _Change("Random levels chosen", LEVELS, lambda page: choose(page, SCALE_MODE, CHOSEN_SCALE_MODE, "ArrowDown"),
+        lambda page: choose(page, SCALE_MODE, FIRST_SCALE_MODE, "ArrowUp"), {LEVELS: LEVEL_SCALES},
+        {LEVELS: LEVEL_RANGE}),
 )
 
 
@@ -127,7 +137,7 @@ def check_change(page, results, change):
         if title != change.category:
             open_category(page, title, page.click_element)
 
-        expected = (AT_FIRST.get(title, set()) - {*change.enables.get(title, ())}) | {*change.disables.get(title, ())}
+        expected = (AT_FIRST[title] - {*change.enables.get(title, ())}) | {*change.disables.get(title, ())}
         check_disabled(page, results, f"{change.name}: disabled settings of {title}", expected)
         now = page.value(VALUES)
         lost = [name for name in expected if now[name] != values[title][name]]
@@ -136,11 +146,11 @@ def check_change(page, results, change):
 
     open_category(page, change.category, page.click_element)
     change.take_back(page)
-    check_disabled(page, results, f"{change.name} and taken back", AT_FIRST.get(change.category, set()))
+    check_disabled(page, results, f"{change.name} and taken back", AT_FIRST[change.category])
 
 
 # Checks that the texts and values of the disabled settings of the open category have the contrast of a text with what
-# lies behind them, and that a disabled switch, option or bar tells its state by the contrast of a line.
+# lies behind them, and that a disabled switch or option tells its state by the contrast of a line.
 def check_contrast(page, results, title):
     texts = [look for look in texts_of(page) if look.is_disabled]
     faint = [look for look in texts
@@ -223,7 +233,8 @@ def check_disabled_settings(page, results):
         if title == PROBABILITY:
             check_bars(page, results)
 
-    results.check("Many disabled settings", count >= MANY, f"the page had {count}, expected at least {MANY}")
+    results.check("Many disabled settings", count >= LEAST_DISABLED,
+        f"the page had {count}, expected at least {LEAST_DISABLED}")
 
 
 # Runs every check of this file on the page once the app runs.
@@ -233,7 +244,7 @@ def check_randomizer_disabled(page, results):
 
     for title in RANDOMIZER_CATEGORIES:
         open_category(page, title, page.click_element)
-        check_disabled(page, results, f"Disabled settings of {title} at first", AT_FIRST.get(title, set()))
+        check_disabled(page, results, f"Disabled settings of {title} at first", AT_FIRST[title])
 
     for change in CHANGES:
         check_change(page, results, change)

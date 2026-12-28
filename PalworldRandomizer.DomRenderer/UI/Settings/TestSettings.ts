@@ -18,13 +18,41 @@ export function MemoryStorage(texts: string[] = []): ISettingsStorage {
     };
 }
 
+/** A storage that the browser does not let the page read. */
+export function BlockedStorage(): ISettingsStorage {
+    return {
+        ...MemoryStorage(), Read: () => Promise.reject(new DOMException("Access is denied.", "SecurityError")),
+    };
+}
+
+/** The storage, which refuses its first changes with the errors in their order and takes each later one. */
+export function RefusingStorage(storage: ISettingsStorage, refusals: readonly Error[]): ISettingsStorage {
+    const left = [...refusals];
+    return {
+        ...storage,
+
+        /** Refuses the change with the next error, or hands it to the storage when none is left. */
+        Change(change) {
+            const refusal = left.shift();
+            return refusal === undefined ? storage.Change(change) : Promise.reject(refusal);
+        },
+    };
+}
+
+/** Waits until the storage took or refused each change so far. */
+export function WaitForStorage(): Promise<void> {
+    return new Promise(resolve => {
+        setTimeout(resolve, 0);
+    });
+}
+
 /** The settings with the language of the code, as the app saves them. */
 export function SavedText(code: string): string {
     return ChangedText(null, { Language: code });
 }
 
 /** Throws the error, which no test expects. */
-function Fail(error: unknown): void {
+export function Fail(error: unknown): void {
     throw new Error("The settings reported an error.", { cause: error });
 }
 

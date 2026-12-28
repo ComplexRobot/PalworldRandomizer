@@ -2,16 +2,22 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { FirstArguments } from "../Shared/TestCalls.ts";
 import { ChoiceRow } from "./ChoiceRow.tsx";
+
+/** The name of the setting of every test. */
+const _label = "Mode";
+
+/** What the setting does. */
+const _description = "What the mode does.";
 
 /** Draws the row with its second choice, and returns its dropdown and a function that gives the choices of the user. */
 function DrawRow(isDisabled: boolean) {
     const onChoose = mock.fn((choice: string) => choice);
-    render(<ChoiceRow Label="Mode" Description="What the mode does." IsDisabled={isDisabled}
+    render(<ChoiceRow Label={_label} Description={_description} IsDisabled={isDisabled}
         Choices={["Full", "Random"]} Current="Random" NameOf={choice => `${choice} mode`} OnChoose={onChoose} />);
-    const dropdown: HTMLSelectElement = screen.getByRole("combobox",
-        { name: "Mode", description: "What the mode does." });
-    return { Dropdown: dropdown, Choices: () => onChoose.mock.calls.map(call => call.arguments[0]) };
+    const dropdown: HTMLSelectElement = screen.getByRole("combobox", { name: _label, description: _description });
+    return { Dropdown: dropdown, Choices: () => FirstArguments(onChoose) };
 }
 
 afterEach(cleanup);

@@ -1,13 +1,13 @@
 # The check of the Randomizer Settings page with the keyboard alone in a real browser, for browser_subpath.py. In each
-# category, the Tab key gives the focus to the category itself and then to each enabled control in the order of the
-# page, and passes over the disabled ones. Each shows the focus and changes by its keys.
-from browser_app import IS_INSIDE, is_focused, start_with_focus
+# category, the Tab key gives the focus to the main part of the page and then to each enabled control in it in the order
+# of the page, and passes over the disabled ones. Each shows the focus and changes by its keys.
+from browser_app import APP_RING, IS_INSIDE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_key_presses import press_to_next
 from browser_page import AREA_IN_REACH, SHIFT
 from browser_pages import SCROLLER
-from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR
+from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR, TRANSPARENT
 from browser_randomizer_parts import CATEGORY, CONTROLS, DISABLED, NAME_OF, open_randomizer
 
 # The element with the focus, and its name when it is a control of the category, or null.
@@ -30,7 +30,7 @@ RING = f"""(element => {{
     const {{ outlineStyle, outlineWidth, outlineColor }} = getComputedStyle(element);
     return [element.matches(':focus-visible'), outlineStyle, Number.parseFloat(outlineWidth),
         {IS_INSIDE}(element) && {AREA_IN_REACH}(element) !== null,
-        ...[outlineColor, 'rgba(0, 0, 0, 0)'].map(color => {SHOWN_COLOR}(color, element.parentElement))];
+        ...[outlineColor, '{TRANSPARENT}'].map(color => {SHOWN_COLOR}(color, element.parentElement))];
 }})({ACTIVE})"""
 
 # The width of the ring in CSS pixels.
@@ -47,15 +47,18 @@ OPTIONS = f"""(() => {{
     return [...names.slice(place + 1), ...names.slice(0, place + 1)];
 }})()"""
 
-# The place of the choice of the dropdown with the focus, and how many choices it has.
-CHOICE = f"[{ACTIVE}.selectedIndex, {ACTIVE}.options.length]"
+# The place of the choice of the dropdown with the focus, and that of its last choice.
+CHOICE = f"{ACTIVE}.selectedIndex"
+LAST_CHOICE = f"{ACTIVE}.options.length - 1"
 
 # The number in the box with the focus, and the greatest one that it takes.
-NUMBER = f"[{ACTIVE}.value, {ACTIVE}.ariaValueMax].map(Number)"
+NUMBER = f"Number({ACTIVE}.value)"
+GREATEST_NUMBER = f"Number({ACTIVE}.ariaValueMax)"
 
 
-# What goes wrong when the presses of keys change the control with the focus: each press gives the expression the value
-# beside it. Returns a list with the first press that does not, or an empty one.
+# What goes wrong when the presses of keys change the control with the focus. Beside each key stand the name of the
+# control that then has the focus and the value that the expression then gives. Returns a list with the first press that
+# leads to another name or value, or an empty list.
 def wrong_presses(page, name, expression, presses):
     for key, expected in presses:
         page.press_key(key)
@@ -64,6 +67,14 @@ def wrong_presses(page, name, expression, presses):
             return [f"{key} on {name} gives {page.described(f'[{FOCUSED}, {expression}]')}, expected {expected}"]
 
     return []
+
+
+# Changes the value of the control of the name, which has the focus, by one step and back, with the keys that move it up
+# and down. The step goes down when the value is the greatest one. Returns what goes wrong.
+def step_faults(page, name, expression, greatest, up, down):
+    value, last = page.value(f"[{expression}, {greatest}]")
+    (there, back), step = ((up, down), 1) if value < last else ((down, up), -1)
+    return wrong_presses(page, name, expression, [(there, [name, value + step]), (back, [name, value])])
 
 
 # Changes the control of the name, which has the focus, by its keys and back. Returns what goes wrong.
@@ -79,32 +90,26 @@ def change_faults(page, name):
             [("ArrowDown", [option, True]) for option in page.value(OPTIONS)])
 
     if kind == "select-one":
-        place, count = page.value(CHOICE)
-        keys = ("ArrowDown", "ArrowUp") if place + 1 < count else ("ArrowUp", "ArrowDown")
-        other = place + 1 if place + 1 < count else place - 1
-        return wrong_presses(page, name, f"{ACTIVE}.selectedIndex",
-            [(keys[0], [name, other]), (keys[1], [name, place])])
+        return step_faults(page, name, CHOICE, LAST_CHOICE, "ArrowDown", "ArrowUp")
 
-    number, greatest = page.value(NUMBER)
-    keys, step = (("ArrowUp", "ArrowDown"), 1) if number < greatest else (("ArrowDown", "ArrowUp"), -1)
-    return wrong_presses(page, name, f"Number({ACTIVE}.value)", [(keys[0], [name, number + step]),
-        (keys[1], [name, number])])
+    return step_faults(page, name, NUMBER, GREATEST_NUMBER, "ArrowUp", "ArrowDown")
 
 
 # What is wrong with the look of the control of the name, which has the focus.
 def look_faults(page, name):
     is_visible, style, width, is_shown, ring, behind = page.value(RING)
-    is_right = (is_visible and style == "solid" and width >= RING_WIDTH and is_shown
+    is_right = (is_visible and style == APP_RING and width >= RING_WIDTH and is_shown
         and contrast_of(ring, behind) >= LINE_CONTRAST)
     return [] if is_right else [f"{name}: visible focus {is_visible}, a ring that is {style} and {width} wide in "
         f"{ring} on {behind}, in the window {is_shown}"]
 
 
-# Goes with the Tab key from the last category of the list to the open one and through it. Checks that the focus takes
-# each stop in its order, shows there and leaves the category after the last one, and that the keys change each control.
+# Goes with the Tab key from the last category of the list to the main part, which shows the category with the title,
+# and through it. Checks that the focus takes each stop in its order, shows there and leaves the category after the last
+# one, and that the keys change each control.
 def check_stops(page, results, title):
     press_to_next(page, "Tab")
-    results.check_value(page, f"{title} reached by Tab", is_focused(SCROLLER), True)
+    results.check_value(page, f"Main part with {title} reached by Tab", is_focused(SCROLLER), True)
     stops = page.value(STOPS)
     reached, hidden, unchanged = [], [], []
 
@@ -127,13 +132,15 @@ def check_stops(page, results, title):
     results.check(f"Controls of {title} changed by keys", not unchanged, f"wrong ones: {unchanged}")
 
 
-# Checks that Shift and Tab go from the first control of the open category to the category itself and back to the list.
-def check_way_back(page, results, title, last):
+# Checks that Shift and Tab go from the first control of the last category, which is open, to the main part and back to
+# the list.
+def check_way_back(page, results, last):
     page.value(f"{CONTROLS}.find(control => !control.disabled).focus()")
     press_to_next(page, "Tab", SHIFT)
-    results.check_value(page, f"{title} reached by Shift+Tab", is_focused(SCROLLER), True)
+    results.check_value(page, f"Main part with {last} reached by Shift+Tab", is_focused(SCROLLER), True)
     press_to_next(page, "Tab", SHIFT)
-    results.check_value(page, f"List reached from {title} by Shift+Tab", f"{ACTIVE} === {category_button(last)}", True)
+    results.check_value(page, f"List reached from the main part with {last} by Shift+Tab",
+        is_focused(category_button(last)), True)
 
 
 # Runs the check of this file on the page once the app runs. The keyboard opens each category in the list.
@@ -150,8 +157,8 @@ def check_randomizer_keyboard(page, results):
         for _ in RANDOMIZER_CATEGORIES[place + 1:]:
             press_to_next(page, "Tab")
 
-        page.wait_for(f"{ACTIVE} === {category_button(last)}", True)
+        page.wait_for(is_focused(category_button(last)), True)
         check_stops(page, results, title)
 
-    check_way_back(page, results, last, last)
+    check_way_back(page, results, last)
     page.save_screenshot("Randomizer-by-keyboard")

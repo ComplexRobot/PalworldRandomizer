@@ -1,7 +1,8 @@
-import { JsonObject, ParsedSettings } from "../Settings/SavedSettings.ts";
+import { JsonObject, ParsedSettings } from "../Settings/JsonObject.ts";
 import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { SameJson } from "./SameJson.ts";
+import type { StateChange } from "./StateChange.ts";
 
 /** What a saved text holds. */
 interface ISavedRandomizer {
@@ -31,11 +32,23 @@ export function SavedRandomizer(rules: IRandomizerRules, text: string): ISavedRa
     };
 }
 
-/** The saved settings that a change keeps, or null when nothing is saved or the text cannot be read. */
-export function KeptState(rules: IRandomizerRules, text: string | null): IRandomizerState | null {
-    try {
-        return text === null ? null : SavedRandomizer(rules, text).State;
-    } catch {
-        return null;
+/**
+ * The saved settings after the change, which keeps what another copy of the app saved. The present settings take their
+ * place when nothing is saved or the text cannot be read.
+ */
+export function ChangedState(rules: IRandomizerRules, text: string | null, present: IRandomizerState,
+    change: StateChange): IRandomizerState {
+    if (text === null) {
+        return present;
     }
+
+    let saved: IRandomizerState;
+
+    try {
+        saved = SavedRandomizer(rules, text).State;
+    } catch {
+        return present;
+    }
+
+    return change(saved);
 }

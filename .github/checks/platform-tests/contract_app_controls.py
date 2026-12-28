@@ -1,9 +1,11 @@
-# Contract tests of the reader of the controls of the app, with a page that answers on the fake clock.
+# Contract tests of the reader of the controls of the app and of what changes the storage of its page, with a page that
+# answers on the fake clock.
 import json
 import unittest
 from unittest import mock
 
 from browsers.ordered_app_controls import OrderedAppControls
+from browsers.ordered_page_storage import OrderedPageStorage
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
@@ -28,14 +30,15 @@ FIELDS = {"Count": 1, "Value": "4", "Selected": "4", "Disabled": False, "Focused
 ANSWERS = {"Control": (ReportKind.CONTROL, FIELDS), "Save": (ReportKind.SAVED, {})}
 
 
-# OrderedAppControls on a scripted page.
+# OrderedAppControls and OrderedPageStorage on a scripted page.
 class AppControlsTests(unittest.TestCase):
-    # Makes a reader of a page that answers nothing.
+    # Makes both for a page that answers nothing.
     def setUp(self) -> None:
         self.orders = PageOrders()
         self.page = ScriptedPage(reports := PageReports())
         self.clock = FakeClock()
         self.controls = OrderedAppControls(self.orders, reports, self.clock)
+        self.storage = OrderedPageStorage(self.orders, reports, self.clock)
 
     # A read gets the state in the answer, and a text is saved once the page says so. An error of the page, which a case
     # can expect, fails neither, and no order is left after them.
@@ -53,7 +56,7 @@ class AppControlsTests(unittest.TestCase):
 
         with mock.patch.object(self.clock, "sleep", answer):
             self.assertEqual(STATE, self.controls.read(NAME))
-            self.controls.save_text(ENTRY, TEXT)
+            self.storage.save_text(ENTRY, TEXT)
 
         self.assertEqual([{"Number": 1, "Kind": "Control", "Name": NAME},
             {"Number": 2, "Kind": "Save", "Name": ENTRY, "Text": TEXT}], taken)
@@ -65,6 +68,6 @@ class AppControlsTests(unittest.TestCase):
 
         with self.assertRaisesRegex(StepFailure, "save '{' in the entry 'Settings.json': expected no error of the "
             "page; last observed QuotaExceededError"):
-            self.controls.save_text(ENTRY, TEXT)
+            self.storage.save_text(ENTRY, TEXT)
 
         self.assertEqual("", self.orders.text)

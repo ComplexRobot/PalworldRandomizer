@@ -130,5 +130,5 @@ def _pages(context: CaseContext) -> str:
 # The cases of the docked tabs.
 DOCKING_CASES = (
     Case(DOCKING_CASE_NAME, menu_docks_a_tab_and_brings_it_back),
-    Case(DOCKED_CONTENTS_CASE_NAME, page_keeps_its_contents_around_docked_tabs, needs_contents=True),
+    Case(DOCKED_CONTENTS_CASE_NAME, page_keeps_its_contents_around_docked_tabs, needs_page_orders=True),
 )

@@ -1,7 +1,5 @@
+import { ShownMainPartSelector } from "../Docking/ShownMainPartSelector.ts";
 import { WatchEvents } from "../Shared/WatchEvents.ts";
-
-/** The selector of a main part that takes the focus while it shows. While a panel covers it, it has no data-part. */
-const _shownMainPart = ".docked-part[data-part][tabindex]";
 
 /** The attribute that has the style sheets draw a ring around the main part while it has the focus. */
 const _ringAttribute = "data-shows-focus";
@@ -14,7 +12,7 @@ export const PageFocusOptions: Readonly<FocusOptions> = { preventScroll: true, f
  * category, or the page itself when it has none or a panel covers the main part.
  */
 export function FocusedPart(page: HTMLElement): HTMLElement {
-    return page.querySelector<HTMLElement>(_shownMainPart) ?? page;
+    return page.querySelector<HTMLElement>(ShownMainPartSelector) ?? page;
 }
 
 /** Gives the focus to the page, but to none of its controls. */
@@ -29,7 +27,7 @@ export function FocusPage(page: HTMLElement): void {
  */
 export function WatchRing(page: HTMLElement): () => void {
     const endFocus = WatchEvents(page, "focusin", ({ target }) => {
-        if (target instanceof HTMLElement && target.matches(_shownMainPart)) {
+        if (target instanceof HTMLElement && target.matches(ShownMainPartSelector)) {
             target.toggleAttribute(_ringAttribute, target.matches(":focus-visible"));
         }
     });

@@ -6,6 +6,9 @@ declare module "*/Metadata/Settings.yaml" {
     /** A value of a setting other than a list. */
     type SingleValue = boolean | number | string;
 
+    /** The value of a setting, as the files of version 2.x hold it. A list has a number for each rarity from 0 on. */
+    export type SettingValue = SingleValue | readonly number[];
+
     /**
      * A condition on the values of the settings. An object holds while each setting that it names has the value beside
      * it, and a list while one of its conditions holds.
@@ -15,17 +18,8 @@ declare module "*/Metadata/Settings.yaml" {
         readonly [name: string]: SingleValue | SettingCondition;
     };
 
-    /** The value that stands in for the value of a setting while a condition holds. */
-    export interface ISubstitute {
-        /** The condition. */
-        readonly when: SettingCondition;
-
-        /** The value in the place of that of the setting. */
-        readonly value: number;
-    }
-
     /** The entry of one setting. */
-    interface ISettingEntry {
+    export interface ISettingEntry {
         /** The internal name of the setting. */
         readonly name: string;
 
@@ -33,7 +27,7 @@ declare module "*/Metadata/Settings.yaml" {
         readonly type: SettingType;
 
         /** The value at a first start. */
-        readonly default: SingleValue | readonly number[];
+        readonly default: SettingValue;
 
         /** The least number. */
         readonly min?: number;
@@ -65,8 +59,8 @@ declare module "*/Metadata/Settings.yaml" {
         /** The setting that holds the level above which this one may not go. */
         readonly cap?: string;
 
-        /** The value that stands in for a cap. */
-        readonly substitute?: ISubstitute;
+        /** The number that stands in for a cap while the setting has no effect. */
+        readonly substitute?: number;
 
         /** The places of the list that the page offers. */
         readonly places?: readonly number[];
@@ -75,7 +69,7 @@ declare module "*/Metadata/Settings.yaml" {
         readonly strict?: boolean;
 
         /** The limit that version 2.16.6 took for a number that it could not read. */
-        readonly unreadable?: "Least" | "Greatest";
+        readonly unreadable?: "min" | "max";
 
         /** The condition under which the setting has no effect. */
         readonly noEffect?: SettingCondition;

@@ -1,6 +1,7 @@
 import type { DOMAttributes, PointerEventHandler } from "react";
 import { IsByPointer } from "../../Renderer/PointerClicks.ts";
 import type { DragEnding } from "./DragEnding.ts";
+import { EscapeKey } from "./EscapeKey.ts";
 import { Distance, type IPoint, PointOf } from "./IPoint.ts";
 import type { IPointerDrag } from "./IPointerDrag.ts";
 import { IsPointerPress } from "./MouseButtons.ts";
@@ -9,9 +10,6 @@ import { WatchWindow } from "./WatchWindow.ts";
 
 /** The handlers with which an element takes the press that may become a drag. */
 type DragHandlers = Pick<DOMAttributes<HTMLElement>, "onPointerDown" | "onPointerMove">;
-
-/** The key that ends a drag. */
-const _escapeKey = "Escape";
 
 /** The events of a pointer that move or end a drag. */
 const _pointerEvents = ["pointerdown", "pointermove", "pointerup", "pointercancel", "lostpointercapture"] as const;
@@ -135,7 +133,7 @@ class PointerWay {
 
     /** Ends the drag on Escape, which then does nothing else. The drag of an element that has left the page is lost. */
     private TakeKey(event: KeyboardEvent): void {
-        if (event.key !== _escapeKey) {
+        if (event.key !== EscapeKey) {
             return;
         }
 

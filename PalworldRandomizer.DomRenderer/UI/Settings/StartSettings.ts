@@ -6,7 +6,7 @@ import type { ISettingsCommands } from "./ISettingsCommands.ts";
 import { PageStorage } from "./PageStorage.ts";
 import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
-import { IsBlocked, SettingsMessage } from "./SettingsMessage.ts";
+import { IsBlocked, UnreadableMessage, UnsavedMessage } from "./SettingsMessage.ts";
 import { SettingsName } from "./SettingsName.ts";
 
 /**
@@ -27,11 +27,11 @@ export async function StartSettings(host: IUIHost, toasts: IToastCommands,
     unread.forEach(LogError);
 
     if (unread.some(error => !IsBlocked(host, error))) {
-        toasts.Show(SettingsMessage("UnreadableSettingsTitle", "UnreadableSettingsText", SettingsName));
+        toasts.Show(UnreadableMessage("UnreadableSettingsText", SettingsName));
     }
 
     return new SettingsCommands(settings, storage, languages, error => {
         LogError(error);
-        toasts.Show(SettingsMessage("UnsavedSettingsTitle", "UnsavedSettingsText", SettingsName));
+        toasts.Show(UnsavedMessage("UnsavedSettingsText", SettingsName));
     });
 }

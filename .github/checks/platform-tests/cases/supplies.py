@@ -6,6 +6,7 @@ from cases.foreign_drag import ForeignDrag
 from cases.key_observer import KeyObserver
 from cases.other_window import OtherWindow
 from cases.page_contents import PageContents
+from cases.page_storage import PageStorage
 from driver.picture import Picture
 from driver.rectangle import Rectangle
 from driver.session import Session
@@ -24,6 +25,7 @@ class Supplies:
     # Takes a picture of the area of the screen.
     take_picture: Callable[[Rectangle], Picture] | None = None
     app_controls: AppControls | None = None
+    page_storage: PageStorage | None = None
 
 
 # What the driver supplies. Fails the step when that is None, naming what is missing.

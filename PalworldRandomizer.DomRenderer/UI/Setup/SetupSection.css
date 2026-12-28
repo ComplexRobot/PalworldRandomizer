@@ -1,15 +1,6 @@
-/* A section of Setup: its heading over its rows. */
+/* A section of Setup, beyond what TitledSection.css gives it. */
 .setup-section {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
     min-width: 0;
-    overflow-wrap: anywhere;
-}
-
-.setup-section > h2 {
-    margin: 0;
-    font-size: var(--heading-size);
 }
 
 .setup-section > p {

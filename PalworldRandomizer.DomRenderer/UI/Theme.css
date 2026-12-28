@@ -20,6 +20,7 @@
     --color-text: #e4e8ee;
     --color-text-dim: #a8b3c0;
     --color-text-faint: #7f8b99;
+    --color-disabled: var(--color-text-faint);
     --color-accent: #86b4df;
     --color-accent-text: #a7c8e4;
     --color-accent-surface: #273849;
@@ -52,8 +53,10 @@
     --text-box-padding: 10px var(--space-l);
     --list-row-padding: 6px var(--space-m);
     --least-target-size: 24px;
+    --small-control-size: max(1.5rem, var(--least-target-size));
     --line-width: 1px;
     --focus-width: 2px;
+    --focus-ring: var(--focus-width) solid var(--color-accent);
     --radius-s: 4px;
     --radius-m: 6px;
     --disabled-opacity: 0.4;
@@ -83,5 +86,12 @@
 @media (any-pointer: coarse) {
     :root {
         --docked-border-width: var(--least-target-size);
+    }
+}
+
+/* A contrast theme of the system has a color of its own for what is disabled. */
+@media (forced-colors: active) {
+    :root {
+        --color-disabled: GrayText;
     }
 }

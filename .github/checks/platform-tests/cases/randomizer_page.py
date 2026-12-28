@@ -7,11 +7,14 @@ from cases.case_context import CaseContext
 from cases.control_state import ControlState
 from cases.dropdown import choose_in_dropdown
 from cases.new_tab_page import RANDOMIZER_PAGE
-from cases.settings_page import WHEEL_DISTANCE
+from cases.scrolling import WHEEL_DISTANCE
 from driver.control import Control
 from driver.key import Key
 from driver.point import Point
 from driver.rectangle import Rectangle
+
+# Whether a step takes the state of a control.
+type Accept = Callable[[ControlState], bool]
 
 
 # The page Pal Spawn Randomizer Settings, whose controls go by their names for a screen reader. The page itself tells
@@ -38,29 +41,25 @@ class RandomizerPage:
         state = controls.read(search_box.name)
         scale = area.width / state.page_width
         middle = search_box.bounds.center
-        start = Point(middle.left - (state.left + state.width / 2) * scale,
-            middle.top - (state.top + state.height / 2) * scale)
-        button = context.wait_button("look for the button of the page", RANDOMIZER_PAGE)
-        context.actions.click(button.bounds.center)
+        start = Point(middle.left - state.center.left * scale, middle.top - state.center.top * scale)
+        context.click_button("look for the button of the page", RANDOMIZER_PAGE)
         return cls(context, controls, area, scale, start)
 
-    # The state of the control now.
-    def state(self, name: str) -> ControlState:
-        return self._controls.read(name)
-
     # Waits until the step left one control of the name, in the state that expected puts into words, and returns it.
-    def wait(self, step: str, name: str, expected: str, accept: Callable[[ControlState], bool]) -> ControlState:
-        return self._context.wait(step, f"{name!r} {expected}", lambda: self.state(name),
-            lambda state: state.count == 1 and accept(state))
+    def wait(self, step: str, name: str, expected: str, accept: Accept) -> ControlState:
+        return self._context.wait(step, *self._one_control(name, expected, accept))
 
     # Waits until the step left the control with the value.
     def wait_value(self, step: str, name: str, value: str) -> None:
         self.wait(step, name, f"with {value!r}", lambda state: state.value == value)
 
     # Requires the control to keep the state that expected puts into words.
-    def hold(self, step: str, name: str, expected: str, accept: Callable[[ControlState], bool]) -> None:
-        self._context.hold(step, f"{name!r} {expected}", lambda: self.state(name),
-            lambda state: state.count == 1 and accept(state))
+    def hold(self, step: str, name: str, expected: str, accept: Accept) -> None:
+        self._context.hold(step, *self._one_control(name, expected, accept))
+
+    # Waits as wait does, and then requires the control to keep the state.
+    def settle(self, step: str, name: str, expected: str, accept: Accept) -> None:
+        self._context.settle(step, *self._one_control(name, expected, accept))
 
     # Turns the wheel until the whole control shows with nothing over it, and returns its middle on the screen, once
     # the page is at rest. The category must show the control or begin above it.
@@ -76,7 +75,7 @@ class RandomizerPage:
                 lambda now, top=top: now.reachable or now.top < top)
             state = self._at_rest(step, name)
 
-        return self._point(state.left + state.width / 2, state.top + state.height / 2)
+        return self._point(state.center.left, state.center.top)
 
     # Clicks the middle of the control.
     def click(self, name: str) -> None:
@@ -101,10 +100,16 @@ class RandomizerPage:
         return context.wait(f"scroll to {name!r}", f"the dropdown {name!r}", lambda: context.locators().dropdown(name),
             lambda _: True)
 
-    # The state of the control once two reads in a row are the same.
+    # The state of the control once it is at rest.
     def _at_rest(self, step: str, name: str) -> ControlState:
-        return self._context.wait(step, f"{name!r} at rest", lambda: (self.state(name), self.state(name)),
-            lambda states: states[0] == states[1] and states[0].count == 1)[1]
+        return self._context.wait_at_rest(step, *self._one_control(name, "at rest", lambda _: True))
+
+    # What a step of the context takes to look at the one control of the name: the state that it expects in words, the
+    # read, and the condition, which only exactly one control can meet.
+    def _one_control(self, name: str, expected: str,
+        accept: Accept) -> tuple[str, Callable[[], ControlState], Accept]:
+        return (f"{name!r} {expected}", lambda: self._controls.read(name),
+            lambda state: state.count == 1 and accept(state))
 
     # The point of the screen at the distances from the left and the upper edge of the window of the page.
     def _point(self, left: float, top: float) -> Point:

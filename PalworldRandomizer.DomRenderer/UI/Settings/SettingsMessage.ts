@@ -4,12 +4,22 @@ import { TextOf, TextWith } from "../Texts/Texts.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
 
 /** The toast with the title and the text about the file with settings, which stays until the user closes it. */
-export function SettingsMessage(titleName: string, textName: string, fileName: string): IToastContent {
+function SettingsMessage(titleName: string, textName: string, fileName: string): IToastContent {
     return {
         Title: texts => TextOf(texts, titleName),
         Text: texts => TextWith(texts, textName, fileName),
         Important: true,
     };
+}
+
+/** The message about a file with settings that could not be read. */
+export function UnreadableMessage(textName: string, fileName: string): IToastContent {
+    return SettingsMessage("UnreadableSettingsTitle", textName, fileName);
+}
+
+/** The message about a file with settings that could not be saved. */
+export function UnsavedMessage(textName: string, fileName: string): IToastContent {
+    return SettingsMessage("UnsavedSettingsTitle", textName, fileName);
 }
 
 /**

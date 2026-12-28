@@ -10,20 +10,11 @@ namespace CSharpTests;
 /// made_up_game_files.py say what it holds.
 /// </summary>
 public abstract class GameAreaTests : MadeUpGameFileTests {
-    /// <summary>A pal that is active by day and has a boss form.</summary>
-    protected const string Pal = "MadeUpPal";
-
-    /// <summary>The boss form of <see cref="Pal"/>.</summary>
-    protected const string BossPal = "BOSS_MadeUpPal";
+    /// <summary>The boss form of <see cref="MadeUpGameFileTests.Pal"/>.</summary>
+    protected const string BossPal = $"BOSS_{Pal}";
 
     /// <summary>The boss form of the pal that is active at night.</summary>
     protected const string BossNightPal = "BOSS_MadeUpNightPal";
-
-    /// <summary>A human that is on no list of the randomizer.</summary>
-    protected const string Human = "MadeUpHuman";
-
-    /// <summary>An overworld area.</summary>
-    protected const string FieldArea = "BP_PalSpawner_Sheets_green_A.uasset";
 
     /// <summary>An overworld area whose characters have no boss form.</summary>
     protected const string PlainArea = "BP_PalSpawner_Sheets_plain.uasset";
@@ -36,12 +27,6 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
 
     /// <summary>An overworld area with a boss.</summary>
     protected const string BossArea = "BP_PalSpawner_Sheets_z_F.uasset";
-
-    /// <summary>The cage, without the prefix that its key has.</summary>
-    protected const string Cage = "MadeUpField";
-
-    /// <summary>The egg spawner.</summary>
-    protected const string Egg = "bp_palmapobjectspawner_palegg_madeup.uasset";
 
     /// <summary>The game data.</summary>
     protected Data Game { get; private set; } = null!;

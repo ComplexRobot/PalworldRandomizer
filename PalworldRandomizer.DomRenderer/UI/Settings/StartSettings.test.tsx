@@ -11,7 +11,7 @@ import type { ISettingsCommands } from "./ISettingsCommands.ts";
 import { StorageKey } from "./PageStorage.ts";
 import { SettingsName } from "./SettingsName.ts";
 import { StartSettings } from "./StartSettings.ts";
-import { LanguagesOf, MemoryStorage, SavedText } from "./TestSettings.ts";
+import { BlockedStorage, LanguagesOf, MemoryStorage, SavedText, WaitForStorage } from "./TestSettings.ts";
 
 /** The settings of a start, and the texts of the errors that its host got. */
 type StartedSettings = readonly [ISettingsCommands, readonly string[]];
@@ -26,12 +26,6 @@ const _unreadable: readonly string[] = ["Settings could not be read",
 /** The title and the text of the message about settings that could not be saved. */
 const _unsaved: readonly string[] = ["Settings could not be saved",
     "Setup.json could not be saved. Your change works until the next start."];
-
-/** A storage that the browser blocks. */
-const _blockedStorage: ISettingsStorage = {
-    Read: () => Promise.reject(new DOMException("Access is denied.", "SecurityError")),
-    Change: () => Promise.resolve(),
-};
 
 /**
  * Reads the settings of a host that keeps them in the storage, or in the page, and whose browser can block .NET, and
@@ -50,9 +44,7 @@ async function Start(storage: ISettingsStorage | null, dotNet: IUIHost["DotNet"]
 async function ChooseGerman(settings: ISettingsCommands): Promise<void> {
     await act(async () => {
         settings.ChooseLanguage("de");
-        await new Promise(resolve => {
-            setTimeout(resolve);
-        });
+        await WaitForStorage();
     });
 }
 
@@ -78,11 +70,11 @@ await test("damaged settings in the storage of the page show a message, are logg
 });
 
 await test("a blocked storage is logged, and shows a message only when .NET is not blocked too", async () => {
-    const [, errors] = await Start(_blockedStorage, "Blocked");
+    const [, errors] = await Start(BlockedStorage(), "Blocked");
     Assert.deepEqual(Messages(), []);
     Assert.equal(errors.length, 1);
     Assert.match(errors[0] ?? "", /^Error: Setup\.json could not be read\. SecurityError: /);
-    await Start(_blockedStorage);
+    await Start(BlockedStorage());
     Assert.deepEqual(Messages(), _unreadable);
 });
 

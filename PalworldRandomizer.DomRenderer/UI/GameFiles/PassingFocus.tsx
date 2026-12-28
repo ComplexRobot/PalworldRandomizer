@@ -1,15 +1,13 @@
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { PageAround } from "../Pages/PageAround.ts";
 import { FocusedPart } from "../Pages/PageFocus.ts";
-
-/** The selector of the page around the game files. */
-const _page = "[role=tabpanel]";
 
 /** The selector of the controls that take the focus. */
 const _controls = "button:enabled, input:enabled, select:enabled, textarea:enabled";
 
 /** The first control after the element on its page that takes the focus, or null without one. */
 export function NextControl(element: HTMLElement): HTMLElement | null {
-    const controls = element.closest(_page)?.querySelectorAll<HTMLElement>(_controls) ?? [];
+    const controls = PageAround(element)?.querySelectorAll<HTMLElement>(_controls) ?? [];
     return Array.from(controls)
         .find(control => element.compareDocumentPosition(control) === Node.DOCUMENT_POSITION_FOLLOWING) ?? null;
 }
@@ -27,7 +25,7 @@ export function usePassingFocus<Shown extends HTMLElement>(isOver: () => boolean
 
         if (focused !== null && shown.contains(focused) && isOver()) {
             const target = next(shown);
-            const page = shown.closest<HTMLElement>(_page);
+            const page = PageAround(shown);
             (target ?? (page === null ? null : FocusedPart(page)))
                 ?.focus({ preventScroll: target === null, focusVisible: focused.matches(":focus-visible") });
         }

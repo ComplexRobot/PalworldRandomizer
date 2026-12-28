@@ -1,9 +1,10 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
+import { AddCheckVisibility } from "../RendererTests/AddCheckVisibility.ts";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
-import { ContentsOrders } from "./ContentsOrders.ts";
 import type { IContentsState } from "./IContentsState.ts";
+import { OrderDispatcher } from "./OrderDispatcher.ts";
 import { PageContents } from "./PageContents.ts";
 
 /** The name of the contents, and the selector of the element that gets them, which is the name of its tag. */
@@ -36,23 +37,17 @@ class OrderedPage {
     public readonly AppOrders: (readonly [number, string, string | null])[] = [];
 
     /** Carries out the orders. */
-    private readonly _orders: ContentsOrders;
+    private readonly _orders: OrderDispatcher;
 
-    /** Makes the page. Gives its elements checkVisibility, which jsdom lacks, by the attributes hidden and style. */
+    /** Makes the page. Gives its elements checkVisibility, which jsdom lacks. */
     public constructor() {
         this.Window = NewWindow();
         const document = this.Window.document;
-        Object.defineProperty(this.Window.Element.prototype, "checkVisibility", {
-            /** Whether neither the element nor one around it is hidden, by its style only if the options ask for it. */
-            value(this: Element, options: CheckVisibilityOptions): boolean {
-                const selector = options.visibilityProperty === true ? "[hidden], [style*=hidden]" : "[hidden]";
-                return this.closest(selector) === null;
-            },
-        });
+        AddCheckVisibility(this.Window);
         const hidden = document.createElement(_selector);
         hidden.hidden = true;
         document.body.append(document.createElement(_selector), hidden);
-        this._orders = new ContentsOrders(new PageContents(document), (order, state) => {
+        this._orders = new OrderDispatcher(new PageContents(document), (order, state) => {
             this._answers.push([order, state]);
         }, order => {
             this.StateOrders.push(order);

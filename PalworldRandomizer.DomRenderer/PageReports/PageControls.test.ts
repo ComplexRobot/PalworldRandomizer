@@ -1,7 +1,8 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
-import { Jsdom } from "../Notices/Jsdom.ts";
+import { AddCheckVisibility } from "../RendererTests/AddCheckVisibility.ts";
+import { WindowOf } from "../RendererTests/NewWindow.ts";
 import type { IControlState } from "./IControlState.ts";
 import { PageControls } from "./PageControls.ts";
 
@@ -11,31 +12,26 @@ const _name = "Human Rarity";
 /** The place of every element of the tests, which jsdom does not lay out. */
 const _box: Readonly<Pick<DOMRect, "left" | "top" | "width" | "height">> = { left: 10, top: 20, width: 40, height: 30 };
 
-/** A page with one control of the name between others. */
+/** A page with the controls that a test gives it. */
 class ControlPage {
     /** The window of the page. */
     public readonly Window: jsdom.DOMWindow;
 
-    /** The element on top at the points that lie above the height, and nothing below it. */
-    public Covered = Infinity;
+    /**
+     * The distance from the top of the page from which down something else covers the control, or Infinity when nothing
+     * does.
+     */
+    public CoveredFrom = Infinity;
 
-    /** Makes the page. Gives its elements a place and checkVisibility, which jsdom lacks, by the attribute hidden. */
+    /** Makes the page. Gives its elements a place and checkVisibility, which jsdom lacks. */
     public constructor(html: string) {
-        const jsdomModule = Jsdom();
-        this.Window = new jsdomModule.JSDOM(html, { pretendToBeVisual: true }).window;
+        this.Window = WindowOf(html);
         const document = this.Window.document;
-        Object.defineProperties(this.Window.Element.prototype, {
-            checkVisibility: {
-                /** Whether neither the element nor one around it is hidden. */
-                value(this: Element): boolean {
-                    return this.closest("[hidden]") === null;
-                },
-            },
-            getBoundingClientRect: { value: () => _box },
-        });
+        AddCheckVisibility(this.Window);
+        Object.defineProperty(this.Window.Element.prototype, "getBoundingClientRect", { value: () => _box });
         Object.defineProperty(document, "elementFromPoint", {
             value: (across: number, down: number) =>
-                across > _box.left && down < this.Covered ? this.Control() : document.body,
+                across > _box.left && down < this.CoveredFrom ? this.Control() : document.body,
         });
     }
 
@@ -86,7 +82,7 @@ await test("the state names the place, the focus and the selected text, and whet
 
 await test("a control that another element covers in part is out of reach", () => {
     const page = new ControlPage(`<input type="text" aria-label="${_name}">`);
-    page.Covered = _box.top + (_box.height / 2) + 1;
+    page.CoveredFrom = _box.top + (_box.height / 2) + 1;
     Assert.equal(page.State().Reachable, false);
 });
 
@@ -95,7 +91,7 @@ await test("the state tells how many controls of the name show, and leaves hidde
     const page = new ControlPage(`<div hidden>${control}</div><p aria-label="${_name}"></p><div>${control}</div>`);
     Assert.equal(page.State().Count, 1);
     Assert.equal(page.State().Value, "4");
-    ([[control + control, 2], ["", 0]] as const).forEach(([html, count]) => {
+    ([[`${control}${control}`, 2], ["", 0]] as const).forEach(([html, count]) => {
         const state = new ControlPage(html).State();
         Assert.equal(state.Count, count);
         Assert.equal(state.Value, "");

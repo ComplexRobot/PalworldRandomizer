@@ -1,0 +1,24 @@
+/* The box of a dropdown or a number, high enough for a finger. */
+.select-box,
+.number-box {
+    min-height: var(--least-target-size);
+    padding: var(--list-row-padding);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+    background: var(--color-input);
+}
+
+/* A disabled one is gray, and not faded as the browser draws it, so that its choice or number stays readable. */
+.select-box:disabled,
+.number-box:disabled {
+    border-color: var(--color-line);
+    color: var(--color-disabled);
+    opacity: 1;
+}
+
+@media (forced-colors: active) {
+    .select-box:disabled,
+    .number-box:disabled {
+        border-color: GrayText;
+    }
+}

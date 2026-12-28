@@ -19,14 +19,14 @@ THEME_COLORS = ("Canvas", "CanvasText", "ButtonFace", "ButtonText", "Field", "Fi
 PALETTE = f"{[*THEME_COLORS]}.map({COMPUTED_COLOR}).map(color => {SHOWN_COLOR}(color, {CATEGORY}))"
 
 # The categories whose looks the checks read. Together they have a switch and an option of each state.
-CATEGORIES = (AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, LEVELS)
+LOOKED_AT_CATEGORIES = (AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, LEVELS)
 
 
 # The looks in each category that the function reads on the page.
 def looks_in_categories(page, looks_of):
     looks = []
 
-    for title in CATEGORIES:
+    for title in LOOKED_AT_CATEGORIES:
         open_category(page, title, page.click_element)
         looks += looks_of(page)
 
@@ -51,7 +51,7 @@ def check_states(results, kind, looks, palette):
         or kind == SWITCH and look.thumb == look.filling
         or any(color not in palette.values() for color in (look.line, look.filling, look.thumb))]
     results.check(f"Colors of each {kind} in a contrast theme", not wrong, f"wrong ones of {len(controls)}: {wrong}")
-    fillings = {(is_on, is_disabled): {tuple(look.filling) for look in controls
+    fillings = {(is_on, is_disabled): {look.filling for look in controls
         if (look.is_on, look.is_disabled) == (is_on, is_disabled)}
         for is_on, is_disabled in product((True, False), repeat=2)}
     results.check(f"State of each {kind} in a contrast theme", all(fillings.values())
@@ -75,7 +75,7 @@ def check_randomizer_contrast(page, results):
     wait_for_start(page)
     page.emulate_contrast_theme(True)
     open_randomizer(page, page.click_element)
-    palette = dict(zip(THEME_COLORS, page.value(PALETTE), strict=True))
+    palette = {name: tuple(color) for name, color in zip(THEME_COLORS, page.value(PALETTE), strict=True)}
     results.check("Gray of its own in the contrast theme",
         all(palette[GRAY] != palette[name] for name in THEME_COLORS if name != GRAY), f"the theme has {palette}")
     check_texts(results, "at first", looks_in_categories(page, texts_of), palette)

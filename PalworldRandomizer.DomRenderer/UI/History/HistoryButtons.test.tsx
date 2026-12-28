@@ -1,9 +1,10 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { Click } from "../Shared/TestClicks.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { SelectedTab } from "../Tabs/SelectedTab.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
@@ -11,6 +12,7 @@ import { NotedTexts } from "../Texts/TestTexts.ts";
 import { HistoryButtons } from "./HistoryButtons.tsx";
 import { GoBack, Visit } from "./HistoryRules.ts";
 import { CurrentText, VisitEach } from "./TestHistory.ts";
+import { OpenRows, OpenTitles, RightClick } from "./TestHistoryList.ts";
 
 /** Draws the buttons of a window with one tab, whose page then visits an entry with each of the texts. */
 function DrawButtons(...visited: readonly string[]): TabCommands {
@@ -28,31 +30,11 @@ function ButtonStates(): readonly (readonly [string | null, boolean])[] {
         .map(button => [button.getAttribute("aria-label"), button.ariaDisabled === "false"]);
 }
 
-/** Clicks the button of the name. */
-async function Click(name: string): Promise<void> {
-    await userEvent.click(screen.getByRole("button", { name }));
-}
-
-/** Clicks the right mouse button on the button of the name. */
-async function RightClick(name: string): Promise<void> {
-    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name }) });
-}
-
 /** Goes back one entry in the page of the first tab, as a shortcut does while a list is open. */
 function StepBack(tabs: TabCommands): void {
     act(() => {
         tabs.ChangeHistory(1, GoBack);
     });
-}
-
-/** The rows of the open list, or none while no list is open. */
-function OpenRows(): readonly HTMLElement[] {
-    return screen.queryAllByRole("menu").flatMap(list => within(list).getAllByRole("menuitem"));
-}
-
-/** The titles of the rows of the open list. */
-function OpenTitles(): readonly (string | null)[] {
-    return OpenRows().map(row => row.textContent);
 }
 
 AddPopovers();

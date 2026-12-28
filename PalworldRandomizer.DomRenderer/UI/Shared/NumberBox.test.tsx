@@ -3,21 +3,28 @@ import { afterEach, mock, test } from "node:test";
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Activity, type ComponentProps, type ReactNode, useState } from "react";
-import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
 import { NumberBox } from "./NumberBox.tsx";
-import type { PointerPlace } from "./PointerPlace.ts";
-import { TestPointer } from "./TestPointer.ts";
+import { FirstArguments } from "./TestCalls.ts";
+import { HasFocus } from "./TestFocus.ts";
+import { MouseOn, SelectedText, SendPointer } from "./TestNumberBox.ts";
 import { LoseDrag, LostDrags } from "./TestReleases.ts";
 import { RunOnTouchScreen } from "./TestSystem.ts";
+import { TypeAtOnce } from "./TypeAtOnce.ts";
 
 /** What a test sets of the box. */
 type BoxProperties = Partial<ComponentProps<typeof NumberBox>>;
+
+/** The name and the limits of the box of every test. */
+const _chance = { "aria-label": "Chance", Least: 0, Greatest: 99 } as const;
+
+/** What user-event takes for a release of the left button. */
+const _release = "[/MouseLeft]";
 
 /** A number box from 0 to 99 that takes each new number, as a page does. */
 function PageBox(properties: BoxProperties): ReactNode {
     const { Value: first = 20, OnChange: onChange } = properties;
     const [value, setValue] = useState(first);
-    return <NumberBox aria-label="Chance" Least={0} Greatest={99} {...properties} Value={value} OnChange={number => {
+    return <NumberBox {..._chance} {...properties} Value={value} OnChange={number => {
         setValue(number);
         onChange?.(number);
     }} />;
@@ -27,7 +34,7 @@ function PageBox(properties: BoxProperties): ReactNode {
 function DrawBox(properties: BoxProperties = {}): () => readonly number[] {
     const onChange = mock.fn((number: number) => number);
     render(<PageBox {...properties} OnChange={onChange} />);
-    return () => onChange.mock.calls.map(call => call.arguments[0]);
+    return () => FirstArguments(onChange);
 }
 
 /** The box. */
@@ -40,29 +47,10 @@ function Type(text: string): void {
     TypeAtOnce(Box(), text);
 }
 
-/** Sends the box an event of the pointer of the type, which is at the distance across from where the tests press. */
-function Send(event: "pointerDown" | "pointerMove" | "pointerUp", pointerType: string, distance: number): void {
-    const details: PointerEventInit = {
-        ...TestPointer, pointerType, clientX: 100 + distance, button: event === "pointerMove" ? -1 : 0,
-        buttons: event === "pointerUp" ? 0 : 1,
-    };
-    fireEvent[event](Box(), details);
-}
-
-/** The mouse on the box at the distance across from where the tests press. */
-function At(distance: number): PointerPlace {
-    return { target: Box(), coords: { clientX: 100 + distance, clientY: 10 } };
-}
-
 /** Presses the left button on the box and moves the mouse across by the distance. */
 async function Drag(distance: number, user = userEvent.setup()): Promise<typeof user> {
-    await user.pointer([{ keys: "[MouseLeft>]", ...At(0) }, At(distance)]);
+    await user.pointer([{ keys: "[MouseLeft>]", ...MouseOn(Box(), 0) }, MouseOn(Box(), distance)]);
     return user;
-}
-
-/** The selected text in the box. */
-function Selected(): string {
-    return Box().value.slice(Box().selectionStart ?? 0, Box().selectionEnd ?? 0);
 }
 
 /** Whether the browser still does what it does at a press of the key in the box. */
@@ -84,14 +72,14 @@ await test("a screen reader gets a number box with its name, number, unit and li
 await test("a drag with a mouse, a pen or a finger shows each number and reports the last one at its end", () => {
     ["mouse", "pen", "touch"].forEach(pointerType => {
         const reports = DrawBox();
-        Send("pointerDown", pointerType, 0);
-        Send("pointerMove", pointerType, 40);
+        SendPointer("pointerDown", Box(), pointerType, 0);
+        SendPointer("pointerMove", Box(), pointerType, 40);
         Assert.equal(Box().value, "28", pointerType);
         Assert.equal(Box().getAttribute("aria-valuenow"), "28");
-        Send("pointerMove", pointerType, -20);
+        SendPointer("pointerMove", Box(), pointerType, -20);
         Assert.equal(Box().value, "17", pointerType);
         Assert.deepEqual(reports(), []);
-        Send("pointerUp", pointerType, -20);
+        SendPointer("pointerUp", Box(), pointerType, -20);
         Assert.equal(Box().value, "17", pointerType);
         Assert.deepEqual(reports(), [17], pointerType);
         cleanup();
@@ -102,8 +90,8 @@ await test("a click selects the number, also one that slips by a few pixels, and
     for (const slip of [0, 5, 8]) {
         const reports = DrawBox();
         const user = await Drag(slip);
-        await user.pointer("[/MouseLeft]");
-        Assert.equal(document.activeElement === Box(), true);
+        await user.pointer(_release);
+        Assert.ok(HasFocus(Box()));
         Assert.deepEqual([Box().selectionStart, Box().selectionEnd], [0, 2]);
         await user.keyboard("35");
         Assert.equal(Box().value, "35", String(slip));
@@ -129,7 +117,7 @@ await test("the browser selects no text from a press on, and a tap on a box with
 await test("a drag that ends a few pixels past the reach changes the number by one", async () => {
     const reports = DrawBox();
     const user = await Drag(9);
-    await user.pointer("[/MouseLeft]");
+    await user.pointer(_release);
     Assert.deepEqual(reports(), [21]);
 });
 
@@ -139,7 +127,7 @@ await test("Escape takes back a drag, and the release then reports nothing", asy
     Assert.equal(Box().value, "28");
     await user.keyboard("{Escape}");
     Assert.equal(Box().value, "20");
-    await user.pointer([At(60), "[/MouseLeft]"]);
+    await user.pointer([MouseOn(Box(), 60), _release]);
     Assert.equal(Box().value, "20");
     Assert.deepEqual(reports(), []);
 });
@@ -160,7 +148,7 @@ await test("a drag goes on when an element in the box gives the finger to the el
     const user = await Drag(20);
     LoseDrag("lostPointerCapture", Box());
     Assert.deepEqual(reports(), []);
-    await user.pointer([At(40), "[/MouseLeft]"]);
+    await user.pointer([MouseOn(Box(), 40), _release]);
     Assert.deepEqual(reports(), [28]);
 });
 
@@ -170,23 +158,23 @@ await test("the box takes no keys during a drag", async () => {
     await user.keyboard("{ArrowUp}5{Enter}");
     Assert.equal(Box().value, "28");
     Assert.deepEqual(reports(), []);
-    await user.pointer("[/MouseLeft]");
+    await user.pointer(_release);
     Assert.deepEqual(reports(), [28]);
 });
 
 await test("a drag selects the whole number at its release, and nothing while the button is down", async () => {
     const reports = DrawBox();
     const user = await Drag(40);
-    Assert.deepEqual([Box().value, Selected()], ["28", ""]);
-    await user.pointer("[/MouseLeft]");
-    Assert.deepEqual([Box().value, Selected()], ["28", "28"]);
+    Assert.deepEqual([Box().value, SelectedText(Box())], ["28", ""]);
+    await user.pointer(_release);
+    Assert.deepEqual([Box().value, SelectedText(Box())], ["28", "28"]);
     await Drag(-40, user);
     await user.keyboard("{Escape}");
-    Assert.deepEqual([Box().value, Selected()], ["28", ""]);
-    await user.pointer(At(0));
-    Assert.equal(Selected(), "");
-    await user.pointer("[/MouseLeft]");
-    Assert.equal(Selected(), "28");
+    Assert.deepEqual([Box().value, SelectedText(Box())], ["28", ""]);
+    await user.pointer(MouseOn(Box(), 0));
+    Assert.equal(SelectedText(Box()), "");
+    await user.pointer(_release);
+    Assert.equal(SelectedText(Box()), "28");
     await user.keyboard("55{Enter}");
     Assert.deepEqual(reports(), [28, 55]);
 });
@@ -207,14 +195,14 @@ await test("the whole number is selected after each key that changes it or ends 
         }
 
         KeepsDefault({ key });
-        Assert.deepEqual([Box().value, Selected()], [number, number], `${String(text)}, ${key}`);
+        Assert.deepEqual([Box().value, SelectedText(Box())], [number, number], `${String(text)}, ${key}`);
     });
 });
 
 await test("a caret and an unfinished entry stay when the window loses the focus and gets it back", () => {
     DrawBox();
     Box().focus();
-    Assert.equal(Selected(), "20");
+    Assert.equal(SelectedText(Box()), "20");
     Box().setSelectionRange(1, 1);
     ["20", "345"].forEach(text => {
         fireEvent.blur(Box());
@@ -227,7 +215,7 @@ await test("a caret and an unfinished entry stay when the window loses the focus
         Box().blur();
     });
     Box().focus();
-    Assert.equal(Selected(), "99");
+    Assert.equal(SelectedText(Box()), "99");
 });
 
 await test("a typed number shows at once and counts at Enter or when the user leaves the box", () => {
@@ -250,11 +238,11 @@ await test("a typed number shows at once and counts at Enter or when the user le
 
 await test("a typed number counts when another tab hides the page", () => {
     const onChange = mock.fn((number: number) => number);
-    const box = <NumberBox aria-label="Chance" Least={0} Greatest={99} Value={20} OnChange={onChange} />;
+    const box = <NumberBox {..._chance} Value={20} OnChange={onChange} />;
     const { rerender } = render(<Activity mode="visible">{box}</Activity>);
     Type("45");
     rerender(<Activity mode="hidden">{box}</Activity>);
-    Assert.deepEqual(onChange.mock.calls.map(call => call.arguments[0]), [45]);
+    Assert.deepEqual(FirstArguments(onChange), [45]);
 });
 
 await test("Escape takes back an unfinished entry, and is left alone without one", () => {
@@ -313,21 +301,20 @@ await test("a drag goes on from the typed number, and Escape brings the typed nu
     const user = await Drag(40);
     Assert.equal(Box().value, "53");
     await user.keyboard("{Escape}");
-    await user.pointer("[/MouseLeft]");
+    await user.pointer(_release);
     Assert.equal(Box().value, "45");
     Assert.deepEqual(reports(), []);
     await Drag(40, user);
-    await user.pointer("[/MouseLeft]");
+    await user.pointer(_release);
     Assert.equal(Box().value, "53");
     Assert.deepEqual(reports(), [53]);
 });
 
 await test("another value takes the place of a typed number that does not count yet", () => {
     const onChange = mock.fn();
-    const attributes = { "aria-label": "Chance", Least: 0, Greatest: 99, OnChange: onChange };
-    const { rerender } = render(<NumberBox {...attributes} Value={20} />);
+    const { rerender } = render(<NumberBox {..._chance} Value={20} OnChange={onChange} />);
     Type("45");
-    rerender(<NumberBox {...attributes} Value={30} />);
+    rerender(<NumberBox {..._chance} Value={30} OnChange={onChange} />);
     Assert.equal(Box().value, "30");
     fireEvent.blur(Box());
     Assert.equal(onChange.mock.callCount(), 0);
@@ -338,7 +325,7 @@ await test("a disabled box shows its number, and no input changes it", async () 
     Assert.equal(Box().disabled, true);
     const user = await Drag(40);
     Assert.equal(Box().value, "20");
-    await user.pointer("[/MouseLeft]");
+    await user.pointer(_release);
     ["ArrowUp", "ArrowDown", "Enter"].forEach(key => {
         KeepsDefault({ key });
     });

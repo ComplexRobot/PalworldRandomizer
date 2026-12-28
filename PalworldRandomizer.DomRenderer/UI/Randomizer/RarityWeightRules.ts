@@ -1,6 +1,12 @@
-/** The weight of the rarity in the list, in which each rarity has the place of its number. */
+/** The weight of the rarity, which stands at the place of its number in the list. Throws when the list ends before. */
 export function WeightOf(weights: readonly number[], rarity: number): number {
-    return weights[rarity] ?? 0;
+    const weight = weights[rarity];
+
+    if (weight === undefined) {
+        throw new Error(`The list of ${String(weights.length)} weights has none for the rarity ${String(rarity)}.`);
+    }
+
+    return weight;
 }
 
 /** How high the bar of the weight is, in percent of the bar of the greatest weight of the rarities. */

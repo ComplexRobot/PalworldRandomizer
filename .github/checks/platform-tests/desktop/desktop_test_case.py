@@ -5,6 +5,8 @@ from collections.abc import Callable
 from dataclasses import replace
 from pathlib import Path
 
+import psutil
+
 from cases.case_context import CaseContext
 from cases.locators import Locators
 from cases.shortcuts import MARK_ALL
@@ -65,6 +67,15 @@ class DesktopTestCase(unittest.TestCase):
     def shared_steps(self, session: Session, supplies: Supplies = Supplies()) -> CaseContext:
         self.wait_for_ui(session)
         return CaseContext(session, self.system.traits.profile, supplies)
+
+    # The process of the running app.
+    def app_process(self) -> psutil.Process:
+        return psutil.Process(self.target.app.process_id)
+
+    # Ends the app as a crash or the task manager does, so that it can save nothing at its end.
+    def kill_app(self, session: Session) -> None:
+        self.app_process().kill()
+        session.expect_clean_exit("kill the app", WAIT_SECONDS)
 
     # What the app wrote to its output.
     def output(self) -> str:

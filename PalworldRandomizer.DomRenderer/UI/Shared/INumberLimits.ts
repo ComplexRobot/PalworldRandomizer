@@ -1,5 +1,5 @@
 /** The limits of a number. */
-export interface ISettingLimits {
+export interface INumberLimits {
     /** The least value. */
     readonly Least: number;
 

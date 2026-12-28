@@ -4,6 +4,7 @@ import { RandomizerSettings } from "./RandomizerSettings.ts";
 import { ReleasedValues, SavedValues } from "./SavedValues.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { ValuesWith } from "./TestRandomizerValues.ts";
+import { DefaultWeights } from "./TestWeights.ts";
 
 /** What a file holds, and the values for it that are no defaults. */
 type Case = readonly [object, SettingValues];
@@ -57,9 +58,6 @@ const _caps: readonly Case[] = [
         { EnableLevelCap: true, LevelCap: 200, RandomLevelMax: 150 }],
 ];
 
-/** The weights of the rarities 0 to 20 at first. */
-const _weights: readonly number[] = [0, 60, 60, 60, 25, 25, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1];
-
 /** Fails when 2.16.6 made other values of the files of the cases. */
 function CheckCases(cases: readonly Case[]): void {
     cases.forEach(([saved, changes]) => {
@@ -93,16 +91,17 @@ await test("a file of 2.x has no level above its cap or above the limit of the r
 });
 
 await test("a list keeps the weights that the page offers, and lacking or unreadable ones have their defaults", () => {
-    Assert.deepEqual(WeightsFor(undefined), _weights);
-    Assert.deepEqual(WeightsFor("60"), _weights);
-    Assert.deepEqual(WeightsFor([9, -1, null, 3]), _weights.with(1, 0).with(3, 3));
-    Assert.deepEqual(WeightsFor(Array.from({ length: 30 }, () => 7)), _weights.map(weight => weight === 0 ? 0 : 7));
+    Assert.deepEqual(WeightsFor(undefined), DefaultWeights);
+    Assert.deepEqual(WeightsFor("60"), DefaultWeights);
+    Assert.deepEqual(WeightsFor([9, -1, null, 3]), DefaultWeights.with(1, 0).with(3, 3));
+    Assert.deepEqual(WeightsFor(Array.from({ length: 30 }, () => 7)),
+        DefaultWeights.map(weight => weight === 0 ? 0 : 7));
 });
 
 await test("values that the app saved come back as they were, also below a level cap that is off", () => {
     const values = ValuesWith({
         MethodFull: false, MethodNone: true, LevelCap: 50, RandomLevelMax: 70, WeightNightOnly: 0.25, GroupMin: 2,
-        LevelScaleMode: "Random", WeightCustom: _weights.with(20, 9), SpawnPals: false,
+        LevelScaleMode: "Random", WeightCustom: DefaultWeights.with(20, 9), SpawnPals: false,
     });
     Assert.deepEqual(SavedValues(RandomizerSettings, values), values);
 });

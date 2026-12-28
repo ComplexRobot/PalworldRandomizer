@@ -1,9 +1,12 @@
 from collections.abc import Callable
 
 from cases.case_context import CaseContext
-from cases.settings_page import scroll_to_dropdown
+from cases.scrolling import scroll_to_dropdown
 from driver.control import Control
 from driver.key import Key
+
+# Scrolls to the dropdown with the label, and returns it.
+type ScrollToDropdown = Callable[[CaseContext, str], Control]
 
 
 # Chooses the choice in the dropdown with the label, as a user does: scrolls to the dropdown, which lies on the Settings
@@ -12,7 +15,7 @@ from driver.key import Key
 # nothing. In the desktop app on Linux and on macOS, the driver does not know whether the list is open, and there only
 # the time of that check lets it open.
 def choose_in_dropdown(context: CaseContext, label: str, choice: str,
-    scroll_to: Callable[[CaseContext, str], Control] = scroll_to_dropdown) -> None:
+    scroll_to: ScrollToDropdown = scroll_to_dropdown) -> None:
     dropdown = _dropdown_at_rest(context, label, scroll_to)
     click = f"click the dropdown {label!r}"
     choose = f"choose {choice!r} in the dropdown"
@@ -29,8 +32,7 @@ def choose_in_dropdown(context: CaseContext, label: str, choice: str,
 
 # Scrolls to the dropdown, and returns it once a hold left it at its place. Half a second after the last turn of the
 # wheel, Chrome ends the scrolling and closes each open list, also one that opened after that turn.
-def _dropdown_at_rest(context: CaseContext, label: str,
-    scroll_to: Callable[[CaseContext, str], Control]) -> Control:
+def _dropdown_at_rest(context: CaseContext, label: str, scroll_to: ScrollToDropdown) -> Control:
     dropdown = scroll_to(context, label)
     step = f"scroll to the dropdown {label!r}"
 

@@ -3,15 +3,16 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
-import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
+import { AddAreaSizes, SmallPage } from "../Docking/TestAreaSize.ts";
 import { GoBack } from "../History/HistoryRules.ts";
+import { OpenTitles } from "../History/TestHistoryList.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
-import { DoubleClick } from "../Shared/TestClicks.ts";
+import { Click, DoubleClick, DoubleClickPointers } from "../Shared/TestClicks.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { BackTitles, CategoryButton, DrawPage, MarkedTitles, OpenTitles, Scroller } from "./TestCategories.tsx";
+import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
+import { BackTitles, CategoryButton, DrawPage, MarkedTitles, Scroller } from "./TestCategories.tsx";
 import { NewServices } from "./TestServices.ts";
 
 /** The titles of the categories, in the order of the list. */
@@ -31,11 +32,6 @@ function Headings(): readonly (string | null)[] {
 function RequireShown(title: string): void {
     Assert.deepEqual(MarkedTitles(), _titles.map(other => other === title ? `${other}*` : other));
     Assert.deepEqual(Headings(), [title]);
-}
-
-/** Clicks the button of the name. */
-async function Click(name: string): Promise<void> {
-    await userEvent.click(screen.getByRole("button", { name }));
 }
 
 AddLayout();
@@ -148,7 +144,7 @@ await test("the Tab key stops at a category whose controls are all disabled", as
 });
 
 await test("a double-click or a double tap on a category opens no other one", () => {
-    (["mouse", "touch"] as const).forEach(pointer => {
+    DoubleClickPointers.forEach(pointer => {
         DrawPage("RandomizerSettings");
         DoubleClick(pointer, CategoryButton("Level Adjustment"), () => CategoryButton("Possible Pal Spawns"));
         RequireShown("Level Adjustment");
@@ -159,10 +155,10 @@ await test("a double-click or a double tap on a category opens no other one", ()
 
 await test("in a small page, a second click changes no setting and opens no category", () => {
     const reportSize = AddAreaSizes();
-    (["mouse", "touch"] as const).forEach(pointer => {
+    DoubleClickPointers.forEach(pointer => {
         const texts: string[] = [];
         DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({}, texts) }));
-        reportSize(30, 50);
+        reportSize(...SmallPage);
         DoubleClick(pointer, screen.getByRole("button", { name: "Categories" }), () => CategoryButton("Probability"));
         Assert.equal(MarkedTitles()[0], "Randomize*");
         Assert.equal(getComputedStyle(Scroller()).visibility, "hidden");

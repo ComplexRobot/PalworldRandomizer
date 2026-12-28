@@ -1,4 +1,6 @@
 import type { IContentsState } from "./IContentsState.ts";
+import { IsShown } from "./IsShown.ts";
+import { SelectedTextOf } from "./SelectedTextOf.ts";
 
 /** The height of a box that keeps it, in CSS pixels, and how many times as wide as high a box that grows is. */
 const _boxHeight = 120;
@@ -13,11 +15,6 @@ const _fillerSize = 3000;
 /** The length of the count of CSS pixels, as a style takes it. */
 function Pixels(count: number): string {
     return `${String(count)}px`;
-}
-
-/** Whether the element shows, which it does not in the page of another tab or in a hidden panel. */
-export function IsShown(element: Element): boolean {
-    return element.checkVisibility({ visibilityProperty: true });
 }
 
 /** The contents of one name. */
@@ -76,7 +73,7 @@ export class PageContents {
         return {
             Shown: IsShown(textBox),
             Text: textBox.value,
-            Selected: textBox.value.slice(textBox.selectionStart ?? 0, textBox.selectionEnd ?? 0),
+            Selected: SelectedTextOf(textBox),
             Right: box.scrollLeft,
             Down: box.scrollTop,
             Focused: focused?.getAttribute("aria-label") ?? focused?.localName ?? "",

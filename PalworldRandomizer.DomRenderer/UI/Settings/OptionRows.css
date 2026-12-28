@@ -2,10 +2,6 @@
     The radio button of an option beside its texts. The ring is smaller than the button, which has room for a finger. A
     contrast theme of the system replaces the colors in the variables.
 */
-.option-rows {
-    --option-size: max(1.5rem, var(--least-target-size));
-}
-
 .option-texts {
     display: flex;
     align-items: flex-start;
@@ -14,12 +10,12 @@
 
 /* The name of the option stands at the middle of the radio button. */
 .option-texts > .setting-texts {
-    padding-top: calc((var(--option-size) - var(--line-height) * var(--text-size)) / 2);
+    padding-top: calc((var(--small-control-size) - var(--line-height) * var(--text-size)) / 2);
 }
 
 /* The controls of an option begin where its texts do when they stand below them. */
 .option-texts + .setting-control {
-    padding-inline-start: calc(var(--option-size) + var(--space-m));
+    padding-inline-start: calc(var(--small-control-size) + var(--space-m));
 }
 
 .option-button {
@@ -30,8 +26,8 @@
     flex: none;
     display: grid;
     place-content: center;
-    width: var(--option-size);
-    height: var(--option-size);
+    width: var(--small-control-size);
+    height: var(--small-control-size);
     border-radius: 50%;
 }
 
@@ -52,29 +48,22 @@
 }
 
 .option-button:disabled {
-    --option-line: var(--color-text-faint);
+    --option-line: var(--color-disabled);
 }
 
 .option-button:checked:disabled {
-    --option-dot: var(--color-text-faint);
+    --option-dot: var(--color-disabled);
 }
 
+/* The second rule leaves out a disabled button, which keeps the gray of the rules above. */
 @media (forced-colors: active) {
     .option-button {
         --option-line: ButtonText;
         --option-dot: Canvas;
     }
 
-    .option-button:checked {
+    .option-button:checked:enabled {
         --option-line: ButtonText;
         --option-dot: ButtonText;
-    }
-
-    .option-button:disabled {
-        --option-line: GrayText;
-    }
-
-    .option-button:checked:disabled {
-        --option-dot: GrayText;
     }
 }

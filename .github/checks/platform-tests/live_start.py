@@ -234,7 +234,7 @@ class StartTests(WindowTestCase):
     def check_nothing_stays(self, step: str, end: Callable[[Session, psutil.Process], None]) -> None:
         with self.session() as session:
             self.wait_for_start(session, "start the .NET program", START_SECONDS)
-            app = psutil.Process(self.target.app.process_id)
+            app = self.app_process()
             self.assertEqual(1, len(dotnet_programs(app)))
             self.assertNotEqual([], page_processes(app))
             processes = started_processes(app)

@@ -45,10 +45,8 @@ def use_new_contents(context: CaseContext, contents: PageContents, selector: str
 
     wait("press Shift+Left", f"{SELECTED_WORD!r} selected", lambda state: state.selected == SELECTED_WORD)
     context.actions.turn_wheel(text_box, WHEEL_NOTCHES)
-    _, at_rest = context.wait("turn the wheel", "the box scrolled down and at rest",
-        lambda: (contents.read(name), contents.read(name)),
-        lambda states: states[0] == states[1] and states[0].down > 0)
-    return at_rest
+    return context.wait_at_rest("turn the wheel", "the box scrolled down and at rest", lambda: contents.read(name),
+        lambda state: state.down > 0)
 
 
 # Prepares the tabs, selects the first one and uses new contents in its page. Returns what reads the contents, and their

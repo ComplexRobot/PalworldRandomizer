@@ -1,33 +1,16 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
-import type { PointerPlace } from "../Shared/PointerPlace.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
+import { MouseOn, SelectedText } from "../Shared/TestNumberBox.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
-import { NewRandomizer } from "./TestRandomizerStore.ts";
-
-/** The lower end of a range of 1 to 3. */
-const _minimum = "Randomized Group Size: Minimum";
-
-/** The upper end of the range. */
-const _maximum = "Randomized Group Size: Maximum";
+import { Box, DrawCategory, GroupMaximum, GroupMinimum } from "./TestCategory.tsx";
 
 /** Numbers whose labels are the name of the row and a caption in it, each with its category. */
 const _labeled: readonly (readonly [RandomizerCategory, string])[] = [
-    ["IndividualCountMultiplier", "Overworld (%)"], ["SpawnGroupSettings", _maximum],
+    ["IndividualCountMultiplier", "Overworld (%)"], ["SpawnGroupSettings", GroupMaximum],
 ];
-
-/** Draws the category with the default values. */
-function DrawCategory(category: RandomizerCategory): void {
-    render(<RandomizerSettingsPage Category={category} Randomizer={NewRandomizer()} Texts={EnglishTexts} />);
-}
-
-/** The number box with the accessible name. */
-function Box(name: string): HTMLInputElement {
-    return screen.getByLabelText<HTMLInputElement>(name);
-}
 
 /** The label that the page shows for the box. */
 function LabelOf(name: string): HTMLLabelElement {
@@ -39,13 +22,8 @@ function LabelOf(name: string): HTMLLabelElement {
 /** The selected text in the box, which has to have the focus. */
 function SelectedIn(name: string): string {
     const box = Box(name);
-    Assert.equal(document.activeElement === box, true, name);
-    return box.value.slice(box.selectionStart ?? 0, box.selectionEnd ?? 0);
-}
-
-/** The mouse on the box at the distance across from where the test presses. */
-function At(name: string, distance: number): PointerPlace {
-    return { target: Box(name), coords: { clientX: 100 + distance, clientY: 10 } };
+    Assert.ok(HasFocus(box), name);
+    return SelectedText(box);
 }
 
 afterEach(cleanup);
@@ -53,12 +31,12 @@ afterEach(cleanup);
 await test("a click on one end of a range selects its number, also when it ends an entry that changes it", async () => {
     DrawCategory("SpawnGroupSettings");
     const user = userEvent.setup();
-    await user.click(Box(_minimum));
+    await user.click(Box(GroupMinimum));
     await user.keyboard("5");
-    await user.click(Box(_maximum));
-    Assert.deepEqual([Box(_maximum).value, SelectedIn(_maximum)], ["5", "5"]);
+    await user.click(Box(GroupMaximum));
+    Assert.deepEqual([Box(GroupMaximum).value, SelectedIn(GroupMaximum)], ["5", "5"]);
     await user.keyboard("8{Enter}");
-    Assert.deepEqual([Box(_minimum).value, Box(_maximum).value], ["5", "8"]);
+    Assert.deepEqual([Box(GroupMinimum).value, Box(GroupMaximum).value], ["5", "8"]);
 });
 
 await test("a click on the name of a row or on a caption selects its number", async () => {
@@ -78,7 +56,7 @@ await test("a number typed right after the drag of a weight replaces the weight"
     Assert.ok(first !== undefined && second !== undefined);
     DrawCategory("Probability");
     const user = userEvent.setup();
-    await user.pointer([{ keys: "[MouseLeft>]", ...At(first, 0) }, At(first, 40)]);
+    await user.pointer([{ keys: "[MouseLeft>]", ...MouseOn(Box(first), 0) }, MouseOn(Box(first), 40)]);
     Assert.equal(SelectedIn(first), "");
     await user.pointer("[/MouseLeft]");
     Assert.equal(SelectedIn(first), "68");

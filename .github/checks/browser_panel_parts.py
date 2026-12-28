@@ -3,7 +3,7 @@
 import json
 from dataclasses import dataclass
 
-from browser_app import IS_VISIBLE, SHOWN_PAGE, TOLERANCE, page_button
+from browser_app import IS_VISIBLE, PLUS, SHOWN_PAGE, TOLERANCE, page_button
 from browser_page import ROOT_SIZE, shown
 from cases.new_tab_page import PAGES
 from cases.panel_names import hide_name, move_name
@@ -190,6 +190,14 @@ def part_at(place):
 # The text box in the part at the place in the document.
 def box_in(place):
     return f"{part_at(place)}.querySelector('input')"
+
+
+# Opens the page with the title in a new tab, once the window has scrolled to the button of the page.
+def open_in_new_tab(page, title):
+    button = page_button(title)
+    page.click_element(PLUS)
+    page.area_of(button)
+    page.click_element(shown(page, button))
 
 
 # Opens the page with the two panels with the way to press a button, and puts the contents into each part.

@@ -5,7 +5,7 @@ import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import { ReadSettings } from "./SavedSettings.ts";
 import { SettingsCommands } from "./SettingsCommands.ts";
 import { SettingsName } from "./SettingsName.ts";
-import { LanguagesOf, MemoryStorage, NewSettings, SavedText } from "./TestSettings.ts";
+import { LanguagesOf, MemoryStorage, NewSettings, SavedText, WaitForStorage } from "./TestSettings.ts";
 
 /** Starts the app with the storage, and returns its settings and the list of the errors it reports. */
 async function Start(storage: ISettingsStorage): Promise<readonly [SettingsCommands, readonly unknown[]]> {
@@ -23,13 +23,6 @@ function LanguageOf(settings: SettingsCommands): string {
 /** The names of the errors that caused the reported ones. */
 function CausesOf(errors: readonly unknown[]): readonly string[] {
     return errors.map(error => error instanceof Error && error.cause instanceof Error ? error.cause.name : "None");
-}
-
-/** Waits until each change so far is saved or reported. */
-function WaitForStorage(): Promise<void> {
-    return new Promise(resolve => {
-        setTimeout(resolve, 0);
-    });
 }
 
 await test("a first start is in English, reports no error and saves nothing", async () => {

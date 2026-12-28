@@ -1,7 +1,7 @@
 # The checks of the categories of the Settings page and of the dropdown of the language in a real browser, for
 # browser_subpath.py. They run on a page with one tab, use the list by the real mouse and keyboard of the browser, and
 # visit both categories in the least window of the desktop app with a text size of 200 percent and in a contrast theme.
-from browser_app import is_focused, start_with_focus
+from browser_app import APP_RING, focus_and_ring, start_with_focus
 from browser_category_parts import (CUT_DROPDOWNS, DROPDOWN, LICENSES_CATEGORY, SETUP, category_button,
     check_category)
 from browser_dates import (NARROW_COLUMNS, USUAL_COLUMNS, check_bad_format, check_examples_in_contrast_theme,
@@ -11,7 +11,7 @@ from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_language_list import LANGUAGE_BUTTON, language_row
 from browser_languages import BUTTON_FLAG, FIRST_FLAG, SECOND_FLAG
 from browser_page import SHIFT, shown
-from browser_pages import LICENSES, LOW_PAGE, SCROLLED, SCROLLER, SHOWS_LICENSES
+from browser_pages import LICENSES, LOW_PAGE, SCROLLER, SHOWS_LICENSES, scroll_down
 from browser_panel_parts import strip_of
 from browser_panels import check_reach
 from browser_phone import LICENSES_TEXT
@@ -20,11 +20,10 @@ from browser_text_size import LARGE, STANDARD
 from cases.border_cases import PANEL
 from desktop.least_window import LEAST_SIZE
 
-# The class and the text of the control with the focus, and the style of its ring: that of the app, or that of the
-# browser on the name of the licenses.
+# The class and the text of the control with the focus, and the style of its ring: APP_RING, or that of the browser on
+# the name of the licenses.
 FOCUS = """(focused => [focused.className, focused.textContent, getComputedStyle(focused).outlineStyle])(
     document.activeElement)"""
-APP_RING = "solid"
 BROWSER_RING = "auto"
 
 # The language in the dropdown with the flag on the language button, for the first and the second language.
@@ -61,8 +60,7 @@ def check_top(page, results):
     page.click_element(LICENSES)
     page.wait_for(SHOWS_LICENSES, True)
     page.set_size(height=LOW_PAGE)
-    page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
-    page.wait_for(f"{SCROLLER}.scrollTop", SCROLLED)
+    scroll_down(page)
     page.click_element(category_button(LICENSES_CATEGORY))
     results.check_value(page, "Category shown from its top", f"{SCROLLER}.scrollTop", 0)
     page.set_size()
@@ -76,8 +74,7 @@ def check_keyboard(page, results):
     results.check_value(page, f"Focus on section {LICENSES_CATEGORY} by Shift+Tab", FOCUS,
         ["", LICENSES_CATEGORY, BROWSER_RING])
     page.press_key("Tab", SHIFT)
-    results.check_value(page, "Focus on the main part by Shift+Tab", f"[{is_focused(SCROLLER)}, {FOCUS}[2]]",
-        [True, APP_RING])
+    results.check_value(page, "Focus on the main part by Shift+Tab", focus_and_ring(SCROLLER), [True, APP_RING])
 
     for category in (LICENSES_CATEGORY, SETUP):
         page.press_key("Tab", SHIFT)
@@ -90,8 +87,7 @@ def check_keyboard(page, results):
     for _ in (LICENSES_CATEGORY, SCROLLER, DROPDOWN):
         page.press_key("Tab")
 
-    results.check_value(page, "Dropdown reached by Tab", f"[{is_focused(DROPDOWN)}, {FOCUS}[2]]",
-        [True, APP_RING])
+    results.check_value(page, "Dropdown reached by Tab", focus_and_ring(DROPDOWN), [True, APP_RING])
     results.check_value(page, "First language in the dropdown and on the button", LANGUAGES, FIRST_LANGUAGE)
     page.press_key("ArrowDown")
     results.check_value(page, "Language chosen in the dropdown", LANGUAGES, SECOND_LANGUAGE)

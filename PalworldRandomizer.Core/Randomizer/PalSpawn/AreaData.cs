@@ -31,18 +31,23 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     public bool Modified { get; set; } = false;
     /// <summary>The type of area. Pal spawner, egg, cage, etc.</summary>
     public AreaType AreaType { get; set; } = AreaType.Undefined;
-    /// <summary>The area is an overworld boss spawn.</summary>
-    public bool IsFieldBoss { get; set; } = false;
-    /// <summary>The area is a dungeon boss spawn.</summary>
-    public bool IsDungeonBoss { get; set; } = false;
-    /// <summary>The area is a dungeon non-boss spawn.</summary>
-    public bool IsDungeon { get; set; } = false;
-    /// <summary>The area is an overworld non-boss spawn.</summary>
-    public bool IsField { get; set; } = false;
+    /// <summary>
+    /// The kind of the pal spawner in the game files. A cage and an egg have none. A clone for added bosses keeps the
+    /// kind of its area, although its <see cref="IsBoss"/> is set.
+    /// </summary>
+    public SpawnerKind Kind { get; private set; } = SpawnerKind.None;
+    /// <summary>The <see cref="Kind"/> is an overworld spawner of a boss.</summary>
+    public bool IsFieldBoss => Kind is SpawnerKind.FieldBoss;
+    /// <summary>The <see cref="Kind"/> is a dungeon spawner of a boss.</summary>
+    public bool IsDungeonBoss => Kind is SpawnerKind.DungeonBoss;
+    /// <summary>The <see cref="Kind"/> is a dungeon spawner without a boss.</summary>
+    public bool IsDungeon => Kind is SpawnerKind.Dungeon;
+    /// <summary>The <see cref="Kind"/> is an overworld spawner without a boss.</summary>
+    public bool IsField => Kind is SpawnerKind.Field;
     /// <summary>The area is a boss spawn of any kind.</summary>
     public bool IsBoss { get; set; } = false;
     /// <summary>The area is a dungeon spawn of any kind.</summary>
-    public bool IsInDungeon { get; set; } = false;
+    public bool IsInDungeon { get; private set; } = false;
     /// <summary>The area is a pal spawn of any kind.</summary>
     public bool IsPal => AreaType is AreaType.Pal;
     /// <summary>The area is a cage spawn in an enemy camp.</summary>
@@ -64,6 +69,21 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     private readonly ObservableList<SpawnEntry> _virtualEntries = [];
 
     /// <summary>
+    /// Sets <see cref="IsBoss"/> and <see cref="IsInDungeon"/> of a pal spawner, and the <see cref="Kind"/> that
+    /// follows from both.
+    /// </summary>
+    public void SetSpawnerKind(bool isBoss, bool isInDungeon) {
+        IsBoss = isBoss;
+        IsInDungeon = isInDungeon;
+        Kind = (isBoss, isInDungeon) switch {
+            (true, true) => SpawnerKind.DungeonBoss,
+            (true, false) => SpawnerKind.FieldBoss,
+            (false, true) => SpawnerKind.Dungeon,
+            (false, false) => SpawnerKind.Field,
+        };
+    }
+
+    /// <summary>
     /// Make a deep-copy clone of the area.
     /// </summary>
     public AreaData Clone() => new([], Filename) {
@@ -73,10 +93,7 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
         MaxLevelNight = MaxLevelNight,
         Modified = Modified,
         AreaType = AreaType,
-        IsFieldBoss = IsFieldBoss,
-        IsDungeonBoss = IsDungeonBoss,
-        IsDungeon = IsDungeon,
-        IsField = IsField,
+        Kind = Kind,
         IsBoss = IsBoss,
         IsInDungeon = IsInDungeon,
         IsAllArea = IsAllArea,

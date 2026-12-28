@@ -5,20 +5,17 @@ from pathlib import Path
 from desktop.kept_files import ENCODING
 from driver.app_data import settings_path
 
-# The names of the file in which the app keeps the settings of the randomizer, and of the one in which version 2.x kept
-# them. Both lie in the folder of the other settings.
-RANDOMIZER_FILE = "RandomizerSettings.json"
+# The name of the file in which version 2.x kept the settings of the randomizer, in the folder of the other settings.
 RELEASED_FILE = "AutoSavedTemplate.json"
 
 # What stands after the name of a file in the name of its draft, which the app writes before it replaces the file.
 DRAFT_ENDING = ".new"
 
 # The files of the repo with the entries of all settings, and with texts of files of version 2.x. The first text is the
-# whole file that version 2.16.6 wrote on Windows, with RELEASED_SEED as the number and with its switch on.
+# whole file that version 2.16.6 wrote on Windows, with the switch beside the number on.
 _REPO = Path(__file__).resolve().parents[4]
 _SETTINGS = _REPO / "PalworldRandomizer.Core" / "Metadata" / "Settings.yaml"
-_RELEASED_TEXTS = _REPO / "PalworldRandomizer.DomRenderer" / "UI" / "Randomizer" / "ReleasedTemplates.json"
-RELEASED_SEED = 123456789
+_RELEASED_TEXTS = _REPO / "PalworldRandomizer.DomRenderer" / "UI" / "Randomizer" / "ReleasedSettingsCases.json"
 
 # The start of the entry of a setting with its name, and the line ending of the files that .NET writes on Windows.
 _SETTING_NAME = re.compile(r"^-   name: (\w+)$", re.MULTILINE)
@@ -35,8 +32,8 @@ def setting_names() -> list[str]:
     return _SETTING_NAME.findall(_SETTINGS.read_text(ENCODING))
 
 
-# The file that version 2.16.6 wrote.
-def released_file() -> bytes:
+# What the file holds that version 2.16.6 wrote.
+def released_content() -> bytes:
     written, *_ = json.loads(_RELEASED_TEXTS.read_text(ENCODING))
     return _LINE_ENDING.join(written["Text"]).encode(ENCODING)
 

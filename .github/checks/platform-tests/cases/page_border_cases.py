@@ -93,5 +93,5 @@ def _with_keys_in_border(*states: ContentsState) -> tuple[ContentsState, ...]:
 # The cases of the border between two pages.
 PAGE_BORDER_CASES = (
     Case(PAGE_BORDER_CASE_NAME, dragging_a_border_changes_the_sizes_of_the_pages),
-    Case(BORDER_CONTENTS_CASE_NAME, pages_keep_their_contents_beside_a_border, needs_contents=True),
+    Case(BORDER_CONTENTS_CASE_NAME, pages_keep_their_contents_beside_a_border, needs_page_orders=True),
 )

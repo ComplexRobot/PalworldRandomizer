@@ -1,27 +1,8 @@
-/* A dropdown of the browser, as wide as its longest choice where the page has room, and high enough for a finger. */
+/* A dropdown of the browser, as wide as its longest choice where the page has room. */
 .select-box {
     max-width: 100%;
-    min-height: var(--least-target-size);
     margin: 0;
-    padding: var(--list-row-padding);
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-input);
     color: inherit;
     font: inherit;
     text-overflow: ellipsis;
-}
-
-/* A disabled dropdown is gray, and not faded as the browser draws it, so that its choice stays readable. */
-.select-box:disabled {
-    border-color: var(--color-line);
-    color: var(--color-text-faint);
-    opacity: 1;
-}
-
-@media (forced-colors: active) {
-    .select-box:disabled {
-        border-color: GrayText;
-        color: GrayText;
-    }
 }

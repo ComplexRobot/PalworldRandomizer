@@ -1,3 +1,5 @@
+import { IsShown } from "./IsShown.ts";
+
 /** The milliseconds in which the page counts the frames that the browser draws. */
 const _frameMilliseconds = 1000;
 
@@ -42,7 +44,7 @@ function NameOf(element: Element): string {
 /** Whether the page hides the element or gives it no place. */
 function IsHidden(element: Element): boolean {
     const box = element.getBoundingClientRect();
-    return !element.checkVisibility({ visibilityProperty: true }) || box.width === 0 || box.height === 0;
+    return !IsShown(element) || box.width === 0 || box.height === 0;
 }
 
 /**

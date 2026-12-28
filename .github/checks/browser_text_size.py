@@ -3,10 +3,11 @@
 # the settings of Chromium do and read what the page draws.
 import json
 
-from browser_app import (ALL_TOASTS, IS_VISIBLE, LONG_ERROR, NEWEST_TOAST, PLUS, SET_HISTORY, TOAST_STACK, meet_error,
-    page_button, wait_for_start)
+from browser_app import (ALL_TOASTS, FONT_SIZE_OF, IS_VISIBLE, LONG_ERROR, NEWEST_TOAST, SET_HISTORY, TEXTS_OF,
+    TOAST_STACK, meet_error, page_button, wait_for_start)
 from browser_language_list import LANGUAGE_BUTTON, LIST_IN_WINDOW
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE
+from browser_panel_parts import open_in_new_tab
 from cases.new_tab_page import PAGES
 from desktop.least_window import START_SIZE
 
@@ -14,9 +15,10 @@ from desktop.least_window import START_SIZE
 STANDARD = 16
 LARGE = 32
 
-# The width and the height of the page in CSS pixels: that of a new page and that of a phone.
+# The width and the height of the page in CSS pixels: those of a new page, those of a phone and those of a larger one.
 WIDE = (PAGE_WIDTH, PAGE_HEIGHT)
 PHONE = (360, 640)
+LARGER_PHONE = (390, 844)
 
 # How many errors the checks make the page meet, which is the most toasts that it shows.
 ERRORS = 10
@@ -29,8 +31,7 @@ GERMAN_TITLES = ["Pal-Spawn-Randomizer: Einstellungen", "Pal-Spawn-Randomizer: E
 FONT_SIZES = {".tab-title": 13, ".tab .symbol": 16, ".search-box": 13, ".page-button-title": 17,
     ".page-button-description": 12, ".page-button > .symbol": 28}
 HEIGHTS = {".tab": 40, ".close-tab": 18, ".strip-end": 46, ".flag": 15, ".status-bar": 26}
-SIZES = f"""[...{json.dumps(list(FONT_SIZES))}.map(name =>
-    Number.parseFloat(getComputedStyle(document.querySelector(name)).fontSize)),
+SIZES = f"""[...{json.dumps(list(FONT_SIZES))}.map(name => {FONT_SIZE_OF}(document.querySelector(name))),
     ...{json.dumps(list(HEIGHTS))}.map(name => document.querySelector(name).getBoundingClientRect().height)]"""
 
 # The texts and symbols that the page shows and that the user cannot see whole: those that leave their button, a part
@@ -65,22 +66,13 @@ CUT_TEXTS = """(() => {
 
         return leaves(box, { left: 0, right: innerWidth });
     };
-    const texts = document.createTreeWalker(document.querySelector('#app'), NodeFilter.SHOW_TEXT);
-    const cut = [];
-
-    while (texts.nextNode()) {
-        const text = texts.currentNode;
+    return """ + TEXTS_OF + """(document.querySelector('#app')).filter(text => {
         const range = document.createRange();
         range.selectNodeContents(text);
-
-        if (""" + IS_VISIBLE + """(text.parentElement)
+        return """ + IS_VISIBLE + """(text.parentElement)
             && text.parentElement.closest('.tab-title, textarea, select') === null
-            && isCut(text.parentElement, range.getBoundingClientRect())) {
-            cut.push(text.data);
-        }
-    }
-
-    return cut;
+            && isCut(text.parentElement, range.getBoundingClientRect());
+    }).map(text => text.data);
 })()"""
 
 # The title of each tab and whether the tab shows it whole.
@@ -135,8 +127,7 @@ def check_long_titles(page, results):
     page.set_size(*START_SIZE)
     titles = PAGES[:2]
     page.click_element(page_button(titles[0]))
-    page.click_element(PLUS)
-    page.click_element(page_button(titles[1]))
+    open_in_new_tab(page, titles[1])
     results.check_value(page, "Titles that begin alike", WHOLE_TITLES, [[title, True] for title in titles])
     page.value(f"""{json.dumps(GERMAN_TITLES)}.forEach((title, place) => {{
         document.querySelectorAll('.tab-title')[place].firstChild.data = title;

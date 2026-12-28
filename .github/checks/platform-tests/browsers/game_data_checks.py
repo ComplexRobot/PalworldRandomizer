@@ -21,7 +21,7 @@ from cases.locators import Locators
 from cases.messages import close_messages
 from cases.new_tab_page import SETTINGS_PAGE
 from cases.plus_highlight import TakePicture, wait_for_highlight
-from cases.settings_page import shows_whole
+from cases.scrolling import shows_whole
 from desktop.kept_files import MISSING_TABLE
 from desktop.newest_files import NewestFiles, write_archives
 from desktop.setup_texts import (LOADING_FAILED, MAPPINGS_ADVICE, OLD_MAPPINGS_TOAST, PASSED_TITLE, TEST_AGAIN,

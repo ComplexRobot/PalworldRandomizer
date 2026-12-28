@@ -54,24 +54,16 @@
 }
 
 .rarity-weights[data-disabled="true"] {
-    --bar-color: var(--color-text-faint);
+    --bar-color: var(--color-disabled);
 }
 
 .rarity-weights[data-disabled="true"] .rarity-caption {
-    color: var(--color-text-faint);
+    color: var(--color-disabled);
 }
 
 /* A contrast theme of the system draws no other bar than one of its own colors. */
 @media (forced-colors: active) {
     .rarity-weights {
         --bar-color: Highlight;
-    }
-
-    .rarity-weights[data-disabled="true"] {
-        --bar-color: GrayText;
-    }
-
-    .rarity-weights[data-disabled="true"] .rarity-caption {
-        color: GrayText;
     }
 }

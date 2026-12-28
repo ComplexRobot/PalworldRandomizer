@@ -75,7 +75,7 @@ def _scroll_by_a_key(context: CaseContext) -> None:
 
 # Clicks the button of the name once it shows.
 def _click(context: CaseContext, name: str) -> None:
-    context.actions.click(context.wait_button(f"look for {name!r}", name).bounds.center)
+    context.click_button(f"look for {name!r}", name)
 
 
 # Requires that the step left the page with the category alone, and that it stays. The page moves down once the user

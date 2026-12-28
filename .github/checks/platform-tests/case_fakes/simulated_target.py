@@ -13,6 +13,7 @@ from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_drag import SimulatedDrag
 from case_fakes.simulated_other_window import SimulatedOtherWindow
 from case_fakes.simulated_page_contents import SimulatedPageContents
+from case_fakes.simulated_page_storage import SimulatedPageStorage
 from case_fakes.simulated_screen import SimulatedScreen
 from cases.case import Case
 from cases.case_context import CaseContext
@@ -63,7 +64,8 @@ class SimulatedTarget:
         screen = SimulatedScreen(device, self.app, self.clock, faults)
         self.target = Target(screen, self.app, self.app, self.app)
         self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app, self.clock),
-            self._reload, SimulatedPageContents(self.app), screen.picture, SimulatedAppControls(self.app))
+            self._reload, SimulatedPageContents(self.app), screen.picture, SimulatedAppControls(self.app),
+            SimulatedPageStorage(self.app))
         self.output = io.StringIO()
 
     # Loads the page of the session again: with the reload key of the browser, and in the desktop app, which has no such

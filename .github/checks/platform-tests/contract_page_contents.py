@@ -4,7 +4,8 @@ import unittest
 from collections.abc import Callable
 from unittest import mock
 
-from browsers.ordered_page_contents import ORDER_SECONDS, OrderedPageContents
+from browsers.ordered_page_access import ORDER_SECONDS
+from browsers.ordered_page_contents import OrderedPageContents
 from browsers.page_orders import PageOrders
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind

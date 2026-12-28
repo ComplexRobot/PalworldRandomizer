@@ -6,11 +6,9 @@ import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { ISaveListener } from "./ISaveListener.ts";
 import { SameJson } from "./SameJson.ts";
-import { KeptState } from "./SavedRandomizer.ts";
+import { ChangedState } from "./SavedRandomizer.ts";
 import type { SettingValue } from "./SettingValue.ts";
-
-/** A change of the user, which the settings on the page and the saved ones take alike. */
-type StateChange = (state: IRandomizerState) => IRandomizerState;
+import type { StateChange } from "./StateChange.ts";
 
 /** The settings of the randomizer, of which the storage takes each change. */
 export class RandomizerCommands implements IRandomizerCommands {
@@ -99,8 +97,8 @@ export class RandomizerCommands implements IRandomizerCommands {
      * settings of the page take the place of a text that is missing or cannot be read.
      */
     private TextAfter(text: string | null, changes: readonly StateChange[]): string {
-        const kept = KeptState(this._rules, text);
-        const next = kept === null ? this._store.getState() : changes.reduce((state, change) => change(state), kept);
+        const next = ChangedState(this._rules, text, this._store.getState(),
+            saved => changes.reduce((state, change) => change(state), saved));
         return ChangedText(null, next);
     }
 }

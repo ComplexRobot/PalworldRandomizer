@@ -1,5 +1,6 @@
 import { createEvent, fireEvent } from "@testing-library/react";
 import type { MousePoint } from "./MousePoint.ts";
+import { SendAt } from "./TestEvents.ts";
 import { TestPointer } from "./TestPointer.ts";
 
 /** An event that ends a drag without a release. */
@@ -15,9 +16,7 @@ export const LostDrags: readonly LostDrag[] = ["pointerCancel", "lostPointerCapt
 /** Sends the element a move of the mouse to the point without a button, which happened at the time in milliseconds. */
 export function MoveWithoutButton(target: Element, point: MousePoint, time: number): void {
     const details: PointerEventInit = { ..._released, ...point, button: -1 };
-    const move = createEvent.pointerMove(target, details);
-    Object.defineProperty(move, "timeStamp", { value: time });
-    fireEvent(target, move);
+    SendAt(target, createEvent.pointerMove(target, details), time);
 }
 
 /**

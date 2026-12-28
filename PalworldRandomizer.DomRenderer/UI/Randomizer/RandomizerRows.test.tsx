@@ -1,14 +1,11 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, fireEvent, render } from "@testing-library/react";
+import { cleanup, fireEvent } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { Settle } from "../GameFiles/TestSettle.ts";
-import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
-import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
-import { CategoryTitle } from "../Settings/CategoryRules.ts";
+import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
 import { DisabledSettings } from "./DisabledSettings.ts";
-import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { RandomizerCategories, type RandomizerCategory } from "./RandomizerCategory.ts";
@@ -19,17 +16,9 @@ import { RowsOf } from "./SettingRows.ts";
 import { ControlName, RowDescription, RowName } from "./SettingTexts.ts";
 import type { SettingValue } from "./SettingValue.ts";
 import type { SettingValues } from "./SettingValues.ts";
-import { NewRandomizer } from "./TestRandomizerStore.ts";
+import { DrawCategory, GroupMaximum, GroupMinimum } from "./TestCategory.tsx";
 import { ValuesWith } from "./TestRandomizerValues.ts";
-
-/** A category that a test drew. */
-interface IDrawnCategory {
-    /** The settings of the randomizer. */
-    readonly Randomizer: IRandomizerCommands;
-
-    /** The texts that the storage got, from the oldest to the newest. */
-    readonly Texts: readonly string[];
-}
+import { DefaultWeights } from "./TestWeights.ts";
 
 /** A change of one setting by its control. */
 interface IControlChange {
@@ -52,10 +41,25 @@ interface IControlChange {
 /** The name of the switch that no entry of Settings.yaml holds. */
 const _autoRestore = "Auto-Restore Settings";
 
+/** The name of the box with the random seed. */
+const _seed = "Random Seed: Seed";
+
+/** The name of the switch that keeps the random seed. */
+const _seedLock = "Random Seed: Lock Seed";
+
+/** The name of the option that leaves the groups as they are in the game. */
+const _noRandomization = "No Randomization";
+
+/** The name of the dropdown that chooses how the settings of the levels apply. */
+const _scaleMode = "Scale Mode";
+
+/** The name of the box that scales the levels in dungeons. */
+const _dungeonLevel = "Dungeon (%)";
+
 /** One change by each kind of control, alone in its row and beside others. */
 const _changes: readonly IControlChange[] = [
     { Category: "Randomize", Control: "Overworld Pals", Entry: null, Setting: "RandomizeField", Value: false },
-    { Category: "Randomize", Control: "Random Seed: Lock Seed", Entry: null, Setting: "RandomSeedLocked", Value: true },
+    { Category: "Randomize", Control: _seedLock, Entry: null, Setting: "RandomSeedLocked", Value: true },
     { Category: "AreaGroupType", Control: "Global Species Swap", Entry: null, Setting: "MethodGlobalSwap",
         Value: true },
     { Category: "SpawnGroupSettings", Control: "Boss Eggs: Percentage (%)", Entry: "40", Setting: "BossEggsChance",
@@ -65,8 +69,8 @@ const _changes: readonly IControlChange[] = [
     { Category: "Probability", Control: "Night-Only Weight Multiplier", Entry: "0.25", Setting: "WeightNightOnly",
         Value: 0.25 },
     { Category: "Probability", Control: "Weight Of Each Rarity: Rarity 20", Entry: "7", Setting: "WeightCustom",
-        Value: [0, 60, 60, 60, 25, 25, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7] },
-    { Category: "LevelAdjustment", Control: "Dungeon (%)", Entry: "250", Setting: "DungeonLevel", Value: 250 },
+        Value: DefaultWeights.with(20, 7) },
+    { Category: "LevelAdjustment", Control: _dungeonLevel, Entry: "250", Setting: "DungeonLevel", Value: 250 },
     { Category: "IndividualCountMultiplier", Control: "Count Min/Max: Maximum", Entry: "9", Setting: "CountClampMax",
         Value: 9 },
     { Category: "AdditionalSettings", Control: "Egg Respawn Time: Minutes", Entry: "30", Setting: "EggRespawnMinutes",
@@ -83,18 +87,9 @@ const _states: readonly SettingValues[] = [
         RandomizeCages: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false },
 ];
 
-/** Draws the category while the settings have the default values with the changes. */
-function DrawCategory(category: RandomizerCategory, changes: SettingValues = {}): IDrawnCategory {
-    const texts: string[] = [];
-    const randomizer = NewRandomizer(changes, texts);
-    render(<RandomizerSettingsPage Category={category} Randomizer={randomizer} Texts={EnglishTexts} />);
-    return { Randomizer: randomizer, Texts: texts };
-}
-
 /** The settings that the category shows. */
 function SettingsOf(category: RandomizerCategory): readonly IRandomizerSetting[] {
-    const title = CategoryTitle(category, EnglishTexts);
-    return RandomizerSettings.filter(setting => (setting.Category ?? "Additional Settings") === title);
+    return RandomizerSettings.filter(setting => setting.Category === category);
 }
 
 /**
@@ -181,7 +176,7 @@ function SavedIn(texts: readonly string[]): IRandomizerState {
 
 afterEach(cleanup);
 
-await test("the page shows each of the 116 settings once in the rows of its category", () => {
+await test("the page shows each setting once in the rows of its category", () => {
     const shown = RandomizerCategories.map(category => {
         DrawCategory(category);
         const settings = SettingsOf(category);
@@ -192,7 +187,7 @@ await test("the page shows each of the 116 settings once in the rows of its cate
         cleanup();
         return settings.length;
     });
-    Assert.equal(shown.reduce((sum, count) => sum + count), 116);
+    Assert.equal(shown.reduce((sum, count) => sum + count), RandomizerSettings.length);
 });
 
 await test("each row shows its description, which each of its controls names", () => {
@@ -214,7 +209,8 @@ await test("each row shows its description, which each of its controls names", (
 
 await test("each kind of control changes its setting at once and saves it, and the next start shows it", async () => {
     for (const { Category: category, Control: name, Entry: entry, Setting: setting, Value: value } of _changes) {
-        const { Randomizer: randomizer, Texts: texts } = DrawCategory(category);
+        const texts: string[] = [];
+        const randomizer = DrawCategory(category, {}, texts);
         await Use(name, entry);
         const { Values: values } = randomizer.State.getState();
         const shown = ShownBy(ControlNamed(name));
@@ -230,11 +226,11 @@ await test("each kind of control changes its setting at once and saves it, and t
 });
 
 await test("an option takes the place of the chosen one, and each group has a name for a screen reader", async () => {
-    const { Randomizer: randomizer } = DrawCategory("AreaGroupType");
-    await Use("No Randomization");
+    const randomizer = DrawCategory("AreaGroupType");
+    await Use(_noRandomization);
     const { MethodFull: wasFull, MethodNone: isNone } = randomizer.State.getState().Values;
     Assert.deepEqual([wasFull, isNone], [false, true]);
-    Assert.deepEqual(Array.from(document.querySelectorAll("[type=radio]:checked"), LabelOf), ["No Randomization"]);
+    Assert.deepEqual(Array.from(document.querySelectorAll("[type=radio]:checked"), LabelOf), [_noRandomization]);
     DrawCategory("SpawnGroupSettings");
     DrawCategory("Probability");
     Assert.deepEqual(Array.from(document.querySelectorAll("[role=radiogroup]"), LabelOf),
@@ -251,30 +247,30 @@ await test("exactly the settings without an effect are disabled", () => {
 
 await test("a change disables and enables other settings on the page at once, which keep their values", async () => {
     DrawCategory("LevelAdjustment", { DungeonLevel: 250 });
-    const names = ["Dungeon (%)", "Level Range: Minimum"];
+    const names = [_dungeonLevel, "Level Range: Minimum"];
     const first = [["250", false, false], ["1", true, true]];
     Assert.deepEqual(names.map(LookOf), first);
-    await Use("Scale Mode", "Random");
+    await Use(_scaleMode, "Random");
     Assert.deepEqual(names.map(LookOf), [["250", true, true], ["1", false, false]]);
-    await Use("Scale Mode", "Full");
+    await Use(_scaleMode, "Full");
     Assert.deepEqual(names.map(LookOf), first);
 });
 
 await test("a row of several controls is gray only while none of them has an effect", async () => {
     DrawCategory("Randomize", { RandomSeed: 5 });
-    Assert.deepEqual(LookOf("Random Seed: Seed"), ["5", true, false]);
-    await Use("Random Seed: Lock Seed");
-    Assert.deepEqual(LookOf("Random Seed: Seed"), ["5", false, false]);
+    Assert.deepEqual(LookOf(_seed), ["5", true, false]);
+    await Use(_seedLock);
+    Assert.deepEqual(LookOf(_seed), ["5", false, false]);
     DrawCategory("SpawnGroupSettings", { MethodFull: false, MethodNone: true });
-    Assert.deepEqual(LookOf("Randomized Group Size: Minimum"), ["1", true, true]);
+    Assert.deepEqual(LookOf(GroupMinimum), ["1", true, true]);
 });
 
 await test("the minimum of a range takes the maximum along, which stops at the minimum", async () => {
     DrawCategory("SpawnGroupSettings");
-    const maximum = ControlNamed("Randomized Group Size: Maximum");
-    await Use("Randomized Group Size: Minimum", "7");
+    const maximum = ControlNamed(GroupMaximum);
+    await Use(GroupMinimum, "7");
     Assert.deepEqual([maximum.value, maximum.getAttribute("aria-valuemin")], ["7", "7"]);
-    await Use("Randomized Group Size: Maximum", "2");
+    await Use(GroupMaximum, "2");
     Assert.equal(maximum.value, "7");
 });
 
@@ -288,7 +284,8 @@ await test("the level cap limits the levels on the page, with 80 in its place wh
 });
 
 await test("Additional Settings ends with the switch for the next start, which is on and saves its state", async () => {
-    const { Randomizer: randomizer, Texts: texts } = DrawCategory("AdditionalSettings");
+    const texts: string[] = [];
+    const randomizer = DrawCategory("AdditionalSettings", {}, texts);
     const row = Array.from(document.querySelectorAll(".setting-row")).at(-1);
     Assert.equal(row?.querySelector(".setting-label")?.textContent, _autoRestore);
     Assert.equal(row.querySelector(".setting-description")?.textContent,

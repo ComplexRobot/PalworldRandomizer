@@ -21,4 +21,4 @@ def page_keeps_its_contents_in_another_tab(context: CaseContext) -> None:
 
 
 # The case of the pages.
-PAGE_CASES = (Case(KEPT_CONTENTS_CASE_NAME, page_keeps_its_contents_in_another_tab, needs_contents=True),)
+PAGE_CASES = (Case(KEPT_CONTENTS_CASE_NAME, page_keeps_its_contents_in_another_tab, needs_page_orders=True),)

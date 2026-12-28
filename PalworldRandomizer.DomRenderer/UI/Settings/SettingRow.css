@@ -72,14 +72,7 @@
 /* The texts of what is disabled turn gray but stay light enough to read. */
 .setting-row[data-disabled="true"] :is(.setting-label, .setting-description),
 .row-part[data-disabled="true"] > .row-part-caption {
-    color: var(--color-text-faint);
-}
-
-@media (forced-colors: active) {
-    .setting-row[data-disabled="true"] :is(.setting-label, .setting-description),
-    .row-part[data-disabled="true"] > .row-part-caption {
-        color: GrayText;
-    }
+    color: var(--color-disabled);
 }
 
 /*
@@ -114,20 +107,6 @@
 */
 .setting-control:has(> .select-box) {
     font-size: min(1em, (100cqi - 48px) / var(--longest-choice));
-}
-
-/*
-    Group Weight Mode has a much longer choice than the other dropdowns, which so keep a larger text. On a narrow phone,
-    TouchText.css stops the text at 16 pixels, and the paddings give the choice the rest.
-*/
-.setting-control:has(> .select-box > option[value="Rarity Average (Blend Fractions)"]) {
-    --longest-choice: 15.4;
-}
-
-@container (width < 292px) {
-    .select-box:has(> option[value="Rarity Average (Blend Fractions)"]) {
-        padding-inline: var(--space-s) 0;
-    }
 }
 
 /* Where the parts of a row stand below each other, their controls start in one line. */

@@ -2,14 +2,15 @@
 from pathlib import Path
 
 from cases.case_context import CaseContext
-from cases.damaged_settings import DAMAGED_FILE, DAMAGED_TEXT, DAMAGED_TITLE
+from cases.damaged_settings import DAMAGED_FILE, DAMAGED_SETTINGS, DAMAGED_TEXT, DAMAGED_TITLE
 from cases.date_cases import CHOSEN_CLOCK, choose_date_form, require_date_form, type_bad_format
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
+from cases.randomizer_cases import ADDITIONAL_SETTINGS, AUTO_RESTORE
 from desktop.kept_files import FILE_NAMES
 from desktop.limits import START_SECONDS
-from desktop.randomizer_steps import ADDITIONAL_SETTINGS, AUTO_RESTORE, open_category, require_switch
-from desktop.randomizer_test_case import CHOSEN_SEED, FIRST_SEED, SEED_NAME, RandomizerTestCase
+from desktop.randomizer_steps import open_category, require_switch
+from desktop.randomizer_test_case import CHOSEN_SEED, FIRST_SEED, SEED_NAME, VALUES_NAME, RandomizerTestCase
 from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import EMPTY_TITLE
 from driver.app_data import settings_path
@@ -22,12 +23,9 @@ LANGUAGE_CODE = '"de"'
 # The names that the file gives the order, the separator and the clock that the tests choose for dates.
 DATE_FORM_NAMES = ('"DayMonthYear"', '"Hyphen"', '"TwentyFourHours"')
 
-# A text that holds no settings.
-DAMAGED_SETTINGS = "{"
-
 
 # The settings. Each test starts with the paths of the two game files alone in them, with which the app opens the New
-# Tab page.
+# Tab page. The test of the form of dates and of the randomizer adds the version of the game.
 class SettingsTests(RandomizerTestCase):
     # Waits until the step left the file holding the saved value.
     def wait_until_saved(self, steps: CaseContext, step: str, settings: Path, saved: str) -> None:
@@ -51,46 +49,59 @@ class SettingsTests(RandomizerTestCase):
         with self.session() as session:
             require_language(self.shared_steps(session))
 
-    # Tests the form of dates and the settings of the randomizer together, because each start takes seconds.
-    #
-    # A chosen order, separator and clock each change the example of a date and are there at the next start. A date
-    # format for file names that is not good gets a warning, and the next start has the good one from before.
-    #
-    # A number and a switch of the randomizer are on the disk as soon as the page shows them, so that an app that is
-    # killed shows them at the next start. The file with the other settings stays as it is. Once the user turned the
-    # switch for bringing back the values off, the next start has the default values, and the switch is still off.
-    # Turned on again, it saves what the page shows, and the start after that has it.
+    # Changes a number and a switch of the randomizer, which are on the disk as soon as the page shows them. The file
+    # with the other settings still holds the bytes that it held before the start.
+    def change_randomizer(self, session: Session, steps: CaseContext, others: bytes) -> None:
+        self.save_seed_lock(session, steps, True)
+        self.save_seed(session, steps, CHOSEN_SEED)
+        self.assertEqual(others, settings_path().read_bytes())
+
+    # Chooses an order, a separator and a clock, each of which changes the example of a date, and waits until the file
+    # holds them. Then types a date format for file names that is not good, which gets a warning.
+    def change_date_form(self, steps: CaseContext) -> None:
+        choose_date_form(steps)
+
+        for name in DATE_FORM_NAMES:
+            self.wait_until_saved(steps, f"choose {CHOSEN_CLOCK!r}", settings_path(), name)
+
+        type_bad_format(steps)
+
+    # Turns the switch for bringing back the values off.
+    def turn_auto_restore_off(self, session: Session, steps: CaseContext) -> None:
+        open_category(steps, ADDITIONAL_SETTINGS)
+        self.save_auto_restore(session, steps, False)
+
+    # Turns the switch beside the number on in a start with the default values, and then the switch for bringing back
+    # the values, which has to be off still. That saves what the page shows.
+    def turn_auto_restore_on(self, session: Session, steps: CaseContext) -> None:
+        self.save_seed_lock(session, steps, True)
+        open_category(steps, ADDITIONAL_SETTINGS)
+        require_switch(steps, f"open {ADDITIONAL_SETTINGS!r}", AUTO_RESTORE, False)
+        saved = self.save_auto_restore(session, steps, True)
+        self.assertEqual(FIRST_SEED, saved[VALUES_NAME][SEED_NAME])
+
+    # An app that is killed has the changed settings of the randomizer and the chosen form of dates at the next start,
+    # with the last good date format. Without the bringing back of the values, the start after that has the default
+    # ones, and with it the last start has what the page showed. One test holds all of this, because each start takes
+    # seconds.
     def test_the_next_starts_have_the_form_of_dates_and_the_settings_of_the_randomizer(self) -> None:
         self.start_without_settings()
-        settings = settings_path()
-        others = settings.read_bytes()
+        others = settings_path().read_bytes()
 
         with self.session() as session:
             steps = self.open_randomizer(session, FIRST_SEED, False)
-            self.save_seed_lock(session, steps, True)
-            self.save_seed(session, steps, CHOSEN_SEED)
-            self.assertEqual(others, settings.read_bytes())
-            choose_date_form(steps)
-
-            for name in DATE_FORM_NAMES:
-                self.wait_until_saved(steps, f"choose {CHOSEN_CLOCK!r}", settings, name)
-
-            type_bad_format(steps)
+            self.change_randomizer(session, steps, others)
+            self.change_date_form(steps)
             self.kill_app(session)
 
         with self.session() as session:
             steps = self.open_randomizer(session, CHOSEN_SEED, True)
-            open_category(steps, ADDITIONAL_SETTINGS)
-            self.save_auto_restore(session, steps, False)
+            self.turn_auto_restore_off(session, steps)
             require_date_form(steps)
 
         with self.session() as session:
             steps = self.open_randomizer(session, FIRST_SEED, False)
-            self.save_seed_lock(session, steps, True)
-            open_category(steps, ADDITIONAL_SETTINGS)
-            require_switch(steps, f"open {ADDITIONAL_SETTINGS!r}", AUTO_RESTORE, False)
-            saved = self.save_auto_restore(session, steps, True)
-            self.assertEqual(FIRST_SEED, saved["Values"][SEED_NAME])
+            self.turn_auto_restore_on(session, steps)
 
         with self.session() as session:
             self.open_randomizer(session, FIRST_SEED, True)

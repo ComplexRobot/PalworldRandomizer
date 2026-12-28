@@ -5,10 +5,12 @@
 @import "./Shared/Switch.css";
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
+@import "./Shared/ControlBox.css";
 @import "./Shared/SelectBox.css";
 @import "./Shared/NumberBox.css";
 @import "./Shared/TouchText.css";
 @import "./Shared/DrawingGuard.css";
+@import "./Shared/TitledSection.css";
 @import "./PopUps/PopUpList.css";
 @import "./PopUps/WarningMark.css";
 @import "./Languages/LanguageButton.css";

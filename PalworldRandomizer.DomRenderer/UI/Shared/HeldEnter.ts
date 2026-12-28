@@ -1,3 +1,5 @@
+import { EnterKey } from "./EnterKey.ts";
+
 /** The selector of the controls that the browser clicks at each press of Enter. */
 const _clickedByEnter = "button, summary";
 
@@ -7,7 +9,7 @@ const _clickedByEnter = "button, summary";
  */
 export function ClickOncePerEnter(document: Document): void {
     document.addEventListener("keydown", event => {
-        if (event.repeat && event.key === "Enter" && event.target instanceof Element
+        if (event.repeat && event.key === EnterKey && event.target instanceof Element
             && event.target.matches(_clickedByEnter)) {
             event.preventDefault();
         }

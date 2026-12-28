@@ -8,14 +8,11 @@ import { HasFocus } from "../Shared/TestFocus.ts";
 import { RunOnTouchScreen } from "../Shared/TestSystem.ts";
 import { DockedParts } from "./DockedParts.tsx";
 import type { IDockedPart } from "./IDockedPart.ts";
-import { AddAreaSizes } from "./TestAreaSize.ts";
+import { AddAreaSizes, SmallPage } from "./TestAreaSize.ts";
 import { NewNestedArrangement } from "./TestArrangements.ts";
 
 /** The width and the height in rem of an area with room for all parts. */
 const _wide: readonly [number, number] = [100, 50];
-
-/** Those of an area that is too narrow for all parts. */
-const _small: readonly [number, number] = [30, 50];
 
 /** The parts, whose panels go by their names, each with a text box. */
 function NewParts(): readonly IDockedPart[] {
@@ -133,7 +130,7 @@ await test("on a touch screen the button of an opened panel gets the focus and n
 });
 
 await test("a small area shows its panels as strips and changes no arrangement", async () => {
-    const { OnChange: onChange } = DrawParts(..._small);
+    const { OnChange: onChange } = DrawParts(...SmallPage);
     Assert.deepEqual(Shown(), [[], ["Above", "Right"]]);
     Assert.ok(BoxOf("Main"));
     await userEvent.click(StripOf("Right"));
@@ -174,7 +171,7 @@ await test("an area that shrinks gives each part its least size, and has no bord
     border.focus();
     await userEvent.keyboard("{ArrowRight}{Home}");
     Assert.equal(border.getAttribute("aria-valuenow"), "50");
-    setSize(..._small);
+    setSize(...SmallPage);
     Assert.equal(screen.queryByRole("separator"), null);
     await userEvent.click(StripOf("Right"));
     Assert.equal(screen.queryByRole("separator"), null);
@@ -187,13 +184,13 @@ await test("an area that shrinks gives each part its least size, and has no bord
 await test("a larger area shows the arrangement again, and a small one then starts with the main part", async () => {
     const { SetSize: setSize } = DrawParts(..._wide);
     await userEvent.click(HideButton("Above"));
-    setSize(..._small);
+    setSize(...SmallPage);
     await userEvent.click(StripOf("Above"));
     Assert.deepEqual(Shown(), [["Above"], ["Right"]]);
     setSize(..._wide);
     Assert.deepEqual(Shown(), [["Right"], ["Above"]]);
     Assert.ok(BoxOf("Main"));
-    setSize(..._small);
+    setSize(...SmallPage);
     Assert.deepEqual(Shown(), [[], ["Above", "Right"]]);
 });
 
@@ -205,7 +202,7 @@ await test("each part keeps its element, its typed text and its marked text in e
     box.setSelectionRange(1, 3);
     const order = Array.from(document.querySelectorAll("input"));
     fireEvent.click(HideButton("Above"));
-    setSize(..._small);
+    setSize(...SmallPage);
     fireEvent.click(StripOf("Above"));
     setSize(..._wide);
     fireEvent.click(StripOf("Above"));

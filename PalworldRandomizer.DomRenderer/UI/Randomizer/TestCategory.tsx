@@ -1,0 +1,29 @@
+import { render, screen } from "@testing-library/react";
+import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
+import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
+import type { RandomizerCategory } from "./RandomizerCategory.ts";
+import type { SettingValues } from "./SettingValues.ts";
+import { NewRandomizer } from "./TestRandomizerStore.ts";
+
+/** The accessible name of the lower end of a range that is 1 to 3 at first. */
+export const GroupMinimum = "Randomized Group Size: Minimum";
+
+/** The accessible name of the upper end of the range. */
+export const GroupMaximum = "Randomized Group Size: Maximum";
+
+/**
+ * Draws the category while the settings have the default values with the changes, and returns the settings. Each saved
+ * text joins the list.
+ */
+export function DrawCategory(category: RandomizerCategory, changes: SettingValues = {},
+    texts: string[] = []): IRandomizerCommands {
+    const randomizer = NewRandomizer(changes, texts);
+    render(<RandomizerSettingsPage Category={category} Randomizer={randomizer} Texts={EnglishTexts} />);
+    return randomizer;
+}
+
+/** The number box with the accessible name. */
+export function Box(name: string): HTMLInputElement {
+    return screen.getByLabelText<HTMLInputElement>(name);
+}

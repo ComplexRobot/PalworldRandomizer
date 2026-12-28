@@ -7,14 +7,17 @@ import struct
 
 from browser_app import wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES
-from browser_randomizer_parts import (AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, PROBABILITY, RANDOMIZE,
-    SPAWN_GROUPS, open_category, open_randomizer)
+from browser_randomizer_parts import (AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, NUMBER_ROLE,
+    PERCENT_UNIT, PROBABILITY, RANDOMIZE, SPAWN_GROUPS, SWITCH_ROLE, WEIGHT_ROW, WEIGHTS, open_category,
+    open_randomizer)
 from cases.border_cases import MAIN_PART
+from cases.randomizer_cases import CAP_LEVEL
+from driver.role import Role
 
 # The roles of the controls in the tree, and those of the groups around some of them.
-NUMBER = "spinbutton"
-DROPDOWN = "combobox"
-CONTROL_ROLES = (NUMBER, "switch", "radio", DROPDOWN)
+OPTION_ROLE = "radio"
+DROPDOWN_ROLE = Role.COMBO_BOX.value
+CONTROL_ROLES = (NUMBER_ROLE, SWITCH_ROLE, OPTION_ROLE, DROPDOWN_ROLE)
 GROUP_ROLES = ("group", "radiogroup")
 
 # The groups that the tree holds beside those of the category: the one of the tabs in the strip, and the main part of
@@ -30,8 +33,8 @@ SHOWN = f"""{CONTROLS}.map(control => {{
     const unit = control.closest('.number-place')?.querySelector('.number-unit')?.textContent;
     const isNumber = control.type === 'text';
     return {{
-        role: isNumber ? '{NUMBER}' : control.localName === 'select' ? '{DROPDOWN}'
-            : control.type === 'radio' ? 'radio' : 'switch',
+        role: isNumber ? '{NUMBER_ROLE}' : control.localName === 'select' ? '{DROPDOWN_ROLE}'
+            : control.type === 'radio' ? '{OPTION_ROLE}' : '{SWITCH_ROLE}',
         name: row.querySelector('.setting-label').textContent + (caption === undefined ? '' : `: ${{caption}}`)
             + (unit === undefined ? '' : ` (${{unit}})`),
         description: row.querySelector('.setting-description').innerText,
@@ -40,10 +43,8 @@ SHOWN = f"""{CONTROLS}.map(control => {{
     }};
 }})"""
 
-# How many groups the category has around its controls: one of the options of each kind, and one of the weights, whose
-# description counts for each of them.
+# How many groups the category has around its controls: one of the options of each kind, and one of the weights.
 GROUP_COUNTS = {AREA_GROUPS: 1, SPAWN_GROUPS: 1, PROBABILITY: 2}
-WEIGHTS = "Weight Of Each Rarity"
 
 # The least and the greatest number of some controls at a first start, by their category. The levels go up to 80 while
 # the switch of the level cap is off, and a maximum goes down to its minimum.
@@ -51,8 +52,8 @@ LIMITS = {
     RANDOMIZE: {"Random Seed: Seed": (0, 999999999)},
     SPAWN_GROUPS: {"Randomized Group Size (Bosses): Maximum": (3, 99), "Bosses Everywhere: Percentage": (1, 100),
         "Minimum Level For Rare Pals: Rarity 8+": (1, 80), "Max Cage Rarity": (1, 20)},
-    PROBABILITY: {f"{WEIGHTS}: Rarity 20": (0, 9999), "Night-Only Weight Multiplier": (0, 99999)},
-    LEVELS: {"Dungeon": (0, 9999), "Level Cap: Level": (1, 999), "Level Range: Maximum": (1, 80)},
+    PROBABILITY: {WEIGHTS[-1]: (0, 9999), "Night-Only Weight Multiplier": (0, 99999)},
+    LEVELS: {"Dungeon": (0, 9999), CAP_LEVEL: (1, 999), "Level Range: Maximum": (1, 80)},
     COUNTS: {"Predator": (0, 999), "Count Min/Max: Minimum": (0, 99)},
 }
 
@@ -75,7 +76,7 @@ def text_of(node, key):
 # What the tree holds of the control beside what the page shows of it, both under the same keys.
 def told(node):
     role = text_of(node, "role")
-    value = text_of(node, "value") if role in (NUMBER, DROPDOWN) else str(property_of(node, "checked"))
+    value = text_of(node, "value") if role in (NUMBER_ROLE, DROPDOWN_ROLE) else str(property_of(node, "checked"))
     return {"role": role, "name": text_of(node, "name"), "description": bare(text_of(node, "description")),
         "value": value, "is_disabled": property_of(node, "disabled") is True}
 
@@ -92,23 +93,25 @@ def check_names(results, title, controls, groups):
         and all(named) and len(set(named)) == len(named), f"the names of the groups: {named}")
 
 
-# Checks that the tree holds of each control what the page shows. The description of a group counts for its controls.
+# What the page shows of the control, and what the tree holds of it. held is what the tree holds of each control and
+# shared the description of each group in the tree, both by their names. That of the weights counts for each of them.
+def contents_of(control, held, shared):
+    expected = {**control, "description": bare(control["description"])}
+    found = held.get(control["name"], {})
+    group = control["name"].partition(":")[0]
+
+    if not found.get("description") and group == WEIGHT_ROW:
+        found = {**found, "description": shared.get(group)}
+
+    return expected, found
+
+
+# Checks that the tree holds of each control what the page shows.
 def check_contents(page, results, title, controls, groups):
     held = {text_of(node, "name"): told(node) for node in controls}
     shared = {text_of(node, "name"): bare(text_of(node, "description")) for node in groups}
-    wrong = []
-
-    for control in page.value(SHOWN):
-        expected = {**control, "description": bare(control["description"])}
-        found = held.get(control["name"], {})
-        group = control["name"].partition(":")[0]
-
-        if not found.get("description") and group == WEIGHTS:
-            found = {**found, "description": shared.get(group)}
-
-        if found != expected:
-            wrong.append((expected, found))
-
+    contents = [contents_of(control, held, shared) for control in page.value(SHOWN)]
+    wrong = [(expected, found) for expected, found in contents if found != expected]
     results.check(f"Contents of {title} in the accessibility tree", not wrong,
         f"what the page shows and what the tree holds of {len(wrong)} controls: {wrong}")
 
@@ -120,8 +123,9 @@ def kept(number):
 
 # Checks that the tree holds the limits of each number, and those of LIMITS.
 def check_limits(results, title, controls):
-    limits = {text_of(node, "name").removesuffix(" (%)"): (property_of(node, "valuemin"), property_of(node, "valuemax"),
-        text_of(node, "value")) for node in controls if text_of(node, "role") == NUMBER}
+    limits = {text_of(node, "name").removesuffix(PERCENT_UNIT): (property_of(node, "valuemin"),
+        property_of(node, "valuemax"), text_of(node, "value"))
+        for node in controls if text_of(node, "role") == NUMBER_ROLE}
     wrong = {name: held for name, held in limits.items()
         if None in held or not held[0] <= float(held[2] or "nan") <= held[1]}
     results.check(f"Limits of {title} in the accessibility tree", not wrong,

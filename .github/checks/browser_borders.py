@@ -2,10 +2,10 @@
 # with one tab, open the Settings page and the Generate page, move the borders with the mouse, a finger and the
 # keyboard, also at a text size of 200 percent, read the sizes of the parts and look at a border in a contrast theme.
 # A small page, which shows its panels as strips, has no borders.
-from browser_app import DOWN, IS_VISIBLE, PAGE_AREA, PLUS, SHOWN_PAGE, check_near, page_button, wait_for_start
+from browser_app import DOWN, IS_VISIBLE, PAGE_AREA, SHOWN_PAGE, check_near, wait_for_start
 from browser_border_parts import (BORDER, COVERED_COUNT, DISTANCE, IS_OPEN, KEY_STEP, LOW_BORDER, PAGE_SIZE, WIDTHS,
     check_finger_drag, check_line, check_whole_height, check_widths, drag_border)
-from browser_panel_parts import ABOVE, LEAST_HEIGHT, LEAST_WIDTH, PAGE, hide_button, open_by_strip
+from browser_panel_parts import ABOVE, LEAST_HEIGHT, LEAST_WIDTH, PAGE, hide_button, open_by_strip, open_in_new_tab
 from browser_strip_layout import SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from cases.border_cases import PANEL
@@ -137,8 +137,7 @@ def check_least_width(page, results):
 # Checks on the page with two borders that the one in the column moves up and down, by the mouse and by the keys, no
 # further than the least height, and leaves the widths alone.
 def check_column(page, results):
-    page.click_element(PLUS)
-    page.click_element(page_button(PAGE))
+    open_in_new_tab(page, PAGE)
     height = page.value(HEIGHT)
     widths = page.value(WIDTHS)
     page.release(drag_border(page, LOW_BORDER, DISTANCE, DISTANCE))

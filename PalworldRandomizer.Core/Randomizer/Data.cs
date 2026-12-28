@@ -277,7 +277,8 @@ public class Data {
     /// For a pal that is not a boss, other than <c>WorldTreeDragon</c>, records the key of its <c>BOSS_</c> variant in
     /// <see cref="BossName"/> when one exists. Every other key, a boss or <c>WorldTreeDragon</c>, goes to
     /// <see cref="TowerBossNames"/> when it is a tower boss, else to <see cref="PredatorNames"/> when it is a
-    /// predator, else to <see cref="RaidBossNames"/>, each without the variants that its condition leaves out.
+    /// predator, else to <see cref="RaidBossNames"/>. The tower bosses and the raid bosses go without the variants that
+    /// their conditions leave out.
     /// </summary>
     private void AddToBossTables(string key, bool isBoss, bool isTowerBoss, bool isPredator) {
         if (!isBoss && key != CharacterNames.WorldTreeDragon) {
@@ -493,17 +494,15 @@ public class Data {
     /// <summary>
     /// Sets the area type of <paramref name="area"/> to a pal spawner, its boss flag from its first spawn or a word in
     /// <paramref name="filename"/>, its dungeon and all-area flags from words in <paramref name="filename"/>, the
-    /// flags of its kind from its boss and dungeon flags, and its only-humans and single-spawn flags from its entries.
+    /// kind of the spawner from its boss and dungeon flags, and its only-humans and single-spawn flags from its
+    /// entries.
     /// </summary>
     private void SetAreaFlags(AreaData area, string filename) {
         area.AreaType = AreaType.Pal;
-        area.IsBoss = filename.Contains(NameAffixes.BossSpawnerWord, StringComparison.OrdinalIgnoreCase)
+        bool isBoss = filename.Contains(NameAffixes.BossSpawnerWord, StringComparison.OrdinalIgnoreCase)
             || IsBoss(area.SpawnEntries[0].SpawnList[0]);
-        area.IsInDungeon = filename.Contains(NameAffixes.DungeonSpawnerWord, StringComparison.OrdinalIgnoreCase);
-        area.IsFieldBoss = area.IsBoss && !area.IsInDungeon;
-        area.IsDungeonBoss = area.IsBoss && area.IsInDungeon;
-        area.IsDungeon = !area.IsBoss && area.IsInDungeon;
-        area.IsField = !area.IsBoss && !area.IsInDungeon;
+        bool isInDungeon = filename.Contains(NameAffixes.DungeonSpawnerWord, StringComparison.OrdinalIgnoreCase);
+        area.SetSpawnerKind(isBoss, isInDungeon);
         area.IsAllArea = filename.Contains(NameAffixes.AllAreaSpawnerWord, StringComparison.OrdinalIgnoreCase);
         area.IsOnlyHumans = !area.SpawnEntries
             .Exists(x => x.SpawnList.Exists(y => PalData[y.Name].IsPal && y.Name != UnrealNames.RowName));

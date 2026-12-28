@@ -93,7 +93,8 @@ def supplies_of(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> S
     reload_keys = (TAB_MODIFIERS[system.operating_system], RELOAD_KEY)
     return Supplies(system.other_window(clock), target.key_observer,
         SystemDrag(system.free_input_device(target.driver, clock), target.driver.window_reader, clock),
-        lambda session: loads.reload(session, reload_keys), target.page_contents, take_picture, target.app_controls)
+        lambda session: loads.reload(session, reload_keys), target.page_contents, take_picture, target.app_controls,
+        target.page_storage)
 
 
 # The checks of the choice of the game files on the target.

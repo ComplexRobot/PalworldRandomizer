@@ -23,8 +23,8 @@ function IsDoubleTap(first: Press, second: Press): boolean {
  * Drops the second click of a double-click or a double tap that starts with the click, and each further one. A button
  * calls it at a click that puts something else under the pointer, on which the second click would act. The next press
  * that is a first click ends it. The browser counts the clicks of a mouse by the settings of the system. It does not
- * count taps on every system: Safari on an iPhone takes each one for a first click. So the time and the distance
- * between two taps decide.
+ * count taps on every system: Safari on an iPhone counts a second tap only where the page listens for double-clicks. So
+ * the time and the distance between two taps decide.
  */
 export function DropSecondClick(first: MouseEvent): void {
     let last: Press = first;

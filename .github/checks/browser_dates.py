@@ -3,7 +3,7 @@
 # theme.
 import contextlib
 
-from browser_app import APP_WINDOW, IS_INSIDE, NOTE_SCROLL_PLACES, SHOWN_PAGE, TOLERANCE
+from browser_app import APP_WINDOW, IS_INSIDE, NOTE_SCROLL_PLACES, SHOWN_PAGE, TEXTS_OF, TOLERANCE
 
 # The text box with the date format for file names on the page of the selected tab, and the warning beside it.
 FORMAT_BOX = f"{SHOWN_PAGE}.querySelector('.dates textarea:not([readonly])')"
@@ -26,18 +26,12 @@ MESSAGE_ON_SCREEN = f"{IS_INSIDE}(document.querySelector('.warning-message:popov
 LETTER_LIST = f"{SHOWN_PAGE}.querySelector('.date-letters')"
 LETTERS = """(list => {
     const range = document.createRange();
-    const texts = document.createTreeWalker(list, NodeFilter.SHOW_TEXT);
-    const split = [];
-
-    while (texts.nextNode()) {
-        const text = texts.currentNode;
-        split.push(...[...text.data.matchAll(/\\S+/g)].filter(({ 0: word, index }) => {
+    const split = """ + TEXTS_OF + """(list).flatMap(text =>
+        [...text.data.matchAll(/\\S+/g)].filter(({ 0: word, index }) => {
             range.setStart(text, index);
             range.setEnd(text, index + word.length);
             return new Set([...range.getClientRects()].map(part => part.top)).size > 1;
         }).map(([word]) => word));
-    }
-
     const columns = new Set([...list.querySelectorAll('dt, dd')].map(part => part.getBoundingClientRect().left));
     return [split, columns.size, list.scrollWidth > list.clientWidth];
 })""" + f"({LETTER_LIST})"

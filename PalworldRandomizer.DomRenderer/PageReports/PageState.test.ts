@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type * as jsdom from "jsdom";
+import { AddCheckVisibility } from "../RendererTests/AddCheckVisibility.ts";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
 import { PageState } from "./PageState.ts";
 
@@ -22,23 +23,16 @@ class ReadPage {
     /** The state of the page. */
     public readonly State: PageState;
 
-    /** Makes the page. Gives it what jsdom lacks: places, checkVisibility by the attribute hidden and a top element. */
+    /** Makes the page. Gives it what jsdom lacks: places, checkVisibility and a top element. */
     public constructor() {
         this.Window = NewWindow();
         const reads = this.Reads;
-        Object.defineProperties(this.Window.Element.prototype, {
-            checkVisibility: {
-                /** Whether neither the element nor one around it is hidden. */
-                value(this: Element): boolean {
-                    return this.closest("[hidden]") === null;
-                },
-            },
-            getBoundingClientRect: {
-                /** Notes the read and gives the place. */
-                value(): typeof _box {
-                    reads.push("place");
-                    return _box;
-                },
+        AddCheckVisibility(this.Window);
+        Object.defineProperty(this.Window.Element.prototype, "getBoundingClientRect", {
+            /** Notes the read and gives the place. */
+            value(): typeof _box {
+                reads.push("place");
+                return _box;
             },
         });
         Object.defineProperty(this.Window.document, "elementFromPoint", { value: () => this.Top });

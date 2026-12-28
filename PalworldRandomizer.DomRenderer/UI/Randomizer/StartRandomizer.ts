@@ -1,7 +1,7 @@
 import { ErrorText } from "../../Renderer/ErrorText.ts";
 import type { IUIHost } from "../Host/IUIHost.js";
 import { PageStorage } from "../Settings/PageStorage.ts";
-import { IsBlocked, SettingsMessage } from "../Settings/SettingsMessage.ts";
+import { IsBlocked, UnreadableMessage, UnsavedMessage } from "../Settings/SettingsMessage.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import { NamedToasts } from "../Toasts/NamedToasts.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
@@ -23,15 +23,14 @@ export async function StartRandomizer(host: IUIHost, toasts: IToastCommands,
         host.ReportError(ErrorText(error));
 
         if (!IsBlocked(host, error)) {
-            toasts.Show(SettingsMessage("UnreadableSettingsTitle", textName, fileName));
+            toasts.Show(UnreadableMessage(textName, fileName));
         }
     });
     return new RandomizerCommands(state, storage, rules, {
         /** Logs the error and shows the message. */
         Fail(error) {
             host.ReportError(ErrorText(error));
-            unsaved.Show("Unsaved",
-                SettingsMessage("UnsavedSettingsTitle", "UnsavedRandomizerText", RandomizerSettingsName));
+            unsaved.Show("Unsaved", UnsavedMessage("UnsavedRandomizerText", RandomizerSettingsName));
         },
 
         /** Closes the message. */

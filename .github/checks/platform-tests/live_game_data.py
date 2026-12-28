@@ -19,7 +19,8 @@ from cases.plus_highlight import wait_for_highlight
 from desktop.app_processes import dotnet_programs
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
-from desktop.kept_files import FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE, keep_game_files, paths_in
+from desktop.kept_files import (FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE, VERSION_NAME, keep_game_files,
+    paths_in)
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.newest_files import SECOND_CHOICE, NewestFiles, write_archives
 from desktop.replaced_file import read_replaced_file
@@ -88,7 +89,7 @@ class GameDataTests(DesktopTestCase):
         before.rename(after)
         settings = json.loads(settings_path().read_text(ENCODING))
         self.assertEqual(paths_in(before), {name: settings.get(name) for name in FILE_NAMES})
-        self.assertEqual(GAME_VERSION, settings["GameVersion"])
+        self.assertEqual(GAME_VERSION, settings[VERSION_NAME])
         settings.update(paths_in(after))
         settings_path().write_text(json.dumps(settings), ENCODING)
 
@@ -100,7 +101,7 @@ class GameDataTests(DesktopTestCase):
 
     # The .NET program of the running app.
     def dotnet_program(self) -> psutil.Process:
-        program, = dotnet_programs(psutil.Process(self.target.app.process_id))
+        program, = dotnet_programs(self.app_process())
         return program
 
     # Tests the files again, and freezes the .NET program for the block while it loads the game data and has the archive
@@ -315,4 +316,4 @@ class GameDataTests(DesktopTestCase):
 
 # The game version in the settings of the app, None while they hold none.
 def saved_version() -> str | None:
-    return json.loads(read_replaced_file(settings_path())).get("GameVersion")
+    return json.loads(read_replaced_file(settings_path())).get(VERSION_NAME)

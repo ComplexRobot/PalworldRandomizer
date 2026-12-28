@@ -1,17 +1,24 @@
 /*
-    A category of the page Randomizer Settings: its title over its rows. The spaces beside them shrink before the rows
-    get narrower than 18rem.
+    A category of the page Randomizer Settings, beyond what TitledSection.css gives it. The spaces beside its rows
+    shrink before the rows get narrower than --least-rows-width.
 */
 .randomizer-category {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-xl);
+    --least-rows-width: 18rem;
+
     max-width: var(--page-column-width);
-    margin: 0 clamp(var(--space-m), 50% - 9rem, var(--space-3xl)) var(--space-3xl);
-    overflow-wrap: anywhere;
+    margin: 0 clamp(var(--space-m), (100% - var(--least-rows-width)) / 2, var(--space-3xl)) var(--space-3xl);
 }
 
-.randomizer-category > h2 {
-    margin: 0;
-    font-size: var(--heading-size);
+/*
+    Group Weight Mode has a much longer choice than the other dropdowns, which so keep a larger text. On a narrow phone,
+    TouchText.css stops the text at 16 pixels, and the paddings give the choice the rest.
+*/
+.setting-control:has(> .select-box > option[value="Rarity Average (Blend Fractions)"]) {
+    --longest-choice: 15.4;
+}
+
+@container (width < 292px) {
+    .select-box:has(> option[value="Rarity Average (Blend Fractions)"]) {
+        padding-inline: var(--space-s) 0;
+    }
 }

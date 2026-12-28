@@ -18,8 +18,6 @@ ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_But
     INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX,
     INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR,
     INTERFACES.UIA_SpinnerControlTypeId: Role.NUMBER_BOX}
-# The role that the page gives a switch. The system lists it as a button that can be on.
-SWITCH_ROLE = "switch"
 # Whether the list of a dropdown is open, by its state. Every other state tells nothing about a list.
 EXPANDED = {INTERFACES.ExpandCollapseState_Collapsed: False, INTERFACES.ExpandCollapseState_Expanded: True}
 WHOLE_TEXT = -1
@@ -78,9 +76,9 @@ def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
         () if role is Role.COMBO_BOX else _children(element))
 
 
-# The role of the element.
+# The role of the element. The system lists a switch as a button that can be on, so its role comes from the page.
 def _role(element: INTERFACES.IUIAutomationElement) -> Role:
-    if element.CachedAriaRole == SWITCH_ROLE:
+    if element.CachedAriaRole == Role.SWITCH.value:
         return Role.SWITCH
 
     role = ROLES.get(element.CachedControlType, Role.OTHER)

@@ -4,10 +4,10 @@ import { act, cleanup, fireEvent } from "@testing-library/react";
 import type { GameFileName } from "../Host/GameFileName.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
 import { Status, TextBox } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
 import { StartApp } from "./TestStart.tsx";
-import { TypeAtOnce } from "./TypeAtOnce.ts";
 
 /** Puts the path into the box of the file on the page that shows. */
 async function EnterPath(name: GameFileName, path: string): Promise<void> {

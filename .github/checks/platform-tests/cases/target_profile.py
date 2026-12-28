@@ -30,9 +30,9 @@ class TargetProfile:
         return self.browser is Browser.SAFARI or (self.is_desktop
             and self.operating_system is not OperatingSystem.WINDOWS)
 
-    # Whether the driver of the target brings contents into a page, which that of the desktop app does not.
+    # Whether the page of the target takes the orders of the tests, which that of the desktop app does not.
     @property
-    def brings_contents(self) -> bool:
+    def takes_page_orders(self) -> bool:
         return not self.is_desktop
 
     # The browser with its version and its system, such as "Chrome 159.0.7812.60 on Windows". Fails with ValueError for

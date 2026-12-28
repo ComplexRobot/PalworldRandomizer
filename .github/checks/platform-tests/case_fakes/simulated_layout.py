@@ -160,7 +160,7 @@ class SimulatedLayout:
 
         place = Rectangle(0, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_STRIP_HEIGHT) if panel.is_hidden \
             else Rectangle(panel.width - PANEL_BUTTON_SIZE, PANEL_TOP, PANEL_BUTTON_SIZE, PANEL_BUTTON_SIZE)
-        area = _inside(page, place)
+        area = inside(page, place)
         self._regions.append(Region(RegionKind.PANEL_BUTTON, area, tab))
         return (Control(Role.BUTTON, FOUND_PANEL if panel.is_hidden else HIDE_PANEL, area,
             focused=focused is FocusPlace.PANEL_BUTTON),)
@@ -171,14 +171,14 @@ class SimulatedLayout:
         if not tab.shows_settings:
             return []
 
-        buttons = [(RegionKind.CATEGORY, name, _inside(page, place)) for name, place in CATEGORIES.items()]
+        buttons = [(RegionKind.CATEGORY, name, inside(page, place)) for name, place in CATEGORIES.items()]
 
         if tab.categories.has_history:
-            buttons += [(RegionKind.HISTORY_BUTTON, name, _inside(page, place))
+            buttons += [(RegionKind.HISTORY_BUTTON, name, inside(page, place))
                 for name, place in HISTORY_BUTTONS.items()]
 
         self._regions.extend(Region(kind, area, tab, name=name) for kind, name, area in buttons)
-        section = [Control(Role.OTHER, LICENSES, _inside(page, LICENSES_SECTION))]
+        section = [Control(Role.OTHER, LICENSES, inside(page, LICENSES_SECTION))]
         return [*(Control(Role.BUTTON, name, area, focused=name == tab.categories.focused)
             for _, name, area in buttons),
             *(section if LICENSES in tab.categories.shown else [])]
@@ -292,7 +292,7 @@ def _in_page(page: Rectangle, place: Rectangle) -> Rectangle:
 
 
 # The area that lies at the place in the page, at its full width.
-def _inside(page: Rectangle, place: Rectangle) -> Rectangle:
+def inside(page: Rectangle, place: Rectangle) -> Rectangle:
     return Rectangle(page.left + place.left, page.top + place.top, place.width, place.height)
 
 

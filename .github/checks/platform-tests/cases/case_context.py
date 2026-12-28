@@ -10,6 +10,7 @@ from cases.key_press_record import KeyPressRecord
 from cases.locators import Locators
 from cases.other_window import OtherWindow
 from cases.page_contents import PageContents
+from cases.page_storage import PageStorage
 from cases.shell_snapshot import ShellSnapshot
 from cases.shortcut import Chord, Shortcut, chord_text
 from cases.strip_view import StripView
@@ -88,6 +89,10 @@ class CaseContext:
     def app_controls(self, step: str) -> AppControls:
         return supplied(self._supplies.app_controls, step, "the state of the controls from the page")
 
+    # What changes the storage of the page. Fails the step when the driver supplies nothing that does.
+    def page_storage(self, step: str) -> PageStorage:
+        return supplied(self._supplies.page_storage, step, "the storage of the page")
+
     # Lets the app report one error with the text, whose absence at the end of the case then fails the case.
     def expect_error(self, text: str) -> None:
         self._session.waits.expect_error(text)
@@ -136,11 +141,22 @@ class CaseContext:
         self.wait(step, expected, read, accept)
         return self.hold(step, expected, read, accept)
 
+    # Waits until two reads in a row give the same value, which accept takes, and returns it.
+    def wait_at_rest[Value](self, step: str, expected: str, read: Callable[[], Value],
+        accept: Callable[[Value], bool]) -> Value:
+        _, at_rest = self.wait(step, expected, lambda: (read(), read()),
+            lambda reads: reads[0] == reads[1] and accept(reads[0]))
+        return at_rest
+
     # Waits until the step left exactly one button of the name, and returns it.
     def wait_button(self, step: str, name: str) -> Control:
         button, = self.wait(step, f"one button {name!r}", lambda: self.locators().buttons(name),
             lambda buttons: len(buttons) == 1)
         return button
+
+    # Waits until the step left exactly one button of the name, and clicks it.
+    def click_button(self, step: str, name: str) -> None:
+        self.actions.click(self.wait_button(step, name).bounds.center)
 
     # Requires the strip and the search box to stay as they were.
     def hold_unchanged(self, step: str, before: ShellSnapshot) -> None:

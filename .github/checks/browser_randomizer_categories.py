@@ -3,15 +3,11 @@
 from browser_app import page_button, wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_history import BACK, FORWARD, button_of, check_open, right_click, row_at
-from browser_page import PAGE_WIDTH
-from browser_pages import SCROLLED, SCROLLER, check_state
-from browser_settings_panels import RANDOMIZER_PAGE
+from browser_pages import LOW_PAGE, SCROLLER, check_state, scroll_down
+from cases.new_tab_page import RANDOMIZER_PAGE
 
 # The category with which the page opens, and the others in the order of the list.
 FIRST, *OTHERS = RANDOMIZER_CATEGORIES
-
-# A height of the window that is too low for the rows of any category, in CSS pixels.
-LOW_HEIGHT = 400
 
 
 # Opens the page, which shows the first category, and then each other category by a click in the list. All of them open
@@ -47,11 +43,10 @@ def check_lists_of_the_history(page, results):
 
 # Checks in a low window that a category opened from the list and one after a click on back each show from the top.
 def check_tops(page, results):
-    page.set_size(PAGE_WIDTH, LOW_HEIGHT)
+    page.set_size(height=LOW_PAGE)
 
     for name, control in (("a click in the list", category_button(OTHERS[0])), ("a click on back", button_of(BACK))):
-        page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
-        page.wait_for(f"{SCROLLER}.scrollTop", SCROLLED)
+        scroll_down(page)
         page.click_element(control)
         results.check_value(page, f"Category of the randomizer from its top after {name}", f"{SCROLLER}.scrollTop", 0)
 

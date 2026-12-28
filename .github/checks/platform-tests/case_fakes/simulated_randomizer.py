@@ -2,7 +2,8 @@ from __future__ import annotations
 
 from case_fakes.fault import Fault
 from case_fakes.marked_place import marked_place
-from case_fakes.simulated_setting import FIRST_SCALE_MODE, SETTINGS, SettingKind
+from case_fakes.setting_kind import SettingKind
+from case_fakes.simulated_setting import FIRST_SCALE_MODE, SETTINGS
 from cases.panel_cases import SPACE
 from cases.randomizer_cases import (AUTO_RESTORE, CHOSEN_SCALE_MODE, LEVEL_CAP, OFF, ON, RARITY_WEIGHT)
 from driver.key import Key
@@ -119,7 +120,7 @@ class SimulatedRandomizer:
 
         match SETTINGS[name].kind:
             case SettingKind.SWITCH if Fault.SWITCH_IGNORES_A_CLICK not in self._faults:
-                self._values[name] = TURNED[self._values[name]]
+                self._turn(name)
             case SettingKind.OPTION if Fault.OPTION_IGNORES_A_CLICK not in self._faults:
                 self._choose_option(name)
             case SettingKind.DROPDOWN:
@@ -144,7 +145,7 @@ class SimulatedRandomizer:
             self._step(self.focused, KEY_STEPS[key])
         elif key == SPACE and self.focused is not None and SETTINGS[self.focused].kind is SettingKind.SWITCH:
             if Fault.SPACE_LEAVES_THE_SWITCH not in self._faults:
-                self._values[self.focused] = TURNED[self._values[self.focused]]
+                self._turn(self.focused)
         elif self._marked is not None and isinstance(key, str):
             self._marked = SCALE_MODES[marked_place(key, SCALE_MODES, SCALE_MODES.index(self._marked))]
 
@@ -190,6 +191,10 @@ class SimulatedRandomizer:
             self._entry = None
         elif kind is SettingKind.OPTION and Fault.ARROW_KEYS_LEAVE_THE_OPTION not in self._faults:
             self._choose_option(next(option for option in self._options() if option != name))
+
+    # Gives the switch its other value.
+    def _turn(self, name: str) -> None:
+        self._values[name] = TURNED[self._values[name]]
 
     # Chooses the option, and no other one.
     def _choose_option(self, name: str) -> None:

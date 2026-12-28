@@ -1,8 +1,10 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
+import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import type { SettingCondition } from "./SettingCondition.ts";
+import { SettingNamed } from "./SettingNamed.ts";
 import type { SettingType } from "./SettingType.ts";
 import type { SettingValue } from "./SettingValue.ts";
 
@@ -14,9 +16,34 @@ const _valueTypes: ReadonlyMap<SettingType, string> = new Map<SettingType, strin
     ["bool", "boolean"], ["int", "number"], ["decimal", "number"], ["choice", "string"], ["int list", "object"],
 ]);
 
-/** The categories in the order of the first setting of each. The last one has no name in the file. */
-const _categories: readonly (string | null)[] = ["Randomize", "Probability", "Area Group Type", "Spawn Group Settings",
-    "Possible Pal Spawns", "Level Adjustment", "Individual Count Multiplier", null];
+/** The categories in the order of the first setting of each. */
+const _categories: readonly RandomizerCategory[] = ["Randomize", "Probability", "AreaGroupType", "SpawnGroupSettings",
+    "PossiblePalSpawns", "LevelAdjustment", "IndividualCountMultiplier", "AdditionalSettings"];
+
+/**
+ * The least and the greatest number of each setting with numbers in version 2.16.6, and the setting that held the
+ * minimum of its range, or null for a setting that was no maximum of a range.
+ */
+const _numbers: readonly (readonly [string, number, number, string | null])[] = [
+    ["RandomSeed", 0, 999_999_999, null], ["SpawnListSize", 1, 999, null], ["VanillaPlusChance", 1, 99, null],
+    ["GroupMin", 1, 99, null], ["GroupMax", 1, 99, "GroupMin"], ["GroupMinBoss", 1, 99, null],
+    ["GroupMaxBoss", 1, 99, "GroupMinBoss"], ["Rarity67MinLevel", 1, 999, null], ["Rarity8UpMinLevel", 1, 999, null],
+    ["BossesEverywhereChance", 1, 100, null], ["BossesEverywhereDungeonsChance", 1, 100, null],
+    ["BossEggsChance", 1, 100, null], ["WeightUniformMin", 1, 9999, null],
+    ["WeightUniformMax", 1, 9999, "WeightUniformMin"], ["WeightCustom", 0, 9999, null], ["HumanRarity", 1, 20, null],
+    ["HumanBossRarity", 1, 20, null], ["MaxCageRarity", 1, 20, null], ["HumanWeight", 0, 99_999, null],
+    ["HumanWeightAggro", 0, 99_999, null], ["WeightNightOnly", 0, 99_999, null], ["FieldLevel", 0, 9999, null],
+    ["DungeonLevel", 0, 9999, null], ["FieldBossLevel", 0, 9999, null], ["DungeonBossLevel", 0, 9999, null],
+    ["PredatorLevel", 0, 9999, null], ["CageLevel", 0, 9999, null], ["LevelCap", 1, 999, null],
+    ["BossAddLevel", 0, 9999, null], ["RandomLevelMin", 1, 999, null], ["RandomLevelMax", 1, 999, "RandomLevelMin"],
+    ["BaseCountMin", 0, 99, null], ["BaseCountMax", 1, 99, "BaseCountMin"], ["FieldCount", 0, 999, null],
+    ["DungeonCount", 0, 999, null], ["FieldBossCount", 0, 999, null], ["DungeonBossCount", 0, 999, null],
+    ["PredatorCount", 0, 999, null], ["CountClampMin", 0, 99, null], ["CountClampMax", 1, 99, "CountClampMin"],
+    ["CountClampFirstMin", 0, 99, null], ["CountClampFirstMax", 1, 99, "CountClampFirstMin"],
+    ["CountClampBossMin", 0, 99, null], ["CountClampBossMax", 1, 99, "CountClampBossMin"],
+    ["CountClampFirstBossMin", 0, 99, null], ["CountClampFirstBossMax", 1, 99, "CountClampFirstBossMin"],
+    ["EggRespawnHours", 0, 99, null], ["EggRespawnMinutes", 0, 99, null], ["EggRespawnSeconds", 0, 99, null],
+];
 
 /** The internal names of the settings. */
 const _names: readonly string[] = RandomizerSettings.map(setting => setting.Name);
@@ -47,21 +74,20 @@ function DefaultNumbers({ Default: start }: IRandomizerSetting): readonly number
 
 /** Fails when the conditions of the setting name one that is missing, its own one or a value that no choice gives. */
 function CheckConditions(setting: IRandomizerSetting): void {
-    const conditions = [setting.NoEffect, setting.Substitute?.when ?? []];
-    conditions.flatMap(condition => PairsIn(condition)).forEach(([name, value]) => {
-        const named = RandomizerSettings[PlaceOf(name)];
+    PairsIn(setting.NoEffect).forEach(([name, value]) => {
+        const named = SettingNamed(RandomizerSettings, name);
         Assert.notEqual(name, setting.Name);
-        Assert.equal(typeof value, typeof named?.Default, name);
-        Assert.ok(named?.Choices?.some(choice => choice === value) ?? typeof value === "boolean", name);
+        Assert.equal(typeof value, typeof named.Default, name);
+        Assert.ok(named.Choices?.some(choice => choice === value) ?? typeof value === "boolean", name);
     });
-    Assert.ok(conditions.flatMap(condition => ConditionNames(condition)).every(name => name === _not), setting.Name);
+    Assert.ok(ConditionNames(setting.NoEffect).every(name => name === _not), setting.Name);
 }
 
 await test("the page has 116 settings, each with a name of its own, in eight categories", () => {
-    Assert.equal(new Set(_names).size, 116);
+    Assert.equal(new Set(_names).size, _names.length);
     Assert.equal(_names.length, 116);
     Assert.deepEqual([...new Set(RandomizerSettings.map(setting => setting.Category))], _categories);
-    Assert.equal(RandomizerSettings.filter(setting => setting.Category === null).length, 7);
+    Assert.equal(RandomizerSettings.filter(setting => setting.Category === "AdditionalSettings").length, 7);
 });
 
 await test("each default value has the type of its setting and lies within its limits or among its choices", () => {
@@ -76,6 +102,12 @@ await test("each default value has the type of its setting and lies within its l
     });
 });
 
+await test("each number has the limits and the minimum of its range that version 2.16.6 gave it", () => {
+    const numbers = RandomizerSettings.filter(setting => setting.Least !== null || setting.Greatest !== null);
+    Assert.deepEqual(numbers.map(setting => [setting.Name, setting.Least, setting.Greatest, setting.RangeStart]),
+        _numbers);
+});
+
 await test("exactly one option of each group is on at first", () => {
     const options = RandomizerSettings.filter(setting => setting.Group !== null);
     const chosen = options.filter(option => option.Default === true).map(option => option.Name);
@@ -87,7 +119,7 @@ await test("the minimum of a range stands before its maximum, and a cap is a lev
     RandomizerSettings.forEach(setting => {
         const { Name: name, RangeStart: rangeStart, Cap: cap } = setting;
         Assert.ok(rangeStart === null || PlaceOf(rangeStart) < PlaceOf(name), name);
-        const holder = cap === null ? undefined : RandomizerSettings[PlaceOf(cap)];
+        const holder = cap === null ? null : SettingNamed(RandomizerSettings, cap);
         Assert.deepEqual([holder?.Type ?? "int", holder?.RangeStart ?? null, holder?.Cap ?? null], ["int", null, null]);
     });
     Assert.deepEqual(RandomizerSettings.filter(setting => setting.Cap !== null).map(setting => setting.Name),

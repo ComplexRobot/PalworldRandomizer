@@ -1,0 +1,14 @@
+/* A section with its heading over its rows: a section of Setup or a category of the page Randomizer Settings. */
+.setup-section,
+.randomizer-category {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-xl);
+    overflow-wrap: anywhere;
+}
+
+.setup-section > h2,
+.randomizer-category > h2 {
+    margin: 0;
+    font-size: var(--heading-size);
+}

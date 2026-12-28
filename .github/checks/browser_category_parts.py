@@ -4,11 +4,12 @@ import json
 
 from browser_app import IS_VISIBLE, SHOWN_PAGE, TOLERANCE
 from cases.category_cases import LICENSES as LICENSES_CATEGORY, SETUP
+from cases.randomizer_cases import ADDITIONAL_SETTINGS, LEVEL_ADJUSTMENT, PROBABILITY
 
 # The titles of the categories of each of the two pages, in the order of its list.
 SETTINGS_CATEGORIES = (SETUP, LICENSES_CATEGORY)
-RANDOMIZER_CATEGORIES = ("Randomize", "Area Group Type", "Spawn Group Settings", "Probability", "Possible Pal Spawns",
-    "Level Adjustment", "Individual Count Multiplier", "Additional Settings")
+RANDOMIZER_CATEGORIES = ("Randomize", "Area Group Type", "Spawn Group Settings", PROBABILITY, "Possible Pal Spawns",
+    LEVEL_ADJUSTMENT, "Individual Count Multiplier", ADDITIONAL_SETTINGS)
 
 # The dropdown of the language on the page of the selected tab.
 DROPDOWN = f"{SHOWN_PAGE}?.querySelector('.setup select')"
@@ -21,7 +22,8 @@ CATEGORIES = f"""(page => [[...page.querySelectorAll('.category')]
         .map(content => content.querySelector(':scope > h2')?.textContent ?? content.className)])({SHOWN_PAGE})"""
 
 # Each choice of the dropdowns that show that would be cut once it is chosen, after the label of its dropdown. A copy of
-# the dropdown measures it, and keeps the values of the options, by which SettingRow.css finds the longest one.
+# the dropdown measures it, and keeps the values of the options, by which RandomizerSettingsPage.css finds the longest
+# one.
 CUT_DROPDOWNS = f"""[...document.querySelectorAll('select')]
     .filter({IS_VISIBLE}).flatMap(dropdown => {{
         const {{ width: room }} = dropdown.getBoundingClientRect();

@@ -22,10 +22,9 @@ ROLES = {
     Atspi.Role.SPIN_BUTTON: Role.NUMBER_BOX,
 }
 
-# The attribute with the role that the page gives a control, and that role of a switch. The bus lists a switch as a
-# toggle button, as it lists a button that opens a list.
+# The attribute with the role that the page gives a control. The bus lists a switch as a toggle button, as it lists a
+# button that opens a list.
 PAGE_ROLE = "xml-roles"
-SWITCH_ROLE = "switch"
 
 WHOLE_TEXT = (0, -1)
 
@@ -99,7 +98,7 @@ def _value(accessible: Atspi.Accessible, role: Role) -> str:
 def _role(accessible: Atspi.Accessible, states: Atspi.StateSet) -> Role:
     listed = accessible.get_role()
 
-    if listed == Atspi.Role.TOGGLE_BUTTON and accessible.get_attributes().get(PAGE_ROLE) == SWITCH_ROLE:
+    if listed == Atspi.Role.TOGGLE_BUTTON and accessible.get_attributes().get(PAGE_ROLE) == Role.SWITCH.value:
         return Role.SWITCH
 
     role = ROLES.get(listed, Role.OTHER)

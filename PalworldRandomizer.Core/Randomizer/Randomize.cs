@@ -94,8 +94,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// </summary>
     private List<SpawnEntry> _bossSpawnsOriginalBackup = null!;
     /// <summary>
-    /// Every species name the form's spawn options allow, with the quest and invader variants of those names. With no
-    /// randomization, the spawns of other species are removed from the areas.
+    /// Every species name the form's spawn options allow, with the quest and invader variants of those names.
+    /// <see cref="FilterVanillaSpawns"/> removes the spawns of other species.
     /// </summary>
     private HashSet<string> _allowedNames = null!;
     /// <summary>
@@ -1182,31 +1182,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         && !spawnData.Name.EndsWith(CharacterNames.FlowerPlantSlime, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Returns the form's level multiplier for <paramref name="spawnData"/>: 1 in an egg, the cage level in a cage,
-    /// the predator level for a <c>PREDATOR_</c> name, else the dungeon or field level of a boss or of another
-    /// species.
-    /// </summary>
-    private float LevelMultiplierEx(SpawnData spawnData, bool isDungeon, bool isCage, bool isEgg) {
-        if (isEgg) {
-            return 1;
-        }
-
-        if (isCage) {
-            return _cageLevel;
-        }
-
-        if (spawnData.Name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase)) {
-            return _predatorLevel;
-        }
-
-        if (isDungeon) {
-            return data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
-        }
-
-        return data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
-    }
-
-    /// <summary>
     /// Returns the form's count multiplier for <paramref name="spawnData"/>: 1 in a cage, the predator count for a
     /// <c>PREDATOR_</c> name, else the dungeon or field count of a boss or of another species.
     /// </summary>
@@ -1404,11 +1379,29 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Returns <see cref="LevelMultiplierEx"/> of <paramref name="spawnData"/> for the kind of
-    /// <paramref name="area"/>.
+    /// Returns the form's level multiplier for <paramref name="spawnData"/> in <paramref name="area"/>: 1 in an egg,
+    /// the cage level in a cage, the predator level for a <c>PREDATOR_</c> name, else the dungeon or field level of a
+    /// boss or of another species.
     /// </summary>
-    private float LevelMultiplier(SpawnData spawnData, AreaData area)
-        => LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg);
+    private float LevelMultiplier(SpawnData spawnData, AreaData area) {
+        if (area.IsEgg) {
+            return 1;
+        }
+
+        if (area.IsCage) {
+            return _cageLevel;
+        }
+
+        if (spawnData.Name.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase)) {
+            return _predatorLevel;
+        }
+
+        if (area.IsInDungeon) {
+            return data.IsBoss(spawnData) ? _dungeonBossLevel : _dungeonLevel;
+        }
+
+        return data.IsBoss(spawnData) ? _fieldBossLevel : _fieldLevel;
+    }
 
     /// <summary>
     /// Returns <see cref="CountMultiplierEx"/> of <paramref name="spawnData"/> for the kind of
@@ -2370,8 +2363,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             average = (spawnData.MaxLevel + spawnData.MinLevel) / 2.0f;
         }
 
-        ApplyLevelRange(spawnData, LevelMultiplierEx(spawnData, area.IsInDungeon, area.IsCage, area.IsEgg),
-            average, range, false);
+        ApplyLevelRange(spawnData, LevelMultiplier(spawnData, area), average, range, false);
         float countMultiplier = CountMultiplierEx(spawnData, area.IsInDungeon, area.IsCage || area.IsEgg);
 
         int min = data.IsBoss(spawnData) ? _countClampBossMin : _countClampMin;
@@ -2787,8 +2779,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     private void FinishEqualizedAreas() {
         foreach (AreaData area in _subList) {
             foreach (SpawnEntry spawnEntry in area.SpawnEntries) {
-                GenerateLevels(spawnEntry, area,
-                    x => LevelMultiplierEx(x, area.IsInDungeon, area.IsCage, area.IsEgg));
+                GenerateLevels(spawnEntry, area, x => LevelMultiplier(x, area));
             }
 
             PostProcessArea(area, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));

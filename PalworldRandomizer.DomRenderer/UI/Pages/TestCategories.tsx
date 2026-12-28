@@ -1,9 +1,9 @@
 import Assert from "node:assert/strict";
 import { render, screen, within } from "@testing-library/react";
-import { userEvent } from "@testing-library/user-event";
 import type { ReactNode } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HistoryButtons } from "../History/HistoryButtons.tsx";
+import { OpenTitles, RightClick } from "../History/TestHistoryList.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { AppPage } from "./AppPage.ts";
@@ -61,11 +61,6 @@ export function Scroller(): HTMLElement {
 
 /** Clicks the right mouse button on the back button, and returns the titles in its list. */
 export async function BackTitles(): Promise<readonly (string | null)[]> {
-    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Back" }) });
+    await RightClick("Back");
     return OpenTitles();
-}
-
-/** The titles in the open list of the history. */
-export function OpenTitles(): readonly (string | null)[] {
-    return screen.getAllByRole("menuitem").map(row => row.textContent);
 }

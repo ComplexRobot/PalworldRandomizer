@@ -14,11 +14,6 @@
 /* A finger that moves up or down on the box scrolls the page, and one that moves sideways drags the number. */
 .number-box {
     min-width: 3.5rem;
-    min-height: var(--least-target-size);
-    padding: var(--list-row-padding);
-    border: var(--line-width) solid var(--color-line-strong);
-    border-radius: var(--radius-m);
-    background: var(--color-input);
     font-variant-numeric: tabular-nums;
     text-align: end;
     cursor: ew-resize;
@@ -29,26 +24,12 @@
     color: var(--color-text-dim);
 }
 
-/* A disabled number is gray, and not faded as the browser draws it, so that it stays readable. */
+/* The text has the gray that ControlBox.css gives it. */
 .number-box:disabled {
-    border-color: var(--color-line);
-    color: var(--color-text-faint);
     -webkit-text-fill-color: currentcolor;
-    opacity: 1;
     cursor: default;
 }
 
 .number-box:disabled + .number-unit {
-    color: var(--color-text-faint);
-}
-
-@media (forced-colors: active) {
-    .number-box:disabled {
-        border-color: GrayText;
-        color: GrayText;
-    }
-
-    .number-box:disabled + .number-unit {
-        color: GrayText;
-    }
+    color: var(--color-disabled);
 }

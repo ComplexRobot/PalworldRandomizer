@@ -1,6 +1,6 @@
 # What several files of checks know of the browser app: when it and its .NET run, its window, controls, pages, messages,
 # what it keeps in local storage, how to start it again, give a page a history and make the app meet an error, and how
-# to tell which element shows or has the focus and whether numbers are near their values.
+# to tell which element shows or has the focus, what text it holds and whether numbers are near their values.
 import json
 import re
 import time
@@ -48,15 +48,19 @@ ERROR_LOG = f"localStorage.getItem({json.dumps(ERROR_LOG_KEY)})"
 PAGE_ERROR = "The browser check makes the page meet this error."
 LONG_ERROR = "This message of the browser check is long enough to take a second line of the toast. It has the number"
 
-# The function that gives how far the element can scroll down.
+# The function that gives how far the element can scroll down, and those that tell whether it is at its top and whether
+# it is below its top and at its end.
 SCROLL_ROOM_OF = "(owner => owner.scrollHeight - owner.clientHeight)"
+IS_AT_TOP = "(owner => owner.scrollTop === 0)"
+IS_AT_END = f"""(owner => owner.scrollTop > 0
+    && Math.abs({SCROLL_ROOM_OF}(owner) - owner.scrollTop) < {TOLERANCE})"""
 
 # The element that scrolls as the window, how far it is down and can go, and whether it is at its top or at its end.
 APP_WINDOW = "document.querySelector('.window')"
 DOWN = f"{APP_WINDOW}.scrollTop"
 SCROLL_ROOM = f"{SCROLL_ROOM_OF}({APP_WINDOW})"
-AT_TOP = f"{DOWN} === 0"
-AT_END = f"{DOWN} > 0 && Math.abs({SCROLL_ROOM} - {DOWN}) < {TOLERANCE}"
+AT_TOP = f"{IS_AT_TOP}({APP_WINDOW})"
+AT_END = f"{IS_AT_END}({APP_WINDOW})"
 
 # Whether the window shows the element whole and below the window buttons, with nothing over its middle.
 IN_WINDOW = f"""(element => {{
@@ -74,6 +78,24 @@ IS_INSIDE = """(element => {
 
 # The function that tells whether the element shows. A hidden panel keeps its size and is invisible.
 IS_VISIBLE = "(element => element.checkVisibility({ visibilityProperty: true }))"
+
+# The function that gives the text nodes in the element in the order of the document.
+TEXTS_OF = """(element => {
+    const walker = document.createTreeWalker(element, NodeFilter.SHOW_TEXT);
+    const texts = [];
+
+    while (walker.nextNode()) {
+        texts.push(walker.currentNode);
+    }
+
+    return texts;
+})"""
+
+# The function that gives the size of the text of the element in CSS pixels.
+FONT_SIZE_OF = "(element => Number.parseFloat(getComputedStyle(element).fontSize))"
+
+# The style of the ring that the app draws around the element with the focus.
+APP_RING = "solid"
 
 # The function that notes how far each of the parts is scrolled down, and returns the one that scrolls them back there.
 NOTE_SCROLL_PLACES = """(parts => {
@@ -222,6 +244,11 @@ def page_button(title):
 # Whether the element that the expression gives has the focus.
 def is_focused(element):
     return f"document.activeElement === {element}"
+
+
+# Whether the element that the expression gives has the focus, and the style of the ring around it.
+def focus_and_ring(element):
+    return f"[{is_focused(element)}, getComputedStyle({element}).outlineStyle]"
 
 
 # The expression that tells whether each number of the list is the one at its place in the values, within the tolerance.

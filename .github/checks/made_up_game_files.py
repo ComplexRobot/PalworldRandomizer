@@ -33,6 +33,7 @@ GAME_VERSION = "1.2.3.4"
 LATER_VERSION = "1.2.4.5"
 
 PAL = "MadeUpPal"
+BOSS_PREFIX = "BOSS_"
 HUMAN = "MadeUpHuman"
 CHOICES = "MadeUpChoice"
 CHARACTER_ROW = "MadeUpCharacter"
@@ -51,11 +52,11 @@ WEAPON_ICON = "Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_Ba
 RED = 0xF800
 
 # The names in the archive for the tests of the areas. The tower human has the ending of the humans of the tower bosses.
-BOSS_PAL = f"BOSS_{PAL}"
+BOSS_PAL = f"{BOSS_PREFIX}{PAL}"
 NIGHT_PAL = "MadeUpNightPal"
 PLAIN_PAL = "MadeUpPlainPal"
 WHALE = "KingWhale"
-BOSS_HUMAN = f"BOSS_{HUMAN}"
+BOSS_HUMAN = f"{BOSS_PREFIX}{HUMAN}"
 TOWER_HUMAN = "MadeUpTowerBoss"
 LONE_BOSS_SPAWNER = "BP_MonoNPCSpawnerBossBase_MadeUp"
 BOSS_SQUAD_SPAWNER = "BP_SquadNPCSpawnerBossBase_MadeUp"
@@ -113,6 +114,11 @@ def character_columns():
     return {column: Type(kind, CHOICES if kind == PropertyKind.ENUM else None) for column, kind in kinds}
 
 
+# The name of the class of the blueprint with that name.
+def class_of(name):
+    return f"{name}_C"
+
+
 # The type of each property by the names of its struct or class and its own name.
 def structs(columns):
     return {
@@ -125,16 +131,16 @@ def structs(columns):
         SPAWN: {"PalId": KEY, "NPCID": KEY, "Level": NUMBER, "Level_Max": NUMBER, "Num": NUMBER, "Num_Max": NUMBER},
         SPAWN_GROUP: {"Weight": NUMBER, "OnlyTime": Type(PropertyKind.ENUM, CHOICES),
             "PalList": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, SPAWN))},
-        f"{SPAWNER}_C": {"SpawnGroupList": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, SPAWN_GROUP))},
+        class_of(SPAWNER): {"SpawnGroupList": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, SPAWN_GROUP))},
         EGG: {"PalMonsterId": KEY},
         EGG_CHANCE: {"PalEggData": Type(PropertyKind.STRUCT, EGG), "Weight": DECIMAL},
-        f"{EGG_SPAWNER}_C": {
+        class_of(EGG_SPAWNER): {
             "SpawnPalEggLotteryDataArray": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, EGG_CHANCE)),
             "RespawnTimeMinutesObtained": DECIMAL,
         },
-        f"{LONE_BOSS_SPAWNER}_C": {"HumanName": KEY, "OtomoName": KEY, "Level": NUMBER},
+        class_of(LONE_BOSS_SPAWNER): {"HumanName": KEY, "OtomoName": KEY, "Level": NUMBER},
         SQUAD_POINT: {"NPCName": KEY, "OverrideLevel": NUMBER},
-        f"{BOSS_SQUAD_SPAWNER}_C": dict.fromkeys(SQUAD_POINTS, Type(PropertyKind.STRUCT, SQUAD_POINT)),
+        class_of(BOSS_SQUAD_SPAWNER): dict.fromkeys(SQUAD_POINTS, Type(PropertyKind.STRUCT, SQUAD_POINT)),
     }
 
 
@@ -161,66 +167,21 @@ def package_path(object_path):
     return f"Pal/Content{object_path.removeprefix('/Game').rsplit('.', 1)[0]}.uasset"
 
 
-# The character tables and the settings file, which are what the test of the app reads.
-def tested_files(version, columns, later_pals):
-    types = structs(columns)
-    pals = {PAL: {"IsPal": 1, "ZukanIndex": 1, "Hp": 70}, **later_pals}
-    humans = {HUMAN: {"OverrideNameTextID": HUMAN, "Hp": 80}}
-    tables = {ARCHIVE["MonsterTable"]: pals, ARCHIVE["HumanTable"]: humans}
-    return {ARCHIVE["ConfigPath"]: stored_settings(version),
-        **{path: table(types, object_name(path), CHARACTER_ROW, rows) for path, rows in tables.items()}}
+# The path in an archive with the package of the table there.
+def table_at(types, path, row_struct, rows):
+    return path, table(types, object_name(path), row_struct, rows)
 
 
-# The table of the cages. With the new column, a second cage uses that column.
-def cage_table(has_new_column=False):
-    types = structs({})
-    cages = {"First": {"FieldName": "MadeUpField", "PalId": PAL, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}}
-
-    if has_new_column:
-        types[CAGE_ROW][NEW_COLUMN] = NUMBER
-        cages["Later"] = {**cages["First"], NEW_COLUMN: 1}
-
-    return table(types, object_name(ASSETS["CapturedCageTable"]), CAGE_ROW, cages)
+# The path in an archive of the egg spawner with its package, which holds an egg of each Pal.
+def egg_spawner(types, *pals):
+    eggs = [{"PalEggData": {"PalMonsterId": {"Key": pal}}, "Weight": 1} for pal in pals]
+    return (f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset", blueprint(types,
+        class_of(EGG_SPAWNER), {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}))
 
 
-# The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
-def loaded_files():
-    types = structs({})
-    spawner = f"/Game{SPAWNER_FOLDER}{SPAWNER}.{SPAWNER}_C"
-    tables = {
-        "PalNameTextTable": (TEXT_ROW, {f"PAL_NAME_{PAL}": {"TextData": "Made-up Pal"}}),
-        "HumanNameTextTable": (TEXT_ROW, {HUMAN: {"TextData": "Made-up Human"}}),
-        "BossNpcIconTable": (PATH_ROW, {HUMAN: {"Path": PAL_ICON}}),
-        "CharacterIconTable": (PATH_ROW, {PAL: {"Path": PAL_ICON}}),
-        "SpawnerPlacementTable": (PATH_ROW, {"First": {"Path": spawner}}),
-        "DungeonSpawnerTable": (PATH_ROW, {"First": {"Path": spawner}}),
-    }
-    spawns = [{"PalId": {"Key": PAL}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 2},
-        {"PalId": {}, "NPCID": {"Key": HUMAN}, "Level": 5, "Level_Max": 7, "Num": 1, "Num_Max": 1}]
-    eggs = [{"PalEggData": {"PalMonsterId": {"Key": PAL}}, "Weight": 1}]
-    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
-    textures = {path: texture(object_name(path), RED) for path in icons}
-    return {
-        **{ASSETS[name]: table(types, object_name(ASSETS[name]), *rows) for name, rows in tables.items()},
-        ASSETS["CapturedCageTable"]: cage_table(),
-        package_path(spawner):
-            blueprint(types, f"{SPAWNER}_C", {"SpawnGroupList": [{"Weight": 10, "PalList": spawns}]}),
-        f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset": blueprint(types, f"{EGG_SPAWNER}_C",
-            {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}),
-        **{path: package for path, (package, larger) in textures.items()},
-        **{path.replace(".uasset", ".ubulk"): larger for path, (package, larger) in textures.items()},
-    }
-
-
-# Every file of an archive by its path.
-def made_up_files(version, columns, later_pals):
-    return {**tested_files(version, columns, later_pals), **loaded_files()}
-
-
-# An archive. The first Pal has a zero in each new column, and only the later Pals have other values there.
-def made_up_archive(version=GAME_VERSION, new_columns=None, later_pals=None):
-    columns = {**character_columns(), **(new_columns or {})}
-    return archive(made_up_files(version, columns, later_pals or {}))
+# A row of the table of the cages.
+def cage(pal):
+    return {"FieldName": "MadeUpField", "PalId": pal, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}
 
 
 # A spawn of the character, whose field is PalId for a Pal and NPCID for a human.
@@ -234,32 +195,96 @@ def groups(*weighted):
     return {"SpawnGroupList": [{"Weight": weight, "PalList": spawns} for weight, spawns in weighted]}
 
 
+# The weight and the spawns of the first group of SPAWNER.
+def first_group():
+    return 10, [spawn(PAL, most=2), spawn(HUMAN, "NPCID")]
+
+
+# The character tables and the settings file, which are what the test of the app reads.
+def tested_files(version, columns, later_pals):
+    types = structs(columns)
+    pals = {PAL: {"IsPal": 1, "ZukanIndex": 1, "Hp": 70}, **later_pals}
+    humans = {HUMAN: {"OverrideNameTextID": HUMAN, "Hp": 80}}
+    return dict([
+        (ARCHIVE["ConfigPath"], stored_settings(version)),
+        table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, pals),
+        table_at(types, ARCHIVE["HumanTable"], CHARACTER_ROW, humans),
+    ])
+
+
+# The path of the table of the cages with its package. With the new column, a second cage uses that column.
+def cage_table(has_new_column=False):
+    types = structs({})
+    cages = {"First": cage(PAL)}
+
+    if has_new_column:
+        types[CAGE_ROW][NEW_COLUMN] = NUMBER
+        cages["Later"] = {**cage(PAL), NEW_COLUMN: 1}
+
+    return table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, cages)
+
+
+# The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
+def loaded_files():
+    types = structs({})
+    spawner = f"/Game{SPAWNER_FOLDER}{SPAWNER}.{class_of(SPAWNER)}"
+    tables = {
+        "PalNameTextTable": (TEXT_ROW, {f"PAL_NAME_{PAL}": {"TextData": "Made-up Pal"}}),
+        "HumanNameTextTable": (TEXT_ROW, {HUMAN: {"TextData": "Made-up Human"}}),
+        "BossNpcIconTable": (PATH_ROW, {HUMAN: {"Path": PAL_ICON}}),
+        "CharacterIconTable": (PATH_ROW, {PAL: {"Path": PAL_ICON}}),
+        "SpawnerPlacementTable": (PATH_ROW, {"First": {"Path": spawner}}),
+        "DungeonSpawnerTable": (PATH_ROW, {"First": {"Path": spawner}}),
+    }
+    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
+    textures = {path: texture(object_name(path), RED) for path in icons}
+    return dict([
+        *(table_at(types, ASSETS[name], *rows) for name, rows in tables.items()),
+        cage_table(),
+        (package_path(spawner), blueprint(types, class_of(SPAWNER), groups(first_group()))),
+        egg_spawner(types, PAL),
+        *((path, package) for path, (package, larger) in textures.items()),
+        *((path.replace(".uasset", ".ubulk"), larger) for path, (package, larger) in textures.items()),
+    ])
+
+
+# Every file of an archive by its path.
+def made_up_files(version, columns, later_pals):
+    return {**tested_files(version, columns, later_pals), **loaded_files()}
+
+
+# An archive. The first Pal has a zero in each new column, and only the later Pals have other values there.
+def made_up_archive(version=GAME_VERSION, new_columns=None, later_pals=None):
+    columns = {**character_columns(), **(new_columns or {})}
+    return archive(made_up_files(version, columns, later_pals or {}))
+
+
 # The spawners of the archive for the tests of the areas: the class and the values of each by its folder and name. The
 # spawner of the boss comes first by its folder and last by its name. The names of two others hold the words for a boss
 # and a dungeon, and one starts with small letters. The last two are the spawners of human bosses.
 def spawners():
-    first, lone_night_pal = f"{SPAWNER}_C", (5, [spawn(NIGHT_PAL)])
+    pal_class, lone_night_pal = class_of(SPAWNER), (5, [spawn(NIGHT_PAL)])
     nothing = {"PalId": {}, "NPCID": {}, "Level": 1, "Level_Max": 1, "Num": 1, "Num_Max": 1}
     both = groups((10, [spawn(PAL)]), lone_night_pal)
     squad = zip(SQUAD_POINTS, (BOSS_HUMAN, HUMAN, HUMAN), strict=True)
     return {
-        "ABosses/BP_PalSpawner_Sheets_z_F": (first, groups((10, [spawn(BOSS_PAL, levels=(9, 11)), spawn(PAL)]))),
-        f"Spawner/{SPAWNER}": (first,
-            groups((10, [spawn(PAL, most=2), spawn(HUMAN, "NPCID")]), lone_night_pal, (3, [nothing]))),
-        "Spawner/BP_PalSpawner_Sheets_plain": (first,
+        "ABosses/BP_PalSpawner_Sheets_z_F": (pal_class, groups((10, [spawn(BOSS_PAL, levels=(9, 11)), spawn(PAL)]))),
+        f"Spawner/{SPAWNER}": (pal_class, groups(first_group(), lone_night_pal, (3, [nothing]))),
+        "Spawner/BP_PalSpawner_Sheets_plain": (pal_class,
             groups((10, [spawn(PLAIN_PAL)]), (10, [spawn(TOWER_HUMAN, "NPCID")]))),
-        "Spawner/BP_PalSpawner_Sheets_MadeUpBoss": (first, both),
-        "Spawner/BP_PalSpawner_Sheets_dungeon": (first, both),
-        "Spawner/bp_palspawner_sheets_small": (first, both),
-        f"Spawner/{LONE_BOSS_SPAWNER}": (f"{LONE_BOSS_SPAWNER}_C",
+        "Spawner/BP_PalSpawner_Sheets_MadeUpBoss": (pal_class, both),
+        "Spawner/BP_PalSpawner_Sheets_dungeon": (pal_class, both),
+        "Spawner/bp_palspawner_sheets_small": (pal_class, both),
+        f"Spawner/{LONE_BOSS_SPAWNER}": (class_of(LONE_BOSS_SPAWNER),
             {"HumanName": {"Key": BOSS_HUMAN}, "OtomoName": {}, "Level": 20}),
-        f"Spawner/{BOSS_SQUAD_SPAWNER}": (f"{BOSS_SQUAD_SPAWNER}_C",
+        f"Spawner/{BOSS_SQUAD_SPAWNER}": (class_of(BOSS_SQUAD_SPAWNER),
             {point: {"NPCName": {"Key": name}, "OverrideLevel": 20} for point, name in squad}),
     }
 
 
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
-# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2.
+# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2. HUMAN deals more damage than the cap that a
+# preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more.
 def areas_archive():
     columns = character_columns()
     types = structs(columns)
@@ -267,23 +292,17 @@ def areas_archive():
     normal = {name: {**pal, "ZukanIndex": number} for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
     normal[NIGHT_PAL] |= night
     normal[PLAIN_PAL]["Rarity"] = 2
-    bosses = {f"BOSS_{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
-    characters = {"MonsterTable": normal | bosses, "HumanTable": {HUMAN: {}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}}
-    cage = {"FieldName": "MadeUpField", "Weight": 1, "MinLevel": 3, "MaxLevel": 4}
-    cages = {name: {**cage, "PalId": name} for name in (PAL, NIGHT_PAL)}
-    eggs = [{"PalEggData": {"PalMonsterId": {"Key": name}}, "Weight": 1} for name in (PAL, NIGHT_PAL)]
-    placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{Path(path).name}_C"} for path in spawners()}
-    return archive({
-        **made_up_files(GAME_VERSION, columns, {}),
-        **{ARCHIVE[name]: table(types, object_name(ARCHIVE[name]), CHARACTER_ROW, rows)
-            for name, rows in characters.items()},
-        ASSETS["CapturedCageTable"]: table(types, object_name(ASSETS["CapturedCageTable"]), CAGE_ROW, cages),
-        ASSETS["SpawnerPlacementTable"]: table(types, object_name(ASSETS["SpawnerPlacementTable"]), PATH_ROW, placed),
-        **{f"Pal/Content/Pal/Blueprint/{path}.uasset": blueprint(types, *spawner)
-            for path, spawner in spawners().items()},
-        f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset": blueprint(types, f"{EGG_SPAWNER}_C",
-            {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}),
-    })
+    bosses = {f"{BOSS_PREFIX}{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
+    humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}
+    placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in spawners()}
+    return archive(made_up_files(GAME_VERSION, columns, {}) | dict([
+        table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, normal | bosses),
+        table_at(types, ARCHIVE["HumanTable"], CHARACTER_ROW, humans),
+        table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {name: cage(name) for name in (PAL, NIGHT_PAL)}),
+        table_at(types, ASSETS["SpawnerPlacementTable"], PATH_ROW, placed),
+        *((package_path(placed[path]["Path"]), blueprint(types, *spawner)) for path, spawner in spawners().items()),
+        egg_spawner(types, PAL, NIGHT_PAL),
+    ]))
 
 
 # An archive in which the file at the path has the content, or without that file when the content is none.
@@ -299,8 +318,8 @@ def archive_with_icons(version, count):
     folder = PAL_ICON.rpartition("/")[0]
     icons = {name: f"{folder}/{name}.{name}" for name in (f"{PAL}{number}" for number in range(count))}
     files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in icons}), **loaded_files()}
-    files[ASSETS["CharacterIconTable"]] = table(structs({}), object_name(ASSETS["CharacterIconTable"]), PATH_ROW,
-        {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()})
+    paths = {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()}
+    files |= [table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)]
 
     for name, icon in icons.items():
         path = package_path(icon)
@@ -339,7 +358,7 @@ FILES = {
     ARCHIVE_WITHOUT_CAGES_FILE: lambda: changed_archive(ASSETS["CapturedCageTable"]),
     # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
     # because the row of a cage uses a column that the mapping file lacks.
-    "archive_updated_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"], cage_table(has_new_column=True)),
+    "archive_updated_cages.pak": lambda: changed_archive(*cage_table(has_new_column=True)),
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.

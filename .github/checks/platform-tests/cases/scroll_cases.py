@@ -59,4 +59,4 @@ def _scroll_to_the_end(context: CaseContext, contents: PageContents) -> float:
 
 
 # The case of the scrolled boxes.
-SCROLL_CASES = (Case(GROWN_BOX_CASE_NAME, grown_box_comes_back_to_its_place, needs_contents=True),)
+SCROLL_CASES = (Case(GROWN_BOX_CASE_NAME, grown_box_comes_back_to_its_place, needs_page_orders=True),)

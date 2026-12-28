@@ -6,7 +6,7 @@ from itertools import product
 from browser_docked_contents import PAGE_DOWN, SCROLLED, fill_first_page
 from browser_docked_parts import prepare
 from browser_edge import Edge
-from browser_finger import Finger
+from browser_finger import SIDEWAYS, Finger
 from browser_kept_contents import check_used, leave_app
 from browser_menu import tab_at
 from browser_mouse import Mouse
@@ -19,7 +19,7 @@ from desktop.least_window import LEAST_SIZE
 # the page alone, the page itself is scrolled too.
 def check_drags(contents, page, results):
     fill_first_page(contents, page)
-    hands = (Mouse(page), Finger(page))
+    hands = (Mouse(page), Finger(page, SIDEWAYS))
 
     for hand, edge in product(hands, EVERY_PLACE):
         drop_first_tab(page, hand, edge)

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { ChoiceRow } from "../Settings/ChoiceRow.tsx";
 import { ControlsRow } from "../Settings/ControlsRow.tsx";
+import type { IRowLook } from "../Settings/IRowLook.ts";
 import type { IRowPart } from "../Settings/IRowPart.ts";
 import type { ISettingOption } from "../Settings/ISettingOption.ts";
 import { OptionRows } from "../Settings/OptionRows.tsx";
@@ -10,7 +11,7 @@ import { SwitchRow } from "../Settings/SwitchRow.tsx";
 import type { Texts } from "../Texts/Texts.ts";
 import { CategoryBlocks } from "./CategoryBlocks.ts";
 import { ChosenOption } from "./ChosenOption.ts";
-import { DisabledSettings } from "./DisabledSettings.ts";
+import { DisabledSettings, IsRowDisabled } from "./DisabledSettings.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerRow } from "./IRandomizerRow.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
@@ -52,12 +53,13 @@ interface IOptionGroupProperties {
     readonly View: IRandomizerView;
 }
 
-/** The texts of a row and its state, as the component of each kind of row takes them. */
-type RowLook = Pick<ISettingOption<string>, "Label" | "Description" | "IsDisabled">;
-
-/** The texts of the row, which is disabled while its first setting has no effect. */
-function LookOf({ Name: name }: IRandomizerRow, { Texts: texts, Disabled: disabled }: IRandomizerView): RowLook {
-    return { Label: RowName(name, texts), Description: RowDescription(name, texts), IsDisabled: disabled.has(name) };
+/** The texts of the row and whether it is disabled, as the component of each kind of row takes them. */
+function LookOf(row: IRandomizerRow, { Texts: texts, Disabled: disabled }: IRandomizerView): Required<IRowLook> {
+    return {
+        Label: RowName(row.Name, texts),
+        Description: RowDescription(row.Name, texts),
+        IsDisabled: IsRowDisabled(row, disabled),
+    };
 }
 
 /** The setting as one of several controls of its row. */
@@ -112,9 +114,7 @@ function RandomizerRow({ Row: row, View: view }: IRowProperties): ReactNode {
         </SettingRow>;
     }
 
-    const isDisabled = row.Settings.every(setting => view.Disabled.has(setting.Name));
-    return <ControlsRow {...look} IsDisabled={isDisabled}
-        Parts={row.Settings.map(setting => PartOf(setting, view))} />;
+    return <ControlsRow {...look} Parts={row.Settings.map(setting => PartOf(setting, view))} />;
 }
 
 /**

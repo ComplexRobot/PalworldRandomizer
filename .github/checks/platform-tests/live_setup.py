@@ -2,7 +2,8 @@
 # control in the least window. live_desktop.py runs them.
 from cases.date_cases import FIRST_NAME, NAME_LABEL
 from cases.geometry import bottom
-from cases.settings_page import open_settings_page, scroll_to_text_box
+from cases.scrolling import scroll_to_text_box
+from cases.settings_page import open_settings_page
 from cases.shortcuts import COPY, PASTE
 from cases.supplies import Supplies
 from cases.warning_cases import resting_on_a_warning_shows_its_message

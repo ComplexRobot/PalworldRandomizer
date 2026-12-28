@@ -47,23 +47,30 @@ class PageReport:
         return FORMATS[self.kind].words(self)
 
 
-# What a report of one kind holds: its fields, each with the types it may have, and the call that puts it into words.
+# What a report of one kind holds: its fields, each with the types it may have, the call that puts it into words, and
+# the name and the class of its member with a state, or None for a kind without one.
 @dataclass(frozen=True)
 class _Format:
     fields: Mapping[str, tuple[type, ...]]
     words: Callable[[PageReport], str]
+    state: tuple[str, type[ContentsState | ControlState]] | None = None
+
+
+# The start of the words of a report that answers an order.
+def _answered(report: PageReport) -> str:
+    return f"order {report.order} answered"
 
 
 # The answer to an order about contents in words.
 def _contents_words(report: PageReport) -> str:
     state = report.contents
-    return (f"order {report.order} answered: {'shown' if state.shown else 'hidden'}, text {state.text!r}, "
+    return (f"{_answered(report)}: {'shown' if state.shown else 'hidden'}, text {state.text!r}, "
         f"selected {state.selected!r}, scrolled to {state.right},{state.down}, focus on {state.focused!r}")
 
 
 # The answer to an order about a control in words.
 def _control_words(report: PageReport) -> str:
-    return f"order {report.order} answered: {report.control}"
+    return f"{_answered(report)}: {report.control}"
 
 
 # The format of each kind of report, and the fields that every report holds.
@@ -81,14 +88,16 @@ FORMATS: Mapping[ReportKind, _Format] = {
     ReportKind.FILE_KEPT: _Format({"Name": (str,)}, lambda report: f"{report.name} saved for the next visit"),
     ReportKind.ERROR: _Format({"Text": (str,)}, lambda report: f"error: {report.text}"),
     ReportKind.CONTENTS: _Format({"Order": (int,), "Shown": (bool,), "Text": (str,), "Selected": (str,),
-        "Right": (int, float), "Down": (int, float), "Focused": (str,)}, _contents_words),
+        "Right": (int, float), "Down": (int, float), "Focused": (str,)}, _contents_words,
+        ("contents", ContentsState)),
     ReportKind.ICONS: _Format({"Names": (list,)}, lambda report: f"icons in the database: {report.names}"),
     ReportKind.STATE: _Format({"Order": (int,), "Text": (str,)},
-        lambda report: f"order {report.order} answered with the state of the page"),
+        lambda report: f"{_answered(report)} with the state of the page"),
     ReportKind.CONTROL: _Format({"Order": (int,), "Count": (int,), "Value": (str,), "Selected": (str,),
         "Disabled": (bool,), "Focused": (bool,), "Reachable": (bool,), "Left": (int, float), "Top": (int, float),
-        "Width": (int, float), "Height": (int, float), "PageWidth": (int, float)}, _control_words),
-    ReportKind.SAVED: _Format({"Order": (int,)}, lambda report: f"order {report.order} answered: text saved"),
+        "Width": (int, float), "Height": (int, float), "PageWidth": (int, float)}, _control_words,
+        ("control", ControlState)),
+    ReportKind.SAVED: _Format({"Order": (int,)}, lambda report: f"{_answered(report)}: text saved"),
 }
 SHARED_FIELDS: Mapping[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
 
@@ -109,12 +118,11 @@ def parse_report(message: str) -> PageReport:
         raise ValueError(f"the message does not hold the fields {', '.join(types_by_name)} with their types")
 
     members = {name.lower(): value[name] for name in types_by_name} | {"kind": kind}
+    state = FORMATS[kind].state
 
-    if kind is ReportKind.CONTENTS:
-        members["contents"] = ContentsState(**{field.name: members.pop(field.name) for field in fields(ContentsState)})
-
-    if kind is ReportKind.CONTROL:
-        members["control"] = ControlState(**{field.name: members.pop(field.name.replace("_", ""))
-            for field in fields(ControlState)})
+    if state is not None:
+        name, state_type = state
+        members[name] = state_type(**{field.name: members.pop(field.name.replace("_", ""))
+            for field in fields(state_type)})
 
     return PageReport(**members)

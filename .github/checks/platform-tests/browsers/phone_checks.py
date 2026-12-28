@@ -18,7 +18,7 @@ from cases.case_context import CaseContext
 from cases.date_cases import NAME_LABEL
 from cases.geometry import intersection, right
 from cases.messages import close_messages
-from cases.settings_page import scroll_to_button, scroll_to_text_box
+from cases.scrolling import scroll_to_button, scroll_to_text_box
 from cases.shortcuts import TAB_MODIFIERS
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile

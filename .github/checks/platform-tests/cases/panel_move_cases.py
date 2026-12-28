@@ -93,5 +93,5 @@ def moved_panel_keeps_its_contents(context: CaseContext) -> None:
 # The cases of the moves of a panel.
 PANEL_MOVE_CASES = (
     Case(PANEL_DRAG_CASE_NAME, dragging_a_panel_moves_it),
-    Case(MOVED_CONTENTS_CASE_NAME, moved_panel_keeps_its_contents, needs_contents=True),
+    Case(MOVED_CONTENTS_CASE_NAME, moved_panel_keeps_its_contents, needs_page_orders=True),
 )

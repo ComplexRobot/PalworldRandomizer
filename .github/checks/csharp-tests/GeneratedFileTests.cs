@@ -23,6 +23,9 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// <summary>The name of the first CSV file with that format.</summary>
     private const string _sameCsvName = $"{_sameName}.csv";
 
+    /// <summary>The name of the first JSON file with that format.</summary>
+    private const string _sameJsonName = $"{_sameName}.json";
+
     /// <summary>The text of a file that the test puts there first.</summary>
     private const string _olderText = "older";
 
@@ -57,9 +60,9 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
         int[] weights = [.. settings.IntList(SettingNames.WeightCustom)];
         Data data = GameData(1);
         AreaFiles.SaveGeneration(data, settings, data.AreaDataCopy(), Store(), _sameName);
-        using var options = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, _generations, "File.json")));
-        Assert.That(options.RootElement.GetProperty(SettingNames.WeightCustom).EnumerateArray()
-            .Select(weight => weight.GetInt32()), Is.EqualTo(weights.Select(weight => Math.Max(1, weight))));
+        JsonElement saved = SavedSetting(Path.Combine(Folder, _generations, _sameJsonName), SettingNames.WeightCustom);
+        Assert.That(saved.EnumerateArray().Select(weight => weight.GetInt32()),
+            Is.EqualTo(weights.Select(weight => Math.Max(1, weight))));
         Assert.That(settings.IntList(SettingNames.WeightCustom), Is.EqualTo(weights).And.Member(0));
     }
 
@@ -68,7 +71,7 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// the same number.
     /// </summary>
     [TestCase(_sameCsvName)]
-    [TestCase("File.json")]
+    [TestCase(_sameJsonName)]
     public void AGenerationKeepsAnOlderFile(string name) {
         string older = WriteOlderFile(_generations, name);
         Generate(1, _sameName);
@@ -230,8 +233,13 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// <summary>
     /// The random seed in the JSON file at <paramref name="path"/>.
     /// </summary>
-    private static int Seed(string path) {
+    private static int Seed(string path) => SavedSetting(path, SettingNames.RandomSeed).GetInt32();
+
+    /// <summary>
+    /// The value of the setting <paramref name="name"/> in the JSON file at <paramref name="path"/>.
+    /// </summary>
+    private static JsonElement SavedSetting(string path, string name) {
         using var options = JsonDocument.Parse(File.ReadAllText(path));
-        return options.RootElement.GetProperty(SettingNames.RandomSeed).GetInt32();
+        return options.RootElement.GetProperty(name).Clone();
     }
 }

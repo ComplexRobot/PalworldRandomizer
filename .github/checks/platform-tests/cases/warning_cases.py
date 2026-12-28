@@ -3,7 +3,8 @@ from cases.case_context import CaseContext
 from cases.date_cases import FORMAT_LABEL, ORDER_LABEL, WARNING, type_bad_format
 from cases.geometry import grown, intersection, lies_in, overlaps
 from cases.new_tab_page import SETTINGS_PAGE
-from cases.settings_page import open_settings_page, scroll_to_dropdown, scroll_to_text_box, shows_whole
+from cases.scrolling import scroll_to_dropdown, scroll_to_text_box, shows_whole
+from cases.settings_page import open_settings_page
 from cases.shown_message import WHOLE_MESSAGE, read_message
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure

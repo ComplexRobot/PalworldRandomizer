@@ -1,20 +1,12 @@
 import type { ReactNode } from "react";
 import { Switch } from "../Shared/Switch.tsx";
+import type { IRowLook } from "./IRowLook.ts";
 import type { IRowPart } from "./IRowPart.ts";
 import { RowParts } from "./RowParts.tsx";
 import { SettingRow } from "./SettingRow.tsx";
 
 /** What the row of a setting with a switch shows and does. */
-interface ISwitchRowProperties {
-    /** The label of the switch. */
-    readonly Label: string;
-
-    /** What the setting does. */
-    readonly Description: string;
-
-    /** Whether the setting has no effect now, so that the row is gray and every control is disabled. */
-    readonly IsDisabled: boolean;
-
+interface ISwitchRowProperties extends Required<IRowLook> {
     /** Whether the setting is on. */
     readonly IsOn: boolean;
 
@@ -27,11 +19,11 @@ interface ISwitchRowProperties {
 
 /** The row of a setting that is on or off. The switch comes last, so that the switches of all rows line up. */
 export function SwitchRow(properties: ISwitchRowProperties): ReactNode {
-    const { Parts: parts } = properties;
-    return <SettingRow Label={properties.Label} Description={properties.Description} IsDisabled={properties.IsDisabled}>
+    const { IsOn: isOn, OnSwitch: onSwitch, Parts: parts, ...look } = properties;
+    return <SettingRow {...look}>
         {attributes => <div className="switched-parts">
             {parts !== undefined && <RowParts Row={attributes} Parts={parts} />}
-            <Switch {...attributes} IsOn={properties.IsOn} OnSwitch={properties.OnSwitch} />
+            <Switch {...attributes} IsOn={isOn} OnSwitch={onSwitch} />
         </div>}
     </SettingRow>;
 }

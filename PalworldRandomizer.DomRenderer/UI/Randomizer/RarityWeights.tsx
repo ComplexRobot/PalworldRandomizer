@@ -1,11 +1,13 @@
 import type { ComponentProps, ReactNode } from "react";
+import { CaptionedName } from "../Settings/CaptionedName.ts";
+import type { LabeledControl } from "../Settings/LabeledControl.ts";
 import { NumberBox } from "../Shared/NumberBox.tsx";
 import { type Texts, TextWith } from "../Texts/Texts.ts";
 import { BarHeight, ChangedWeights, WeightOf } from "./RarityWeightRules.ts";
 
 /** What the editor of the rarity weights shows and does. */
-interface IRarityWeightsProperties extends Pick<ComponentProps<typeof NumberBox>,
-    "id" | "aria-label" | "aria-describedby" | "disabled" | "Least" | "Greatest"> {
+interface IRarityWeightsProperties extends LabeledControl,
+    Pick<ComponentProps<typeof NumberBox>, "Least" | "Greatest"> {
     /** The weight of each rarity, at the place of its number. */
     readonly Weights: readonly number[];
 
@@ -21,7 +23,7 @@ interface IRarityWeightsProperties extends Pick<ComponentProps<typeof NumberBox>
 
 /** The weights of the rarities side by side, each as a bar over its number. A weight of 0 has no bar. */
 export function RarityWeights(properties: IRarityWeightsProperties): ReactNode {
-    const { "aria-label": name, disabled: isDisabled = false, Weights: weights, Rarities: rarities } = properties;
+    const { "aria-label": name, disabled: isDisabled, Weights: weights, Rarities: rarities } = properties;
     return <div role="group" className="rarity-weights" id={properties.id} aria-label={name}
         aria-describedby={properties["aria-describedby"]} data-disabled={isDisabled}>
         {rarities.map(rarity => {
@@ -32,8 +34,8 @@ export function RarityWeights(properties: IRarityWeightsProperties): ReactNode {
                 <div className="weight-bar">
                     {weight !== 0 && <div style={{ height: `${String(BarHeight(weight, weights, rarities))}%` }} />}
                 </div>
-                <NumberBox aria-label={`${name}: ${caption}`} Least={properties.Least} Greatest={properties.Greatest}
-                    Value={weight} disabled={isDisabled} OnChange={changed => {
+                <NumberBox aria-label={CaptionedName(name, caption)} Least={properties.Least}
+                    Greatest={properties.Greatest} Value={weight} disabled={isDisabled} OnChange={changed => {
                         properties.OnChange(ChangedWeights(weights, rarities, rarity, changed));
                     }} />
             </div>;

@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { DropSecondClick } from "./SecondClick.ts";
 import { ClickAt, EndClicks } from "./TestClicks.ts";
+import { HasFocus } from "./TestFocus.ts";
 
 /** Draws a button that drops a second click, and a switch that lies under the pointer after a click on the button. */
 function DrawBoth() {
@@ -34,10 +35,10 @@ await test("the later clicks of a double-click do nothing, and the next first cl
         { keys: click, target: opener }, { keys: click, target: control }, { keys: click, target: control },
     ]);
     Assert.equal(control.checked, false);
-    Assert.ok(document.activeElement !== control);
+    Assert.ok(!HasFocus(control));
     await userEvent.click(control);
     Assert.equal(control.checked, true);
-    Assert.ok(document.activeElement === control);
+    Assert.ok(HasFocus(control));
 });
 
 await test("a quick click of the mouse on another place counts", () => {

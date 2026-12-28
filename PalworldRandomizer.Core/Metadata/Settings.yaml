@@ -11,10 +11,10 @@
 # - control: which part of its row the setting is, for the settings of a row with several.
 # - rangeStart: the setting that holds the minimum of the range whose maximum this setting holds.
 # - cap: the setting that holds a level above which this one may not go.
-# - substitute: the value that stands in for a cap while the condition holds.
+# - substitute: the number that stands in for a cap while the setting that holds the cap has no effect.
 # - places: the rarities with a weight, which are the places in the list, counted from 0.
 # - strict: whether 2.16.6 lowered a greater number in a file to max. It kept such a number of the other settings.
-# - unreadable: the limit that 2.16.6 took for a number that it could not read. It took the default without this field.
+# - unreadable: the limit, min or max, that 2.16.6 took for a number that it could not read, instead of the default.
 # - noEffect: the condition under which the setting has no effect, and the page disables it.
 #
 # A condition names settings with a value each and holds while all of them have it. Under the name not, it can hold
@@ -73,7 +73,7 @@
     type: bool
     default: true
     category: "Probability"
-    noEffect:
+    noEffect: &NoEqualAreas
         - {MethodNone: true}
         - {MethodFull: true}
         - {MethodGlobalSwap: true}
@@ -188,8 +188,9 @@
     category: "Spawn Group Settings"
     control: Minimum
     noEffect: &GroupMin
-        - {MethodNone: true}
-        - {GroupVanilla: true}
+        - &NoRandomGroups
+            - {MethodNone: true}
+            - {GroupVanilla: true}
         - {RandomizeField: false, RandomizeSingleSpawns: false, RandomizeAllArea: false, RandomizeDungeons: false}
 -   name: GroupMax
     type: int
@@ -200,7 +201,7 @@
     row: GroupMin
     control: Maximum
     rangeStart: GroupMin
-    unreadable: Least
+    unreadable: min
     noEffect: *GroupMin
 -   name: GroupMinBoss
     type: int
@@ -209,10 +210,9 @@
     max: 99
     category: "Spawn Group Settings"
     control: Minimum
-    unreadable: Least
+    unreadable: min
     noEffect: &GroupMinBoss
-        - {MethodNone: true}
-        - {GroupVanilla: true}
+        - *NoRandomGroups
         -   MultiBoss: false
             not:
                 - &VanillaSpecies {VanillaRestrict: true, MethodGlobalSwap: false}
@@ -220,10 +220,18 @@
                     - {RandomizeDungeonBosses: true}
                     - {RandomizeFieldBosses: true}
                     - {RandomizeAllArea: true}
-                    - {BossesEverywhere: true, RandomizeField: true}
-                    - {BossesEverywhere: true, RandomizeSingleSpawns: true}
-                    - {BossesEverywhereDungeons: true, RandomizeDungeons: true}
-                    - {BossesEverywhereDungeons: true, RandomizeSingleSpawns: true}
+                    - &AddedOverworldBosses
+                        BossesEverywhere: true
+                        not: &NoOverworld
+                            RandomizeField: false
+                            RandomizeSingleSpawns: false
+                            RandomizeAllArea: false
+                    - &AddedDungeonBosses
+                        BossesEverywhereDungeons: true
+                        not: &NoDungeons
+                            RandomizeDungeons: false
+                            RandomizeSingleSpawns: false
+                            RandomizeAllArea: false
 -   name: GroupMaxBoss
     type: int
     default: 3
@@ -233,15 +241,13 @@
     row: GroupMinBoss
     control: Maximum
     rangeStart: GroupMinBoss
-    unreadable: Least
+    unreadable: min
     noEffect: *GroupMinBoss
 -   name: MultiBoss
     type: bool
     default: false
     category: "Spawn Group Settings"
-    noEffect:
-        - {MethodNone: true}
-        - {GroupVanilla: true}
+    noEffect: *NoRandomGroups
 -   name: VanillaRestrict
     type: bool
     default: false
@@ -250,10 +256,8 @@
         - {MethodNone: true}
         -   MethodGlobalSwap: true
             not:
-                -   BossesEverywhere: true
-                    not: &NoOverworld {RandomizeField: false, RandomizeSingleSpawns: false, RandomizeAllArea: false}
-                -   BossesEverywhereDungeons: true
-                    not: &NoDungeons {RandomizeDungeons: false, RandomizeSingleSpawns: false, RandomizeAllArea: false}
+                - *AddedOverworldBosses
+                - *AddedDungeonBosses
 -   name: RarityLevelBoost
     type: bool
     default: true
@@ -293,9 +297,8 @@
     type: bool
     default: true
     category: "Spawn Group Settings"
-    noEffect: &Rarity8UpSolo
-        - {MethodNone: true}
-        - {GroupVanilla: true}
+    noEffect: &NoAddedCharacters
+        - *NoRandomGroups
         -   MultiBoss: false
             RandomizeField: false
             RandomizeDungeons: false
@@ -309,24 +312,24 @@
     default: false
     category: "Spawn Group Settings"
     noEffect:
-        - *Rarity8UpSolo
+        - *NoAddedCharacters
         - {Rarity8UpSolo: true}
 -   name: MixHumanAndPal
     type: bool
     default: true
     category: "Spawn Group Settings"
-    noEffect: *Rarity8UpSolo
+    noEffect: *NoAddedCharacters
 -   name: SeparateAggroHumans
     type: bool
     default: true
     category: "Spawn Group Settings"
-    noEffect: *Rarity8UpSolo
+    noEffect: *NoAddedCharacters
 -   name: BossesEverywhere
     type: bool
     default: true
     category: "Spawn Group Settings"
     control: Switch
-    noEffect: &BossesEverywhere
+    noEffect: &NoRandomOverworld
         - {MethodNone: true}
         - *NoOverworld
 -   name: BossesEverywhereChance
@@ -340,14 +343,14 @@
     control: Chance
     strict: true
     noEffect:
-        - *BossesEverywhere
+        - *NoRandomOverworld
         - {BossesEverywhere: false}
 -   name: BossesEverywhereDungeons
     type: bool
     default: true
     category: "Spawn Group Settings"
     control: Switch
-    noEffect: &BossesEverywhereDungeons
+    noEffect: &NoRandomDungeons
         - {MethodNone: true}
         - *NoDungeons
 -   name: BossesEverywhereDungeonsChance
@@ -361,14 +364,14 @@
     control: Chance
     strict: true
     noEffect:
-        - *BossesEverywhereDungeons
+        - *NoRandomDungeons
         - {BossesEverywhereDungeons: false}
 -   name: BossEggs
     type: bool
     default: true
     category: "Spawn Group Settings"
     control: Switch
-    noEffect: &BossEggs
+    noEffect: &NoRandomEggs
         - {MethodNone: true}
         - {RandomizeEggs: false}
 -   name: BossEggsChance
@@ -382,20 +385,21 @@
     control: Chance
     strict: true
     noEffect:
-        - *BossEggs
+        - *NoRandomEggs
         - {BossEggs: false}
 -   name: SeparateFlying
     type: bool
     default: true
     category: "Spawn Group Settings"
-    noEffect: *Rarity8UpSolo
+    noEffect: *NoAddedCharacters
 -   name: AllowCagedHumans
     type: bool
     default: false
     category: "Spawn Group Settings"
     noEffect:
-        - {MethodNone: true}
-        - {RandomizeCages: false}
+        - &NoRandomCages
+            - {MethodNone: true}
+            - {RandomizeCages: false}
         - &NoHumans
             GroupVanilla: false
             SpawnHumans: false
@@ -449,7 +453,7 @@
     row: WeightTypeUniform
     control: Maximum
     rangeStart: WeightUniformMin
-    unreadable: Least
+    unreadable: min
     noEffect: *WeightUniformMin
 -   name: WeightCustom
     type: int list
@@ -484,16 +488,15 @@
     category: "Probability"
     strict: true
     noEffect:
-        - {MethodNone: true}
-        - *NoHumans
+        - &NoRandomHumans
+            - {MethodNone: true}
+            - *NoHumans
         -   GroupVanilla: true
             WeightTypeCustom: false
             Rarity9UpBossOnly: false
             not: &EqualAreas
                 EqualizeAreaRarity: true
-                MethodFull: false
-                MethodGlobalSwap: false
-                VanillaRestrict: false
+                not: *NoEqualAreas
 -   name: HumanBossRarity
     type: int
     default: 5
@@ -502,8 +505,7 @@
     category: "Probability"
     strict: true
     noEffect:
-        - {MethodNone: true}
-        - *NoHumans
+        - *NoRandomHumans
         - {GroupVanilla: true, WeightTypeCustom: false, not: *EqualAreas}
 -   name: MaxCageRarity
     type: int
@@ -512,9 +514,7 @@
     max: 20
     category: "Spawn Group Settings"
     strict: true
-    noEffect:
-        - {MethodNone: true}
-        - {RandomizeCages: false}
+    noEffect: *NoRandomCages
 -   name: WeightAdjustProbability
     type: bool
     default: true
@@ -532,9 +532,7 @@
     max: 99999
     unit: "%"
     category: "Probability"
-    noEffect: &HumanWeight
-        - {MethodNone: true}
-        - *NoHumans
+    noEffect: *NoRandomHumans
 -   name: HumanWeightAggro
     type: int
     default: 25
@@ -542,7 +540,7 @@
     max: 99999
     unit: "%"
     category: "Probability"
-    noEffect: *HumanWeight
+    noEffect: *NoRandomHumans
 -   name: WeightNightOnly
     type: decimal
     default: 1000
@@ -659,7 +657,7 @@
     unit: "%"
     category: "Level Adjustment"
     noEffect: &FieldLevel
-        - {LevelScaleMode: "Random"}
+        - &RandomLevels {LevelScaleMode: "Random"}
         - &NoOverworldAreas
             RandomizeField: false
             RandomizeFieldBosses: false
@@ -677,7 +675,7 @@
     unit: "%"
     category: "Level Adjustment"
     noEffect: &DungeonLevel
-        - {LevelScaleMode: "Random"}
+        - *RandomLevels
         - &NoDungeonAreas
             RandomizeDungeons: false
             RandomizeDungeonBosses: false
@@ -707,7 +705,7 @@
     unit: "%"
     category: "Level Adjustment"
     noEffect:
-        - {LevelScaleMode: "Random"}
+        - *RandomLevels
 -   name: CageLevel
     type: int
     default: 100
@@ -716,7 +714,7 @@
     unit: "%"
     category: "Level Adjustment"
     noEffect:
-        - {LevelScaleMode: "Random"}
+        - *RandomLevels
         - {RandomizeCages: false}
 -   name: EnableLevelCap
     type: bool
@@ -725,15 +723,13 @@
     control: Switch
 -   name: LevelCap
     type: int
-    default: 80
+    default: &GameLevelCap 80
     min: 1
     max: 999
     category: "Level Adjustment"
     row: EnableLevelCap
     control: Level
-    substitute:
-        when: {EnableLevelCap: false}
-        value: 80
+    substitute: *GameLevelCap
     noEffect:
         - {EnableLevelCap: false}
 -   name: BossAddLevel
@@ -744,7 +740,7 @@
     unit: "%"
     category: "Level Adjustment"
     noEffect:
-        - {LevelScaleMode: "Random"}
+        - *RandomLevels
         - {MethodNone: true, ForceAddLevel: false}
         - {MethodNone: false, GroupVanilla: false, MultiBoss: true, ForceAddLevel: false}
         - {MethodNone: false, GroupVanilla: false, MultiBoss: true, not: *FilteredVanilla}
@@ -758,7 +754,7 @@
     default: false
     category: "Level Adjustment"
     noEffect:
-        - {LevelScaleMode: "Random"}
+        - *RandomLevels
         - {MethodNone: false, GroupVanilla: false, not: *FilteredVanilla}
         - *NoBossGroups
 -   name: LevelScaleMode
@@ -782,7 +778,7 @@
     control: Minimum
     cap: LevelCap
     noEffect: &RandomLevelMin
-        - not: {LevelScaleMode: "Random"}
+        - not: *RandomLevels
 -   name: RandomLevelMax
     type: int
     default: 65
@@ -793,7 +789,7 @@
     control: Maximum
     rangeStart: RandomLevelMin
     cap: LevelCap
-    unreadable: Greatest
+    unreadable: max
     noEffect: *RandomLevelMin
 -   name: BaseCountMin
     type: int
@@ -802,9 +798,7 @@
     max: 99
     category: "Individual Count Multiplier"
     control: Minimum
-    noEffect: &BaseCountMin
-        - {MethodNone: true}
-        - {GroupVanilla: true}
+    noEffect: *NoRandomGroups
 -   name: BaseCountMax
     type: int
     default: 1
@@ -814,8 +808,8 @@
     row: BaseCountMin
     control: Maximum
     rangeStart: BaseCountMin
-    unreadable: Least
-    noEffect: *BaseCountMin
+    unreadable: min
+    noEffect: *NoRandomGroups
 -   name: FieldCount
     type: int
     default: 100
@@ -823,7 +817,7 @@
     max: 999
     unit: "%"
     category: "Individual Count Multiplier"
-    noEffect: &FieldCount
+    noEffect:
         - *NoOverworldAreas
 -   name: DungeonCount
     type: int
@@ -832,7 +826,7 @@
     max: 999
     unit: "%"
     category: "Individual Count Multiplier"
-    noEffect: &DungeonCount
+    noEffect:
         - *NoDungeonAreas
 -   name: FieldBossCount
     type: int
@@ -841,7 +835,8 @@
     max: 999
     unit: "%"
     category: "Individual Count Multiplier"
-    noEffect: *FieldCount
+    noEffect:
+        - *NoOverworldAreas
 -   name: DungeonBossCount
     type: int
     default: 100
@@ -849,7 +844,8 @@
     max: 999
     unit: "%"
     category: "Individual Count Multiplier"
-    noEffect: *DungeonCount
+    noEffect:
+        - *NoDungeonAreas
 -   name: PredatorCount
     type: int
     default: 100
@@ -873,7 +869,7 @@
     row: CountClampMin
     control: Maximum
     rangeStart: CountClampMin
-    unreadable: Least
+    unreadable: min
 -   name: CountClampFirstMin
     type: int
     default: 1
@@ -881,7 +877,7 @@
     max: 99
     category: "Individual Count Multiplier"
     control: Minimum
-    unreadable: Least
+    unreadable: min
 -   name: CountClampFirstMax
     type: int
     default: 5
@@ -891,7 +887,7 @@
     row: CountClampFirstMin
     control: Maximum
     rangeStart: CountClampFirstMin
-    unreadable: Least
+    unreadable: min
 -   name: CountClampBossMin
     type: int
     default: 0
@@ -908,7 +904,7 @@
     row: CountClampBossMin
     control: Maximum
     rangeStart: CountClampBossMin
-    unreadable: Least
+    unreadable: min
 -   name: CountClampFirstBossMin
     type: int
     default: 1
@@ -916,7 +912,7 @@
     max: 99
     category: "Individual Count Multiplier"
     control: Minimum
-    unreadable: Least
+    unreadable: min
 -   name: CountClampFirstBossMax
     type: int
     default: 5
@@ -926,7 +922,7 @@
     row: CountClampFirstBossMin
     control: Maximum
     rangeStart: CountClampFirstBossMin
-    unreadable: Least
+    unreadable: min
 -   name: NightOnly
     type: bool
     default: true

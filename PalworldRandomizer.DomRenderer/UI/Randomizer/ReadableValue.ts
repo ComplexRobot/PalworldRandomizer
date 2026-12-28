@@ -24,18 +24,17 @@ export function ReadBoolean<Other>(saved: unknown, other: Other): boolean | Othe
     return typeof saved === "boolean" || typeof saved === "number" ? Boolean(saved) : other;
 }
 
+/** Whether the randomizer can hold the number in a setting of the type, which takes a fraction only for decimals. */
+export function IsNumberOf(type: SettingType, value: number): boolean {
+    return type === "decimal" ? Math.abs(value) < _greatestDecimal
+        : Number.isInteger(value) && value >= _leastWhole && value <= _greatestWhole;
+}
+
 /**
  * The number that a file holds for a setting of the type, also as a text, or the other number when it holds none that
  * the randomizer can take.
  */
 export function ReadNumber(saved: unknown, type: SettingType, other: number): number {
     const value = typeof saved === "string" && _numberText.test(saved) ? Number(saved) : saved;
-
-    if (typeof value !== "number") {
-        return other;
-    }
-
-    const isReadable = type === "decimal" ? Math.abs(value) < _greatestDecimal
-        : Number.isInteger(value) && value >= _leastWhole && value <= _greatestWhole;
-    return isReadable ? value : other;
+    return typeof value === "number" && IsNumberOf(type, value) ? value : other;
 }

@@ -1,5 +1,6 @@
 import type { IControlState } from "./IControlState.ts";
-import { IsShown } from "./PageContents.ts";
+import { IsShown } from "./IsShown.ts";
+import { SelectedTextOf } from "./SelectedTextOf.ts";
 
 /** A control of the app that the tests use. */
 type AppControl = HTMLButtonElement | HTMLInputElement | HTMLSelectElement;
@@ -52,7 +53,7 @@ export class PageControls {
             Value: control === undefined ? "" : ValueOf(control),
             Selected: this.SelectedText(),
             Disabled: control?.disabled ?? false,
-            Focused: control !== undefined && control === this._document.activeElement,
+            Focused: control === this._document.activeElement,
             Reachable: control !== undefined && this.IsReachable(control),
             Left: place?.left ?? 0,
             Top: place?.top ?? 0,
@@ -84,7 +85,7 @@ export class PageControls {
     private SelectedText(): string {
         const textBox = Array.from(this._document.querySelectorAll("input"))
             .find(input => input === this._document.activeElement);
-        const text = textBox?.value.slice(textBox.selectionStart ?? 0, textBox.selectionEnd ?? 0) ?? "";
+        const text = textBox === undefined ? "" : SelectedTextOf(textBox);
         return text === "" ? this._document.getSelection()?.toString() ?? "" : text;
     }
 }

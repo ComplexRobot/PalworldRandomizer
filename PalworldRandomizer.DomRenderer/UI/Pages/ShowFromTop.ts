@@ -1,8 +1,6 @@
+import { PageAround } from "./PageAround.ts";
 import { TellNewContent } from "./PageEvents.ts";
 import { FocusPage } from "./PageFocus.ts";
-
-/** The selector of the page around a main part. */
-const _page = "[role=tabpanel]";
 
 /**
  * Shows the main part of a page, which has a new content, from its top. When the control with the focus went with the
@@ -14,7 +12,7 @@ export function ShowFromTop(mainPart: HTMLElement): void {
         TellNewContent(mainPart.parentElement);
     }
 
-    const page = mainPart.closest<HTMLElement>(_page);
+    const page = PageAround(mainPart);
 
     if (document.activeElement === document.body && page !== null) {
         FocusPage(page);

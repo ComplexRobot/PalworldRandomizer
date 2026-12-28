@@ -10,17 +10,16 @@ from browser_category_parts import (CATEGORIES, DROPDOWN, LICENSES_CATEGORY, SET
 from browser_history import BACK, check_open, right_click
 from browser_page import AREA_IN_REACH, shown
 from browser_pages import SCROLLER
-from browser_panel_parts import hide_button, strip_of
-from browser_randomizer_parts import (CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, RANDOMIZE, SPAWNS, control_of,
-    value_of)
-from browser_settings_panels import RANDOMIZER_PAGE
+from browser_panel_parts import hide_button, open_in_new_tab, strip_of
+from browser_randomizer_parts import (CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, RANDOMIZE, SPAWNS, SWITCH_ROLE,
+    control_of, value_of)
+from browser_text_size import LARGER_PHONE
 from cases.border_cases import PANEL
-from cases.new_tab_page import SETTINGS_PAGE
+from cases.new_tab_page import RANDOMIZER_PAGE, SETTINGS_PAGE
 from driver.point import Point
 
-# The page of an upright phone in CSS pixels, how far from the left side a finger taps a category there, and how far
-# below the top of the strip of the list it taps the strip, where a category then comes under it.
-PHONE = (390, 844)
+# How far from the left side of the page of the phone a finger taps a category, and how far below the top of the strip
+# of the list it taps the strip, where a category then comes under it, in CSS pixels.
 FINGER_LEFT = 100
 STRIP_DEPTH = 82
 
@@ -39,7 +38,7 @@ APART = 40
 STORED = "JSON.stringify(Object.entries(localStorage).sort())"
 
 # The names of the switches of the category that a finger can tap now.
-SWITCHES = (f"{CONTROLS}.filter(control => control.role === 'switch' && !control.disabled"
+SWITCHES = (f"{CONTROLS}.filter(control => control.role === '{SWITCH_ROLE}' && !control.disabled"
     f" && {AREA_IN_REACH}(control) !== null).map({NAME_OF})")
 
 # The category with which each page opens, and another one of the page.
@@ -53,7 +52,8 @@ def check_untouched(page, results, name, category, stored):
 
 
 # Double-clicks the page with the title in a new tab, and then each other category of the list that is given.
-def check_double_clicks(page, results, title, first, others):
+def check_double_clicks(page, results, title, others):
+    first, _ = PAGE_CATEGORIES[title]
     stored = page.value(STORED)
 
     for other in others:
@@ -71,8 +71,7 @@ def check_double_clicks(page, results, title, first, others):
 
 # Clicks two categories one right after the other in a new tab, which opens both.
 def check_two_clicks(page, results):
-    page.click_element(PLUS)
-    page.click_element(page_button(RANDOMIZER_PAGE))
+    open_in_new_tab(page, RANDOMIZER_PAGE)
     page.click(page.area_of(category_button(LEVELS)).center)
     page.click(page.area_of(category_button(COUNTS)).center)
     check_category(page, results, "Second one of two quick clicks", COUNTS)
@@ -119,8 +118,8 @@ def check_double_taps(page, results, title, seconds):
         results.check_value(page, f"Dropdown left alone by a double tap {state}", is_focused(DROPDOWN), False)
 
 
-# Opens the category in the list by a finger.
-def tap_category(page, category):
+# Opens the list of the categories by a finger, and returns the point at which the finger taps the category in it.
+def place_in_opened_list(page, category):
     page.tap_element(strip_of(PANEL))
     page.wait_for(f"{IS_VISIBLE}({category_button(category)})", True)
     return finger_on(page, category)
@@ -130,15 +129,15 @@ def tap_category(page, category):
 def check_two_taps(page, results):
     page.tap_element(PLUS)
     page.tap_element(page_button(RANDOMIZER_PAGE))
-    place = tap_category(page, SPAWNS)
+    place = place_in_opened_list(page, SPAWNS)
     page.tap(place)
     page.wait_for(f"{SWITCHES}.length > 0", True)
     points = {name: page.area_of(control_of(name)).center for name in page.value(SWITCHES)}
     name, point = next((name, point) for name, point in points.items() if abs(point.top - place.top) > APART)
     was_on = page.value(value_of(name))
-    page.tap(tap_category(page, PROBABILITY))
+    page.tap(place_in_opened_list(page, PROBABILITY))
     page.wait_for(f"{IS_VISIBLE}({SCROLLER})", True)
-    page.tap_twice(tap_category(page, SPAWNS), point, min(TAP_SECONDS))
+    page.tap_twice(place_in_opened_list(page, SPAWNS), point, min(TAP_SECONDS))
     check_category(page, results, "Category opened by the first of two quick taps", SPAWNS)
     results.check_value(page, f"{name} turned by the second of two quick taps", value_of(name), not was_on)
 
@@ -146,15 +145,15 @@ def check_two_taps(page, results):
 # Runs the checks of the mouse on the page once the app runs. On the Settings page, the second click lands on Setup.
 def check_double_click(page, results):
     wait_for_start(page)
-    check_double_clicks(page, results, RANDOMIZER_PAGE, RANDOMIZE, (SPAWNS, LEVELS, PROBABILITY))
-    check_double_clicks(page, results, SETTINGS_PAGE, SETUP, (LICENSES_CATEGORY,))
+    check_double_clicks(page, results, RANDOMIZER_PAGE, (SPAWNS, LEVELS, PROBABILITY))
+    check_double_clicks(page, results, SETTINGS_PAGE, (LICENSES_CATEGORY,))
     check_two_clicks(page, results)
 
 
 # Runs the checks of a finger on a phone on the page once the app runs.
 def check_double_tap(page, results):
     wait_for_start(page)
-    page.become_phone(*PHONE)
+    page.become_phone(*LARGER_PHONE)
 
     for title, seconds in product(PAGE_CATEGORIES, TAP_SECONDS):
         check_double_taps(page, results, title, seconds)

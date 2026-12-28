@@ -3,17 +3,13 @@ import { Visit } from "../History/HistoryRules.ts";
 import type { IHistory } from "../History/IHistory.ts";
 import type { IHistoryEntry } from "../History/IHistoryEntry.ts";
 import type { PageName } from "../Pages/PageName.ts";
-import { RandomizerCategories } from "../Randomizer/RandomizerCategory.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
+import { CategoriesOf } from "./CategoriesOf.ts";
 import type { PageCategories } from "./PageCategories.ts";
 import type { PageCategory } from "./PageCategory.ts";
-import { SettingsCategories } from "./SettingsCategory.ts";
 
-/** The categories of each page that has some. */
-const _categories: Readonly<Partial<Record<PageName, PageCategories>>> = {
-    RandomizerSettings: RandomizerCategories,
-    Settings: SettingsCategories,
-};
+/** The categories by the name of any page, also of one that has none. */
+const _categories: Readonly<Partial<Record<PageName, PageCategories>>> = CategoriesOf;
 
 /** The first entry in the history of the page. That of a page with categories shows the first one. */
 export function FirstEntry(page: PageName): IHistoryEntry {

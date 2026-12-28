@@ -10,7 +10,7 @@ await test("each rarity has the weight at the place of its number", () => {
 
 await test("a changed weight leaves the others as they are, and the places without a rarity hold 0", () => {
     const changed = ChangedWeights(DefaultWeights, TestRarities, 20, 7);
-    Assert.deepEqual(changed, [0, 60, 60, 60, 25, 25, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 7]);
+    Assert.deepEqual(changed, DefaultWeights.with(20, 7));
     const strayWeights = DefaultWeights.map(weight => weight + 3);
     Assert.deepEqual(ChangedWeights(strayWeights, TestRarities, 4, 0),
         [0, 63, 63, 63, 0, 28, 13, 13, 8, 4, 4, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4]);

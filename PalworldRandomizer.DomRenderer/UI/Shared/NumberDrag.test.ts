@@ -4,6 +4,8 @@ import type { DragEnding } from "./DragEnding.ts";
 import type { INumberRange } from "./INumberRange.ts";
 import type { IPoint } from "./IPoint.ts";
 import { NumberDrag } from "./NumberDrag.ts";
+import { FirstArguments } from "./TestCalls.ts";
+import { DistanceOf, DragReach } from "./TestDrag.ts";
 
 /** A small range. */
 const _small: INumberRange = { Least: 1, Greatest: 100 };
@@ -16,12 +18,6 @@ const _seed: INumberRange = { Least: 0, Greatest: 999999999 };
 
 /** Where the pointer goes down. */
 const _press: IPoint = { Left: 500, Top: 300 };
-
-/** How far the pointer goes before the number changes. */
-const _reach = 8;
-
-/** How far the pointer goes for each step. */
-const _stepWidth = 4;
 
 /** What a drag from 20 in the small range starts from. */
 const _start = { Number: 20, Range: _small } as const;
@@ -36,7 +32,7 @@ function NumberAt(start: number, distance: number, range: INumberRange, down = 0
 
 /** The number that shows after the count of steps, which is negative for steps to the left. */
 function NumberAfter(start: number, steps: number, range: INumberRange): number | null {
-    return NumberAt(start, Math.sign(steps) * _reach + steps * _stepWidth, range);
+    return NumberAt(start, DistanceOf(steps), range);
 }
 
 /** The numbers that a drag reports which moves from 20 by the distances and then ends. */
@@ -48,11 +44,11 @@ function Reports(distances: readonly number[], ending: DragEnding): readonly num
     });
     Assert.equal(onChange.mock.callCount(), 0);
     drag.End(ending);
-    return onChange.mock.calls.map(call => call.arguments[0]);
+    return FirstArguments(onChange);
 }
 
 await test("a pointer that goes past the reach changes the number by one, and to the left lowers it", () => {
-    Assert.equal(NumberDrag(_press, () => _start, mock.fn(), mock.fn()).Reach, _reach);
+    Assert.equal(NumberDrag(_press, () => _start, mock.fn(), mock.fn()).Reach, DragReach);
     Assert.deepEqual([-13, -12, -9, -8, 0, 8, 9, 12, 13].map(distance => NumberAt(20, distance, _small)),
         [18, 19, 19, 20, 20, 20, 21, 21, 22]);
 });
@@ -116,5 +112,5 @@ await test("the end of a drag takes its number from the box", () => {
     const drag = NumberDrag(_press, () => _start, onDrag, mock.fn());
     drag.Move({ Left: _press.Left + 20, Top: _press.Top });
     drag.End("Released");
-    Assert.deepEqual(onDrag.mock.calls.map(call => call.arguments[0]), [23, null]);
+    Assert.deepEqual(FirstArguments(onDrag), [23, null]);
 });

@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { test } from "node:test";
+import { SheetParts } from "../Shared/TestSheets.ts";
 
 /** What the app marks with a shadow or a background: the style sheet and the selector of the marked element. */
 const _marks = [
@@ -13,9 +13,8 @@ const _marks = [
 const _line = /^\s*(?:outline|border): \S+ (?:solid|dashed) Highlight;/;
 
 await test("the style sheets give each mark of the game files a line in a contrast theme", async () => {
-    for (const [sheet, selector] of _marks) {
-        const text = await readFile(new URL(sheet, import.meta.url), "utf8");
-        const [, contrast] = text.split("@media (forced-colors: active) {");
-        Assert.match(contrast?.split(`${selector} {`)[1] ?? "", _line, selector);
-    }
+    await Promise.all(_marks.map(async ([sheet, selector]) => {
+        const [, contrast] = await SheetParts(new URL(sheet, import.meta.url));
+        Assert.match(contrast.split(`${selector} {`)[1] ?? "", _line, selector);
+    }));
 });

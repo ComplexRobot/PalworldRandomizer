@@ -10,7 +10,7 @@ from pathlib import Path
 from browsers.database_requests import RESULT_OF
 from browsers.script_constants import constant
 from browsers.settings_key import SETTINGS_KEY
-from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES
+from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES, VERSION_NAME
 from made_up_game_files import FILES, GAME_VERSION
 
 # The path below the subpath of the page that has the browser remember the files and then goes to the app in its place.
@@ -25,7 +25,7 @@ PLANTED_CONTENTS = {key: FILES[name]() for key, name in MADE_UP_NAMES.items()}
 ENCODED_CONTENTS = {key: base64.b64encode(content).decode() for key, content in PLANTED_CONTENTS.items()}
 
 # The settings of the app after a visit that loaded the files.
-SETTINGS = json.dumps({"GameVersion": GAME_VERSION})
+SETTINGS = json.dumps({VERSION_NAME: GAME_VERSION})
 
 # The tag that lets the app read a file like one that the browser remembers by its handle.
 FILE_AS_HANDLE = b"<script>File.prototype.getFile = function () { return Promise.resolve(this); };</script>"

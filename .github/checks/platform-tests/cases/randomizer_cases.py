@@ -1,10 +1,10 @@
 from cases.browser import Browser
 from cases.case import Case
 from cases.case_context import CaseContext
-from cases.damaged_settings import DAMAGED_TITLE
+from cases.damaged_settings import DAMAGED_SETTINGS, DAMAGED_TITLE, RANDOMIZER_DEFAULTS
 from cases.panel_cases import SPACE
 from cases.randomizer_page import RandomizerPage
-from driver.app_data import APP_FOLDER, CLOSE_MESSAGE, CONFIG_FOLDER
+from driver.app_data import CLOSE_MESSAGE, RANDOMIZER_FILE, SETTINGS_FOLDER
 from driver.key import Key
 from driver.point import Point
 
@@ -23,8 +23,9 @@ LEVEL_CAP = "Level Cap"
 CAP_LEVEL = "Level Cap: Level"
 FIRST_CAP_LEVEL = "80"
 
-# A dropdown, and a choice that is not chosen at a first start, with whose first letter no other choice begins.
+# A dropdown, its choice at a first start, and another one, with whose first letter no other choice begins.
 SCALE_MODE = "Scale Mode"
+FIRST_SCALE_MODE = "Full"
 CHOSEN_SCALE_MODE = "Random"
 
 # The two options for the weights, of which the second one is chosen at a first start, and a number of each, which is
@@ -51,14 +52,12 @@ LETTER = "x"
 # How far the cases drag a number, in units of the screen.
 DRAG_DISTANCE = 60
 
-# The entry of the storage with the settings, a text that holds none, and the text of the message about it, with whose
-# start the entry in the error log begins too.
-RANDOMIZER_FILE = "RandomizerSettings.json"
-SETTINGS_ENTRY = f"{APP_FOLDER}/{CONFIG_FOLDER}/{RANDOMIZER_FILE}"
-DAMAGED_SETTINGS = "{"
-UNREADABLE_FILE = f"{RANDOMIZER_FILE} could not be read."
-UNREADABLE_TEXT = f"{UNREADABLE_FILE} The randomizer settings have their default values."
-MESSAGE_TEXTS = (DAMAGED_TITLE, UNREADABLE_TEXT)
+# The entry of the storage with the settings, and the text of the message about damaged ones, with whose start the entry
+# in the error log begins too.
+SETTINGS_ENTRY = f"{SETTINGS_FOLDER}{RANDOMIZER_FILE}"
+DAMAGED_RANDOMIZER_FILE = f"{RANDOMIZER_FILE} could not be read."
+DAMAGED_RANDOMIZER_TEXT = f"{DAMAGED_RANDOMIZER_FILE} {RANDOMIZER_DEFAULTS}"
+MESSAGE_TEXTS = (DAMAGED_TITLE, DAMAGED_RANDOMIZER_TEXT)
 
 # The names of the cases.
 CONTROLS_CASE_NAME = "Drags, keys and clicks change each kind of setting, but no disabled one"
@@ -67,8 +66,7 @@ SAVING_CASE_NAME = "A reload keeps the changed settings unless Auto-Restore Sett
 
 # The user changes a number by a drag, another one by the keys, and one control of each other kind.
 def each_kind_of_setting_changes(context: CaseContext) -> None:
-    page = RandomizerPage.open(context)
-    page.click(LEVEL_ADJUSTMENT)
+    page = _open_levels(context)
     _drag_a_number(context, page)
     _type_a_number(context, page)
     _turn_a_switch(context, page)
@@ -76,6 +74,13 @@ def each_kind_of_setting_changes(context: CaseContext) -> None:
     page.click(PROBABILITY)
     _choose_an_option(context, page)
     page.type_number(RARITY_WEIGHT, TYPED_WEIGHT)
+
+
+# Opens the page, and its category LEVEL_ADJUSTMENT.
+def _open_levels(context: CaseContext) -> RandomizerPage:
+    page = RandomizerPage.open(context)
+    page.click(LEVEL_ADJUSTMENT)
+    return page
 
 
 # A drag to the right changes the number, which stays after the release. Escape brings it back during a drag to the
@@ -100,9 +105,8 @@ def _drag_a_number(context: CaseContext, page: RandomizerPage) -> None:
 
 # Waits until the step left the dragged number with the value, all of which is selected, and requires that it stays so.
 def _hold_released(page: RandomizerPage, step: str, value: str) -> None:
-    for require in (page.wait, page.hold):
-        require(step, DRAGGED_LEVEL, f"with {value!r}, all of it selected",
-            lambda state: (state.value, state.selected) == (value, value))
+    page.settle(step, DRAGGED_LEVEL, f"with {value!r}, all of it selected",
+        lambda state: (state.value, state.selected) == (value, value))
 
 
 # Presses the number at the start and moves the pointer across by the distance, with the button held. Requires another
@@ -137,20 +141,36 @@ def _type_a_number(context: CaseContext, page: RandomizerPage) -> None:
 # space bar turns it off again. The Tab key brings the keys to the switch, because Safari gives them to none at a click.
 def _turn_a_switch(context: CaseContext, page: RandomizerPage) -> None:
     level = page.reach(CAP_LEVEL)
-    page.wait("open the page", CAP_LEVEL, "disabled", lambda state: state.disabled)
+    _wait_disabled(page, "open the page", CAP_LEVEL)
     context.actions.press(level)
     context.actions.move(Point(level.left + DRAG_DISTANCE, level.top))
     context.actions.release()
     context.actions.type_text(DIGIT)
     page.hold("drag the disabled number and type", CAP_LEVEL, f"disabled with {FIRST_CAP_LEVEL!r}",
         lambda state: (state.disabled, state.value) == (True, FIRST_CAP_LEVEL))
-    page.click(LEVEL_CAP)
-    page.wait_value(f"click {LEVEL_CAP!r}", LEVEL_CAP, ON)
+    _click_switch(page, LEVEL_CAP, ON)
     page.wait(f"click {LEVEL_CAP!r}", CAP_LEVEL, "enabled", lambda state: not state.disabled)
     _go_from_number(context, page, CAP_LEVEL, LEVEL_CAP)
     context.actions.press_keys(SPACE)
-    page.wait_value("press the space bar", LEVEL_CAP, OFF)
-    page.wait("press the space bar", CAP_LEVEL, "disabled", lambda state: state.disabled)
+    step = "press the space bar"
+    page.wait_value(step, LEVEL_CAP, OFF)
+    _wait_disabled(page, step, CAP_LEVEL)
+
+
+# Clicks the switch, and waits until it has the value.
+def _click_switch(page: RandomizerPage, name: str, value: str) -> None:
+    page.click(name)
+    page.wait_value(f"click {name!r}", name, value)
+
+
+# Waits until the step left the control disabled.
+def _wait_disabled(page: RandomizerPage, step: str, name: str) -> None:
+    page.wait(step, name, "disabled", lambda state: state.disabled)
+
+
+# Waits until the step left the control with the keys.
+def _wait_for_keys(page: RandomizerPage, step: str, name: str) -> None:
+    page.wait(step, name, "with the keys", lambda state: state.focused)
 
 
 # A click chooses the first option in place of the second one, and Down then the second one again.
@@ -172,40 +192,38 @@ def _wait_for_option(page: RandomizerPage, step: str, chosen: str, other: str) -
 # and the given modifiers. Safari goes to a switch or an option only while Option is held.
 def _go_from_number(context: CaseContext, page: RandomizerPage, number: str, control: str, *modifiers: Key) -> None:
     page.click(number)
-    page.wait(f"click {number!r}", number, "with the keys", lambda state: state.focused)
+    _wait_for_keys(page, f"click {number!r}", number)
     option = (Key.ALT,) if context.profile.browser is Browser.SAFARI else ()
     context.actions.press_keys(*modifiers, *option, Key.TAB)
-    page.wait(f"press Tab in {number!r}", control, "with the keys", lambda state: state.focused)
+    _wait_for_keys(page, f"press Tab in {number!r}", control)
 
 
 # The changed values are there after a reload. Once the user turned Auto-Restore Settings off, a reload gives the
 # default values and the switch stays off. After damage to the saved settings, a reload tells the user of it and gives
 # the default values, that of the switch among them.
 def reload_keeps_the_changed_settings(context: CaseContext) -> None:
-    page = RandomizerPage.open(context)
-    page.click(LEVEL_ADJUSTMENT)
+    page = _open_levels(context)
     page.type_number(DRAGGED_LEVEL, TYPED_NUMBER)
-    page.click(LEVEL_CAP)
-    page.wait_value(f"click {LEVEL_CAP!r}", LEVEL_CAP, ON)
+    _click_switch(page, LEVEL_CAP, ON)
     context.reload()
     page = _require_values(context, "reload the page", TYPED_NUMBER, ON)
     page.click(ADDITIONAL_SETTINGS)
-    page.click(AUTO_RESTORE)
-    page.wait_value(f"click {AUTO_RESTORE!r}", AUTO_RESTORE, OFF)
+    _click_switch(page, AUTO_RESTORE, OFF)
     context.reload()
-    page = _require_values(context, "reload the page without its values", FIRST_LEVEL, OFF)
+    step = "reload the page without its values"
+    page = _require_values(context, step, FIRST_LEVEL, OFF)
     page.click(ADDITIONAL_SETTINGS)
-    page.wait_value("reload the page without its values", AUTO_RESTORE, OFF)
+    page.wait_value(step, AUTO_RESTORE, OFF)
     _damage_the_settings(context)
-    page = _require_values(context, "reload the page with damaged settings", FIRST_LEVEL, OFF)
+    step = "reload the page with damaged settings"
+    page = _require_values(context, step, FIRST_LEVEL, OFF)
     page.click(ADDITIONAL_SETTINGS)
-    page.wait_value("reload the page with damaged settings", AUTO_RESTORE, ON)
+    page.wait_value(step, AUTO_RESTORE, ON)
 
 
 # Opens the page after the step, and requires the values of the number and of the switch that the case changed.
 def _require_values(context: CaseContext, step: str, level: str, cap: str) -> RandomizerPage:
-    page = RandomizerPage.open(context)
-    page.click(LEVEL_ADJUSTMENT)
+    page = _open_levels(context)
     page.wait_value(step, DRAGGED_LEVEL, level)
     page.wait_value(step, LEVEL_CAP, cap)
     return page
@@ -215,12 +233,12 @@ def _require_values(context: CaseContext, step: str, level: str, cap: str) -> Ra
 # lie over a button.
 def _damage_the_settings(context: CaseContext) -> None:
     step = "damage the saved settings and reload the page"
-    context.app_controls(step).save_text(SETTINGS_ENTRY, DAMAGED_SETTINGS)
-    context.expect_error(UNREADABLE_FILE)
+    context.page_storage(step).save_text(SETTINGS_ENTRY, DAMAGED_SETTINGS)
+    context.expect_error(DAMAGED_RANDOMIZER_FILE)
     context.reload()
-    context.wait(step, f"a message {UNREADABLE_TEXT!r}", lambda: _message(context),
+    context.wait(step, f"a message {DAMAGED_RANDOMIZER_TEXT!r}", lambda: _message(context),
         lambda texts: len(texts) == len(MESSAGE_TEXTS))
-    context.actions.click(context.wait_button("look for the button of the message", CLOSE_MESSAGE).bounds.center)
+    context.click_button("look for the button of the message", CLOSE_MESSAGE)
     context.wait("close the message", "no message", lambda: _message(context), lambda texts: not texts)
 
 
@@ -233,6 +251,6 @@ def _message(context: CaseContext) -> list[str]:
 # The cases of the settings of the randomizer, the same in every browser. The driver of the desktop app does not read
 # the controls from the page.
 RANDOMIZER_CASES = (
-    Case(CONTROLS_CASE_NAME, each_kind_of_setting_changes, needs_contents=True),
-    Case(SAVING_CASE_NAME, reload_keeps_the_changed_settings, needs_contents=True),
+    Case(CONTROLS_CASE_NAME, each_kind_of_setting_changes, needs_page_orders=True),
+    Case(SAVING_CASE_NAME, reload_keeps_the_changed_settings, needs_page_orders=True),
 )

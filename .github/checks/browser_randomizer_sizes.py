@@ -3,18 +3,17 @@
 # sizes of 100, 150 and 200 percent. Every category shows each text whole, nothing overlaps, nothing needs scrolling
 # sideways, and the user reaches each control. The control stands at the right of the texts of its row on a wide page
 # and below them on a narrow one, and no switch stands beside one of several numbers that it is for.
-from browser_app import SHOWN_PAGE, TOLERANCE, wait_for_start
+from enum import StrEnum
+
+from browser_app import SHOWN_PAGE, TEXTS_OF, TOLERANCE, wait_for_start
 from browser_category_parts import CUT_DROPDOWNS, RANDOMIZER_CATEGORIES
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_page import NEXT_DRAWN
 from browser_phone import CONTROL_FAULTS
-from browser_randomizer_parts import (CATEGORY, CONTROL_COUNTS, CONTROLS, NAME_OF, PROBABILITY, open_category,
-    open_randomizer)
-from browser_text_size import CUT_TEXTS, LARGE, PHONE, STANDARD
+from browser_randomizer_parts import (CATEGORY, CATEGORY_SELECTOR, CONTROL_COUNTS, CONTROLS, NAME_OF, NUMBER_ROLE,
+    SWITCH_ROLE, WEIGHT_ROW, open_category, open_randomizer)
+from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, PHONE, STANDARD
 from desktop.least_window import LEAST_SIZE
-
-# The width and the height of a phone that is larger than PHONE, in CSS pixels.
-LARGER_PHONE = (390, 844)
 
 # The text sizes of the small windows in CSS pixels. MEDIUM is one of 150 percent.
 MEDIUM = 24
@@ -23,17 +22,23 @@ TEXT_SIZES = (STANDARD, MEDIUM, LARGE)
 # The seconds in which the page draws an opened category.
 DRAW_SECONDS = 2
 
-# The names of the controls in the rows whose number of controls needs the whole width of every page.
-WHOLE_ROWS = {PROBABILITY: ["Weight Of Each Rarity"]}
+# The one row whose controls need the whole width of every page.
+WHOLE_ROW = WEIGHT_ROW
+
+# The selector of the part of a row that holds its controls.
+ROW_CONTROLS = ".setting-control"
+
 
 # Where the controls of a row stand beside its texts.
-RIGHT = "right"
-BELOW = "below"
-ELSEWHERE = "elsewhere"
+class _Place(StrEnum):
+    RIGHT = "right"
+    BELOW = "below"
+    ELSEWHERE = "elsewhere"
+
 
 # The name of each row with controls beside its texts, and where these stand. At the right they end where the row does.
 PLACES = f"""[...{CATEGORY}.querySelectorAll('.setting-row')].flatMap(row => {{
-    const parts = [row, row.firstElementChild, row.querySelector(':scope > .setting-control')];
+    const parts = [row, row.firstElementChild, row.querySelector(':scope > {ROW_CONTROLS}')];
 
     if (parts[2] === null) {{
         return [];
@@ -43,14 +48,15 @@ PLACES = f"""[...{CATEGORY}.querySelectorAll('.setting-row')].flatMap(row => {{
     const isRight = controls.left >= texts.right - {TOLERANCE} && controls.top < texts.bottom
         && Math.abs(controls.right - whole.right) <= {TOLERANCE};
     const isBelow = controls.top >= texts.bottom - {TOLERANCE};
-    return [[row.querySelector('.setting-label').textContent, isRight ? '{RIGHT}' : isBelow ? '{BELOW}'
-        : '{ELSEWHERE}']];
+    return [[row.querySelector('.setting-label').textContent, isRight ? '{_Place.RIGHT}'
+        : isBelow ? '{_Place.BELOW}' : '{_Place.ELSEWHERE}']];
 }})"""
 
 # The names of the switches that stand in the line of a number while another number of their row stands in another line.
-STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('.setting-control')].flatMap(controls => {{
-    const numbers = [...controls.querySelectorAll('[role=spinbutton]')].map(number => number.getBoundingClientRect());
-    return [...controls.querySelectorAll('[role=switch]')].filter(control => {{
+STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('{ROW_CONTROLS}')].flatMap(controls => {{
+    const numbers = [...controls.querySelectorAll('[role={NUMBER_ROLE}]')]
+        .map(number => number.getBoundingClientRect());
+    return [...controls.querySelectorAll('[role={SWITCH_ROLE}]')].filter(control => {{
         const {{ top, bottom }} = control.getBoundingClientRect();
         const beside = numbers.filter(number => number.top < bottom && number.bottom > top);
         return beside.length > 0 && beside.length < numbers.length;
@@ -59,19 +65,14 @@ STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('.setting-control')].flatMa
 
 # Each two texts, controls or bars of the category that overlap.
 OVERLAPS = f"""(() => {{
-    const texts = document.createTreeWalker({CATEGORY}, NodeFilter.SHOW_TEXT);
-    const parts = [...{CATEGORY}.querySelectorAll('input, select, .weight-bar')]
+    const controls = [...{CATEGORY}.querySelectorAll('input, select, .weight-bar')]
         .map(part => [part.ariaLabel ?? part.className, part.getBoundingClientRect()]);
-
-    while (texts.nextNode()) {{
+    const texts = {TEXTS_OF}({CATEGORY}).filter(text => text.parentElement.closest('select') === null).map(text => {{
         const range = document.createRange();
-        range.selectNodeContents(texts.currentNode);
-
-        if (texts.currentNode.parentElement.closest('select') === null) {{
-            parts.push([texts.currentNode.data, range.getBoundingClientRect()]);
-        }}
-    }}
-
+        range.selectNodeContents(text);
+        return [text.data, range.getBoundingClientRect()];
+    }});
+    const parts = [...controls, ...texts];
     const share = (first, second, start, end) =>
         Math.min(first[end], second[end]) - Math.max(first[start], second[start]) > {TOLERANCE};
     const meet = (first, second) => share(first, second, 'left', 'right') && share(first, second, 'top', 'bottom');
@@ -81,7 +82,7 @@ OVERLAPS = f"""(() => {{
 
 # The number boxes of the category that are narrower than their number or than the greatest one that they take, which
 # has four decimals more in a box for decimals.
-CUT_NUMBERS = f"""{CONTROLS}.filter(control => control.role === 'spinbutton').flatMap(box => {{
+CUT_NUMBERS = f"""{CONTROLS}.filter(control => control.role === '{NUMBER_ROLE}').flatMap(box => {{
     const style = getComputedStyle(box);
     const {{ fontFamily, fontSize, fontWeight, fontVariantNumeric, letterSpacing }} = style;
     const probe = document.createElement('span');
@@ -92,7 +93,7 @@ CUT_NUMBERS = f"""{CONTROLS}.filter(control => control.role === 'spinbutton').fl
         return probe.getBoundingClientRect().width;
     }};
     document.body.append(probe);
-    const longest = box.ariaValueMax + (box.inputMode === 'decimal' ? '.9999' : '');
+    const longest = `${{box.ariaValueMax}}${{box.inputMode === 'decimal' ? '.9999' : ''}}`;
     const width = Math.max(widthOf(box.value), widthOf(longest));
     probe.remove();
     const sides = [style.borderLeftWidth, style.borderRightWidth, style.paddingLeft, style.paddingRight];
@@ -102,7 +103,7 @@ CUT_NUMBERS = f"""{CONTROLS}.filter(control => control.role === 'spinbutton').fl
 
 # The parts of the page around and in the category that scroll sideways, by their classes.
 WIDE_PARTS = f"""[document.scrollingElement, ...document.querySelectorAll('.window, .content'), {SHOWN_PAGE},
-    ...{SHOWN_PAGE}.querySelectorAll('.docked-part, .main-part, .randomizer-category, .randomizer-category *')]
+    ...{SHOWN_PAGE}.querySelectorAll('.docked-part, .main-part, {CATEGORY_SELECTOR}, {CATEGORY_SELECTOR} *')]
     .filter(part => !part.matches('input, select, option') && part.scrollWidth > part.clientWidth + {TOLERANCE}
         && getComputedStyle(part).display !== 'inline')
     .map(part => part.className || part.localName)"""
@@ -112,7 +113,7 @@ WIDE_PARTS = f"""[document.scrollingElement, ...document.querySelectorAll('.wind
 # one of its numbers alone and nothing wider than its place. The state names the category and the window.
 def check_whole(page, results, title, state):
     results.check_value(page, f"Number of controls {state}", f"{CONTROLS}.length", CONTROL_COUNTS[title], DRAW_SECONDS)
-    results.check_value(page, f"Controls in reach {state}", f"{CONTROL_FAULTS}('.randomizer-category')", [],
+    results.check_value(page, f"Controls in reach {state}", f"{CONTROL_FAULTS}('{CATEGORY_SELECTOR}')", [],
         DRAW_SECONDS)
     results.check_value(page, f"Texts, numbers and choices whole {state}",
         f"[{CUT_TEXTS}, {CUT_NUMBERS}, {CUT_DROPDOWNS}]", [[], [], []], DRAW_SECONDS)
@@ -123,10 +124,10 @@ def check_whole(page, results, title, state):
 
 # Checks where the controls of the open category stand. The place is None in a window in which each row decides by the
 # width of its own controls.
-def check_places(page, results, title, state, place):
+def check_places(page, results, state, place):
     places = page.value(PLACES)
-    wrong = [(name, found) for name, found in places if found == ELSEWHERE or place is not None
-        and found != (BELOW if name in WHOLE_ROWS.get(title, []) else place)]
+    wrong = [(name, found) for name, found in places if found == _Place.ELSEWHERE or place is not None
+        and found != (_Place.BELOW if name == WHOLE_ROW else place)]
     results.check(f"Places of the controls {state}", len(places) > 0 and not wrong,
         f"of {len(places)} rows, these stand elsewhere than {place or 'at the right or below'}: {wrong}")
 
@@ -140,7 +141,7 @@ def check_window(page, results, window, pixels, press, place):
         state = f"of {title} in {window} with text of {pixels} pixels"
         open_category(page, title, press)
         check_whole(page, results, title, state)
-        check_places(page, results, title, state, place)
+        check_places(page, results, state, place)
         page.save_screenshot(f"Randomizer-{title}-{window}-{pixels}")
 
 
@@ -148,13 +149,13 @@ def check_window(page, results, window, pixels, press, place):
 def check_randomizer_sizes(page, results):
     wait_for_start(page)
     open_randomizer(page, page.click_element)
-    check_window(page, results, "a wide window", STANDARD, page.click_element, RIGHT)
+    check_window(page, results, "a wide window", STANDARD, page.click_element, _Place.RIGHT)
     show_window(page, DRAWN_BUTTONS)
     page.set_size(*LEAST_SIZE)
 
     for pixels in TEXT_SIZES:
         check_window(page, results, "the least window", pixels, page.click_element,
-            None if pixels == STANDARD else BELOW)
+            None if pixels == STANDARD else _Place.BELOW)
 
 
 # Runs the checks of the phones on the page once the app runs.
@@ -167,4 +168,4 @@ def check_randomizer_phone(page, results):
         page.become_phone(*size)
 
         for pixels in TEXT_SIZES:
-            check_window(page, results, f"a phone {size[0]} wide", pixels, page.tap_element, BELOW)
+            check_window(page, results, f"a phone {size[0]} wide", pixels, page.tap_element, _Place.BELOW)

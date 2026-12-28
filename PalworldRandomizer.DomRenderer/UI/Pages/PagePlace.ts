@@ -10,7 +10,7 @@ const _focusedInStrip = `${StripSelector} :focus-visible:not(#${PlusElementId})`
  * The text box of the page that gets the focus when no control had it yet or the one that had it is gone, or null. A
  * number box does not get it, because the arrow keys would then change its number and not scroll the page.
  */
-function FirstControl(page: HTMLElement): HTMLElement | null {
+function FirstTextBox(page: HTMLElement): HTMLElement | null {
     return page.querySelector<HTMLElement>("input[type=text]:not([role=spinbutton])");
 }
 
@@ -42,7 +42,7 @@ export class PagePlace {
         const focused = document.activeElement;
 
         if (!page.contains(focused) && focused?.matches(_focusedInStrip) !== true) {
-            this._focus.Return(FocusedPart(page), FirstControl(page), PageFocusOptions);
+            this._focus.Return(FocusedPart(page), FirstTextBox(page), PageFocusOptions);
         }
     }
 }

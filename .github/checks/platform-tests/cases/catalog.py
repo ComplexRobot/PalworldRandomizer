@@ -23,8 +23,8 @@ from cases.window_cases import window_cases
 
 # Every case that applies to the target, group by group in the order they run. A group is a file *_cases.py of this
 # folder and has a line of its own here, so that two changes can each add one. The desktop app has the cases on the
-# simulated app alone, where every key reaches the app. A target whose driver brings no contents into a page has no
-# case that needs them. Two cases with one name are refused.
+# simulated app alone, where every key reaches the app. A target whose page takes no orders has no case that needs
+# them. Two cases with one name are refused.
 def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
     cases = (
         *tab_cases(profile),
@@ -47,7 +47,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *WARNING_CASES,
         *window_cases(profile),
     )
-    applicable = tuple(case for case in cases if profile.brings_contents or not case.needs_contents)
+    applicable = tuple(case for case in cases if profile.takes_page_orders or not case.needs_page_orders)
     names = [case.name for case in applicable]
     duplicates = sorted({name for name in names if names.count(name) > 1})
 

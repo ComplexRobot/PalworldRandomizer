@@ -1,7 +1,7 @@
 from enum import Enum
 
 
-# What an order of the tests asks of the page, by the name that ContentsOrders.ts gives it.
+# What an order of the tests asks of the page, by the name that OrderDispatcher.ts gives it.
 class OrderKind(Enum):
     # To put new contents into an element of the page and to tell their state.
     PUT = "Put"

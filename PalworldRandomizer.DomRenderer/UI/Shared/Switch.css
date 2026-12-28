@@ -13,7 +13,7 @@
     align-content: center;
     justify-content: start;
     width: max(2.75rem, 2 * var(--least-target-size));
-    height: max(1.5rem, var(--least-target-size));
+    height: var(--small-control-size);
     padding: 0 0.1875rem;
     border: var(--line-width) solid var(--switch-line);
     border-radius: 1.5rem;
@@ -37,12 +37,12 @@
 }
 
 .switch:disabled {
-    --switch-line: var(--color-text-faint);
-    --switch-thumb: var(--color-text-faint);
+    --switch-line: var(--color-disabled);
+    --switch-thumb: var(--color-disabled);
 }
 
 .switch:checked:disabled {
-    --switch-track: var(--color-text-faint);
+    --switch-track: var(--color-disabled);
     --switch-thumb: var(--color-page);
 }
 
@@ -51,26 +51,21 @@
     outline-offset: var(--focus-width);
 }
 
+/* The second rule leaves out a disabled switch, which keeps the gray of the rules above. */
 @media (forced-colors: active) {
-    .switch,
-    .switch:checked {
+    .switch {
         --switch-line: ButtonText;
         --switch-track: Canvas;
         --switch-thumb: ButtonText;
     }
 
-    .switch:checked {
+    .switch:checked:enabled {
+        --switch-line: ButtonText;
         --switch-track: Highlight;
         --switch-thumb: HighlightText;
     }
 
-    .switch:disabled {
-        --switch-line: GrayText;
-        --switch-thumb: GrayText;
-    }
-
     .switch:checked:disabled {
-        --switch-track: GrayText;
         --switch-thumb: Canvas;
     }
 }

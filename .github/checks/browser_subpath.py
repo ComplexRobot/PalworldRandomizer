@@ -65,8 +65,8 @@ from browser_randomizer_contrast import check_randomizer_contrast
 from browser_randomizer_disabled import check_randomizer_disabled
 from browser_randomizer_keyboard import check_randomizer_keyboard
 from browser_randomizer_names import check_randomizer_names
-from browser_randomizer_numbers import check_randomizer_numbers
 from browser_randomizer_sizes import check_randomizer_phone, check_randomizer_sizes
+from browser_randomizer_touch import check_randomizer_touch
 from browser_randomizer_typing import check_randomizer_typing
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
@@ -171,7 +171,7 @@ def tab_and_panel_cases(chromium, servers):
 def randomizer_cases(chromium, servers):
     return [
         Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
-        Case("Randomizer numbers case", check_randomizer_numbers, chromium, servers.app),
+        Case("Randomizer touch case", check_randomizer_touch, chromium, servers.app),
         Case("Randomizer typing case", check_randomizer_typing, chromium, servers.app),
         Case("Randomizer sizes case", check_randomizer_sizes, chromium, servers.app),
         Case("Randomizer phone case", check_randomizer_phone, chromium, servers.app),

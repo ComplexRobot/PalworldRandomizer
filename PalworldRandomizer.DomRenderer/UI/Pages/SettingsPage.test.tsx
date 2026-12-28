@@ -3,11 +3,12 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
+import { AddAreaSizes, SmallPage } from "../Docking/TestAreaSize.ts";
+import { OpenTitles } from "../History/TestHistoryList.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { BackTitles, CategoryButton, DrawPage, MarkedTitles, OpenTitles, Scroller } from "./TestCategories.tsx";
+import { BackTitles, CategoryButton, DrawPage, MarkedTitles, Scroller } from "./TestCategories.tsx";
 
 /** The titles of the categories, with a star after the current one, and what the main part shows. */
 function Shown(): readonly string[] {
@@ -96,7 +97,7 @@ await test("the page takes the focus when the control that had it goes with its 
 await test("in a small page a category from the list comes out from under it, also the current one", async () => {
     const reportSize = AddAreaSizes();
     DrawPage("Settings");
-    reportSize(30, 50);
+    reportSize(...SmallPage);
 
     for (const [title, content] of [["Setup", ".setup"], ["Licenses", ".licenses"]] as const) {
         await userEvent.click(screen.getByRole("button", { name: "Categories" }));

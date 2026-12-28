@@ -3,8 +3,8 @@ import { afterEach, test } from "node:test";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { Activity, type ReactNode } from "react";
 import type { IGameFile } from "../Host/IGameFile.js";
+import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
 import { FileTextBox } from "./FileTextBox.tsx";
-import { TypeAtOnce } from "./TypeAtOnce.ts";
 
 /** The page with the text box of the file, which adds each text that counts to the list. */
 function DrawnBox(texts: string[], file: IGameFile | null, mode: "visible" | "hidden" = "visible"): ReactNode {

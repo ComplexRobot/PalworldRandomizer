@@ -3,8 +3,10 @@ import type { ISettingsStorage } from "../Host/ISettingsStorage.js";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import { English } from "../Languages/LanguageTexts.ts";
 import type { ISettings } from "./ISettings.ts";
+import { ParsedSettings } from "./JsonObject.ts";
 import { DateSettingsIn } from "./SavedDates.ts";
 import { SettingsName } from "./SettingsName.ts";
+import { Unreadable } from "./Unreadable.ts";
 
 /** The settings of a first start. */
 const _defaults: ISettings = { Language: English, GameVersion: "", ...FirstDateSettings };
@@ -12,26 +14,12 @@ const _defaults: ISettings = { Language: English, GameVersion: "", ...FirstDateS
 /** The number of spaces before each setting in the saved text. */
 const _indentation = 4;
 
-/** The value of a JSON text, which has to be an object. Throws when it is none. */
-export function JsonObject(value: unknown): object {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
-        throw new Error("It holds no JSON object.");
-    }
-
-    return value;
-}
-
-/** The object that the saved text holds, an empty one when nothing is saved. Throws when the text holds none. */
-export function ParsedSettings(text: string | null): object {
-    return JsonObject(text === null ? {} : JSON.parse(text));
-}
-
 /** The saved settings by their names. Reports why they cannot be read, and then gives none. */
 async function ReadAll(storage: ISettingsStorage, report: (error: unknown) => void): Promise<object> {
     try {
         return ParsedSettings(await storage.Read());
     } catch (error: unknown) {
-        report(new Error(`${SettingsName} could not be read. ${String(error)}`, { cause: error }));
+        report(Unreadable(SettingsName, error));
         return {};
     }
 }

@@ -14,6 +14,9 @@ namespace PalworldRandomizer.Core.Serializer;
 /// Converts spawn areas to and from CSV files and PalSchema mod files.
 /// </summary>
 public static class FileModify {
+    /// <summary>The full name of this class in version 2.16.6, which the texts of its errors hold.</summary>
+    private const string _releasedClassName = "PalworldRandomizer.FileModify";
+
     /// <summary>
     /// Writes <paramref name="areaList"/> to <paramref name="filename"/> as UTF-8 CSV.
     /// </summary>
@@ -381,9 +384,7 @@ public static class FileModify {
             });
         }
 
-        foreach (var (_, area) in cageDictionary) {
-            CheckCharacters(data, area.SpawnEntries);
-        }
+        CheckCharacters(data, [.. cageDictionary.Values.SelectMany(area => area.SpawnEntries)]);
     }
 
     /// <summary>
@@ -431,87 +432,87 @@ public static class FileModify {
             return JObject.FromObject(value.ToObject<TSchema>()!).ToObject<TResult>(CreateSerializer())!;
         } catch (JsonSerializationException exception) {
             throw new JsonSerializationException(
-                exception.Message.Replace(typeof(FileModify).FullName!, "PalworldRandomizer.FileModify"), exception);
+                exception.Message.Replace(typeof(FileModify).FullName!, _releasedClassName), exception);
         }
     }
 
     /// <summary>The name of a character in a PalSchema file.</summary>
-    public class PalMonsterData {
+    private class PalMonsterData {
         /// <summary>The internal character name.</summary>
-        public string? Key { get; set; }
+        public string? Key { get; init; }
     }
 
     /// <summary>One character of a spawn group in a PalSchema file.</summary>
-    public class PalSpawnerOneTribeInfo {
+    private class PalSpawnerOneTribeInfo {
         /// <summary>The pal, or no name for a human.</summary>
-        public PalMonsterData PalId { get; set; } = new();
+        public PalMonsterData PalId { get; init; } = new();
         /// <summary>The human, or no name for a pal.</summary>
-        public PalMonsterData NpcId { get; set; } = new();
+        public PalMonsterData NpcId { get; init; } = new();
         /// <summary>The lowest level.</summary>
-        public int Level { get; set; } = 1;
+        public int Level { get; init; } = 1;
         /// <summary>The highest level.</summary>
-        public int Level_Max { get; set; } = 1;
+        public int Level_Max { get; init; } = 1;
         /// <summary>The smallest count.</summary>
-        public int Num { get; set; } = 1;
+        public int Num { get; init; } = 1;
         /// <summary>The largest count.</summary>
-        public int Num_Max { get; set; } = 1;
+        public int Num_Max { get; init; } = 1;
     }
 
     /// <summary>One spawn group of a pal spawner in a PalSchema file.</summary>
-    public class PalSpawnerGroupInfo {
+    private class PalSpawnerGroupInfo {
         /// <summary>The weight of the group.</summary>
-        public int Weight { get; set; } = 1;
+        public int Weight { get; init; } = 1;
         /// <summary>The time of day of the group.</summary>
-        public string OnlyTime { get; set; } = CharacterNames.AnyTime;
+        public string OnlyTime { get; init; } = CharacterNames.AnyTime;
         /// <summary>The characters of the group.</summary>
-        public PalSpawnerOneTribeInfo[] PalList { get; set; } = [];
+        public PalSpawnerOneTribeInfo[] PalList { get; init; } = [];
     }
 
     /// <summary>A pal spawner in a PalSchema file.</summary>
-    public class PalSpawner {
+    private class PalSpawner {
         /// <summary>The spawn groups.</summary>
-        public PalSpawnerGroupInfo[] SpawnGroupList { get; set; } = [];
+        public PalSpawnerGroupInfo[] SpawnGroupList { get; init; } = [];
     }
 
     /// <summary>The classes of the objects on the map in a PalSchema file.</summary>
-    public static class PalMapObject {
+    private static class PalMapObject {
         /// <summary>The classes of the objects to pick up.</summary>
         public static class PickupItem {
             /// <summary>The content of an egg in a PalSchema file.</summary>
             public class PalEggData {
                 /// <summary>The pal in the egg.</summary>
-                public PalMonsterData PalMonsterId { get; set; } = new();
+                public PalMonsterData PalMonsterId { get; init; } = new();
             }
 
             /// <summary>An egg and its weight in a PalSchema file.</summary>
             public class PalEggLotteryData {
                 /// <summary>The egg.</summary>
-                public PalEggData PalEggData { get; set; } = new();
+                public PalEggData PalEggData { get; init; } = new();
                 /// <summary>The weight of the egg.</summary>
-                public float Weight { get; set; } = 1;
+                public float Weight { get; init; } = 1;
             }
         }
 
         /// <summary>An egg spawner in a PalSchema file.</summary>
         public class SpawnerPalEgg {
             /// <summary>The eggs.</summary>
-            public PickupItem.PalEggLotteryData[] SpawnPalEggLotteryDataArray { get; set; } = [];
+            public PickupItem.PalEggLotteryData[] SpawnPalEggLotteryDataArray { get; init; } = [];
             /// <summary>The respawn time in minutes.</summary>
-            public float RespawnTimeMinutesObtained { get; set; } = 180;
+            public float RespawnTimeMinutesObtained { get; init; } = 180;
         }
     }
 
     /// <summary>A row of the captured cage table in a PalSchema file.</summary>
-    public class PalCapturedCageInfoDatabaseRow {
+    private class PalCapturedCageInfoDatabaseRow {
         /// <summary>The name of the cage area.</summary>
-        public string FieldName { get; set; } = string.Empty;
+        public string FieldName { get; init; } = string.Empty;
         /// <summary>The pal in the cage.</summary>
-        public string PalId { get; set; } = string.Empty;
+        public string PalId { get; init; } = string.Empty;
         /// <summary>The weight of the row.</summary>
-        public float Weight { get; set; } = 1;
+        public float Weight { get; init; } = 1;
         /// <summary>The lowest level.</summary>
-        public int MinLevel { get; set; } = 1;
+        public int MinLevel { get; init; } = 1;
         /// <summary>The highest level.</summary>
-        public int MaxLevel { get; set; } = 1;
+        public int MaxLevel { get; init; } = 1;
     }
 }

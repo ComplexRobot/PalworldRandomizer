@@ -1,14 +1,14 @@
 import { Clamp } from "../Shared/Clamp.ts";
+import type { INumberLimits } from "../Shared/INumberLimits.ts";
 import { WithOption } from "./ChosenOption.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
-import type { ISettingLimits } from "./ISettingLimits.ts";
 import { FittedValues, LimitsOf } from "./SettingLimits.ts";
 import { SettingNamed } from "./SettingNamed.ts";
 import type { SettingValue } from "./SettingValue.ts";
 import type { SettingValues } from "./SettingValues.ts";
 
 /** The value with each number in it moved to the nearest limit. */
-function LimitedValue(value: SettingValue, limits: ISettingLimits): SettingValue {
+function LimitedValue(value: SettingValue, limits: INumberLimits): SettingValue {
     if (typeof value === "object") {
         return value.map(number => Clamp(number, limits.Least, limits.Greatest));
     }

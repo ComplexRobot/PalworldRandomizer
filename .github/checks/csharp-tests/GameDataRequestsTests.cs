@@ -55,14 +55,12 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         AssertReady(1);
         GameFileStream.AssertClosed(archive, mappings);
         Data data = _requests.GameData!;
-        Assert.That(data.PalList, Is.EqualTo(["MadeUpPal"]));
-        Assert.That((data.PalName["MadeUpPal"], data.PalName["MadeUpHuman"]),
-            Is.EqualTo(("Made-up Pal", "Made-up Human")));
-        Assert.That(data.PalData["MadeUpPal"].HP, Is.EqualTo(70));
+        Assert.That(data.PalList, Is.EqualTo([Pal]));
+        Assert.That((data.PalName[Pal], data.PalName[Human]), Is.EqualTo(("Made-up Pal", "Made-up Human")));
+        Assert.That(data.PalData[Pal].HP, Is.EqualTo(70));
         Assert.That(data.AreaDataCopy().Select(area => (area.Filename, area.MinLevel, area.MaxLevel)),
-            Is.EquivalentTo([("BP_PalSpawner_Sheets_green_A.uasset", 5, 7), ("MadeUpField", 3, 4),
-                ("bp_palmapobjectspawner_palegg_madeup.uasset", 1, 1)]));
-        Assert.That(data.AreaData[data.FirstEgg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo("MadeUpPal"));
+            Is.EquivalentTo([(FieldArea, 5, 7), (Cage, 3, 4), (Egg, 1, 1)]));
+        Assert.That(data.AreaData[data.FirstEgg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo(Pal));
         Assert.That(IconNames(), Is.EquivalentTo(["T_CommonHuman_icon_normal.png", "T_MadeUpPal.png",
             "T_icon_unknown.png", MadeUpGameFiles.WeaponIcon]));
     }

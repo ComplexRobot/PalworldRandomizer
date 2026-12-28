@@ -2,8 +2,8 @@ import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { HasErrorName } from "../Renderer/HasErrorName.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
-import { ContentsOrders } from "./ContentsOrders.ts";
 import type { IAppOrders } from "./IAppOrders.ts";
+import { OrderDispatcher } from "./OrderDispatcher.ts";
 import { PageContents } from "./PageContents.ts";
 import { PageControls } from "./PageControls.ts";
 import { PageReporter } from "./PageReporter.ts";
@@ -55,7 +55,7 @@ function IsRequestError(error: unknown): boolean {
 }
 
 /** Carries out the order that the test server gives. When the request fails, the next look asks again. */
-async function FollowOrder(orders: ContentsOrders): Promise<void> {
+async function FollowOrder(orders: OrderDispatcher): Promise<void> {
     let text: string;
 
     try {
@@ -148,7 +148,7 @@ function Start(): void {
         reporter.ReportKeptFile(name);
     });
     const pageState = new PageState(document);
-    const orders = new ContentsOrders(new PageContents(document), (order, state) => {
+    const orders = new OrderDispatcher(new PageContents(document), (order, state) => {
         reporter.ReportContents(order, state);
     }, order => {
         TellState(pageState, reporter, order).catch(reportError);
