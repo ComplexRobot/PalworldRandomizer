@@ -17,6 +17,10 @@ UnreadableSettingsTitle: Settings could not be read
 UnreadableSettingsText: "{0} could not be read. Its settings start with their default values."
 UnsavedSettingsTitle: Settings could not be saved
 UnsavedSettingsText: "{0} could not be saved. Your change works until the next start."
+UnreadableRandomizerText: "{0} could not be read. The randomizer settings have their default values."
+WrongRandomizerText: "{0} holds wrong values. Their settings show good ones, and the others show yours."
+UnreadableReleasedText: "{0} of version 2.x could not be read. The randomizer settings have their default values."
+UnsavedRandomizerText: "{0} could not be saved. The page shows your values until the next start."
 NewTabPageName: New Tab
 RandomizerSettingsPageName: Pal Spawn Randomizer Settings
 RandomizerGeneratePageName: Pal Spawn Randomizer Generate

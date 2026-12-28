@@ -12,15 +12,18 @@ const _defaults: ISettings = { Language: English, GameVersion: "", ...FirstDateS
 /** The number of spaces before each setting in the saved text. */
 const _indentation = 4;
 
-/** The object that the saved text holds, an empty one when nothing is saved. Throws when the text holds none. */
-function ParsedSettings(text: string | null): object {
-    const saved: unknown = text === null ? {} : JSON.parse(text);
-
-    if (typeof saved !== "object" || saved === null || Array.isArray(saved)) {
+/** The value of a JSON text, which has to be an object. Throws when it is none. */
+export function JsonObject(value: unknown): object {
+    if (typeof value !== "object" || value === null || Array.isArray(value)) {
         throw new Error("It holds no JSON object.");
     }
 
-    return saved;
+    return value;
+}
+
+/** The object that the saved text holds, an empty one when nothing is saved. Throws when the text holds none. */
+export function ParsedSettings(text: string | null): object {
+    return JsonObject(text === null ? {} : JSON.parse(text));
 }
 
 /** The saved settings by their names. Reports why they cannot be read, and then gives none. */

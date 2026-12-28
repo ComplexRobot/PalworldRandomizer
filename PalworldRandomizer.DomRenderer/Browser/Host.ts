@@ -34,6 +34,8 @@ async function ShowUI(errors: BrowserErrorLog, dotNet: DotNetParts): Promise<ITo
             Window: null,
             ...dotNet,
             Settings: null,
+            RandomizerSettings: null,
+            ReleasedSettings: null,
             GameFiles: files,
             FileDrags: {
                 /** Hands the listener each step of a drag over the page. */

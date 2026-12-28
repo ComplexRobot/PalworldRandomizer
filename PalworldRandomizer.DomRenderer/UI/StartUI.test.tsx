@@ -4,12 +4,16 @@ import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { TestHost } from "./Host/TestHost.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
-import { SettingsKey } from "./Settings/PageStorage.ts";
+import { StorageKey } from "./Settings/PageStorage.ts";
+import { SettingsName } from "./Settings/SettingsName.ts";
 import { MemoryStorage, SavedText } from "./Settings/TestSettings.ts";
 import { BackButton } from "./Shared/MouseButtons.ts";
 import { AddLayout } from "./Shared/TestLayout.ts";
 import { AddPageElements } from "./Shared/TestPage.ts";
 import { StartUI } from "./StartUI.tsx";
+
+/** The key of the settings in the storage of the page. */
+const _settingsKey = StorageKey(SettingsName);
 
 /**
  * Starts the UI in the page as the browser's host does, with French as the saved language, and returns the list of the
@@ -19,7 +23,7 @@ async function StartInPage(): Promise<readonly string[]> {
     const errors: string[] = [];
     AddLayout();
     AddPopovers();
-    window.localStorage.setItem(SettingsKey, SavedText("fr"));
+    window.localStorage.setItem(_settingsKey, SavedText("fr"));
     AddPageElements();
     await act(() => StartUI(TestHost({ ReportError: text => errors.push(text) })));
     return errors;
@@ -137,7 +141,7 @@ async function TestReports(context: TestContext, errors: readonly string[]): Pro
         Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/FR.png");
         await userEvent.click(screen.getByText("Deutsch"));
         Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/DE.png");
-        Assert.equal(window.localStorage.getItem(SettingsKey), SavedText("de"));
+        Assert.equal(window.localStorage.getItem(_settingsKey), SavedText("de"));
     });
 
     await context.test("the host gets the error of a refused write, and the choice stays", async () => {

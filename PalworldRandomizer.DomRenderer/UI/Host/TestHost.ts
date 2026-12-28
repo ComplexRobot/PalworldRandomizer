@@ -124,7 +124,8 @@ interface IHostChanges extends Partial<IUIHost> {
  */
 export function TestHost(changes: IHostChanges = {}): IUIHost {
     return {
-        Window: null, DotNet: null, DotNetStart: null, Settings: null, GameFiles: null, GameData: null,
+        Window: null, DotNet: null, DotNetStart: null, Settings: null, RandomizerSettings: null,
+        ReleasedSettings: null, GameFiles: null, GameData: null,
         FileDrags: changes.GameFiles?.Drags ?? null, ReportError: Assert.fail, ...changes,
     };
 }

@@ -8,12 +8,16 @@ import { TestHost } from "../Host/TestHost.ts";
 import { ToastCommands } from "../Toasts/ToastCommands.ts";
 import { ToastStack } from "../Toasts/ToastStack.tsx";
 import type { ISettingsCommands } from "./ISettingsCommands.ts";
-import { SettingsKey } from "./PageStorage.ts";
+import { StorageKey } from "./PageStorage.ts";
+import { SettingsName } from "./SettingsName.ts";
 import { StartSettings } from "./StartSettings.ts";
 import { LanguagesOf, MemoryStorage, SavedText } from "./TestSettings.ts";
 
 /** The settings of a start, and the texts of the errors that its host got. */
 type StartedSettings = readonly [ISettingsCommands, readonly string[]];
+
+/** The key of the settings in the storage of the page. */
+const _settingsKey = StorageKey(SettingsName);
 
 /** The title and the text of the message about settings that could not be read. */
 const _unreadable: readonly string[] = ["Settings could not be read",
@@ -64,13 +68,13 @@ afterEach(() => {
 });
 
 await test("damaged settings in the storage of the page show a message, are logged and stay as they are", async () => {
-    window.localStorage.setItem(SettingsKey, "{");
+    window.localStorage.setItem(_settingsKey, "{");
     const [settings, errors] = await Start(null);
     Assert.equal(settings.State.getState().Language, "en");
     Assert.deepEqual(Messages(), _unreadable);
     Assert.equal(errors.length, 1);
     Assert.match(errors[0] ?? "", /^Error: Setup\.json could not be read\. SyntaxError: /);
-    Assert.equal(window.localStorage.getItem(SettingsKey), "{");
+    Assert.equal(window.localStorage.getItem(_settingsKey), "{");
 });
 
 await test("a blocked storage is logged, and shows a message only when .NET is not blocked too", async () => {
@@ -83,13 +87,13 @@ await test("a blocked storage is logged, and shows a message only when .NET is n
 });
 
 await test("damaged settings show their message also when .NET is blocked", async () => {
-    window.localStorage.setItem(SettingsKey, "{");
+    window.localStorage.setItem(_settingsKey, "{");
     await Start(null, "Blocked");
     Assert.deepEqual(Messages(), _unreadable);
 });
 
 await test("the storage of a host takes the place of that of the page, and good settings show no message", async () => {
-    window.localStorage.setItem(SettingsKey, "{");
+    window.localStorage.setItem(_settingsKey, "{");
     const [settings, errors] = await Start(MemoryStorage([SavedText("de")]));
     Assert.equal(settings.State.getState().Language, "de");
     Assert.deepEqual(Messages(), []);

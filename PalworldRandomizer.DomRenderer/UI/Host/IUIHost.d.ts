@@ -24,6 +24,12 @@ export interface IUIHost {
     /** The settings of the user, or null where the web page keeps them in its own storage. */
     readonly Settings: ISettingsStorage | null;
 
+    /** The settings of the randomizer, or null where the web page keeps them in its own storage. */
+    readonly RandomizerSettings: ISettingsStorage | null;
+
+    /** The settings of the randomizer that version 2.x kept, or null where the host cannot read its file. */
+    readonly ReleasedSettings: Pick<ISettingsStorage, "Read"> | null;
+
     /** The choice of the game files, or null where the host does not offer it. */
     readonly GameFiles: IGameFiles | null;
 

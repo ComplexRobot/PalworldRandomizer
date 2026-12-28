@@ -1,0 +1,625 @@
+[
+    {
+        "Name": "the file that version 2.16.6 wrote",
+        "Text": [
+            "{",
+            "  \"RandomSeed\": 123456789,",
+            "  \"RandomSeedLocked\": true,",
+            "  \"RandomizeField\": true,",
+            "  \"RandomizeDungeons\": true,",
+            "  \"RandomizeDungeonBosses\": true,",
+            "  \"RandomizeFieldBosses\": true,",
+            "  \"RandomizePredators\": true,",
+            "  \"PredatorChance\": 30,",
+            "  \"RandomizeCages\": false,",
+            "  \"RandomizeEggs\": true,",
+            "  \"RandomizeQuests\": false,",
+            "  \"RandomizeMimics\": false,",
+            "  \"RandomizeAllArea\": true,",
+            "  \"RandomizeSingleSpawns\": true,",
+            "  \"EqualizeAreaRarity\": true,",
+            "  \"MethodFull\": false,",
+            "  \"MethodCustomSize\": true,",
+            "  \"SpawnListSize\": 35,",
+            "  \"MethodLocalSwap\": false,",
+            "  \"MethodGlobalSwap\": false,",
+            "  \"MethodNone\": false,",
+            "  \"VanillaPlus\": true,",
+            "  \"VanillaPlusChance\": 99,",
+            "  \"VanillaMerge\": false,",
+            "  \"VanillaPlusFilter\": true,",
+            "  \"VanillaMergeFilter\": true,",
+            "  \"GroupVanilla\": true,",
+            "  \"GroupRandom\": false,",
+            "  \"FieldBossExtended\": true,",
+            "  \"GroupMin\": 2,",
+            "  \"GroupMax\": 7,",
+            "  \"GroupMinBoss\": 3,",
+            "  \"GroupMaxBoss\": 3,",
+            "  \"MultiBoss\": false,",
+            "  \"VanillaRestrict\": false,",
+            "  \"RarityLevelBoost\": true,",
+            "  \"Rarity67MinLevel\": 20,",
+            "  \"Rarity8UpMinLevel\": 30,",
+            "  \"Rarity9UpBossOnly\": false,",
+            "  \"Rarity8UpSolo\": true,",
+            "  \"Rarity8UpSanity\": false,",
+            "  \"MixHumanAndPal\": true,",
+            "  \"SeparateAggroHumans\": true,",
+            "  \"BossesEverywhere\": true,",
+            "  \"BossesEverywhereChance\": 12,",
+            "  \"BossesEverywhereDungeons\": true,",
+            "  \"BossesEverywhereDungeonsChance\": 5,",
+            "  \"BossEggs\": true,",
+            "  \"BossEggsChance\": 5,",
+            "  \"SeparateFlying\": true,",
+            "  \"PredatorConstraint\": true,",
+            "  \"AllowCagedHumans\": false,",
+            "  \"StartSheepBall\": true,",
+            "  \"MinOneCountSolo\": false,",
+            "  \"WeightTypeUniform\": true,",
+            "  \"WeightTypeCustom\": false,",
+            "  \"WeightUniformMin\": 5,",
+            "  \"WeightUniformMax\": 25,",
+            "  \"WeightCustom\": [",
+            "    0,",
+            "    0,",
+            "    60,",
+            "    60,",
+            "    25,",
+            "    31,",
+            "    10,",
+            "    10,",
+            "    5,",
+            "    1,",
+            "    1,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    9999",
+            "  ],",
+            "  \"WeightCustomMode\": \"Rarity Average (Blend 10 to 20)\",",
+            "  \"HumanRarity\": 20,",
+            "  \"HumanBossRarity\": 5,",
+            "  \"MaxCageRarity\": 9,",
+            "  \"WeightAdjustProbability\": true,",
+            "  \"WeightPrioritizeBoss\": true,",
+            "  \"HumanWeight\": 100,",
+            "  \"HumanWeightAggro\": 25,",
+            "  \"WeightNightOnly\": 0.75,",
+            "  \"OverflowFixMode\": \"Scale Night-Only\",",
+            "  \"SpawnPals\": true,",
+            "  \"SpawnHumans\": true,",
+            "  \"SpawnPolice\": false,",
+            "  \"SpawnGuards\": true,",
+            "  \"SpawnTraders\": true,",
+            "  \"SpawnPalTraders\": true,",
+            "  \"SpawnTowerBosses\": true,",
+            "  \"SpawnAlphas\": true,",
+            "  \"SpawnRaidBosses\": true,",
+            "  \"SpawnPredators\": true,",
+            "  \"SpawnHumanBosses\": true,",
+            "  \"SpawnSpecial\": true,",
+            "  \"SpawnTerraria\": true,",
+            "  \"SpawnTerrariaBosses\": true,",
+            "  \"SpawnTowerHumans\": true,",
+            "  \"SpawnPolicePals\": true,",
+            "  \"SpawnUselessHumans\": true,",
+            "  \"SpawnVillagers\": false,",
+            "  \"FieldLevel\": 0,",
+            "  \"DungeonLevel\": 100,",
+            "  \"FieldBossLevel\": 100,",
+            "  \"DungeonBossLevel\": 100,",
+            "  \"PredatorLevel\": 100,",
+            "  \"CageLevel\": 100,",
+            "  \"EnableLevelCap\": true,",
+            "  \"LevelCap\": 60,",
+            "  \"BossAddLevel\": 85,",
+            "  \"ForceAddLevel\": false,",
+            "  \"LevelScaleMode\": \"Extend Min./Max.\",",
+            "  \"RandomLevelMin\": 3,",
+            "  \"RandomLevelMax\": 60,",
+            "  \"BaseCountMin\": 1,",
+            "  \"BaseCountMax\": 1,",
+            "  \"FieldCount\": 100,",
+            "  \"DungeonCount\": 100,",
+            "  \"FieldBossCount\": 100,",
+            "  \"DungeonBossCount\": 100,",
+            "  \"PredatorCount\": 100,",
+            "  \"CountClampMin\": 2,",
+            "  \"CountClampMax\": 4,",
+            "  \"CountClampFirstMin\": 1,",
+            "  \"CountClampFirstMax\": 5,",
+            "  \"CountClampBossMin\": 0,",
+            "  \"CountClampBossMax\": 5,",
+            "  \"CountClampFirstBossMin\": 1,",
+            "  \"CountClampFirstBossMax\": 5,",
+            "  \"NightOnly\": false,",
+            "  \"NightOnlyDungeons\": false,",
+            "  \"NightOnlyDungeonBosses\": false,",
+            "  \"NightOnlyBosses\": false,",
+            "  \"NightOnlyPredators\": true,",
+            "  \"EggRespawnHours\": 0,",
+            "  \"EggRespawnMinutes\": 45,",
+            "  \"EggRespawnSeconds\": 30",
+            "}"
+        ],
+        "Changed": {
+            "RandomSeed": 123456789,
+            "RandomSeedLocked": true,
+            "RandomizeCages": false,
+            "MethodFull": false,
+            "MethodCustomSize": true,
+            "SpawnListSize": 35,
+            "VanillaPlus": true,
+            "VanillaPlusChance": 99,
+            "GroupVanilla": true,
+            "GroupRandom": false,
+            "GroupMin": 2,
+            "GroupMax": 7,
+            "Rarity67MinLevel": 20,
+            "BossesEverywhereChance": 12,
+            "WeightTypeUniform": true,
+            "WeightTypeCustom": false,
+            "WeightUniformMin": 5,
+            "WeightUniformMax": 25,
+            "WeightCustom": [0, 0, 60, 60, 25, 31, 10, 10, 5, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9999],
+            "WeightCustomMode": "Rarity Average (Blend 10 to 20)",
+            "HumanRarity": 20,
+            "WeightNightOnly": 0.75,
+            "OverflowFixMode": "Scale Night-Only",
+            "SpawnPolice": false,
+            "SpawnVillagers": false,
+            "FieldLevel": 0,
+            "EnableLevelCap": true,
+            "LevelCap": 60,
+            "LevelScaleMode": "Extend Min./Max.",
+            "RandomLevelMin": 3,
+            "RandomLevelMax": 60,
+            "CountClampMin": 2,
+            "CountClampMax": 4,
+            "NightOnly": false,
+            "EggRespawnHours": 0,
+            "EggRespawnMinutes": 45,
+            "EggRespawnSeconds": 30
+        }
+    },
+    {
+        "Name": "an empty file",
+        "Text": [],
+        "Changed": {}
+    },
+    {
+        "Name": "only an empty line",
+        "Text": ["  ", ""],
+        "Changed": {}
+    },
+    {
+        "Name": "null",
+        "Text": ["null"],
+        "Changed": {}
+    },
+    {
+        "Name": "no setting",
+        "Text": ["{  }"],
+        "Changed": {}
+    },
+    {
+        "Name": "names that 2.16.6 does not know",
+        "Text": ["{ \"Unknown\": { \"GroupMin\": [1] }, \"OutputLog\": true, \"SpawnNinja\": false }"],
+        "Changed": {}
+    },
+    {
+        "Name": "a name in small letters",
+        "Text": ["{ \"groupmin\": 2, \"RANDOMIZEFIELD\": false }"],
+        "Changed": { "RandomizeField": false, "GroupMin": 2 }
+    },
+    {
+        "Name": "the same name twice",
+        "Text": ["{ \"SpawnListSize\": 7, \"SpawnListSize\": 8 }"],
+        "Changed": { "SpawnListSize": 8 }
+    },
+    {
+        "Name": "whole numbers as text",
+        "Text": ["{ \"SpawnListSize\": \"7\", \"HumanWeight\": \" 8 \", \"HumanWeightAggro\": \"+9\" }"],
+        "Changed": { "SpawnListSize": 7, "HumanWeight": 8, "HumanWeightAggro": 9 }
+    },
+    {
+        "Name": "decimal numbers",
+        "Text": ["{ \"WeightNightOnly\": 2.5 }"],
+        "Changed": { "WeightNightOnly": 2.5 }
+    },
+    {
+        "Name": "a decimal number as text",
+        "Text": ["{ \"WeightNightOnly\": \" 2.5 \" }"],
+        "Changed": { "WeightNightOnly": 2.5 }
+    },
+    {
+        "Name": "a decimal number with an exponent",
+        "Text": ["{ \"WeightNightOnly\": 25e-1 }"],
+        "Changed": { "WeightNightOnly": 2.5 }
+    },
+    {
+        "Name": "a decimal number that ends in .0",
+        "Text": ["{ \"WeightNightOnly\": 7.0 }"],
+        "Changed": { "WeightNightOnly": 7.0 }
+    },
+    {
+        "Name": "a decimal text that starts with its point",
+        "Text": ["{ \"WeightNightOnly\": \".5\" }"],
+        "Changed": { "WeightNightOnly": 0.5 }
+    },
+    {
+        "Name": "a decimal text with an exponent",
+        "Text": ["{ \"WeightNightOnly\": \"25e-1\" }"],
+        "Changed": { "WeightNightOnly": 2.5 }
+    },
+    {
+        "Name": "yes and no as numbers",
+        "Text": ["{ \"NightOnlyBosses\": 1, \"RandomizeField\": 0, \"NightOnlyDungeons\": 5.5 }"],
+        "Changed": { "RandomizeField": false, "NightOnlyDungeons": true, "NightOnlyBosses": true }
+    },
+    {
+        "Name": "yes and no as text",
+        "Text": ["{ \"NightOnlyBosses\": \"True\", \"RandomizeField\": \" false \" }"],
+        "Changed": { "RandomizeField": false, "NightOnlyBosses": true }
+    },
+    {
+        "Name": "a fraction for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": 5.5 }"],
+        "Changed": null
+    },
+    {
+        "Name": "null for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": null }"],
+        "Changed": null
+    },
+    {
+        "Name": "yes for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": true }"],
+        "Changed": null
+    },
+    {
+        "Name": "an empty text for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": \"\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a word for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": \"five\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a fraction as text for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": \"5.0\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a whole number above the largest",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": 2147483648 }"],
+        "Changed": null
+    },
+    {
+        "Name": "a whole number as text above the largest",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": \"2147483648\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a whole number below the least",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": -2147483649 }"],
+        "Changed": null
+    },
+    {
+        "Name": "a list for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": [5] }"],
+        "Changed": null
+    },
+    {
+        "Name": "an object for a whole number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"SpawnListSize\": {} }"],
+        "Changed": null
+    },
+    {
+        "Name": "null for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": null }"],
+        "Changed": null
+    },
+    {
+        "Name": "an empty text for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": \"\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "another word for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": \"yes\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a number as text for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": \"1\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "an object for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": {} }"],
+        "Changed": null
+    },
+    {
+        "Name": "a list for yes or no",
+        "Text": ["{ \"NightOnlyBosses\": true, \"RandomizeField\": [] }"],
+        "Changed": null
+    },
+    {
+        "Name": "null for a decimal number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": null }"],
+        "Changed": null
+    },
+    {
+        "Name": "an empty text for a decimal number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": \"\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "yes for a decimal number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": true }"],
+        "Changed": null
+    },
+    {
+        "Name": "a word for a decimal number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": \"half\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "a list for a decimal number",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": [1] }"],
+        "Changed": null
+    },
+    {
+        "Name": "a decimal number with a comma",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": 1,5 }"],
+        "Changed": null
+    },
+    {
+        "Name": "a decimal number beyond all limits",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightNightOnly\": 1e40 }"],
+        "Changed": null
+    },
+    {
+        "Name": "null for a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": null }"],
+        "Changed": null
+    },
+    {
+        "Name": "a number for a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": 5 }"],
+        "Changed": null
+    },
+    {
+        "Name": "a text for a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": \"5\" }"],
+        "Changed": null
+    },
+    {
+        "Name": "an object for a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": {} }"],
+        "Changed": null
+    },
+    {
+        "Name": "null in a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": [0, null] }"],
+        "Changed": null
+    },
+    {
+        "Name": "a fraction in a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": [0, 2.5] }"],
+        "Changed": null
+    },
+    {
+        "Name": "a word in a list",
+        "Text": ["{ \"NightOnlyBosses\": true, \"WeightCustom\": [0, \"five\"] }"],
+        "Changed": null
+    },
+    {
+        "Name": "an object for a choice",
+        "Text": ["{ \"NightOnlyBosses\": true, \"OverflowFixMode\": {} }"],
+        "Changed": null
+    },
+    {
+        "Name": "a list for a choice",
+        "Text": ["{ \"NightOnlyBosses\": true, \"OverflowFixMode\": [] }"],
+        "Changed": null
+    },
+    {
+        "Name": "an option before the first one, which is off",
+        "Text": ["{ \"GroupVanilla\": true, \"GroupRandom\": false }"],
+        "Changed": { "GroupVanilla": true, "GroupRandom": false }
+    },
+    {
+        "Name": "no JSON",
+        "Text": ["{ \"GroupMin\": 2"],
+        "Changed": null
+    },
+    {
+        "Name": "other text",
+        "Text": ["settings"],
+        "Changed": null
+    },
+    {
+        "Name": "a list",
+        "Text": ["[{ \"GroupMin\": 2 }]"],
+        "Changed": null
+    },
+    {
+        "Name": "a text",
+        "Text": ["\"GroupMin\""],
+        "Changed": null
+    },
+    {
+        "Name": "a number",
+        "Text": ["5"],
+        "Changed": null
+    },
+    {
+        "Name": "two objects",
+        "Text": ["{ \"GroupMin\": 2 } { \"GroupMin\": 3 }"],
+        "Changed": null
+    },
+    {
+        "Name": "a file of version 2.0",
+        "Text": [
+            "{",
+            "  \"RandomSeed\": 77,",
+            "  \"RandomSeedLocked\": false,",
+            "  \"RandomizeField\": true,",
+            "  \"RandomizeDungeons\": false,",
+            "  \"RandomizeDungeonBosses\": true,",
+            "  \"RandomizeFieldBosses\": false,",
+            "  \"EqualizeAreaRarity\": true,",
+            "  \"MethodFull\": false,",
+            "  \"MethodCustomSize\": false,",
+            "  \"SpawnListSize\": 14,",
+            "  \"MethodLocalSwap\": true,",
+            "  \"MethodGlobalSwap\": false,",
+            "  \"MethodNone\": false,",
+            "  \"GroupVanilla\": true,",
+            "  \"GroupRandom\": false,",
+            "  \"FieldBossExtended\": false,",
+            "  \"GroupMin\": 3,",
+            "  \"GroupMax\": 22,",
+            "  \"GroupMinBoss\": 2,",
+            "  \"GroupMaxBoss\": 24,",
+            "  \"MultiBoss\": true,",
+            "  \"RarityLevelBoost\": false,",
+            "  \"Rarity67MinLevel\": 21,",
+            "  \"Rarity8UpMinLevel\": 33,",
+            "  \"Rarity9UpBossOnly\": true,",
+            "  \"MixHumanAndPal\": false,",
+            "  \"Rarity8UpSolo\": true,",
+            "  \"WeightTypeUniform\": true,",
+            "  \"WeightTypeCustom\": false,",
+            "  \"WeightUniformMin\": 4,",
+            "  \"WeightUniformMax\": 35,",
+            "  \"WeightCustom\": [",
+            "    0,",
+            "    50,",
+            "    51,",
+            "    52,",
+            "    26,",
+            "    27,",
+            "    11,",
+            "    12,",
+            "    6,",
+            "    2,",
+            "    3,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    0,",
+            "    4",
+            "  ],",
+            "  \"WeightCustomMode\": \"Weight Sum\",",
+            "  \"HumanRarity\": 6,",
+            "  \"WeightAdjustProbability\": true,",
+            "  \"HumanWeight\": 40,",
+            "  \"HumanWeightAggro\": 41,",
+            "  \"WeightNightOnly\": 42,",
+            "  \"OverflowFixMode\": \"Scale All\",",
+            "  \"SpawnPals\": false,",
+            "  \"SpawnHumans\": true,",
+            "  \"SpawnPolice\": false,",
+            "  \"SpawnGuards\": true,",
+            "  \"SpawnNinja\": false,",
+            "  \"SpawnTraders\": true,",
+            "  \"SpawnPalTraders\": false,",
+            "  \"SpawnTowerBosses\": true,",
+            "  \"SpawnTowerBosses2\": false,",
+            "  \"SpawnRaidBosses\": true,",
+            "  \"SpawnRaidBosses2\": false,",
+            "  \"FieldLevel\": 55,",
+            "  \"DungeonLevel\": 56,",
+            "  \"FieldBossLevel\": 57,",
+            "  \"DungeonBossLevel\": 58,",
+            "  \"LevelCap\": 70,",
+            "  \"BaseCountMin\": 3,",
+            "  \"BaseCountMax\": 61,",
+            "  \"FieldCount\": 62,",
+            "  \"DungeonCount\": 63,",
+            "  \"FieldBossCount\": 64,",
+            "  \"DungeonBossCount\": 65,",
+            "  \"CountClampMin\": 3,",
+            "  \"CountClampMax\": 67,",
+            "  \"CountClampFirstMin\": 2,",
+            "  \"CountClampFirstMax\": 69,",
+            "  \"NightOnly\": false,",
+            "  \"NightOnlyDungeons\": true,",
+            "  \"NightOnlyDungeonBosses\": false,",
+            "  \"NightOnlyBosses\": true,",
+            "  \"OutputLog\": false",
+            "}"
+        ],
+        "Changed": {
+            "RandomSeed": 77,
+            "RandomizeDungeons": false,
+            "RandomizeFieldBosses": false,
+            "MethodFull": false,
+            "SpawnListSize": 14,
+            "MethodLocalSwap": true,
+            "GroupVanilla": true,
+            "GroupRandom": false,
+            "FieldBossExtended": false,
+            "GroupMin": 3,
+            "GroupMax": 22,
+            "GroupMinBoss": 2,
+            "GroupMaxBoss": 24,
+            "MultiBoss": true,
+            "RarityLevelBoost": false,
+            "Rarity67MinLevel": 21,
+            "Rarity8UpMinLevel": 33,
+            "Rarity9UpBossOnly": true,
+            "MixHumanAndPal": false,
+            "WeightTypeUniform": true,
+            "WeightTypeCustom": false,
+            "WeightUniformMin": 4,
+            "WeightUniformMax": 35,
+            "WeightCustom": [0, 50, 51, 52, 26, 27, 11, 12, 6, 2, 3, 0, 0, 0, 0, 0, 0, 0, 0, 0, 4],
+            "WeightCustomMode": "Weight Sum",
+            "HumanRarity": 6,
+            "HumanWeight": 40,
+            "HumanWeightAggro": 41,
+            "WeightNightOnly": 42,
+            "OverflowFixMode": "Scale All",
+            "SpawnPals": false,
+            "SpawnPolice": false,
+            "SpawnPalTraders": false,
+            "FieldLevel": 55,
+            "DungeonLevel": 56,
+            "FieldBossLevel": 57,
+            "DungeonBossLevel": 58,
+            "LevelCap": 70,
+            "BaseCountMin": 3,
+            "BaseCountMax": 61,
+            "FieldCount": 62,
+            "DungeonCount": 63,
+            "FieldBossCount": 64,
+            "DungeonBossCount": 65,
+            "CountClampMin": 3,
+            "CountClampMax": 67,
+            "CountClampFirstMin": 2,
+            "CountClampFirstMax": 69,
+            "NightOnly": false,
+            "NightOnlyDungeons": true,
+            "NightOnlyBosses": true
+        }
+    }
+]
