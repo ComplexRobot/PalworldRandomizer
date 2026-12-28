@@ -6,8 +6,8 @@ using PalworldRandomizer.Core.Randomizer.PalSpawn;
 namespace CSharpTests;
 
 /// <summary>
-/// Tests on the game data of <see cref="Archive"/>. The functions spawners, areas_archive, groups_archive and
-/// choices_archive of made_up_game_files.py say what the archives hold.
+/// Tests on the game data of <see cref="Archive"/>. The functions spawners, areas_archive, groups_archive,
+/// choices_archive and night_archive of made_up_game_files.py say what the archives hold.
 /// </summary>
 public abstract class GameAreaTests : MadeUpGameFileTests {
     /// <summary>The boss form of <see cref="MadeUpGameFileTests.Pal"/>.</summary>

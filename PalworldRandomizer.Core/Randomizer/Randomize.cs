@@ -31,8 +31,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     /// </summary>
     private Dictionary<string, SpawnEntry> _bossSpawns = [];
     /// <summary>
-    /// Human spawn groups (humans, police, guards, traders, villagers and other enabled kinds) that randomization can
-    /// draw from. Filled by <see cref="GenerateSpawnLists"/>.
+    /// Spawn groups of the chosen humans (humans, police, guards, traders, villagers and other kinds) that
+    /// randomization can draw from. Filled by <see cref="GenerateSpawnLists"/>.
     /// </summary>
     private List<SpawnEntry> _humanSpawns = [];
     /// <summary>
@@ -105,8 +105,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     /// </summary>
     private List<AreaData> _areaList = null!;
     /// <summary>
-    /// The areas the form selects for randomization, plus a copy with a leading <c>~</c> of each area that gets
-    /// bosses everywhere, sorted in the order they are randomized.
+    /// The chosen areas that the run randomizes, plus a copy with a leading <c>~</c> of each of them that gets bosses
+    /// everywhere, sorted in the order they are randomized.
     /// </summary>
     private List<AreaData> _subList = null!;
     /// <summary>
@@ -744,7 +744,7 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     }
 
     /// <summary>
-    /// Randomizes the spawn areas the form selects using the lists from <see cref="GenerateSpawnLists"/> and the
+    /// Randomizes the areas of <see cref="SelectAreas"/> using the lists from <see cref="GenerateSpawnLists"/> and the
     /// form's seed, and applies the level, count and weight options. Marks changed areas as modified and returns the
     /// sorted area list. Also writes the output log when <c>outputLog</c> is set.
     /// </summary>
@@ -2532,11 +2532,12 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     }
 
     /// <summary>
-    /// Returns the night entry count of each area of <paramref name="editList"/>: its entry count times
-    /// <paramref name="nightRatio"/>, rounded to the nearest whole number, a half to the even one. While the sum of
-    /// the counts is below the count of <paramref name="nocturnalSpawns"/>, it shuffles the areas with the run's
-    /// random source and adds one to each area in that order whose count is below its entry count, until the sums
-    /// match. While the sum is above, it does the same and takes one from each area whose count is above 0.
+    /// Returns the night entry count of each area of <paramref name="editList"/>, which is at most its entry count. It
+    /// starts as the entry count times <paramref name="nightRatio"/>, rounded to the nearest whole number, a half to
+    /// the even one. While the sum of the counts is above the count of <paramref name="nocturnalSpawns"/>, it shuffles
+    /// the areas with the run's random source and takes one from each area in that order whose count is above 0, until
+    /// the sums match. Then each count above the entry count of its area drops to that. While the sum is below, it
+    /// shuffles the areas again and adds one to each area whose count is below its entry count.
     /// </summary>
     private List<int> NightCounts(List<AreaData> editList, double nightRatio, List<SpawnEntry> nocturnalSpawns) {
         List<int> nightCounts = [];
@@ -2548,18 +2549,6 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
             nightCounts.Add(countNight);
         }
 
-        while (nightSum < nocturnalSpawns.Count) {
-            int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
-            _random.Shuffle(indices);
-
-            for (int i = 0; i < indices.Length && nightSum < nocturnalSpawns.Count; ++i) {
-                if (nightCounts[indices[i]] < editList[indices[i]].SpawnEntries.Count) {
-                    ++nightCounts[indices[i]];
-                    ++nightSum;
-                }
-            }
-        }
-
         while (nightSum > nocturnalSpawns.Count) {
             int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
             _random.Shuffle(indices);
@@ -2568,6 +2557,22 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
                 if (nightCounts[indices[i]] > 0) {
                     --nightCounts[indices[i]];
                     --nightSum;
+                }
+            }
+        }
+
+        // With more night than day entries, a large area can still have more night entries than entries
+        nightCounts = [.. nightCounts.Zip(editList, (count, area) => Math.Min(count, area.SpawnEntries.Count))];
+        nightSum = nightCounts.Sum();
+
+        while (nightSum < nocturnalSpawns.Count) {
+            int[] indices = [.. Enumerable.Range(0, nightCounts.Count)];
+            _random.Shuffle(indices);
+
+            for (int i = 0; i < indices.Length && nightSum < nocturnalSpawns.Count; ++i) {
+                if (nightCounts[indices[i]] < editList[indices[i]].SpawnEntries.Count) {
+                    ++nightCounts[indices[i]];
+                    ++nightSum;
                 }
             }
         }

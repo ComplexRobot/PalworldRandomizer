@@ -163,10 +163,7 @@ public static class SettingNames {
     public const string SpawnUselessHumans = nameof(SpawnUselessHumans);
     /// <summary>The internal name of the setting <c>SpawnVillagers</c>.</summary>
     public const string SpawnVillagers = nameof(SpawnVillagers);
-    /// <summary>
-    /// The name of the group of all characters that no other group holds. <c>Settings.yaml</c> has no setting for it
-    /// yet.
-    /// </summary>
+    /// <summary>The internal name of the setting <c>SpawnAdditionalSymbols</c>.</summary>
     public const string SpawnAdditionalSymbols = nameof(SpawnAdditionalSymbols);
     /// <summary>The internal name of the setting <c>FieldLevel</c>.</summary>
     public const string FieldLevel = nameof(FieldLevel);

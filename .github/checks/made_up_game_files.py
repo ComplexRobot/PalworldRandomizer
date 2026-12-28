@@ -385,6 +385,18 @@ def groups_archive():
         {f"Spawner/BP_PalSpawner_Sheets_{name}": lone_pal for name in LONE_PAL_SPAWNERS})
 
 
+# The archive for the tests of the night groups: what the one for the tests of the areas holds, 27 more nocturnal Pals
+# and two spawners with far more groups than the others, 12 and 14. The 28 nocturnal Pals have the rarities from 1 to 7,
+# four each. With its three other Pals the archive has as many Pals as its overworld areas have groups.
+def night_archive():
+    pals = {f"{NIGHT_PAL}{number}": {"IsPal": 1, "ZukanIndex": 4 + number, "Nocturnal": 1, "Rarity": 1 + number % 7}
+        for number in range(1, 28)}
+    pair = [(10, [spawn(PAL)]), (10, [spawn(NIGHT_PAL)])]
+    return areas_archive(pals, more_spawners={
+        f"Spawner/BP_PalSpawner_Sheets_{name}": (class_of(SPAWNER), groups(*pair * count))
+        for name, count in (("dense", 6), ("wide", 7))})
+
+
 # The archive for the tests of the choices: what the one for the tests of the areas holds, the characters of the
 # constants above, five more spawners, a second cage and a second egg spawner. The spawners hold the lone Pal of the
 # starting area, groups with companions of a Pal and of a human, the forms for a quest and for invaders, and two bosses
@@ -459,6 +471,8 @@ FILES = {
     "archive_groups.pak": groups_archive,
     # Passes the test and the loading, and has what the choices of single areas and characters differ in.
     "archive_choices.pak": choices_archive,
+    # Passes the test and the loading, and has far more nocturnal Pals than others.
+    "archive_night.pak": night_archive,
     # Lacks its last byte.
     CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.
