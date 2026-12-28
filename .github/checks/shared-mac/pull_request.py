@@ -22,12 +22,16 @@ class PullRequest:
     def is_tested_by(self, run: int) -> bool:
         return self.status.mark is Mark.TESTING and self.status.run == run
 
+    # Whether the other tests of the head are green or run, without which no Mac gets it.
+    @property
+    def is_testable(self) -> bool:
+        return self.tests in (TestsState.GREEN, TestsState.RUNNING)
+
     # Whether the Mac of the run may test the head next: its other tests are green or run, it has no result and no Mac,
     # and this one did not try it last.
     def is_open_to(self, run: int) -> bool:
         mark = self.status.mark
-        return self.tests in (TestsState.GREEN, TestsState.RUNNING) and (mark is Mark.WAITING
-            or mark is Mark.LOST and self.status.run != run)
+        return self.is_testable and (mark is Mark.WAITING or mark is Mark.LOST and self.status.run != run)
 
     # A name that no other test has, of this or another head, while a Mac tests the head.
     @property

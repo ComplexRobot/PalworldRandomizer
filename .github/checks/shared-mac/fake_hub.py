@@ -89,6 +89,10 @@ class FakeHub(CoordinatorHub):
     def below(self, heads: set[str]) -> dict[str, set[str]]:
         return {head: {f"head{number}" for number in self._contains.get(self.heads[head].number, ())} for head in heads}
 
+    # The run with the ID, as MacHub gives it.
+    def run(self, run: int) -> MacRun:
+        return self.mac_runs[run]
+
     # The rest are the methods of CoordinatorHub.
     def runs(self) -> list[MacRun]:
         return list(self.mac_runs.values())

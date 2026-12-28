@@ -3,9 +3,11 @@ import subprocess
 import time
 
 import folders
+from board import RESULTS
 from checks import print_warning
 from limits import LAST_START_MINUTES
 from mac_hub import MacHub
+from mark import Mark
 from pull_request import PullRequest
 from status import ERROR
 
@@ -23,9 +25,23 @@ def handed(pull_requests: list[PullRequest], run: int, last_test: str) -> PullRe
     return next((each for each in pull_requests if each.is_tested_by(run) and each.test_name != last_test), None)
 
 
+# Whether somebody asked for the Mac of the run after the result of its head, which the next look of the coordinator
+# takes away. A head that passed and contains a failed one gets no Mac even then.
+def is_asked_again(hub: MacHub, pull_requests: list[PullRequest], run: int) -> bool:
+    results = {each.head: each.status.written for each in pull_requests if each.is_testable
+        and each.status.mark in RESULTS and (each.status.mark, each.status.state) != (Mark.PASSED, ERROR)}
+
+    if not results:
+        return False
+
+    request = hub.run(run)
+    return request.is_asked_for and request.head in results and request.started > results[request.head]
+
+
 # Whether the coordinator may hand one of the pull requests to the Mac of the run.
-def may_follow(pull_requests: list[PullRequest], run: int) -> bool:
-    return any(each.is_open_to(run) and each.status.state != ERROR for each in pull_requests)
+def may_follow(hub: MacHub, pull_requests: list[PullRequest], run: int) -> bool:
+    return (any(each.is_open_to(run) and each.status.state != ERROR for each in pull_requests)
+        or is_asked_again(hub, pull_requests, run))
 
 
 # Whether it is worth cleaning the Mac of the run, because time is left and a head waits. An outage of GitHub says
@@ -37,11 +53,11 @@ def is_offered(hub: MacHub, run: int, last_test: str) -> bool:
 
     try:
         pull_requests = hub.pull_requests()
+
+        if handed(pull_requests, run, last_test) is not None or may_follow(hub, pull_requests, run):
+            return True
     except subprocess.SubprocessError as failure:
         print_warning(f"GitHub did not answer: {failure}")
-        return True
-
-    if handed(pull_requests, run, last_test) is not None or may_follow(pull_requests, run):
         return True
 
     print("No head waits for this Mac.")
@@ -56,17 +72,17 @@ def wait(hub: MacHub, run: int, last_test: str, seconds: float) -> PullRequest |
     while time.monotonic() < limit and not is_late():
         try:
             pull_requests = hub.pull_requests()
+            pull_request = handed(pull_requests, run, last_test)
+            is_over = pull_request is None and not may_follow(hub, pull_requests, run)
         except subprocess.SubprocessError as failure:
             print_warning(f"GitHub did not answer: {failure}")
             limit = time.monotonic() + seconds
             continue
 
-        pull_request = handed(pull_requests, run, last_test)
-
         if pull_request is not None:
             return pull_request
 
-        if not may_follow(pull_requests, run):
+        if is_over:
             print("No head waits for this Mac.")
             return None
 

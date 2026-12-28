@@ -145,6 +145,12 @@ class HubCases(unittest.TestCase):
             run = github_hub.read_run(mac_run(event=event, run_attempt=attempt))
             self.assertEqual((HEAD, expected), (run.head, run.is_asked_for))
 
+    # A Mac asks GitHub for its own run alone.
+    def test_a_mac_reads_its_own_run(self) -> None:
+        self.answer = lambda _: mac_run(id=5, event="workflow_dispatch")
+        self.assertEqual(MacRun(5, HEAD, COMPLETED, read_time(MOMENT), True), self.hub.run(5))
+        self.assertEqual("repos/owner/repo/actions/runs/5", self.sent[-1][-1])
+
     # A status that is read back has the same mark and run.
     def test_a_status_keeps_its_mark(self) -> None:
         for mark in Mark:

@@ -91,6 +91,56 @@ class NextHeadCases(unittest.TestCase):
         with mock.patch.object(next_head, "LAST_START_MINUTES", -1):
             self.assertFalse(next_head.is_offered(FakeHub(waiting(1)), 1, ""))
 
+    # Somebody starts a Mac for a failed head, and the coordinator starts to look during the wait. Without it the Mac
+    # ends at its limit. After its own result it ends at once.
+    def test_a_mac_started_by_hand_stays_until_the_old_result_is_gone(self) -> None:
+        hub, run = self.start_by_hand()
+        self.assertTrue(next_head.is_offered(hub, run, ""))
+        self.assertIsNone(next_head.wait(hub, run, "", 0.05))
+        self.assertEqual("failure", hub.text(1)[0])
+        macs = hub.coordinator()
+
+        with mock.patch.object(time, "sleep", side_effect=lambda _: macs.look()) as sleep:
+            pull_request = next_head.wait(hub, run, "", 60)
+
+        self.assertEqual((1, 1), (pull_request.number, sleep.call_count))
+
+        for mark in (Mark.FAILED, Mark.PASSED):
+            hub.change(1, status=pull_request.status)
+            hub.finish(macs, run, mark)
+            self.assert_ends(hub, run, pull_request.test_name)
+
+    # The result is newer than the start, a Tests run asked for the Mac, the head is gone, its Tests run is red, or it
+    # contains a failed head.
+    def test_a_mac_does_not_stay_for_another_result(self) -> None:
+        above_failed = Status("error", "", f"{FakeHub.run_url}/1", Mark.PASSED, time.time() - 60)
+
+        for change in (lambda hub: hub.age_status(1, 0), lambda hub: hub.change(1, tests=TestsState.RED),
+            lambda hub: hub.heads.update(head1=waiting(2, status=hub.heads["head1"].status)),
+            lambda hub: hub.change(1, status=above_failed)):
+            hub, run = self.start_by_hand()
+            change(hub)
+            self.assert_ends(hub, run)
+
+        self.assert_ends(*self.start_by_hand(is_asked_for=False))
+
+    # A hub with a head that failed a minute ago, and the run of a Mac for it that started half a minute ago.
+    def start_by_hand(self, is_asked_for: bool = True) -> tuple[FakeHub, int]:
+        failed = Status("failure", "failed", f"{FakeHub.run_url}/1", Mark.FAILED, time.time() - 60)
+        hub = FakeHub(waiting(1, status=failed))
+        run = hub.request(1, age=30, is_asked_for=is_asked_for)
+        hub.add_macs(run)
+        return hub, run
+
+    # Checks that the Mac of the run neither cleans itself nor waits.
+    def assert_ends(self, hub: FakeHub, run: int, last_test: str = "") -> None:
+        self.assertFalse(next_head.is_offered(hub, run, last_test))
+
+        with mock.patch.object(time, "sleep") as sleep:
+            self.assertIsNone(next_head.wait(hub, run, last_test, 0.05))
+
+        sleep.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()

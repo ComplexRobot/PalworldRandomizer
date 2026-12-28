@@ -100,6 +100,10 @@ class GitHubHub(MacHub, CoordinatorHub):
             if run["event"] in EVENTS and run["head_branch"] == self._default_branch
             and run["conclusion"] != SKIPPED}.values())
 
+    # The run of MAC_WORKFLOW with the ID.
+    def run(self, run: int) -> MacRun:
+        return read_run(self._read(f"actions/runs/{run}"))
+
     # The open pull requests of this repo's branches. Of several with the same head it gives the oldest.
     def pull_requests(self) -> list[PullRequest]:
         ids = self._pull_request_ids()
