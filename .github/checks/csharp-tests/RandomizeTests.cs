@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using PalworldRandomizer.Core.Randomizer;
 using PalworldRandomizer.Core.Randomizer.PalSpawn;
+using PalworldRandomizer.Core.Serializer;
 
 namespace CSharpTests;
 
@@ -85,9 +86,33 @@ public sealed class RandomizeTests : GameAreaTests {
         Assert.That(Characters(Named(Generate((setting, true)), FieldArea)), Is.Not.Empty.And.No.Member(Human));
 
     /// <summary>
-    /// Generates the areas with the default settings, groups of one character and <paramref name="changes"/>.
+    /// A generation leaves a rarity weight of 0 in the settings that it receives, so a second one with the same
+    /// settings gives the same areas.
     /// </summary>
-    private List<AreaData> Generate(params (string Name, object Value)[] changes) {
+    [Test]
+    public void AGenerationLeavesItsSettingsUnchanged() {
+        int[] weights = [.. new SettingsMetadata().Defaults().IntList(SettingNames.WeightCustom)];
+        weights[2] = 0;
+        SettingValues settings = Settings((SettingNames.RandomSeed, 1), (SettingNames.WeightCustom, weights));
+        string first = FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
+        string second = FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
+
+        using (Assert.EnterMultipleScope()) {
+            Assert.That(second, Is.EqualTo(first));
+            Assert.That(settings.IntList(SettingNames.WeightCustom)[2], Is.Zero);
+        }
+    }
+
+    /// <summary>
+    /// Generates the areas with <see cref="Settings"/> and <paramref name="changes"/>.
+    /// </summary>
+    private List<AreaData> Generate(params (string Name, object Value)[] changes) =>
+        Randomize.GeneratePalSpawns(Game, Settings(changes), false);
+
+    /// <summary>
+    /// The default settings with groups of one character and <paramref name="changes"/>.
+    /// </summary>
+    private static SettingValues Settings(params (string Name, object Value)[] changes) {
         SettingValues settings = new SettingsMetadata().Defaults();
         string[] missingHumans = [SettingNames.SpawnHumans, SettingNames.SpawnPolice, SettingNames.SpawnGuards,
             SettingNames.SpawnTraders, SettingNames.SpawnPalTraders, SettingNames.SpawnSpecial,
@@ -106,7 +131,7 @@ public sealed class RandomizeTests : GameAreaTests {
             settings.Set(name, value);
         }
 
-        return Randomize.GeneratePalSpawns(Game, settings, false);
+        return settings;
     }
 
     /// <summary>

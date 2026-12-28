@@ -48,6 +48,22 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     }
 
     /// <summary>
+    /// The JSON file of a generation holds each rarity weight as at least 1, as the generation used it. The settings
+    /// themselves keep their weights of 0.
+    /// </summary>
+    [Test]
+    public void TheOptionsHoldTheRaisedWeights() {
+        SettingValues settings = new SettingsMetadata().Defaults();
+        int[] weights = [.. settings.IntList(SettingNames.WeightCustom)];
+        Data data = GameData(1);
+        AreaFiles.SaveGeneration(data, settings, data.AreaDataCopy(), Store(), _sameName);
+        using var options = JsonDocument.Parse(File.ReadAllText(Path.Combine(Folder, _generations, "File.json")));
+        Assert.That(options.RootElement.GetProperty(SettingNames.WeightCustom).EnumerateArray()
+            .Select(weight => weight.GetInt32()), Is.EqualTo(weights.Select(weight => Math.Max(1, weight))));
+        Assert.That(settings.IntList(SettingNames.WeightCustom), Is.EqualTo(weights).And.Member(0));
+    }
+
+    /// <summary>
     /// A generation whose name an older CSV or JSON file has leaves that file as it is, and both of its own files get
     /// the same number.
     /// </summary>

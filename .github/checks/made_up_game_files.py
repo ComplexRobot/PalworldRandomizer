@@ -259,13 +259,14 @@ def spawners():
 
 
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
-# and an egg spawner with two Pals each.
+# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2.
 def areas_archive():
     columns = character_columns()
     types = structs(columns)
     pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
     normal = {name: {**pal, "ZukanIndex": number} for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
     normal[NIGHT_PAL] |= night
+    normal[PLAIN_PAL]["Rarity"] = 2
     bosses = {f"BOSS_{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
     characters = {"MonsterTable": normal | bosses, "HumanTable": {HUMAN: {}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}}
     cage = {"FieldName": "MadeUpField", "Weight": 1, "MinLevel": 3, "MaxLevel": 4}

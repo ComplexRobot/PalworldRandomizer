@@ -125,6 +125,20 @@ public sealed class PalSchemaTests : GameAreaTests {
         Assert.That(() => Load(json.Replace(Pal, "MadeUpStranger")), Throws.TypeOf<KeyNotFoundException>());
 
     /// <summary>
+    /// The error text for a value of a wrong type is that of version 2.16.6, which names a class of its source code.
+    /// </summary>
+    [TestCase($$$"""{"{{{_fieldClass}}}": {"SpawnGroupList": [{"Weight": 1, "PalList": 2}]}}""",
+        "PalSpawnerOneTribeInfo[]", "SpawnGroupList[0].PalList")]
+    [TestCase(_spawnStart + """ "PalId": 2""" + _valuesAndEnd, "PalMonsterData", "SpawnGroupList[0].PalList[0].PalId")]
+    [TestCase($$$"""{"{{{_eggClass}}}": {"SpawnPalEggLotteryDataArray": 2}}""",
+        "PalMapObject+PickupItem+PalEggLotteryData[]", "SpawnPalEggLotteryDataArray")]
+    [TestCase($$$"""{"{{{_eggClass}}}": {"SpawnPalEggLotteryDataArray": [{"PalEggData": 2, "Weight": 1.0}]}}""",
+        "PalMapObject+PickupItem+PalEggData", "SpawnPalEggLotteryDataArray[0].PalEggData")]
+    public void AWrongTypeIsNamedAsInTheReleasedVersion(string json, string className, string path) =>
+        Assert.That(() => Load(json), Throws.Exception.Message.EqualTo(
+            $"Error converting value 2 to type 'PalworldRandomizer.FileModify+{className}'. Path '{path}'."));
+
+    /// <summary>
     /// A key that has the name of a cage in place of a spawner is skipped.
     /// </summary>
     [Test]
