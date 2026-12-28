@@ -5,7 +5,7 @@ from mac_run import MacRun
 from pull_request import PullRequest
 
 
-# The method raises a SubprocessError when GitHub refuses the answer or gives none.
+# Each method raises a SubprocessError when GitHub refuses the answer or gives none.
 class MacHub(Protocol):
     # The run of mac-tests.yml with the ID.
     def run(self, run: int) -> MacRun: ...
