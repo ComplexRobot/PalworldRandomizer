@@ -1,6 +1,6 @@
 # Contract tests of the Windows driver on real windows of the test process: what it says about a window that does not
-# react, how it reads a window, whether a file is open and in which process, and the other window of the cases when it
-# shows too late.
+# react, how it reads a window, the name of a process's program, whether a file is open and in which process, and the
+# other window of the cases when it shows too late.
 import ctypes
 import os
 import sys
@@ -49,6 +49,16 @@ class WindowsDriverTests(unittest.TestCase):
 
         wait_until(Clock(), "move the window", "a window that Windows moves", app.describe_freeze,
             lambda signs: "moving or sizing True, hung False" in signs, LIMIT_SECONDS)
+
+    # The driver tells the name of the program of a process, also when a link to the program started it, and fails for a
+    # process that does not run.
+    def test_a_process_has_the_name_of_its_program(self) -> None:
+        from windows import win32
+
+        self.assertEqual(Path(sys.executable).resolve().name.lower(), win32.program_name(os.getpid()).lower())
+
+        with self.assertRaisesRegex(DriverError, "^OpenProcess failed: "):
+            win32.program_name(0)
 
     # The driver tells a file that a process has open, also for reading alone, from one that none has.
     def test_a_file_is_open_until_its_process_closes_it(self) -> None:

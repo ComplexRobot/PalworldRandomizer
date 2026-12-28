@@ -27,6 +27,16 @@ class FileDialog(WindowReader):
     def is_open(self) -> bool:
         pass
 
+    # The windows among which is_open looks for the dialog, in words for the failure of a wait. Empty unless the system
+    # overrides this.
+    def describe_windows(self) -> str:
+        return ""
+
+    # The window that has the keys, whichever program it belongs to, in words for the failure of a wait. Empty unless
+    # the system overrides this.
+    def describe_key_window(self) -> str:
+        return ""
+
     # Has the dialog, which has just opened, take the path as the chosen file. The path need not be in its folder.
     @abstractmethod
     def choose(self, path: Path) -> None:

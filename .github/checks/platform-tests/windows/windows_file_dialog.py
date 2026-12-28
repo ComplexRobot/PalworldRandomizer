@@ -10,6 +10,7 @@ from driver.input_device import InputDevice
 from driver.key import Key
 from driver.role import Role
 from driver.step_failure import StepFailure
+from windows.described_windows import key_window_in_words, windows_in_words
 from windows.dialog_window import DialogWindow
 from windows.path_box import PathBox
 from windows.windows_control_reader import WindowsControlReader
@@ -33,6 +34,14 @@ class WindowsFileDialog(TypeListDialog):
     # FileDialog: whether one of the windows is a visible dialog.
     def is_open(self) -> bool:
         return self._window.is_open()
+
+    # FileDialog: every window that belongs takes, also a hidden one, which can be a dialog that does not show yet.
+    def describe_windows(self) -> str:
+        return f"the windows of the app: {windows_in_words(self._window.candidates())}"
+
+    # FileDialog: the window of any program to which the system sends the keys.
+    def describe_key_window(self) -> str:
+        return f"the window with the keys: {key_window_in_words()}"
 
     # FileDialog: enters the path in the box.
     def choose(self, path: Path) -> None:

@@ -24,6 +24,10 @@ class DialogWindow:
 
         return handles[0]
 
+    # The windows that belongs takes, also those that do not show.
+    def candidates(self) -> list[int]:
+        return [handle for handle in win32.top_level_windows() if self._belongs(handle)]
+
     # The windows of the visible dialogs that another window owns and belongs takes.
     def _handles(self) -> list[int]:
         return [handle for handle in win32.top_level_windows() if win32.is_visible(handle)

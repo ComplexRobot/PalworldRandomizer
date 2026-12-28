@@ -35,6 +35,8 @@ READ_AND_WRITE = 0xC0000000
 OPEN_EXISTING = 3
 INVALID_HANDLE = wintypes.HANDLE(-1).value
 CLASS_NAME_LENGTH = 256
+QUERY_LIMITED_INFORMATION = 0x1000
+PATH_LENGTH = 32768
 POP_UP = 0x80000000
 SHOWN = 0x10000000
 BORDER = 0x00800000
@@ -128,6 +130,9 @@ _get_module_handle = declare(_kernel32.GetModuleHandleW, wintypes.HMODULE, winty
 _get_current_thread_id = declare(_kernel32.GetCurrentThreadId, wintypes.DWORD)
 _create_file = declare(_kernel32.CreateFileW, wintypes.HANDLE, wintypes.LPCWSTR, wintypes.DWORD, wintypes.DWORD,
     ctypes.c_void_p, wintypes.DWORD, wintypes.DWORD, wintypes.HANDLE)
+_open_process = declare(_kernel32.OpenProcess, wintypes.HANDLE, wintypes.DWORD, wintypes.BOOL, wintypes.DWORD)
+_query_full_process_image_name = declare(_kernel32.QueryFullProcessImageNameW, wintypes.BOOL, wintypes.HANDLE,
+    wintypes.DWORD, wintypes.LPWSTR, ctypes.c_void_p)
 _close_handle = declare(_kernel32.CloseHandle, wintypes.BOOL, wintypes.HANDLE)
 
 
@@ -181,6 +186,24 @@ def window_process_id(handle: int) -> int:
     process_id = wintypes.DWORD()
     _get_window_thread_process_id(handle, ctypes.byref(process_id))
     return process_id.value
+
+
+# The file name of the program that runs as the process.
+def program_name(process_id: int) -> str:
+    process = _open_process(QUERY_LIMITED_INFORMATION, False, process_id)
+
+    if not process:
+        raise _fail("OpenProcess")
+
+    path = ctypes.create_unicode_buffer(PATH_LENGTH)
+
+    try:
+        if not _query_full_process_image_name(process, 0, path, ctypes.byref(wintypes.DWORD(PATH_LENGTH))):
+            raise _fail("QueryFullProcessImageNameW")
+    finally:
+        _close_handle(process)
+
+    return Path(path.value).name
 
 
 # The title of the window.
@@ -242,9 +265,14 @@ def is_hung(handle: int) -> bool:
     return bool(_is_hung_app_window(handle))
 
 
+# The top-level window to which the system sends the keys, such as a dialog, 0 when none has them.
+def key_window() -> int:
+    return _get_foreground_window() or 0
+
+
 # The top-level window that owns the window the system sends keys to, 0 when none has the keys.
 def foreground_window() -> int:
-    foreground = _get_foreground_window()
+    foreground = key_window()
     return (_get_ancestor(foreground, ROOT_OWNER) or 0) if foreground else 0
 
 

@@ -1,11 +1,12 @@
-# Contract tests of how the Windows driver finds a dialog of Windows and enters a path in it. They run on Windows, on
-# stand-ins for the calls of the system.
+# Contract tests of how the Windows driver finds a dialog of Windows, puts its windows into words and enters a path in
+# it. They run on Windows, on stand-ins for the calls of the system.
 import sys
 import unittest
 from functools import partial
 from unittest import mock
 
 from driver.control import Control
+from driver.driver_error import DriverError
 from driver.key import Key
 from driver.role import Role
 from driver.step_failure import StepFailure
@@ -18,6 +19,9 @@ from fakes.fake_target import FakeTarget
 # The handles of the browser's window and another one, of a dialog of each, and of a hidden dialog and a pop-up of the
 # browser's window.
 BROWSER_WINDOW, OTHER_WINDOW, DIALOG, OTHER_DIALOG, HIDDEN_DIALOG, POP_UP = range(1, 7)
+
+# The id of the process of each window, less the handle of the window.
+PROCESSES = 100
 
 
 # How the driver finds a dialog of Windows and its box, on stand-ins for the calls of the system.
@@ -36,7 +40,10 @@ class WindowsFileDialogTests(unittest.TestCase):
         self.windows = [BROWSER_WINDOW, OTHER_WINDOW, OTHER_DIALOG, HIDDEN_DIALOG, POP_UP]
         self.enterContext(mock.patch.multiple(win32, top_level_windows=lambda: self.windows,
             owner_of=lambda handle: owners.get(handle, 0), is_visible=lambda handle: handle != HIDDEN_DIALOG,
-            window_class=lambda handle: "Other" if handle == POP_UP else DIALOG_CLASS))
+            window_class=lambda handle: "Other" if handle == POP_UP else DIALOG_CLASS,
+            window_title=lambda handle: f"Window {handle}", window_process_id=lambda handle: PROCESSES + handle,
+            program_name=lambda process_id: f"{process_id}.exe", key_window=lambda: self.key_window))
+        self.key_window = OTHER_WINDOW
         self.run_command = self.enterContext(mock.patch("windows.path_box.run_command"))
         self.fake = FakeTarget()
         self.reader = FakeControlReader([])
@@ -57,6 +64,28 @@ class WindowsFileDialogTests(unittest.TestCase):
         self.assertFalse(self.dialog.is_open())
         self.open("")
         self.assertTrue(self.dialog.is_open())
+
+    # The words for a dialog that is missing name every window that can be the dialog, also one that does not show.
+    def test_the_words_for_the_windows_hold_a_hidden_dialog(self) -> None:
+        self.assertEqual("the windows of the app: #32770 'Window 5' (hidden, owned), Other 'Window 6' (visible, owned)",
+            self.dialog.describe_windows())
+
+    # The words for the window with the keys name it with its program, whatever program that is.
+    def test_the_words_for_the_keys_name_the_window_and_its_program(self) -> None:
+        self.assertEqual("the window with the keys: #32770 'Window 2' (visible, not owned) of 102.exe",
+            self.dialog.describe_key_window())
+        self.key_window = 0
+        self.assertEqual("the window with the keys: none", self.dialog.describe_key_window())
+
+    # A window can close while the driver puts it into words, which then hold the error in place of failing the wait.
+    def test_the_words_hold_the_error_of_a_window_that_closed(self) -> None:
+        from windows import win32
+
+        closed = mock.Mock(side_effect=DriverError("it closed"))
+
+        with mock.patch.multiple(win32, window_title=closed, program_name=closed):
+            self.assertEqual("the window with the keys: #32770 without a readable title (it closed) "
+                "(visible, not owned) of an unknown program (it closed)", self.dialog.describe_key_window())
 
     # The path goes to the box over the clipboard, and Enter follows once the box holds it.
     def test_the_dialog_takes_a_whole_path(self) -> None:

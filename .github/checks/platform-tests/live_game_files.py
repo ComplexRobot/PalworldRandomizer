@@ -17,6 +17,7 @@ from cases.messages import close_messages
 from cases.new_tab_page import SETTINGS_PAGE
 from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box, shows_whole
 from desktop.box_look import box_look
+from desktop.dialog_wait import DialogWait
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
@@ -169,10 +170,10 @@ class GameFilesTests(WindowTestCase):
 
     # Opens the dialog of the box, and waits until it has the keys.
     def open_dialog(self, session: Session, box: int) -> FileDialog:
-        session.actions.click(self.dialog_button(session, box).bounds.center)
+        button = self.dialog_button(session, box)
         dialog = self.system.file_dialog(self.target)
-        session.waits.wait_until("click the button of the box", "a dialog of the app's window with the keys",
-            lambda: dialog.is_open() and dialog.read_window().foreground, bool, DIALOG_SECONDS)
+        session.actions.click(button.bounds.center)
+        DialogWait(dialog, session.waits, self.clock, sys.stdout).wait("click the button of the box")
         return dialog
 
     # Waits until the dialog closed and the app's window has the keys again.
