@@ -34,7 +34,7 @@ jobs:
         run: bash .github/checks/step_needed.sh "TypeScript rules"
       - name: Build
         run: bash .github/checks/build.sh
-      - name: Start the desktop app as Visual Studio does
+      - name: Start the desktop app as Visual Studio does, and C# tests of the generated files
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS built
         env:

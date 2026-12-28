@@ -88,6 +88,20 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     }
 
     /// <summary>
+    /// An older file whose name differs from that of a generation only in the case of its letters stays as it is. The
+    /// name is free on Linux and taken on Windows and macOS, whose file systems ignore the case.
+    /// </summary>
+    [TestCase("file.csv")]
+    [TestCase("file.json")]
+    public void AGenerationKeepsAnOlderFileInAnotherCase(string name) {
+        string older = WriteOlderFile(_generations, name);
+        Generate(1, _sameName);
+        string saved = OperatingSystem.IsLinux() ? _sameName : $"{_sameName} (2)";
+        Assert.That(File.ReadAllText(older), Is.EqualTo(_olderText));
+        Assert.That(FileNames(_generations), Is.EqualTo([$"{saved}.csv", $"{saved}.json", name]));
+    }
+
+    /// <summary>
     /// When several copies of the app generate at the same time, no file of any generation is lost, and both files of
     /// each generation share their name.
     /// </summary>

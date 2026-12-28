@@ -4,10 +4,11 @@
 # and platform runs the driver contract tests, the shared case tests and on macOS the shared cases on the browser
 # publication in .publish/Browser in Safari. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
-# tests.yml. A step that needs the ones before it runs only while none failed, one that needs a change of the app runs
-# only after such a change, and every other step runs in any case. Prints each step's output in a group of its own,
-# notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable,
-# and exits 1 when a step failed.
+# tests.yml. The C# tests of the generated files belong to built on Windows and to desktop on macOS, and the job
+# csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs only while none failed, one
+# that needs a change of the app runs only after such a change, and every other step runs in any case. Prints each
+# step's output in a group of its own, notes the start and the end of each in the file system-checks.txt of
+# RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
 # BROWSER_CHECKOUT is the checkout with the browser publication and the shared cases that run on it in Safari, by
 # default the working folder. BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and
 # DESKTOP_PYTHON the Python with the packages of the system, by default python3.
@@ -56,6 +57,9 @@ NO_LINT = {"LintScripts": "false"}
 APP_FILES = (".", ":!.github/", ":!PalworldRandomizer.Browser/", ":!*.md", ":!*.test.ts", ":!*.test.tsx",
     ":!PalworldRandomizer.DomRenderer/Lint/", ":!PalworldRandomizer.DomRenderer/RendererTests/")
 COMPARISON_FILES = (f"{CHECKS}/desktop_*",)
+
+# The classes of C# tests whose result depends on the system, because each system has its own rules for file names.
+FILE_NAME_TESTS = ("GeneratedFileTests", "FileNameDateTests")
 
 # The files of RUNNER_TEMP that note the steps and take the variables that a step hands to the later ones through
 # GITHUB_ENV.
@@ -108,6 +112,15 @@ def built_steps(packages: dict[str, str]) -> list[Step]:
     ]
 
 
+# The steps that run FILE_NAME_TESTS on Windows and macOS. Each class has a step of its own, which fails when its filter
+# matches no test.
+def file_name_steps() -> list[Step]:
+    return [Step(f"C# tests {tests}",
+        ["dotnet", "test", f"{CHECKS}/csharp-tests/CSharpTests.csproj", "-p:WithHost=false", "--filter",
+        f"FullyQualifiedName~.{tests}.", "--", "RunConfiguration.TreatNoTestsAsError=true"], part, systems=(system,))
+        for part, system in ((BUILT, WINDOWS), (DESKTOP, MACOS)) for tests in FILE_NAME_TESTS]
+
+
 # The steps of all systems in their order, for the system with the given name.
 def steps(system: str) -> list[Step]:
     app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
@@ -157,6 +170,7 @@ def steps(system: str) -> list[Step]:
             needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
         *mutter_steps(driver),
         *built_steps(packages),
+        *file_name_steps(),
         Step("Install comtypes for the Windows driver from PyPI",
             [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
             f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
