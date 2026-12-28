@@ -11,11 +11,15 @@ from desktop.windows_frame import WindowsFrame
 from driver.desktop_target import DesktopTarget
 from driver.rectangle import Rectangle
 from windows import win32
-from windows.display_scale import NEXT_SCALE, NEXT_SCALE_STEP, set_display_scale
+from windows.display_scale import LARGE_SCALE_STEP, NEXT_SCALE, NEXT_SCALE_STEP, set_display_scale
+from windows.display_size import set_display_size
 from windows.windows_app_process import WindowsAppProcess
 from windows.windows_file_dialog import WindowsFileDialog
 from windows.windows_other_window import WindowsOtherWindow
 from windows.windows_target import windows_target
+
+# The width and height of the one display of the hosted machines that holds the whole window of the app at 150 percent.
+LARGE_SIZE = (1600, 1200)
 
 
 # Windows, on whose hosted machines the display takes a larger scale.
@@ -53,7 +57,19 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
 
     # DesktopSystem: sets the next larger scale of the display.
     def shrink_free_area(self, defer: Callable[..., object]) -> float:
-        before = self.free_area()
-        defer(set_display_scale, set_display_scale(NEXT_SCALE_STEP))
-        self._wait_for_other_area(before)
+        self._set_scale(NEXT_SCALE_STEP, defer)
         return NEXT_SCALE
+
+    # Gives the display 150 percent and a size at which it still holds the whole window of the app, and hands defer what
+    # undoes both.
+    def enlarge_display(self, defer: Callable[..., object]) -> None:
+        before = self.free_area()
+        defer(set_display_size, set_display_size(LARGE_SIZE))
+        self._wait_for_other_area(before)
+        self._set_scale(LARGE_SCALE_STEP, defer)
+
+    # Sets the scale of the display, hands defer what undoes that, and waits until the taskbar has its new height.
+    def _set_scale(self, step: int, defer: Callable[..., object]) -> None:
+        before = self.free_area()
+        defer(set_display_scale, set_display_scale(step))
+        self._wait_for_other_area(before)

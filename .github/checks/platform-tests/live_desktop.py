@@ -8,10 +8,10 @@ from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
 from driver.systems import MAC, WINDOWS
 
-# The seconds after which the run counts as stuck. A healthy run on a Mac takes about 890, and up to 10 % more or less
-# from one Mac to the next. TEST_MINUTES in limits.py of shared-mac ends the whole test of a pull request, of which this
-# run is a part.
-RUN_SECONDS = 1200
+# The seconds after which the run counts as stuck. The 27 healthy runs on a Mac of 2026-12-27 took 898 to 1,145, with a
+# median of 1,002. TEST_MINUTES in limits.py of shared-mac ends the whole test of a pull request, of which this run is a
+# part.
+RUN_SECONDS = 1500
 
 # The files that every system runs, and those of one system alone.
 MODULES = ("live_start", "live_window", "live_tabs", "live_docking", "live_page", "live_page_scale", "live_settings",

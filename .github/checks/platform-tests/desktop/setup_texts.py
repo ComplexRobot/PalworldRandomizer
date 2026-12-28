@@ -6,10 +6,11 @@ from driver.control import Control
 GAME_FILES_SECTION = "Game files"
 TEST_AGAIN = "Test again"
 
-# What the section says while .NET is still to come, once it did not start or ended, and once the data of a game of the
-# version is loaded.
+# What the section says while .NET is still to come, once it did not start or ended, while the game data loads, and once
+# the data of a game of the version is loaded.
 WAITING = "Waiting for .NET, which tests the files."
 STOPPED = "The files cannot be tested, because .NET does not run."
+LOADING = "Both files passed the test. Loading the game data."
 READY = "Both files passed the test, and the game data is loaded. The game has the version {0}."
 
 # The title of the message about a file that the user did not choose, and of the one about files that passed.

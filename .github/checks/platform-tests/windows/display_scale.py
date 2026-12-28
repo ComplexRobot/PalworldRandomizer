@@ -16,6 +16,9 @@ SET_SCALE = -4
 NEXT_SCALE_STEP = 1
 NEXT_SCALE = 1.25
 
+# The step to 150 percent, which Windows offers only on a larger display than the first one of the hosted machines.
+LARGE_SCALE_STEP = 2
+
 
 # The system's DISPLAYCONFIG_PATH_INFO structure, of which only the display adapter and its source are read.
 class _Path(ctypes.Structure):

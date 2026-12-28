@@ -53,6 +53,10 @@ ARCHIVE_TYPE = "Archives"
 UNANSWERED_FILE = r"\\192.0.2.1\share\Pal-Windows.pak"
 SOON_SECONDS = 10
 
+# The archive on a network drive that the system did not connect again, as the start before kept its path. On Windows no
+# drive has the letter then, and on macOS the folder of the drive is missing.
+GONE_DRIVE_FILES = {WINDOWS: r"P:\Games\Pal-Windows.pak", MAC: "/Volumes/Gone Drive/Pal-Windows.pak"}
+
 # A file with the ending of no game file, which no program of the system knows, and what the error log says once .NET
 # refused it as the archive beside a mapping file that passes. Below them, the step in which a test picks it.
 OTHER_FILE = "Other.unknown"
@@ -114,6 +118,11 @@ class GameFilesTests(WindowTestCase):
     def new_user_session(self) -> AbstractContextManager[Session]:
         self.remove_folder(settings_path().parent)
         return self.setup_session(["", ""], [EMPTY.format(name) for name in NAMES])
+
+    # Lets the app start as after one in which the user chose the archive at the path.
+    def keep_archive(self, path: str) -> None:
+        self.files[ARCHIVE] = path
+        settings_path().write_text(json.dumps(dict(zip(FILE_NAMES, self.files, strict=True))), ENCODING)
 
     # Opens Setup in an app that started with the New Tab page, and waits until its boxes hold the files and each of
     # them has its button for the dialog.
@@ -280,8 +289,7 @@ class GameFilesTests(WindowTestCase):
     # The dialog opens soon although the server of the present file does not answer.
     @unittest.skipUnless(sys.platform == WINDOWS, "Only Windows waits for the folder before it shows a dialog.")
     def test_the_dialog_does_not_wait_for_a_server(self) -> None:
-        self.files[ARCHIVE] = UNANSWERED_FILE
-        settings_path().write_text(json.dumps(dict(zip(FILE_NAMES, self.files, strict=True))), ENCODING)
+        self.keep_archive(UNANSWERED_FILE)
 
         with self.session() as session:
             self.open_setup_with_files(session)
@@ -341,6 +349,18 @@ class GameFilesTests(WindowTestCase):
         self.system.shrink_free_area(self.addCleanup)
         self.check_drops_at_each_scale()
 
+    # The same holds at 150 percent, at which a drop that counts with 125 percent misses its box.
+    @unittest.skipUnless(sys.platform == WINDOWS, "Only the hosted machines with Windows have a larger scale.")
+    def test_a_drop_finds_its_box_at_150_percent(self) -> None:
+        from desktop.windows_system import WindowsSystem
+
+        WindowsSystem(self.clock).enlarge_display(self.addCleanup)
+
+        with self.session() as session:
+            steps = self.shared_steps(session)
+            self.open_setup_with_files(session)
+            self.check_drops(session, steps, "150 percent")
+
     # A start without one of the files opens Setup and keeps its path, so that the start after that finds the file when
     # it is there again, as on a drive that was not plugged in.
     def test_a_start_without_a_file_opens_setup(self) -> None:
@@ -356,6 +376,17 @@ class GameFilesTests(WindowTestCase):
 
         with self.session() as session:
             self.open_setup_with_files(session)
+
+    # A start with the archive on a network drive that the system did not connect again opens Setup, says that the file
+    # is missing and keeps its path.
+    @unittest.skipUnless(sys.platform in GONE_DRIVE_FILES, "GONE_DRIVE_FILES holds no path of Linux.")
+    def test_a_start_without_the_network_drive_opens_setup(self) -> None:
+        self.keep_archive(GONE_DRIVE_FILES[sys.platform])
+
+        with self.setup_session(self.files, [MISSING.format(NAMES[ARCHIVE])]):
+            pass
+
+        self.assertEqual(self.files, kept_paths())
 
     # A start with a file that the system does not let the app read opens Setup with a warning and a message about it.
     # The error log gets the error of the system.
