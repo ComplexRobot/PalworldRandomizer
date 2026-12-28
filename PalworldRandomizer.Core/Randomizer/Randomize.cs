@@ -1,8 +1,6 @@
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Text;
-using System.Text.RegularExpressions;
-using CUE4Parse.Utils;
 using Newtonsoft.Json;
 using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer.PalSpawn;
@@ -15,12 +13,13 @@ namespace PalworldRandomizer.Core.Randomizer;
 /// </summary>
 /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
 /// <param name="settings">The randomizer options.</param>
+/// <param name="groups">The group of each area and each character.</param>
+/// <param name="choices">The areas to change and the characters that may spawn in them.</param>
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
-public sealed class Randomize(Data data, SettingValues settings, bool outputLog) {
+public sealed class Randomize(Data data, SettingValues settings, MemberGroups groups, MemberChoices choices,
+    bool outputLog) {
     /// <summary>The largest count of the police pals and of the villagers with vanilla grouping.</summary>
     private const int _crowdMaxCount = 3;
-    /// <summary>The group of each area and each character, whose setting turns it on or off.</summary>
-    private readonly MemberGroups _groups = new(data);
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -98,11 +97,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// </summary>
     private List<SpawnEntry> _bossSpawnsOriginalBackup = null!;
     /// <summary>
-    /// Every species name the form's spawn options allow, with the quest and invader variants of those names.
-    /// <see cref="FilterVanillaSpawns"/> removes the spawns of other species.
-    /// </summary>
-    private HashSet<string> _allowedNames = null!;
-    /// <summary>
     /// The random number generator seeded with the form's seed, from which every draw of the run comes.
     /// </summary>
     private Random _random = null!;
@@ -115,6 +109,18 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// bosses everywhere, sorted in the order they are randomized.
     /// </summary>
     private List<AreaData> _subList = null!;
+    /// <summary>
+    /// The first cage of the run, where the basic pool changes to what cages allow. Null when the run has no cage.
+    /// </summary>
+    private AreaData? _firstCage;
+    /// <summary>
+    /// The first egg of the run, where both pools change to what eggs allow. Null when the run has no egg.
+    /// </summary>
+    private AreaData? _firstEgg;
+    /// <summary>
+    /// The first field boss area of the run, where both current pools start anew. Null when the run has none.
+    /// </summary>
+    private AreaData? _firstFieldBoss;
     /// <summary>
     /// Whether the spawn groups are spread over the areas of each kind by rarity after all areas are drawn. Levels
     /// and weights are then processed after that step instead of per area.
@@ -341,9 +347,10 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     private float _eggRespawnTime;
 
     /// <summary>
-    /// Refills <see cref="_basicSpawns"/>, <see cref="_bossSpawns"/> and <see cref="_humanSpawns"/> with the spawn
-    /// groups the form allows, and sets the boss and add level fields. With vanilla grouping, groups and counts are
-    /// taken from the vanilla spawn data; with random grouping, each allowed species gets a single-species group.
+    /// Refills <see cref="_basicSpawns"/>, <see cref="_bossSpawns"/> and <see cref="_humanSpawns"/> with spawn groups
+    /// of the chosen characters, and sets the boss and add level fields. With vanilla grouping, groups and counts are
+    /// taken from the vanilla spawn data, and a group loses the characters that are not chosen. With random grouping,
+    /// each chosen character gets a single-species group.
     /// </summary>
     private void GenerateSpawnLists() {
         _minBossLevel = 100 - 1;
@@ -355,17 +362,9 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         _humanSpawns = [];
 
         if (settings.Bool(SettingNames.GroupVanilla)) {
-            IEnumerable<string> palList = [
-                .. _groups.CharactersOf(SettingNames.SpawnPals), .. _groups.CharactersOf(SettingNames.SpawnTerraria)
-            ];
+            AddVanillaPals();
 
-            foreach (string key in palList) {
-                bool spawnBasicPal = IsChosen(key);
-
-                AddBasicEntry(key, spawnBasicPal);
-
-                AddBossEntry(key, spawnBasicPal);
-            }
+            AddVanillaBosses();
 
             AddSoloHumans();
 
@@ -380,77 +379,83 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Whether the form turns <paramref name="group"/> on. The group <c>SpawnAdditionalSymbols</c> has no setting yet
-    /// and is off.
+    /// Adds to <see cref="_basicSpawns"/> the group of <see cref="VanillaBasicEntry"/> for each chosen Pal and Terraria
+    /// monster, without the characters that are not chosen.
     /// </summary>
-    private bool IsOn(string group) => group != SettingNames.SpawnAdditionalSymbols && settings.Bool(group);
+    private void AddVanillaPals() {
+        IEnumerable<string> names = [
+            .. choices.ChosenOf(SettingNames.SpawnPals), .. choices.ChosenOf(SettingNames.SpawnTerraria)
+        ];
 
-    /// <summary>
-    /// Whether the form turns the group of the character <paramref name="name"/> on.
-    /// </summary>
-    private bool IsChosen(string name) => IsOn(_groups.CharacterGroups[name]);
-
-    /// <summary>
-    /// The characters of <paramref name="group"/> when the form turns it on, otherwise none.
-    /// </summary>
-    private IEnumerable<string> ChosenOf(string group) => IsOn(group) ? _groups.CharactersOf(group) : [];
-
-    /// <summary>
-    /// When <paramref name="spawnBasicPal"/> is set, adds the basic entry of <paramref name="key"/> to
-    /// <see cref="_basicSpawns"/>. Its counts come from the species' vanilla solo entries, else from its vanilla
-    /// groups, else from the solo entries of the base name before the first <c>_</c> of the key.
-    /// </summary>
-    private void AddBasicEntry(string key, bool spawnBasicPal) {
-        if (spawnBasicPal) {
-            SpawnEntry basicEntry = new();
-            _basicSpawns.Add(key, basicEntry);
-
-            if (data.SoloEntries.TryGetValue(key, out List<SpawnEntry>? soloValue)) {
-                SpawnData spawnData = new() { Name = key };
-                basicEntry.SpawnList.Add(spawnData);
-                int minCount = 1;
-                int maxCount = 1;
-
-                foreach (SpawnEntry spawnEntry in soloValue) {
-                    minCount = Math.Max(minCount, spawnEntry.SpawnList[0].MinCount);
-                    maxCount = Math.Max(maxCount, spawnEntry.SpawnList[0].MaxCount);
-                }
-
-                spawnData.MinCount = minCount;
-                spawnData.MaxCount = maxCount;
-            } else if (data.GroupEntries.Exists(entry =>
-                entry.SpawnList.Exists(spawnData => spawnData.Name == key))) {
-                FindGroupCounts(key, basicEntry);
-            } else {
-                SpawnData spawnData = new() { Name = key };
-                basicEntry.SpawnList.Add(spawnData);
-
-                CopyBaseNameCounts(key, spawnData);
-            }
+        foreach (string name in names) {
+            _basicSpawns.Add(name, ChosenPart(VanillaBasicEntry(name)));
         }
     }
 
     /// <summary>
-    /// For each vanilla group led by <paramref name="key"/> whose summed counts are above zero, sets the spawn list of
-    /// <paramref name="basicEntry"/> to that group's spawn list, shared and not copied. The last such group stays.
+    /// Adds to <see cref="_bossSpawns"/> the group of <see cref="VanillaBossEntry"/> for each chosen alpha and Terraria
+    /// boss, without the characters that are not chosen. The bosses of <c>BlackCentaur</c> and <c>WhiteDeer</c> get a
+    /// group of their own only when no other group holds them.
     /// </summary>
-    private void FindGroupCounts(string key, SpawnEntry basicEntry) {
-        foreach (SpawnEntry spawnEntry in data.GroupEntries) {
-            int palCount = 0;
+    private void AddVanillaBosses() {
+        // TODO: Make this dynamic
+        // Necromus is included with Paladius
+        // + Celesdir is included with Celesdir Noct
+        const string necromus = NameAffixes.BossPrefix + CharacterNames.BlackCentaur;
+        const string celesdir = NameAffixes.BossPrefix + CharacterNames.WhiteDeer;
 
-            if (spawnEntry.SpawnList[0].Name == key) {
-                int currentCount = 0;
+        var normalNames = data.BossName.ToDictionary(pair => pair.Value, pair => pair.Key);
+        ILookup<bool, string> names = choices.ChosenOf(SettingNames.SpawnAlphas)
+            .Concat(choices.ChosenOf(SettingNames.SpawnTerrariaBosses))
+            .ToLookup(name => name is necromus or celesdir);
 
-                foreach (SpawnData currentData in spawnEntry.SpawnList) {
-                    currentCount += currentData.MinCount + currentData.MaxCount;
-                }
+        foreach (string name in names[false]) {
+            _bossSpawns.Add(name, ChosenPart(VanillaBossEntry(name, normalNames)));
+        }
 
-                if (currentCount > palCount) {
-                    basicEntry.SpawnList = spawnEntry.SpawnList; // shallow copy
-                }
-            }
+        foreach (string name in names[true].Where(name =>
+            !_bossSpawns.Values.Any(entry => entry.SpawnList.Exists(spawnData => spawnData.Name == name)))) {
+            _bossSpawns.Add(name, ChosenPart(VanillaBossEntry(name, normalNames)));
         }
     }
+
+    /// <summary>
+    /// A new group with the characters of <paramref name="spawnEntry"/> that are chosen, shared and not copied.
+    /// </summary>
+    private SpawnEntry ChosenPart(SpawnEntry spawnEntry) =>
+        new() { SpawnList = spawnEntry.SpawnList.FindAll(spawnData => choices.IsChosen(spawnData.Name)) };
+
+    /// <summary>
+    /// The basic group of <paramref name="name"/> with vanilla grouping. A species with vanilla solo entries stands
+    /// alone, with their highest counts. Otherwise it is the last vanilla group that the species leads, else the
+    /// species alone with the counts of <see cref="CopyBaseNameCounts"/>.
+    /// </summary>
+    private SpawnEntry VanillaBasicEntry(string name) {
+        if (data.SoloEntries.TryGetValue(name, out List<SpawnEntry>? soloEntries)) {
+            return new() {
+                SpawnList = [new() {
+                    Name = name,
+                    MinCount = Math.Max(1, soloEntries.Max(entry => entry.SpawnList[0].MinCount)),
+                    MaxCount = Math.Max(1, soloEntries.Max(entry => entry.SpawnList[0].MaxCount))
+                }]
+            };
+        }
+
+        if (data.GroupEntries.FindLast(entry => entry.SpawnList[0].Name == name && TotalCount(entry) > 0)
+            is SpawnEntry groupEntry) {
+            return groupEntry;
+        }
+
+        SpawnData spawnData = new() { Name = name };
+        CopyBaseNameCounts(name, spawnData);
+        return new() { SpawnList = [spawnData] };
+    }
+
+    /// <summary>
+    /// The sum of the lowest and the highest count of each character of <paramref name="spawnEntry"/>.
+    /// </summary>
+    private static int TotalCount(SpawnEntry spawnEntry) =>
+        spawnEntry.SpawnList.Sum(spawnData => spawnData.MinCount + spawnData.MaxCount);
 
     /// <summary>
     /// When <paramref name="key"/> holds a <c>_</c> and the name before it has a vanilla solo entry, copies the counts
@@ -468,84 +473,82 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// When the form allows the alpha of <paramref name="key"/>, adds the boss entry of its boss name to
-    /// <see cref="_bossSpawns"/>, built from the vanilla boss groups, else from the boss of the base name. A boss entry
-    /// still without adds gets adds of <paramref name="key"/> at the add levels and its boss the boss levels, when the
-    /// basic entry of <paramref name="key"/> was added and spawns more than one or the species' rarity is below 6.
-    /// Skips <c>BlackCentaur</c> and <c>WhiteDeer</c>.
+    /// The boss group of <paramref name="bossName"/> with vanilla grouping, whatever is chosen: a copy of its largest
+    /// vanilla group, else the boss with adds as <see cref="AddAddsOfBase"/> gives them. A boss still without adds gets
+    /// adds of its normal form at the add levels, and itself the boss levels, when that form spawns more than one or
+    /// its rarity is below 6. <paramref name="normalNames"/> holds the name of the normal form of each boss.
     /// </summary>
-    private void AddBossEntry(string key, bool spawnBasicPal) {
-        // TODO: Make this dynamic
-        // Skip Necromus since it is included with Paladius
-        // + Celesdir is included with Celesdir Noct
-        if (key is CharacterNames.BlackCentaur or CharacterNames.WhiteDeer) {
+    private SpawnEntry VanillaBossEntry(string bossName, Dictionary<string, string> normalNames) {
+        SpawnEntry bossEntry = new() {
+            SpawnList = data.BossEntries.TryGetValue(bossName, out List<SpawnEntry>? vanillaEntries)
+                ? vanillaEntries.MaxBy(TotalCount)!.Clone().SpawnList
+                : [new() { Name = bossName }]
+        };
+
+        if (!normalNames.TryGetValue(bossName, out string? normalName)) {
+            return bossEntry;
+        }
+
+        if (vanillaEntries is null) {
+            AddAddsOfBase(bossName, normalName, bossEntry, normalNames);
+        }
+
+        SpawnData normal = VanillaBasicEntry(normalName).SpawnList[0];
+
+        if (bossEntry.SpawnList.Count == 1 && (normal.MaxCount > 1 || data.PalData[normalName].Rarity < 6)) {
+            bossEntry.SpawnList.Add(new() {
+                Name = normalName,
+                MinCount = Math.Max(2, normal.MinCount),
+                MaxCount = Math.Max(2, normal.MaxCount),
+                MinLevel = _minAddLevel,
+                MaxLevel = _maxAddLevel
+            });
+            bossEntry.SpawnList[0].MinLevel = _minBossLevel;
+            bossEntry.SpawnList[0].MaxLevel = _maxBossLevel;
+        }
+
+        return bossEntry;
+    }
+
+    /// <summary>
+    /// When <paramref name="bossName"/> holds a <c>_</c> after its <c>BOSS_</c> prefix and the game has a boss with the
+    /// name before the last <c>_</c> whose <see cref="VanillaBossEntry"/> has adds, gives <paramref name="bossEntry"/>
+    /// adds of <paramref name="normalName"/> with the add levels and counts of that group, and the boss its boss
+    /// levels.
+    /// </summary>
+    private void AddAddsOfBase(string bossName, string normalName, SpawnEntry bossEntry,
+        Dictionary<string, string> normalNames) {
+        string baseName = bossName[..bossName.LastIndexOf('_')];
+
+        if (!normalNames.ContainsKey(baseName)) {
             return;
         }
 
-        // A vanilla boss without a non-boss counterpart, should one ever exist, gets no entry here
-        if (data.BossName.TryGetValue(key, out string? bossKey) && IsChosen(bossKey)) {
-            SpawnEntry bossEntry = new();
-            _bossSpawns.Add(bossKey, bossEntry);
+        List<SpawnData> baseList = VanillaBossEntry(baseName, normalNames).SpawnList;
 
-            if (data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
-                bossEntry.SpawnList.AddRange(value
-                    .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
-                    .SpawnList.ConvertAll(x => x.Clone()));
-            } else {
-                SpawnData bossData = new() { Name = bossKey };
-                bossEntry.SpawnList.Add(bossData);
-
-                AddBossFromBase(key, bossKey, bossEntry, bossData);
-            }
-
-            if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
-                && (_basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
-                bossEntry.SpawnList.Add(new() {
-                    Name = key,
-                    MinCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MinCount),
-                    MaxCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MaxCount),
-                    MinLevel = _minAddLevel,
-                    MaxLevel = _maxAddLevel
-                });
-                bossEntry.SpawnList[0].MinLevel = _minBossLevel;
-                bossEntry.SpawnList[0].MaxLevel = _maxBossLevel;
-            }
+        if (baseList.Count > 1) {
+            bossEntry.SpawnList.Add(new() {
+                Name = normalName,
+                MinLevel = baseList[1].MinLevel,
+                MaxLevel = baseList[1].MaxLevel,
+                MinCount = baseList[1].MinCount,
+                MaxCount = baseList[1].MaxCount
+            });
+            bossEntry.SpawnList[0].MinLevel = baseList[0].MinLevel;
+            bossEntry.SpawnList[0].MaxLevel = baseList[0].MaxLevel;
         }
     }
 
     /// <summary>
-    /// When <paramref name="bossKey"/> holds a <c>_</c> after its <c>BOSS_</c> prefix and the boss entry of the name
-    /// before its last <c>_</c> has adds, gives <paramref name="bossEntry"/> adds of <paramref name="key"/> with that
-    /// entry's add levels and counts, and gives <paramref name="bossData"/> that entry's boss levels.
+    /// Whether <paramref name="name"/> is a chosen human or police species. Only these take their groups from the
+    /// vanilla spawn data.
     /// </summary>
-    private void AddBossFromBase(string key, string bossKey, SpawnEntry bossEntry, SpawnData bossData) {
-        if (bossKey[NameAffixes.BossPrefix.Length..].Contains('_')) {
-            SpawnEntry baseEntry = _bossSpawns[bossKey[..bossKey.LastIndexOf('_')]];
-
-            if (baseEntry.SpawnList.Count > 1) {
-                bossEntry.SpawnList.Add(new() {
-                    Name = key,
-                    MinLevel = baseEntry.SpawnList[1].MinLevel,
-                    MaxLevel = baseEntry.SpawnList[1].MaxLevel,
-                    MinCount = baseEntry.SpawnList[1].MinCount,
-                    MaxCount = baseEntry.SpawnList[1].MaxCount
-                });
-                bossData.MinLevel = baseEntry.SpawnList[0].MinLevel;
-                bossData.MaxLevel = baseEntry.SpawnList[0].MaxLevel;
-            }
-        }
-    }
+    private bool IsVanillaGroupedHuman(string name) => choices.IsChosen(name)
+        && groups.CharacterGroups[name] is SettingNames.SpawnHumans or SettingNames.SpawnPolice;
 
     /// <summary>
-    /// Whether <paramref name="name"/> is a human or police species that the form allows. Only these take their groups
-    /// from the vanilla spawn data.
-    /// </summary>
-    private bool IsVanillaGroupedHuman(string name) => ChosenOf(SettingNames.SpawnHumans).Contains(name)
-        || ChosenOf(SettingNames.SpawnPolice).Contains(name);
-
-    /// <summary>
-    /// Adds to <see cref="_humanSpawns"/> a single-member group for each human or police species with vanilla solo
-    /// entries that the form allows, with the counts of its last solo entry, each at least 1.
+    /// Adds to <see cref="_humanSpawns"/> a single-member group for each chosen human or police species with vanilla
+    /// solo entries, with the counts of its last solo entry, each at least 1.
     /// </summary>
     private void AddSoloHumans() {
         foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in data.SoloEntries) {
@@ -564,68 +567,15 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Adds to <see cref="_humanSpawns"/> each vanilla group led by a human or police species that the form allows,
-    /// shared and not copied, and drops each later group with the same member names, keeping the one with the highest
-    /// summed counts.
+    /// Adds to <see cref="_humanSpawns"/> each vanilla group led by a chosen human or police species, without the
+    /// characters that are not chosen. Of the groups with the same member names it adds only the one with the highest
+    /// summed counts, in the place of the first.
     /// </summary>
-    private void AddGroupedHumans() {
-        List<SpawnEntry> groupEntriesCopy = [.. data.GroupEntries];
-
-        for (int i = 0; i < groupEntriesCopy.Count; ++i) {
-            SpawnEntry spawnEntry = groupEntriesCopy[i];
-
-            if (IsVanillaGroupedHuman(spawnEntry.SpawnList[0].Name)) {
-                _humanSpawns.Add(spawnEntry); // shallow copy
-                int humanCount = 0;
-
-                foreach (SpawnData spawnData in spawnEntry.SpawnList) {
-                    humanCount += spawnData.MinCount + spawnData.MaxCount;
-                }
-
-                MergeDuplicateGroups(groupEntriesCopy, spawnEntry, i, humanCount);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Removes from <paramref name="groupEntriesCopy"/>, after <paramref name="entryIndex"/>, each group with the same
-    /// member names in the same order as <paramref name="spawnEntry"/>. When such a group's summed counts are above
-    /// <paramref name="humanCount"/>, it replaces the last group of <see cref="_humanSpawns"/>, shared and not copied.
-    /// </summary>
-    private void MergeDuplicateGroups(List<SpawnEntry> groupEntriesCopy, SpawnEntry spawnEntry, int entryIndex,
-        int humanCount) {
-        for (int j = entryIndex + 1; j < groupEntriesCopy.Count;) {
-            SpawnEntry spawnEntry2 = groupEntriesCopy[j];
-
-            if (spawnEntry2.SpawnList.Count != spawnEntry.SpawnList.Count) {
-                ++j;
-                continue;
-            }
-
-            int currentCount = 0;
-
-            if (((Func<bool>)(() => {
-                for (int k = 0; k < spawnEntry.SpawnList.Count; ++k) {
-                    if (spawnEntry.SpawnList[k].Name != spawnEntry2.SpawnList[k].Name) {
-                        return false;
-                    }
-
-                    currentCount += spawnEntry2.SpawnList[k].MinCount + spawnEntry2.SpawnList[k].MaxCount;
-                }
-
-                return true;
-            }))()) {
-                if (currentCount > humanCount) {
-                    _humanSpawns[^1] = spawnEntry2; // shallow copy
-                    humanCount = currentCount;
-                }
-
-                groupEntriesCopy.RemoveAt(j);
-            } else {
-                ++j;
-            }
-        }
-    }
+    private void AddGroupedHumans() => _humanSpawns.AddRange(data.GroupEntries
+        .Where(spawnEntry => IsVanillaGroupedHuman(spawnEntry.SpawnList[0].Name))
+        .Select(ChosenPart)
+        .GroupBy(spawnEntry => string.Join(',', spawnEntry.SpawnList.Select(spawnData => spawnData.Name)))
+        .Select(sameNames => sameNames.MaxBy(TotalCount)!));
 
     /// <summary>
     /// Adds to <see cref="_humanSpawns"/> a single-member group for each of <paramref name="names"/> that no group
@@ -646,14 +596,14 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         ));
 
     /// <summary>
-    /// With vanilla grouping, adds a group for each police, guard and human species the form allows that no group in
-    /// <see cref="_humanSpawns"/> holds yet, and the trader, pal trader, special, tower human, police pal and villager
-    /// groups the form allows.
+    /// With vanilla grouping, adds a group for each chosen police, guard and human species that no group in
+    /// <see cref="_humanSpawns"/> holds yet, and for each chosen trader, pal trader, special human, tower human, police
+    /// pal and villager.
     /// </summary>
     private void AddVanillaAdditions() {
-        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnPolice));
-        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnGuards));
-        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnHumans));
+        AddSimpleHumanSpawns(choices.ChosenOf(SettingNames.SpawnPolice));
+        AddSimpleHumanSpawns(choices.ChosenOf(SettingNames.SpawnGuards));
+        AddSimpleHumanSpawns(choices.ChosenOf(SettingNames.SpawnHumans));
         AddHumans(SettingNames.SpawnTraders);
         AddHumans(SettingNames.SpawnPalTraders);
         AddHumans(SettingNames.SpawnSpecial);
@@ -663,8 +613,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// With random grouping, adds a single-member group for each pal, alpha, Terraria monster, Terraria boss, human,
-    /// police, guard, trader, pal trader, special, tower human, police pal and villager species the form allows.
+    /// With random grouping, adds a single-member group for each chosen pal, alpha, Terraria monster, Terraria boss,
+    /// human, police, guard, trader, pal trader, special human, tower human, police pal and villager.
     /// </summary>
     private void AddRandomAdditions() {
         AddKeyed(_basicSpawns, SettingNames.SpawnPals);
@@ -683,11 +633,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Adds a single-member group for each tower boss, tower non-boss, raid boss, predator, human boss and useless
-    /// human that the form allows, with either grouping.
+    /// Adds a single-member group for each chosen tower boss, tower non-boss, raid boss, predator, human boss, useless
+    /// human and additional symbol, with either grouping.
     /// </summary>
     private void AddSpecialAdditions() {
-        foreach (string name in ChosenOf(SettingNames.SpawnTowerBosses)) {
+        foreach (string name in choices.ChosenOf(SettingNames.SpawnTowerBosses)) {
             (data.TowerNonBossNames.Contains(name) ? _basicSpawns : _bossSpawns).Add(name, SoloEntry(name));
         }
 
@@ -695,24 +645,43 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         AddKeyed(_bossSpawns, SettingNames.SpawnPredators);
         AddKeyed(_bossSpawns, SettingNames.SpawnHumanBosses);
         AddHumans(SettingNames.SpawnUselessHumans);
+        AddAdditionalSymbols();
     }
 
     /// <summary>
-    /// Adds to <paramref name="pool"/>, under its name, a single-member group for each character of
-    /// <paramref name="group"/> that the form allows, with a count of 1 to <paramref name="maxCount"/>.
+    /// Adds a single-member group for each chosen additional symbol: a boss, by the game data, to the boss groups,
+    /// another pal to the basic groups and another human to the human groups.
+    /// </summary>
+    private void AddAdditionalSymbols() {
+        foreach (string name in choices.ChosenOf(SettingNames.SpawnAdditionalSymbols)) {
+            SpawnEntry spawnEntry = SoloEntry(name);
+
+            if (data.PalData[name].IsBoss) {
+                _bossSpawns.Add(name, spawnEntry);
+            } else if (data.PalData[name].IsPal) {
+                _basicSpawns.Add(name, spawnEntry);
+            } else {
+                _humanSpawns.Add(spawnEntry);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Adds to <paramref name="pool"/>, under its name, a single-member group for each chosen character of
+    /// <paramref name="group"/>, with a count of 1 to <paramref name="maxCount"/>.
     /// </summary>
     private void AddKeyed(Dictionary<string, SpawnEntry> pool, string group, int maxCount = 1) {
-        foreach (string name in ChosenOf(group)) {
+        foreach (string name in choices.ChosenOf(group)) {
             pool.Add(name, SoloEntry(name, maxCount));
         }
     }
 
     /// <summary>
-    /// Adds to <see cref="_humanSpawns"/> a single-member group for each character of <paramref name="group"/> that the
-    /// form allows, with a count of 1 to <paramref name="maxCount"/>.
+    /// Adds to <see cref="_humanSpawns"/> a single-member group for each chosen character of <paramref name="group"/>,
+    /// with a count of 1 to <paramref name="maxCount"/>.
     /// </summary>
     private void AddHumans(string group, int maxCount = 1) =>
-        _humanSpawns.AddRange(ChosenOf(group).Select(name => SoloEntry(name, maxCount)));
+        _humanSpawns.AddRange(choices.ChosenOf(group).Select(name => SoloEntry(name, maxCount)));
 
     /// <summary>
     /// A new spawn group that holds only the character <paramref name="name"/>, with a count of 1 to
@@ -720,13 +689,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// </summary>
     private static SpawnEntry SoloEntry(string name, int maxCount = 1) =>
         new() { SpawnList = [new(name, 1, maxCount)] };
-
-    /// <summary>
-    /// Returns every species name the form's spawn options allow, plus the placeholder name <c>RowName</c>.
-    /// </summary>
-    private ICollection<string> GetAllowedNames() => [
-        .. _groups.CharacterGroups.Keys.Where(IsChosen), UnrealNames.RowName
-    ];
 
     /// <summary>
     /// Sets the option fields from the values of <c>settings</c>, each limited to its allowed range. A field whose
@@ -833,10 +795,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// the basic and human spawn groups, and the original boss pool the boss spawn groups. Unless the form's method is
     /// no randomization, it applies <see cref="ApplyCustomWeightFilter"/>, then, when
     /// <c>Rarity9UpBossOnly</c> is on, removes with <see cref="FilterSpawns"/> each species that is no
-    /// boss and passes <see cref="Rarity8Up"/> with 9, and then applies <see cref="ForceAddLevels"/>. The current
-    /// pools and the backups become copies of the original pools. <see cref="_allowedNames"/> gets the names of
-    /// <see cref="GetAllowedNames"/>, plus each species name with a quest prefix whose rest is allowed, and each
-    /// species name ending in <c>_Invader</c> whose rest without its quest prefix and that ending is allowed.
+    /// boss by <see cref="CountsAsBoss"/> and passes <see cref="Rarity8Up"/> with 9, and then applies
+    /// <see cref="ForceAddLevels"/>. The current pools and the backups become copies of the original pools.
     /// </summary>
     private void PreparePools() {
         _swapMap = [];
@@ -847,8 +807,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             ApplyCustomWeightFilter();
 
             if (settings.Bool(SettingNames.Rarity9UpBossOnly)) {
-                FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
-                    spawnEntry => spawnEntry.SpawnList.RemoveAll(x => !data.IsBoss(x) && Rarity8Up(x, 9)));
+                FilterSpawns(x => !CountsAsBoss(x) && Rarity8Up(x, 9));
             }
 
             ForceAddLevels();
@@ -858,19 +817,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         _basicSpawnsOriginalBackup = [.. _basicSpawnsOriginal];
         _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
-        _allowedNames = [.. GetAllowedNames()];
-
-        foreach (string name in data.PalData.Keys) {
-            Match questNameMatch = NamePatterns.QuestNameRegex().Match(name);
-
-            if (questNameMatch.Groups["prefix"].Value.Length != 0
-                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value)
-                || name.EndsWith(NameAffixes.InvaderSuffix, StringComparison.OrdinalIgnoreCase)
-                    && _allowedNames.Contains(questNameMatch.Groups["name"].Value[..^NameAffixes.InvaderSuffix.Length])
-                ) {
-                _allowedNames.Add(name);
-            }
-        }
     }
 
     /// <summary>
@@ -881,43 +827,40 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// </summary>
     private void ApplyCustomWeightFilter() {
         if (settings.Bool(SettingNames.WeightTypeCustom)) {
-            FilterSpawns(_basicSpawnsOriginal, _bossSpawnsOriginal,
-                spawnEntry => spawnEntry.SpawnList.RemoveAll(spawnData => {
-                    if (!data.PalData[spawnData.Name].IsPal) {
-                        return false;
-                    }
+            FilterSpawns(spawnData => {
+                if (!data.PalData[spawnData.Name].IsPal) {
+                    return false;
+                }
 
-                    int rarity = Math.Clamp(Rarity(spawnData), 1, 20);
-                    return !(rarity > 10 && rarity < 20) && settings.IntList(SettingNames.WeightCustom)[rarity] == 0;
-                }));
+                int rarity = Math.Clamp(Rarity(spawnData), 1, 20);
+                return !(rarity > 10 && rarity < 20) && settings.IntList(SettingNames.WeightCustom)[rarity] == 0;
+            });
             settings = settings.WithRaisedWeights();
         }
     }
 
     /// <summary>
-    /// Replaces both original pools with clones of their groups and applies <paramref name="filterAction"/> to each
-    /// group, those of the basic pool first. Then removes from the basic pool the groups left without species, and
-    /// from the boss pool also the groups whose first species is no boss. A pool that this removal empties is set to
-    /// <paramref name="basicOrig"/> or <paramref name="bossOrig"/>.
+    /// Whether <paramref name="spawnData"/> counts as a boss in the pools: a boss by the game data or a raid boss, of
+    /// which the game data calls one no boss.
     /// </summary>
-    private void FilterSpawns(List<SpawnEntry> basicOrig, List<SpawnEntry> bossOrig, Action<SpawnEntry> filterAction) {
+    private bool CountsAsBoss(SpawnData spawnData) => data.IsBoss(spawnData)
+        || groups.CharacterGroups[spawnData.Name] == SettingNames.SpawnRaidBosses;
+
+    /// <summary>
+    /// Replaces both original pools with clones of their groups and removes each species that
+    /// <paramref name="isExcluded"/> names. Then removes from the basic pool the groups left without species, and from
+    /// the boss pool also the groups whose first species does not pass <see cref="CountsAsBoss"/>.
+    /// </summary>
+    private void FilterSpawns(Predicate<SpawnData> isExcluded) {
         _basicSpawnsOriginal = _basicSpawnsOriginal.ConvertAll(x => x.Clone());
         _bossSpawnsOriginal = _bossSpawnsOriginal.ConvertAll(x => x.Clone());
 
-        foreach (SpawnEntry spawnEntry in (IEnumerable<SpawnEntry>)[.. _basicSpawnsOriginal,
-            .. _bossSpawnsOriginal]) {
-            filterAction(spawnEntry);
+        foreach (SpawnEntry spawnEntry in _basicSpawnsOriginal.Concat(_bossSpawnsOriginal)) {
+            spawnEntry.SpawnList.RemoveAll(isExcluded);
         }
 
-        if (_basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0) != 0
-            && _basicSpawnsOriginal.Count == 0) {
-            _basicSpawnsOriginal = basicOrig;
-        }
-
-        if (_bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !data.IsBoss(x.SpawnList[0])) != 0
-            && _bossSpawnsOriginal.Count == 0) {
-            _bossSpawnsOriginal = bossOrig;
-        }
+        _basicSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0);
+        _bossSpawnsOriginal.RemoveAll(x => x.SpawnList.Count == 0 || !CountsAsBoss(x.SpawnList[0]));
     }
 
     /// <summary>
@@ -952,16 +895,15 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to those of them whose group
-    /// the form turns on. The sheep ball spawner is not selected when the form's start sheep ball option is on. Unless
-    /// the form's method is no randomization, <see cref="_subList"/> then gets a clone of each selected area that is no
-    /// boss and no cage and passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front
-    /// of its file name. The clone keeps the field or dungeon flag of its area and gets no field boss or dungeon boss
-    /// flag.
+    /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to the chosen ones of them. The
+    /// sheep ball spawner is not selected when the form's start sheep ball option is on. Unless the form's method is no
+    /// randomization, <see cref="_subList"/> then gets a clone of each selected area that is no boss and no cage and
+    /// passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front of its file name. The
+    /// clone keeps the field or dungeon flag of its area and gets no field boss or dungeon boss flag.
     /// </summary>
     private void SelectAreas() {
         _areaList = data.AreaDataCopy();
-        _subList = _areaList.FindAll(area => IsOn(MemberGroups.GroupOf(area))
+        _subList = _areaList.FindAll(area => choices.IsChosen(area)
             && (!settings.Bool(SettingNames.StartSheepBall) || area.Filename != AssetPaths.SheepBallSpawner));
 
         if (!settings.Bool(SettingNames.MethodNone)) {
@@ -981,8 +923,9 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// Sorts <see cref="_subList"/> into the order the areas are randomized: areas that are no egg first, then those
     /// that are no cage, then those without a <c>~</c> in front of the file name, then those that are no boss area,
     /// then those outside dungeons, then all-area areas, then those that are not <see cref="NightOnly"/>, and the rest
-    /// by file name. Then sets <see cref="_equalizeAreaRarity"/> to the form's option to equalize area rarity, unless
-    /// the form's method is no randomization, all species or global swap, or its vanilla restriction is on.
+    /// by file name. Then finds the first cage, egg and field boss area, and sets <see cref="_equalizeAreaRarity"/> to
+    /// the form's option to equalize area rarity, unless the form's method is no randomization, all species or global
+    /// swap, or its vanilla restriction is on.
     /// </summary>
     private void SortAreas() {
         _subList.Sort((x, y) => {
@@ -1022,6 +965,9 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
 
             return string.Compare(x.Filename, y.Filename);
         });
+        _firstCage = _subList.Find(area => area.IsCage);
+        _firstEgg = _subList.Find(area => area.IsEgg);
+        _firstFieldBoss = _subList.Find(area => area.IsFieldBoss);
         _equalizeAreaRarity = settings.Bool(SettingNames.EqualizeAreaRarity) && !settings.Bool(SettingNames.MethodNone)
             && !settings.Bool(SettingNames.MethodFull) && !settings.Bool(SettingNames.MethodGlobalSwap)
             && !settings.Bool(SettingNames.VanillaRestrict);
@@ -1078,29 +1024,24 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <summary>
     /// Returns the rarity of <paramref name="spawnData"/>: the form's human or human boss rarity for a human. For a
     /// boss whose name does not start with <c>BOSS_</c>, the higher of its own rarity and that of the name after the
-    /// first <c>_</c>. For a name with <c>BOSS_</c>, the rarity of the name without it if that is known, else its own.
-    /// Any other species has its own rarity.
+    /// first <c>_</c>. For a name with <c>BOSS_</c>, the rarity of the name without it. Any other species, and a boss
+    /// without a known name after the first <c>_</c>, has its own rarity.
     /// </summary>
     private int Rarity(SpawnData spawnData) {
         if (!data.PalData[spawnData.Name].IsPal) {
             return data.IsBoss(spawnData) ? _humanBossRarity : _humanRarity;
         }
 
+        int rarity = data.PalData[spawnData.Name].Rarity;
+
         if (!data.IsBoss(spawnData)
-            || !spawnData.Name.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
-            int rarity = data.PalData[spawnData.Name].Rarity;
-
-            if (data.IsBoss(spawnData)) {
-                int baseRarity = data.PalData[spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..]].Rarity;
-                return Math.Max(baseRarity, rarity);
-            }
-
+            || !data.PalData.TryGetValue(spawnData.Name[(spawnData.Name.IndexOf('_') + 1)..], out var baseData)) {
             return rarity;
         }
 
-        return data.PalData.TryGetValue(spawnData.Name[NameAffixes.BossPrefix.Length..], out var baseData)
+        return spawnData.Name.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)
             ? baseData.Rarity
-            : data.PalData[spawnData.Name].Rarity;
+            : Math.Max(baseData.Rarity, rarity);
     }
 
     /// <summary>
@@ -1388,11 +1329,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <summary>
     /// Randomizes the entries of <paramref name="area"/>. The area gets a new empty entry list and, in an egg, the
     /// form's egg respawn time. An area that gets bosses everywhere at a chance of 1 and is no boss area and no cage
-    /// ends there, unless it is the first egg. Otherwise it takes the <see cref="VanillaNames"/> of the old entries
-    /// and resets the pools with <see cref="ResetPools"/>, and the first egg ends there when it meets the same test.
-    /// The new list is filled with <see cref="AddAllSpecies"/> under the all species method, else with
-    /// <see cref="AddReplacedEntries"/>, and the area is finished with <see cref="PostProcessArea"/> unless the run
-    /// equalizes the rarity of areas.
+    /// ends there, unless it is the first egg. Otherwise it takes the <see cref="VanillaNames"/> of the old entries and
+    /// resets the pools with <see cref="ResetPools"/>, and the first egg ends there when it meets the same test. The
+    /// new list stays empty when the original pool of the area is. Otherwise it is filled with
+    /// <see cref="AddAllSpecies"/> under the all species method, else with <see cref="AddReplacedEntries"/>. The area
+    /// is finished with <see cref="PostProcessArea"/> unless the run equalizes the rarity of areas.
     /// </summary>
     private void RandomizeArea(AreaData area, bool nightOnly) {
         List<SpawnEntry> spawnEntries = [];
@@ -1404,7 +1345,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         }
 
         if (BossesEverywhere(area) && !area.IsBoss && BossesEverywhereChance(area) == 1 && !area.IsCage
-            && (!area.IsEgg || area.Filename != data.FirstEgg)) {
+            && area != _firstEgg) {
             return;
         }
 
@@ -1418,13 +1359,16 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             return;
         }
 
-        // All Species Everywhere
-        if (settings.Bool(SettingNames.MethodFull)) {
-            AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
-        }
-        // NOT All Species Everywhere
-        else {
-            AddReplacedEntries(area, nightOnly, spawnEntries, spawnEntriesOriginal, ref weightSum);
+        // An area where nothing may spawn stays empty
+        if ((area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal).Count != 0) {
+            // All Species Everywhere
+            if (settings.Bool(SettingNames.MethodFull)) {
+                AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
+            }
+            // NOT All Species Everywhere
+            else {
+                AddReplacedEntries(area, nightOnly, spawnEntries, spawnEntriesOriginal, ref weightSum);
+            }
         }
 
         if (!_equalizeAreaRarity) {
@@ -1438,14 +1382,16 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     private string StripQuestPrefix(string name) => NamePatterns.QuestNameRegex().Match(name).Groups["name"].Value;
 
     /// <summary>
-    /// Returns the names, without their quest prefix, of the species in the entries of
-    /// <paramref name="spawnEntriesOriginal"/> whose weight is not 0. In an area that bosses everywhere added, whose
-    /// file name starts with <c>~</c>, the set also gets the boss name of each pal in it that is no boss and has one.
+    /// Returns the names, with and without their quest prefix, of the species in the entries of
+    /// <paramref name="spawnEntriesOriginal"/> whose weight is not 0, with case ignored. In an area that bosses
+    /// everywhere added, whose file name starts with <c>~</c>, the set also gets the boss name of each pal in it that
+    /// is no boss and has one.
     /// </summary>
     private HashSet<string> VanillaNames(AreaData area, List<SpawnEntry> spawnEntriesOriginal) {
-        HashSet<string> vanillaNames = [.. spawnEntriesOriginal.FindAll(x => x.Weight != 0)
-            .ConvertAll(x => x.SpawnList.ConvertAll(y => StripQuestPrefix(y.Name)))
-            .SelectMany(x => x).Distinct()];
+        HashSet<string> vanillaNames = [with(StringComparer.OrdinalIgnoreCase),
+            .. spawnEntriesOriginal.FindAll(x => x.Weight != 0)
+                .SelectMany(x => x.SpawnList)
+                .SelectMany(x => (string[])[x.Name, StripQuestPrefix(x.Name)])];
 
         if (BossesEverywhere(area) && area.Filename.StartsWith('~')) {
             vanillaNames.UnionWith(vanillaNames.ToList()
@@ -1477,7 +1423,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         }
 
-        if (area.IsCage && (area.Filename == data.FirstCage
+        if (area.IsCage && (area == _firstCage
             || (settings.Bool(SettingNames.VanillaRestrict) && !settings.Bool(SettingNames.MethodGlobalSwap)))) {
             if (settings.Bool(SettingNames.VanillaRestrict) && !settings.Bool(SettingNames.MethodGlobalSwap)) {
                 _basicSpawnsOriginal = _basicSpawnsOriginal
@@ -1497,7 +1443,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
         }
 
-        if (area.IsEgg && (area.Filename == data.FirstEgg
+        if (area.IsEgg && (area == _firstEgg
             || (settings.Bool(SettingNames.VanillaRestrict) && !settings.Bool(SettingNames.MethodGlobalSwap)))) {
             if (settings.Bool(SettingNames.VanillaRestrict) && !settings.Bool(SettingNames.MethodGlobalSwap)) {
                 _basicSpawnsOriginal =
@@ -1514,7 +1460,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
             _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         }
 
-        if (area.IsEgg && area.Filename == data.FirstEgg) {
+        if (area == _firstEgg) {
             _bossSpawnsOriginal =
                 _bossSpawnsOriginal.FindAll(x =>
                     x.SpawnList[0].Name != NameAffixes.TowerBossPrefix + CharacterNames.WorldTreeDragon);
@@ -1524,27 +1470,28 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <summary>
     /// Removes from each entry of <paramref name="spawnList"/> the species whose name is not in
     /// <paramref name="vanillaNames"/>. Then removes the entries left without species and, when
-    /// <paramref name="bossList"/> is set, the entries without a boss. Returns <paramref name="spawnList"/>.
+    /// <paramref name="bossList"/> is set, the entries without a species that passes <see cref="CountsAsBoss"/>.
+    /// Returns <paramref name="spawnList"/>.
     /// </summary>
     private List<SpawnEntry> FilterSpawnList(List<SpawnEntry> spawnList, bool bossList, HashSet<string> vanillaNames) {
         spawnList.ForEach(x => x.SpawnList.RemoveAll(y => !vanillaNames.Contains(y.Name)));
         spawnList.RemoveAll(x => x.SpawnList.Count == 0
-            || (bossList && !x.SpawnList.Exists(y => data.IsBoss(y))));
+            || (bossList && !x.SpawnList.Exists(CountsAsBoss)));
         return spawnList;
     }
 
     /// <summary>
     /// Fills <paramref name="spawnEntries"/> for the all species method through <see cref="AddEntry"/>. The current
     /// pools are copied from the original pools, except in a field boss area without the extended field boss option
-    /// that is not the first boss area. A field boss area without that option gets 1 species, any other area as many
-    /// as the original boss or basic pool holds. Under vanilla grouping each entry is drawn from the current pool,
+    /// that is not the first one of the run. A field boss area without that option gets 1 species, any other area as
+    /// many as the original boss or basic pool holds. Under vanilla grouping each entry is drawn from the current pool,
     /// refilled from the original pool when empty, counts its species and leaves the pool. Under random grouping the
     /// four 8-up counters are set to 0 and each entry is a group from <see cref="GetRandomGroup"/>. In a boss area
     /// without the multi-boss option each group counts 1, otherwise each species name counts once.
     /// </summary>
     private void AddAllSpecies(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries, ref long weightSum) {
-        // area.filename check for first boss area to reset the lists when changing from non-boss to bosses
-        if (!area.IsFieldBoss || settings.Bool(SettingNames.FieldBossExtended) || area.Filename == data.FirstBoss) {
+        // The first field boss area resets the lists when changing from non-boss to bosses
+        if (!area.IsFieldBoss || settings.Bool(SettingNames.FieldBossExtended) || area == _firstFieldBoss) {
             _basicSpawnsCurrent = [.. _basicSpawnsOriginal];
             _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         }
@@ -2043,13 +1990,13 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <paramref name="spawns"/> and <paramref name="original"/>. Filters the copies with
     /// <see cref="ApplyBaseFilters"/>, then with <see cref="SeparateAggroHumanFilter"/> under the form's separate
     /// aggressive humans option. Under its rarity 8 or more solo option it keeps the entries without a species that
-    /// passes <see cref="Rarity8Up"/>, else under its rarity 8 or more check it applies
-    /// <see cref="Rarity8UpFilter"/>. Nothing more happens when the filtered copy of <paramref name="original"/> is
-    /// empty. Otherwise it draws each species with <see cref="NextSpecies"/>, and after each draw applies each of the
-    /// two filters again, under its option, while it has not applied yet. Then it refills an empty
-    /// <paramref name="spawns"/> from <paramref name="original"/>. Under the form's rarity 8 or more check without
-    /// its solo option, when a species after the first has no entry in <paramref name="spawns"/> with its name first,
-    /// it adds the entries of <paramref name="original"/> whose first species does not pass
+    /// passes <see cref="Rarity8Up"/>, else under its rarity 8 or more check it applies <see cref="Rarity8UpFilter"/>.
+    /// Nothing more happens when the filtered copy of <paramref name="original"/> is empty. Otherwise it draws each
+    /// species with <see cref="NextSpecies"/>, and after each draw applies each of the two filters again, under its
+    /// option, while it has not applied yet. The group stays smaller when a filter leaves nothing to draw. Then it
+    /// refills an empty <paramref name="spawns"/> from <paramref name="original"/>. Under the form's rarity 8 or more
+    /// check without its solo option, when a species after the first has no entry in <paramref name="spawns"/> with its
+    /// name first, it adds the entries of <paramref name="original"/> whose first species does not pass
     /// <see cref="Rarity8Up"/> and has no entry there yet. Last, it removes from <paramref name="spawns"/> each entry
     /// whose first species has the name of a species after the first of the group.
     /// </summary>
@@ -2077,7 +2024,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         }
 
         if (originalsUsed.Count != 0) {
-            while (spawnEntry.SpawnList.Count < groupSize) {
+            while (spawnEntry.SpawnList.Count < groupSize && originalsUsed.Count != 0) {
                 spawnEntry.SpawnList.Add(NextSpecies(spawnsUsed, originalsUsed,
                     spawnEntry.SpawnList));
 
@@ -2234,11 +2181,11 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. Removes
-    /// every species whose name is not allowed and every entry left without species, sets the egg respawn time of an
-    /// egg area to the form's, and clears the night-only flag of each entry when the form's night-only option for the
-    /// area is off. Then applies <see cref="ApplyVanillaLevelsAndCounts"/> to each species of every entry whose first
-    /// species is not <c>RowName</c>.
+    /// Fits the entries <paramref name="spawnEntries"/> of <paramref name="area"/> to the form's options. Removes every
+    /// species that is not chosen, except the placeholder <c>RowName</c>, and every entry left without species, sets
+    /// the egg respawn time of an egg area to the form's, and clears the night-only flag of each entry when the form's
+    /// night-only option for the area is off. Then applies <see cref="ApplyVanillaLevelsAndCounts"/> to each species of
+    /// every entry whose first species is not <c>RowName</c>.
     /// </summary>
     /// <returns>True when a species, an entry, the egg respawn time, a night-only flag, a level or a count
     /// changed.</returns>
@@ -2246,7 +2193,8 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         int changes = 0;
 
         foreach (SpawnEntry spawnEntry in spawnEntries) {
-            changes += spawnEntry.SpawnList.RemoveAll(spawnData => !_allowedNames.Contains(spawnData.Name));
+            changes += spawnEntry.SpawnList.RemoveAll(spawnData =>
+                spawnData.Name != UnrealNames.RowName && !choices.IsChosen(spawnData.Name));
         }
 
         changes += spawnEntries.RemoveAll(entry => entry.SpawnList.Count == 0);
@@ -2329,11 +2277,20 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// With <c>outputLog</c> set, appends the simple name of <paramref name="area"/>, each of its entries and an
-    /// empty line to the output log, and adds the species count of each entry to the total species count. With
-    /// <paramref name="saveData"/> set, marks <paramref name="area"/> as modified.
+    /// With <paramref name="saveData"/> set, marks <paramref name="area"/> as modified, and empties it when it holds
+    /// only entries of the placeholder <c>RowName</c>. With <c>outputLog</c> set, appends the simple name of
+    /// <paramref name="area"/>, each of its entries and an empty line to the output log, and adds the species count of
+    /// each entry to the total species count.
     /// </summary>
     private void WriteAreaAsset(AreaData area, bool saveData = true) {
+        if (saveData) {
+            area.Modified = true;
+
+            if (area.SpawnEntries.TrueForAll(entry => entry.SpawnList[0].Name == UnrealNames.RowName)) {
+                area.SpawnEntries = [];
+            }
+        }
+
         if (outputLog) {
             _outputLogBuilder.AppendLine(area.SimpleName);
             area.SpawnEntries.ForEach(entry => {
@@ -2341,10 +2298,6 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
                 _totalSpeciesCount += entry.SpawnList.Count;
             });
             _outputLogBuilder.AppendLine();
-        }
-
-        if (saveData) {
-            area.Modified = true;
         }
     }
 
@@ -2863,9 +2816,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// <returns>The vanilla entries that now stand in front.</returns>
     private List<SpawnEntry> InsertVanillaSpawns(AreaData area, List<SpawnEntry> spawnEntries, ref long weightSum,
         ref bool nightOnly) {
-        List<SpawnEntry> vanillaSpawns = data.AreaData[area.Filename.StartsWith('~')
-            ? area.Filename[1..]
-            : $"{(area.IsCage ? "Cage:" : "")}{area.Filename}"]
+        List<SpawnEntry> vanillaSpawns = data.AreaData[area.Filename.StartsWith('~') ? area.Filename[1..] : area.Key]
             .SpawnEntries.ConvertAll(entry => entry.Clone());
 
         if (settings.Bool(SettingNames.VanillaPlusFilter)) {
@@ -2985,28 +2936,34 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
                     return (bossY ? 1 : 0) - (bossX ? 1 : 0);
                 }
 
-                string baseNameX = x.SpawnList[0].BaseName;
-                string baseNameY = y.SpawnList[0].BaseName;
+                CharacterData baseDataX = BaseData(x.SpawnList[0]);
+                CharacterData baseDataY = BaseData(y.SpawnList[0]);
 
-                if (data.PalData[baseNameX].ZukanIndex != data.PalData[baseNameY].ZukanIndex) {
-                    bool negativeX = data.PalData[baseNameX].ZukanIndex < 0;
-                    bool negativeY = data.PalData[baseNameY].ZukanIndex < 0;
+                if (baseDataX.ZukanIndex != baseDataY.ZukanIndex) {
+                    bool negativeX = baseDataX.ZukanIndex < 0;
+                    bool negativeY = baseDataY.ZukanIndex < 0;
 
                     if (negativeX != negativeY) {
                         return (negativeX ? 1 : 0) - (negativeY ? 1 : 0);
                     }
 
-                    return data.PalData[baseNameX].ZukanIndex - data.PalData[baseNameY].ZukanIndex;
+                    return baseDataX.ZukanIndex - baseDataY.ZukanIndex;
                 }
 
-                if (data.PalData[baseNameX].ZukanIndexSuffix != data.PalData[baseNameY].ZukanIndexSuffix) {
-                    return string.Compare(data.PalData[baseNameX].ZukanIndexSuffix,
-                        data.PalData[baseNameY].ZukanIndexSuffix);
+                if (baseDataX.ZukanIndexSuffix != baseDataY.ZukanIndexSuffix) {
+                    return string.Compare(baseDataX.ZukanIndexSuffix, baseDataY.ZukanIndexSuffix);
                 }
             }
 
             return string.Compare(x.SpawnList[0].Name, y.SpawnList[0].Name);
         });
+
+    /// <summary>
+    /// The data of the species with the <see cref="SpawnData.BaseName"/> of <paramref name="spawnData"/>, or of the
+    /// species itself when the game has none with that name.
+    /// </summary>
+    private CharacterData BaseData(SpawnData spawnData) =>
+        data.PalData.TryGetValue(spawnData.BaseName, out var baseData) ? baseData : data.PalData[spawnData.Name];
 
     /// <summary>
     /// Clones the vanilla entries of <paramref name="area"/>, or of its base area for an added boss area, and
@@ -3270,10 +3227,16 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// </summary>
     /// <param name="data">The game data, as <see cref="Data.Load(VfsFileProvider)"/> returns it.</param>
     /// <param name="settings">The randomizer options.</param>
+    /// <param name="changedMembers">
+    /// For each group, under the name of its setting, the areas by their key in <see cref="Data.AreaData"/> or the
+    /// characters by their internal name whose state is the opposite of the setting.
+    /// </param>
     /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
     /// <returns>The generated areas.</returns>
-    public static List<AreaData> GeneratePalSpawns(Data data, SettingValues settings, bool outputLog) {
-        Randomize run = new(data, settings, outputLog);
+    public static List<AreaData> GeneratePalSpawns(Data data, SettingValues settings,
+        IReadOnlyDictionary<string, string[]> changedMembers, bool outputLog) {
+        MemberGroups groups = new(data);
+        Randomize run = new(data, settings, groups, new(groups, settings, changedMembers), outputLog);
         run.GenerateSpawnLists();
         return run.RandomizeAreas();
     }

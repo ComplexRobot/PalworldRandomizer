@@ -60,7 +60,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         Assert.That(data.PalData[Pal].HP, Is.EqualTo(70));
         Assert.That(data.AreaDataCopy().Select(area => (area.Filename, area.MinLevel, area.MaxLevel)),
             Is.EquivalentTo([(FieldArea, 5, 7), (Cage, 3, 4), (Egg, 1, 1)]));
-        Assert.That(data.AreaData[data.FirstEgg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo(Pal));
+        Assert.That(data.AreaData[Egg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo(Pal));
         Assert.That(IconNames(), Is.EquivalentTo(["T_CommonHuman_icon_normal.png", "T_MadeUpPal.png",
             "T_icon_unknown.png", MadeUpGameFiles.WeaponIcon]));
     }

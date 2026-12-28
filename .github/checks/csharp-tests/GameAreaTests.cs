@@ -1,12 +1,13 @@
 using NUnit.Framework;
+using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
 using PalworldRandomizer.Core.Randomizer.PalSpawn;
 
 namespace CSharpTests;
 
 /// <summary>
-/// Tests on the game data of <see cref="Archive"/>. The functions spawners, areas_archive and groups_archive of
-/// made_up_game_files.py say what the archives hold.
+/// Tests on the game data of <see cref="Archive"/>. The functions spawners, areas_archive, groups_archive and
+/// choices_archive of made_up_game_files.py say what the archives hold.
 /// </summary>
 public abstract class GameAreaTests : MadeUpGameFileTests {
     /// <summary>The boss form of <see cref="MadeUpGameFileTests.Pal"/>.</summary>
@@ -43,7 +44,15 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
     /// Generates the areas with <see cref="Settings"/> and <paramref name="changes"/>.
     /// </summary>
     protected List<AreaData> Generate(params (string Name, object Value)[] changes) =>
-        Randomize.GeneratePalSpawns(Game, Settings(changes), false);
+        GenerateWith([], changes);
+
+    /// <summary>
+    /// Generates the areas with <see cref="Settings"/>, <paramref name="changedMembers"/> and
+    /// <paramref name="changes"/>.
+    /// </summary>
+    protected List<AreaData> GenerateWith(Dictionary<string, string[]> changedMembers,
+        params (string Name, object Value)[] changes) =>
+        Randomize.GeneratePalSpawns(Game, Settings(changes), changedMembers, false);
 
     /// <summary>
     /// The default settings with groups of one character and <paramref name="changes"/>.
@@ -74,4 +83,11 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
     /// </summary>
     protected static IEnumerable<string> Characters(AreaData area) =>
         area.SpawnEntries.SelectMany(entry => entry.SpawnList).Select(spawn => spawn.Name);
+
+    /// <summary>
+    /// The names of all characters in the areas of <paramref name="areas"/> that the generation changed.
+    /// </summary>
+    protected static IEnumerable<string> SpawnedCharacters(IEnumerable<AreaData> areas) =>
+        areas.Where(area => area.Modified).SelectMany(Characters).Distinct()
+            .Where(name => name != UnrealNames.RowName);
 }

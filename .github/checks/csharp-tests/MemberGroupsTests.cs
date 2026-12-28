@@ -99,11 +99,4 @@ public sealed class MemberGroupsTests : GameAreaTests {
     /// </summary>
     private static (string Name, object Value)[] OnlyOn(string group, IEnumerable<string> groups) =>
         [.. groups.Distinct().Select(name => (name, name == group))];
-
-    /// <summary>
-    /// The names of all characters in the areas of <paramref name="areas"/> that the generation changed.
-    /// </summary>
-    private static IEnumerable<string> SpawnedCharacters(IEnumerable<AreaData> areas) =>
-        areas.Where(area => area.Modified).SelectMany(Characters).Distinct()
-            .Where(name => name != UnrealNames.RowName);
 }

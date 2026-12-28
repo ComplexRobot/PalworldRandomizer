@@ -175,6 +175,8 @@ public class AreaData(List<SpawnEntry> spawnEntries, string name) {
     public string Name => SimpleName + (Modified ? "*" : "");
     /// <summary><see cref="Filename"/> without its extension.</summary>
     public string FileNameWithoutExtension => Path.GetFileNameWithoutExtension(Filename);
+    /// <summary>The key of the area in <see cref="Data.AreaData"/>.</summary>
+    public string Key => IsCage ? SimpleName : Filename;
     /// <summary>Filename simplified for the UI.</summary>
     public string SimpleName => AreaType switch {
         AreaType.Cage => $"Cage:{Filename}",

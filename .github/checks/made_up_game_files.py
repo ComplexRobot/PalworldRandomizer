@@ -87,6 +87,24 @@ GROUP_HUMANS = ("Hunter_Bat", "Police_Rifle", "Guard_Rifle", "SalesPerson", "Pal
     "Female_Presenter01", "MobuVillager", f"{BOSS_PREFIX}{TOWER_HUMAN}", "Visitor_Recruiter")
 LONE_PAL_SPAWNERS = ("allarea", "solo", "dungeon_solo", "dungeon_boss")
 
+# What only the archive for the tests of the choices holds. The first Pals have a number in the Paldeck, and all of them
+# but the two of RARE_PALS have the rarity 1. The rare one of the first Pals is too rare for a cage. The original groups
+# write IceWitch in another case, as those of the game do. The last boss and the last two Pals have no normal form. The
+# second hunter attacks on sight.
+RARE_PAL = "MadeUpRarePal"
+DARK_PAL = f"{PAL}_Dark"
+PARTNER = "MadeUpPartner"
+CENTAUR, DEER, ICE_WITCH = "BlackCentaur", "WhiteDeer", "IceWitch"
+CHOICE_PALS = (DARK_PAL, PARTNER, CENTAUR, DEER, ICE_WITCH, RARE_PAL)
+RARE_PALS = (RARE_PAL, "WorldTreeDragon")
+CHOICE_BOSSES = (*(f"{BOSS_PREFIX}{name}" for name in CHOICE_PALS[:-1]), "GYM_MadeUpLostPal_2")
+QUEST_PAL = f"Quest_{PAL}"
+OTHER_PALS = (RARE_PALS[1], QUEST_PAL, "SUMMON_MadeUpLostPal", "MadeUpOtherLostPal_Oilrig")
+HUNTERS = ("Hunter_Bat", "Hunter_Rifle")
+INVADER = f"{HUNTERS[0]}_Invader"
+LATER_CAGE = "MadeUpLaterField"
+LATER_EGG_SPAWNER = "bp_palmapobjectspawner_palegg_second"
+
 # The number of settings without a meaning, which make the settings file long enough for a compression.
 SETTING_COUNT = 200
 
@@ -206,15 +224,15 @@ SPANISH_PAL_NAMES = localized_path("PalNameTextTable", "es")
 
 
 # The path in an archive of the egg spawner with its package, which holds an egg of each Pal.
-def egg_spawner(types, *pals):
+def egg_spawner(types, *pals, name=EGG_SPAWNER):
     eggs = [{"PalEggData": {"PalMonsterId": {"Key": pal}}, "Weight": 1} for pal in pals]
-    return (f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{EGG_SPAWNER}.uasset", blueprint(types,
+    return (f"Pal/Content/Pal/Blueprint/MapObject/Spawner/{name}.uasset", blueprint(types,
         class_of(EGG_SPAWNER), {"SpawnPalEggLotteryDataArray": eggs, "RespawnTimeMinutesObtained": 60}))
 
 
 # A row of the table of the cages.
-def cage(pal):
-    return {"FieldName": "MadeUpField", "PalId": pal, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}
+def cage(pal, field="MadeUpField"):
+    return {"FieldName": field, "PalId": pal, "Weight": 1, "MinLevel": 3, "MaxLevel": 4}
 
 
 # A spawn of the character, whose field is PalId for a Pal and NPCID for a human.
@@ -334,8 +352,8 @@ def spawners():
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
 # and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2. HUMAN deals more damage than the cap that a
 # preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more. The archive
-# also gets the rows of more Pals and humans and more spawners.
-def areas_archive(more_pals=None, more_humans=None, more_spawners=None):
+# also gets the rows of more Pals and humans, more spawners, and more files by their paths, which replace those there.
+def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_files=None):
     columns = character_columns()
     types = structs(columns)
     pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
@@ -353,7 +371,7 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None):
         table_at(types, ASSETS["SpawnerPlacementTable"], PATH_ROW, placed),
         *((package_path(placed[path]["Path"]), blueprint(types, *spawner)) for path, spawner in all_spawners.items()),
         egg_spawner(types, PAL, NIGHT_PAL),
-    ]))
+    ]) | (more_files or {}))
 
 
 # The archive for the tests of the groups: what the one for the tests of the areas holds, the characters of
@@ -365,6 +383,34 @@ def groups_archive():
     return areas_archive(dict.fromkeys(GROUP_BOSSES, pal | boss) | dict.fromkeys(GROUP_PALS, pal),
         dict.fromkeys(GROUP_HUMANS, {}) | {f"{BOSS_PREFIX}{TOWER_HUMAN}": boss},
         {f"Spawner/BP_PalSpawner_Sheets_{name}": lone_pal for name in LONE_PAL_SPAWNERS})
+
+
+# The archive for the tests of the choices: what the one for the tests of the areas holds, the characters of the
+# constants above, five more spawners, a second cage and a second egg spawner. The spawners hold the lone Pal of the
+# starting area, groups with companions of a Pal and of a human, the forms for a quest and for invaders, and two bosses
+# with companions.
+def choices_archive():
+    pal, boss = {"IsPal": 1, "Rarity": 1}, {"IsBoss": 1}
+    numbered = {name: {**pal, "ZukanIndex": number} for number, name in enumerate(CHOICE_PALS, 5)}
+    pals = numbered | dict.fromkeys(CHOICE_BOSSES, pal | boss) | dict.fromkeys(OTHER_PALS, pal)
+    pals |= {name: pals[name] | {"Rarity": 10} for name in RARE_PALS}
+    pal_class, types = class_of(SPAWNER), structs({})
+    other_case = ICE_WITCH.capitalize()
+    spawn_lists = {
+        "green_A_SheepBall": ([spawn(PAL)],),
+        "companions": ([spawn(DEER), spawn(PAL)], [spawn(name, "NPCID") for name in HUNTERS]),
+        "forms": ([spawn(QUEST_PAL)], [spawn(INVADER, "NPCID")]),
+        "ice_boss": ([spawn(f"{BOSS_PREFIX}{other_case}"), spawn(other_case)],),
+        "partner_boss": ([spawn(f"{BOSS_PREFIX}{PARTNER}"), spawn(f"{BOSS_PREFIX}{CENTAUR}")],),
+    }
+    cages = [cage(PAL), cage(NIGHT_PAL), cage(PAL, LATER_CAGE), cage(NIGHT_PAL, LATER_CAGE)]
+    return areas_archive(pals, {HUNTERS[0]: {}, HUNTERS[1]: {"AIResponse": "Warlike"}, INVADER: {}},
+        {f"Spawner/BP_PalSpawner_Sheets_{name}": (pal_class, groups(*((10, spawns) for spawns in lists)))
+            for name, lists in spawn_lists.items()},
+        dict([
+            table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {f"{n}": row for n, row in enumerate(cages)}),
+            egg_spawner(types, PAL, NIGHT_PAL, name=LATER_EGG_SPAWNER),
+        ]))
 
 
 # An archive in which the file at the path has the content, or without that file when the content is none.
@@ -411,6 +457,8 @@ FILES = {
     "archive_areas.pak": areas_archive,
     # Passes the test and the loading, and has a member for each group of areas and of characters.
     "archive_groups.pak": groups_archive,
+    # Passes the test and the loading, and has what the choices of single areas and characters differ in.
+    "archive_choices.pak": choices_archive,
     # Lacks its last byte.
     CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.

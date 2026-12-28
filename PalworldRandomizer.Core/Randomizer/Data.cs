@@ -62,12 +62,6 @@ public class Data {
     public List<string> TerrariaMonstersBosses { get; private set; } = [];
     /// <summary>List of (non-boss) humans from the tower boss fights.</summary>
     public List<string> TowerHumanNames { get; private set; } = [];
-    /// <summary>Filename of the first cage spawn in the spawn tables.</summary>
-    public string FirstCage { get; private set; } = null!;
-    /// <summary>Filename of the first egg spawn in the spawn tables.</summary>
-    public string FirstEgg { get; private set; } = null!;
-    /// <summary>Filename of the first boss spawn table.</summary>
-    public string FirstBoss { get; private set; } = null!;
 
     /// <summary>Creates game data with empty collections, for <see cref="Load(VfsFileProvider)"/> to fill.</summary>
     private Data() { }
@@ -120,8 +114,6 @@ public class Data {
         string firstAreaName = AssetPaths.FirstFieldSpawner;
         data.AreaData[firstAreaName].MinLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MinLevel;
         data.AreaData[firstAreaName].MaxLevel = data.AreaData[firstAreaName].SpawnEntries[0].SpawnList[0].MaxLevel;
-
-        data.FirstBoss = data.AreaData.Values.Where(x => x.IsBoss).Min(x => x.Filename)!;
 
         data.ReadCages(fileProvider);
 
@@ -489,13 +481,11 @@ public class Data {
     }
 
     /// <summary>
-    /// Reads the captured-cage table, sets <see cref="FirstCage"/> to the lowest cage filename and adds the cage areas
-    /// to <see cref="AreaData"/>.
+    /// Reads the captured-cage table and adds the cage areas to <see cref="AreaData"/>.
     /// </summary>
     private void ReadCages(VfsFileProvider fileProvider) {
         var cageData = ReadCageData(
             new GameStruct(fileProvider, AssetPaths.CapturedCageTable).DataTable.Values);
-        FirstCage = cageData.Values.Min(x => x.Filename)!;
 
         foreach (var keyPair in cageData) {
             AreaData.Add(keyPair.Key, keyPair.Value);
@@ -503,13 +493,10 @@ public class Data {
     }
 
     /// <summary>
-    /// Sets <see cref="FirstEgg"/> to the filename of the first egg spawner asset in path order, and adds an egg area
-    /// for each egg spawner asset to <see cref="AreaData"/> in that order.
+    /// Adds an egg area for each egg spawner asset to <see cref="AreaData"/>, in path order.
     /// </summary>
     private void ReadEggs(VfsFileProvider fileProvider) {
         var eggSpawnerList = fileProvider.Files.Keys.Where(x => NamePatterns.EggSpawnerRegex().IsMatch(x)).Order();
-
-        FirstEgg = Path.GetFileName(eggSpawnerList.First());
 
         foreach (string path in eggSpawnerList) {
             string filename = Path.GetFileName(path);
@@ -570,15 +557,15 @@ public class Data {
     public List<AreaData> AreaDataCopy() => [.. AreaData.Values.Select(area => area.Clone())];
     /// <summary>
     /// Compares each area of <paramref name="areaList"/> with the vanilla area of the same key in
-    /// <see cref="AreaData"/> (the filename, with a <c>Cage:</c> prefix for a cage) and calls <paramref name="func"/>
-    /// for each area that differs and <paramref name="elseFunc"/> for each that does not. An area differs when it has
+    /// <see cref="AreaData"/> and calls <paramref name="func"/> for each area that differs and
+    /// <paramref name="elseFunc"/> for each that does not. An area differs when it has
     /// a different number of entries, when an entry differs in weight, night-only flag or number of spawns, or when a
     /// spawn differs in name (ignoring case), pal flag, level range or count range.
     /// </summary>
     public void AreaForEachIfDiff(List<AreaData> areaList, Action<AreaData>? func,
         Action<AreaData>? elseFunc = null) {
         foreach (AreaData area in areaList) {
-            List<SpawnEntry> baseEntries = AreaData[area.IsCage ? $"Cage:{area.Filename}" : area.Filename].SpawnEntries;
+            List<SpawnEntry> baseEntries = AreaData[area.Key].SpawnEntries;
             List<SpawnEntry> newEntries = area.SpawnEntries;
 
             if (baseEntries.Count != newEntries.Count

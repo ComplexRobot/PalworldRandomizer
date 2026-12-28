@@ -152,8 +152,9 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
 
         settings.Set(SettingNames.RandomSeed, number);
         Data data = GameData(number);
-        AreaFiles.SaveGeneration(data, settings, Randomize.GeneratePalSpawns(data, settings, false), Store(),
-            dateFormat);
+        List<AreaData> areas =
+            Randomize.GeneratePalSpawns(data, settings, new Dictionary<string, string[]>(), false);
+        AreaFiles.SaveGeneration(data, settings, areas, Store(), dateFormat);
     }
 
     /// <summary>

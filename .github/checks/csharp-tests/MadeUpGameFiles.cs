@@ -29,6 +29,9 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The archive that has a member for each group of areas and of characters.</summary>
     public const string GroupsArchive = "archive_groups.pak";
 
+    /// <summary>The archive for the choices of single areas and characters.</summary>
+    public const string ChoicesArchive = "archive_choices.pak";
+
     /// <summary>The mapping file whose content is damaged.</summary>
     public const string DamagedMappings = "mappings_damaged.usmap";
 

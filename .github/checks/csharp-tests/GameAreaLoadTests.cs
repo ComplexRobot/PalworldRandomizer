@@ -21,12 +21,6 @@ public sealed class GameAreaLoadTests : GameAreaTests {
     public void HelpersOfHumanBossesAreNoSoloGroups() => Assert.That(Game.SoloEntries.Keys, Has.No.Member(Human));
 
     /// <summary>
-    /// The first boss area is a pal spawner.
-    /// </summary>
-    [Test]
-    public void TheFirstBossIsAPalSpawner() => Assert.That(Game.FirstBoss, Is.EqualTo(NamedBossArea));
-
-    /// <summary>
     /// The pal spawners have the order of their paths, then come the cages and the eggs.
     /// </summary>
     [Test]

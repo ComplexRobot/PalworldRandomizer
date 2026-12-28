@@ -114,7 +114,8 @@ public sealed class RandomizeTests : GameAreaTests {
     /// The text of a CSV file for a generation with <paramref name="settings"/>.
     /// </summary>
     private string GeneratedCsv(SettingValues settings) =>
-        FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
+        FileModify.GenerateCsv(Game,
+            Randomize.GeneratePalSpawns(Game, settings, new Dictionary<string, string[]>(), false));
 
     /// <summary>
     /// Whether each group of <paramref name="area"/> that starts with <paramref name="character"/> is limited to the
