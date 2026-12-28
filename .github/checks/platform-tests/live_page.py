@@ -6,7 +6,7 @@ from collections.abc import Callable
 
 from cases.border_cases import dragging_a_border_changes_the_sizes
 from cases.case_context import FIRST_TAB, CaseContext
-from cases.category_cases import LICENSES, SETTINGS_TAB, go_back_and_forward
+from cases.category_cases import LICENSES, SETTINGS_TAB, clicked_button_keeps_the_keys, go_back_and_forward
 from cases.docking_keys_cases import keys_alone_dock
 from cases.drop_cases import drops_change_only_the_text_of_a_text_box
 from cases.geometry import bottom, right
@@ -131,9 +131,14 @@ class PageTests(DesktopTestCase):
             steps.click_tab(FIRST_TAB)
             steps.click_tab(SETTINGS_TAB)
 
+    # Requires that the clicked button of the history has the keys, and then has macOS list the page.
+    def check_clicked_button(self, steps: CaseContext, name: str) -> None:
+        clicked_button_keeps_the_keys(steps, name)
+        self.list_page_again(steps)
+
     # The Settings page shows the licenses, those of the crates of the host among them, once the user opens their
     # category and the section in it, which lies at the right of the list of the categories. The buttons of the app then
-    # go back to Setup and forward to the licenses.
+    # go back to Setup and forward to the licenses. Each of them then leads to no further page and keeps the keys.
     def test_the_settings_page_shows_the_licenses(self) -> None:
         with self.session() as session:
             steps = self.shared_steps(session)
@@ -147,7 +152,7 @@ class PageTests(DesktopTestCase):
             session.actions.click(section.bounds.center)
             self.wait_for_control(session, "open the licenses", f"a text box holding {LICENSED_CRATE!r}",
                 lambda control: control.role is Role.TEXT_BOX and LICENSED_CRATE in control.value)
-            go_back_and_forward(steps, lambda: self.list_page_again(steps))
+            go_back_and_forward(steps, lambda name: self.check_clicked_button(steps, name))
 
     # A drag of the border beside a panel changes the sizes of the panel and the main part, and Escape brings them back.
     def test_dragging_a_border_changes_the_sizes_of_its_neighbors(self) -> None:

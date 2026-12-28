@@ -1,11 +1,10 @@
 # The checks of the panel with the categories on the Settings page and on the Randomizer Settings page in a real
-# browser, for browser_subpath.py. On each page the mouse moves, resizes, hides and opens the panel. On the Settings
-# page the user then opens another category and goes back and forward, which leaves the panel as it is. A further tab
-# with the same page begins with the arrangement that the user gave this page last, and each of the two tabs then has
-# its own.
+# browser, for browser_subpath.py. On each page the mouse moves, resizes, hides and opens the panel. The user then opens
+# another category and goes back and forward, which leaves the panel as it is. A further tab with the same page begins
+# with the arrangement that the user gave this page last, and each of the two tabs then has its own.
 from browser_app import PLUS, check_near, page_button, wait_for_start
 from browser_border_parts import BORDER, DISTANCE, IS_OPEN, PAGE_SIZE, WIDTHS, check_widths, drag_drawn_border
-from browser_category_parts import LICENSES_CATEGORY, SETUP, category_button, check_category
+from browser_category_parts import RANDOMIZER_CATEGORIES, SETTINGS_CATEGORIES, category_button, check_category
 from browser_docked_parts import use_tab
 from browser_edge import Edge
 from browser_history import BACK, FORWARD, button_of
@@ -80,31 +79,32 @@ def check_panel(page, results, title):
     check_state(page, results, f"Categories of {title} opened again", state)
 
 
-# Goes back to Setup and forward to the licenses. Checks that each category shows and that the panel, which is as the
-# word tells, and the main part keep the state.
-def check_back_and_forward(page, results, word, state):
-    for button, category in ((BACK, SETUP), (FORWARD, LICENSES_CATEGORY)):
+# Goes back to the first of the two categories and forward to the other one. Checks that each of them shows and that the
+# panel, which is as the word tells, and the main part keep the state.
+def check_back_and_forward(page, results, categories, word, state):
+    for button, category in zip((BACK, FORWARD), categories, strict=True):
         page.click_element(button_of(button))
-        check_category(page, results, f"{button} beside a panel that is {word}", category)
-        check_state(page, results, f"Panel that is {word} after {button}", state)
+        check_category(page, results, f"{button} to {category} beside a panel that is {word}", category)
+        check_state(page, results, f"Panel that is {word} after {button} to {category}", state)
 
 
-# Opens the licenses and goes back and forward, first with the open panel and then with the hidden one. Then drags the
-# panel and its border on the licenses. The panel stands at the right again in the end.
-def check_other_categories(page, results):
+# Opens the other one of the two categories while the first one shows, and goes back and forward, first with the open
+# panel and then with the hidden one. Then drags the panel and its border beside the other category. The panel stands at
+# the right again in the end.
+def check_other_category(page, results, first, other):
     state = page.value(STATE)
-    page.click_element(category_button(LICENSES_CATEGORY))
-    check_category(page, results, "Category opened beside a moved panel", LICENSES_CATEGORY)
-    check_state(page, results, "Panel after another category opened", state)
-    check_back_and_forward(page, results, "open", state)
-    check_back_and_forward(page, results, "hidden", hide_panel(page))
+    page.click_element(category_button(other))
+    check_category(page, results, f"{other} opened beside a moved panel", other)
+    check_state(page, results, f"Panel after {other} opened", state)
+    check_back_and_forward(page, results, (first, other), "open", state)
+    check_back_and_forward(page, results, (first, other), "hidden", hide_panel(page))
     open_by_strip(page, PANEL)
 
     for side in (Edge.LEFT, Edge.RIGHT):
         drag_to_edge(page, side)
-        check_side(page, results, f"{side} edge after a drag of the panel beside {LICENSES_CATEGORY}", side)
+        check_side(page, results, f"{side} edge after a drag of the panel beside {other}", side)
 
-    widen_panel(page, results, f"Border of the panel beside {LICENSES_CATEGORY}", -DISTANCE)
+    widen_panel(page, results, f"Border of the panel beside {other}", -DISTANCE)
 
 
 # Hides the panel in the tab at the place, opens the page with the title in a further tab, and checks that this one
@@ -137,11 +137,12 @@ def check_settings_panels(page, results):
     page.set_size(*PAGE_SIZE)
     page.click_element(page_button(SETTINGS_PAGE))
     check_panel(page, results, SETTINGS_PAGE)
-    check_other_categories(page, results)
+    check_other_category(page, results, *SETTINGS_CATEGORIES)
     page.save_screenshot("Categories-at-the-right")
     check_further_tab(page, results, SETTINGS_PAGE, 0)
     page.click_element(PLUS)
     page.click_element(page_button(RANDOMIZER_PAGE))
     check_panel(page, results, RANDOMIZER_PAGE)
+    check_other_category(page, results, RANDOMIZER_CATEGORIES[0], RANDOMIZER_CATEGORIES[-1])
     page.save_screenshot("Categories-of-the-randomizer")
     check_further_tab(page, results, RANDOMIZER_PAGE, 2)

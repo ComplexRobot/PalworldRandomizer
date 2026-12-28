@@ -1,76 +1,18 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
-import type { ReactNode } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
-import { HistoryButtons } from "../History/HistoryButtons.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
-import { TabCommands } from "../Tabs/TabCommands.ts";
-import type { Texts } from "../Texts/Texts.ts";
-import type { AppPage } from "./AppPage.ts";
-import { TestPageArea } from "./TestPageArea.tsx";
-
-/** The page area with the tabs under the history buttons. */
-function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
-    return <>
-        <HistoryButtons Tabs={tabs} Texts={texts} />
-        {TestPageArea(tabs, texts)}
-    </>;
-}
-
-/** Draws a window with one tab, which shows the page, and returns its tabs and what draws it in other texts. */
-function DrawPage(page: AppPage) {
-    const tabs = new TabCommands();
-    tabs.OpenPage(1, page);
-    const { rerender } = render(DrawnPages(tabs, EnglishTexts));
-    return {
-        Tabs: tabs,
-
-        /** Draws the window again in the texts. */
-        DrawIn(texts: Texts): void {
-            rerender(DrawnPages(tabs, texts));
-        },
-    };
-}
-
-/** The buttons of the list of the categories. */
-function CategoryButtons(): readonly HTMLElement[] {
-    return within(screen.getByRole("list")).getAllByRole("button");
-}
-
-/** The button of the category with the title. */
-function CategoryButton(title: string): HTMLElement {
-    return within(screen.getByRole("list")).getByRole("button", { name: title });
-}
+import { BackTitles, CategoryButton, DrawPage, MarkedTitles, OpenTitles, Scroller } from "./TestCategories.tsx";
 
 /** The titles of the categories, with a star after the current one, and what the main part shows. */
 function Shown(): readonly string[] {
-    const titles = CategoryButtons()
-        .map(button => `${button.textContent}${button.getAttribute("aria-current") === "true" ? "*" : ""}`);
     const contents = [".setup", ".licenses"].filter(selector => document.querySelector(selector) !== null);
-    return [...titles, ...contents];
-}
-
-/** The element that scrolls the main part of the page. */
-function Scroller(): Element {
-    const [part] = document.getElementsByClassName("docked-part");
-    Assert.ok(part);
-    return part;
-}
-
-/** Clicks the right mouse button on the back button, and returns the titles in its list. */
-async function BackTitles(): Promise<readonly (string | null)[]> {
-    await userEvent.pointer({ keys: "[MouseRight]", target: screen.getByRole("button", { name: "Back" }) });
-    return OpenTitles();
-}
-
-/** The titles in the open list of the history. */
-function OpenTitles(): readonly (string | null)[] {
-    return screen.getAllByRole("menuitem").map(row => row.textContent);
+    return [...MarkedTitles(), ...contents];
 }
 
 AddLayout();
@@ -83,12 +25,6 @@ await test("the Settings page opens with Setup, and a click in the list shows th
     Assert.ok(within(screen.getByRole("region", { name: "Categories" })).getByRole("list"));
     await userEvent.click(CategoryButton("Licenses"));
     Assert.deepEqual(Shown(), ["Setup", "Licenses*", ".licenses"]);
-});
-
-await test("the panel of Randomizer Settings holds no list", () => {
-    DrawPage("RandomizerSettings");
-    Assert.ok(screen.getByRole("region", { name: "Categories" }));
-    Assert.ok(screen.queryByRole("list") === null);
 });
 
 await test("the keyboard alone opens a category, whose button keeps the focus", async () => {

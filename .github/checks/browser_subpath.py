@@ -58,6 +58,7 @@ from browser_panel_menu_place import check_panel_menu_place
 from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
+from browser_randomizer_categories import check_randomizer_categories
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_scrolled_parts import check_scrolled_parts
@@ -139,6 +140,7 @@ def tab_and_panel_cases(chromium, servers):
         Case("Least panels case", check_least_panels, chromium, servers.app),
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
+        Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
         Case("Page borders case", check_page_borders, chromium, servers.app),
         Case("Resting borders case", check_resting_borders, chromium, servers.app),

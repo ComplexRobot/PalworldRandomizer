@@ -1,15 +1,14 @@
 # The checks that the panels of a page stay as the user left them on each of its subpages, in a real browser, for
 # browser_subpath.py. These pages have no subpages yet, so the checks give each one a history whose entries stand for
-# them. browser_settings_panels.py checks the same on the Settings page, which has subpages.
+# them. browser_settings_panels.py checks the same on the two pages with categories, which are their subpages.
 from browser_app import PLUS, SET_HISTORY, check_near, page_button, wait_for_start
 from browser_border_parts import BORDER, PAGE_SIZE, PLACES, move_border
 from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_panel_parts import ABOVE, PAGE, RIGHT, hide_button, strip_of
-from cases.border_cases import PANEL
-from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, PAGES
+from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL
 
 # The titles of the pages, each with those of its panels.
-PANELS = {PAGES[0]: (PANEL,), PAGE: (ABOVE, RIGHT), FOUND_PAGE: (FOUND_PANEL,)}
+PANELS = {PAGE: (ABOVE, RIGHT), FOUND_PAGE: (FOUND_PANEL,)}
 
 
 # Moves a border on a subpage of the page with the title, goes back to the one before and checks that the open panels

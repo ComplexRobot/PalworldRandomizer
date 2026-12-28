@@ -35,12 +35,12 @@ DOCKED_HISTORY_CASE_NAME = "The shortcut for back acts on the docked page in use
 HISTORY_KEYS_CASE_NAME = "The back and forward buttons keep the keys at both ends"
 
 
-# Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again. Calls after_click
-# between each click and the look at the page.
-def go_back_and_forward(context: CaseContext, after_click: Callable[[], None] = lambda: None) -> None:
+# Goes back from Licenses to Setup, which the user opened before, and forward to Licenses again. Calls after_click with
+# the name of the button between each click and the look at the page.
+def go_back_and_forward(context: CaseContext, after_click: Callable[[str], None] = lambda name: None) -> None:
     for name, category in ((BACK, SETUP), (FORWARD, LICENSES)):
         _click(context, name)
-        after_click()
+        after_click(name)
         _wait_for_category(context, f"click {name!r}", category)
 
 
@@ -117,13 +117,18 @@ def buttons_keep_the_keys_at_both_ends(context: CaseContext) -> None:
     _wait_for_category(context, f"press {back.text} after a click on {FORWARD!r}", SETUP)
 
 
-# Clicks the button, and waits until the category shows and the button has the keys.
+# Clicks the button, and requires that the category shows and the button has the keys.
 def _click_with_the_keys(context: CaseContext, button: str, category: str) -> None:
-    step = f"click {button!r}"
     _click(context, button)
-    _wait_for_category(context, step, category)
-    context.wait(step, f"the button {button!r} with the keys",
-        lambda: [control.name for control in context.locators().focused()], lambda names: names == [button])
+    _wait_for_category(context, f"click {button!r}", category)
+    clicked_button_keeps_the_keys(context, button)
+
+
+# Requires that the click on the button of the name gave it alone the keys, and that it keeps them, also once the page
+# changed.
+def clicked_button_keeps_the_keys(context: CaseContext, name: str) -> None:
+    context.settle(f"click {name!r}", f"the button {name!r} with the keys",
+        lambda: [control.name for control in context.locators().focused()], lambda names: names == [name])
 
 
 # The cases of the categories, the same on every target.

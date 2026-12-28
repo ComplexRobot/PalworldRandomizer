@@ -29,5 +29,6 @@
 @import "./Pages/PageArea.css";
 @import "./Pages/NewTabPage.css";
 @import "./Pages/PageButton.css";
+@import "./Pages/RandomizerSettingsPage.css";
 @import "./Toasts/ToastStack.css";
 @import "./Window/WindowControls.css";

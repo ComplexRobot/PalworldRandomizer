@@ -1,7 +1,10 @@
 import { memo, type ReactNode } from "react";
 import type { ErrorLog } from "../Host/ErrorLog.js";
+import { RandomizerCategories } from "../Randomizer/RandomizerCategory.ts";
 import { CategoryList } from "../Settings/CategoryList.tsx";
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
+import type { PageCategories } from "../Settings/PageCategories.ts";
+import { SettingsCategories } from "../Settings/SettingsCategory.ts";
 import { DrawingGuard } from "../Shared/DrawingGuard.tsx";
 import type { ITab } from "../Tabs/ITab.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
@@ -12,6 +15,7 @@ import { PageFrame } from "./PageFrame.tsx";
 import type { PageName } from "./PageName.ts";
 import { PageParts } from "./PageParts.tsx";
 import type { PanelContents } from "./PanelContents.ts";
+import { RandomizerSettingsPage } from "./RandomizerSettingsPage.tsx";
 import { SettingsPage } from "./SettingsPage.tsx";
 
 /** What the page of a tab shows and acts on. */
@@ -56,16 +60,29 @@ const _newTab: IPageDrawing = {
     Panels: null,
 };
 
-/** The Settings page. */
-const _settings: IPageDrawing = {
-    Main: ({ Tab: tab, Services: services, Texts: texts }) =>
-        <SettingsPage Category={CurrentCategory(tab.Page.History)} Services={services} Texts={texts} />,
-    Panels: ({ Tab: tab, Tabs: tabs, Texts: texts }) => ({
-        Categories: <CategoryList Current={CurrentCategory(tab.Page.History)} Texts={texts}
-            OnOpen={category => {
+/** The panel of the page in the tab with the list of its categories, which opens each of them in this tab. */
+function CategoryPanel(categories: PageCategories, properties: ITabPageProperties): PanelContents {
+    const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
+    return {
+        Categories: <CategoryList Categories={categories} Current={CurrentCategory(categories, tab.Page.History)}
+            Texts={texts} OnOpen={category => {
                 tabs.ChangeHistory(tab.Id, OpenCategory(category));
             }} />,
-    }),
+    };
+}
+
+/** The page Randomizer Settings. */
+const _randomizerSettings: IPageDrawing = {
+    Main: ({ Tab: tab, Texts: texts }) =>
+        <RandomizerSettingsPage Category={CurrentCategory(RandomizerCategories, tab.Page.History)} Texts={texts} />,
+    Panels: properties => CategoryPanel(RandomizerCategories, properties),
+};
+
+/** The Settings page. */
+const _settings: IPageDrawing = {
+    Main: ({ Tab: tab, Services: services, Texts: texts }) => <SettingsPage
+        Category={CurrentCategory(SettingsCategories, tab.Page.History)} Services={services} Texts={texts} />,
+    Panels: properties => CategoryPanel(SettingsCategories, properties),
 };
 
 /** A page of the app that is not built yet, whose parts are empty. */
@@ -74,7 +91,7 @@ const _unbuilt: IPageDrawing = { Main: () => null, Panels: () => ({}) };
 /** What each page draws. */
 const _pages: Readonly<Record<PageName, IPageDrawing>> = {
     NewTab: _newTab,
-    RandomizerSettings: _unbuilt,
+    RandomizerSettings: _randomizerSettings,
     RandomizerGenerate: _unbuilt,
     SpawnEditor: _unbuilt,
     Settings: _settings,
