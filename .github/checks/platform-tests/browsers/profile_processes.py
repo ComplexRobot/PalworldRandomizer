@@ -1,7 +1,7 @@
 import shutil
 import subprocess
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Callable, Mapping
 from pathlib import Path
 
 import psutil
@@ -10,7 +10,7 @@ from browsers.browser_processes import BrowserProcesses
 from browsers.browser_program import BrowserProgram
 from driver.clock import Clock
 from driver.driver_error import DriverError
-from driver.processes import end_processes
+from driver.processes import end_processes, process_text
 from driver.synchronizer import POLL_SECONDS
 
 # The file in the profile that takes the standard output and error output of the browser.
@@ -22,10 +22,13 @@ STOP_LIMIT_SECONDS = 10
 # The processes of a browser program, which the package psutil finds and ends as the tree below the one process that
 # start makes. The profile is a temporary folder.
 class ProfileProcesses(BrowserProcesses):
-    # Runs the program and waits on the clock.
-    def __init__(self, program: BrowserProgram, clock: Clock) -> None:
+    # Runs the program and waits on the clock. Finds with file_holders the ids of the processes that have a file open,
+    # by default none, since only Windows refuses to delete an open file.
+    def __init__(self, program: BrowserProgram, clock: Clock,
+        file_holders: Callable[[Path], tuple[int, ...]] = lambda path: ()) -> None:
         self._program = program
         self._clock = clock
+        self._file_holders = file_holders
         self._profile: Path | None = None
         self._process: subprocess.Popen[bytes] | None = None
 
@@ -108,6 +111,16 @@ class ProfileProcesses(BrowserProcesses):
                 self._profile = None
             except OSError as error:
                 if self._clock.now() >= deadline:
-                    raise DriverError(f"the profile {self._profile} could not be deleted: {error}") from error
+                    raise DriverError(f"the profile {self._profile} could not be deleted: {error}. "
+                        f"{self._holders_text(Path(error.filename))}") from error
 
                 self._clock.sleep(POLL_SECONDS)
+
+    # The processes that have the file open, in words, or why the system does not name them, as for a folder.
+    def _holders_text(self, file: Path) -> str:
+        try:
+            holders = [process_text(process_id) for process_id in self._file_holders(file)]
+        except DriverError as error:
+            return f"The system does not name the processes that have {file.name} open: {error}."
+
+        return f"The system names these processes that have {file.name} open: {'; '.join(holders) or 'none'}."

@@ -1,5 +1,6 @@
 # Contract tests of the Windows driver on real windows of the test process: what it says about a window that does not
-# react, how it reads a window, whether a file is open, and the other window of the cases when it shows too late.
+# react, how it reads a window, whether a file is open and in which process, and the other window of the cases when it
+# shows too late.
 import ctypes
 import os
 import sys
@@ -61,6 +62,19 @@ class WindowsDriverTests(unittest.TestCase):
                 self.assertTrue(win32.is_open(path))
 
             self.assertFalse(win32.is_open(path))
+
+    # The system names the process that has a file open, and none once the file is closed.
+    def test_the_process_that_has_a_file_open_is_found(self) -> None:
+        from windows.file_holders import file_holders
+
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder, "held")
+            path.touch()
+
+            with path.open("rb"):
+                self.assertEqual((os.getpid(),), file_holders(path))
+
+            self.assertEqual((), file_holders(path))
 
     # The reader reads a window through UI Automation, with its place on the screen.
     def test_the_reader_reads_a_window(self) -> None:

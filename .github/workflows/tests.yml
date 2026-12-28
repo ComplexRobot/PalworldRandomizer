@@ -322,6 +322,11 @@ jobs:
         run: python3 -m pip install --target "$PACKAGES" --constraint .github/checks/PythonPackages.txt $PYTHON_PACKAGES
         env:
           PYTHON_PACKAGES: ${{ matrix.packages }}
+      # Programs of the image, such as the Storage Service and Windows Update, can use the disk of Windows so much for a
+      # minute that Chrome needs up to 20 seconds to start with its profile there.
+      - name: Put the profiles of the browsers on another disk than Windows
+        if: runner.os == 'Windows'
+        run: echo "TEMP=$RUNNER_TEMP" >> "$GITHUB_ENV"
       # Firefox fetches an update once it ran for half a minute, and its next start then installs the update and ends.
       # The runner's image turns updates off with a preference that Firefox no longer reads. The Firefox of the Linux
       # image is built without its updater.

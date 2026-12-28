@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import functools
 import threading
 from collections.abc import Callable, Mapping
@@ -8,6 +10,7 @@ from browsers.browser_target import BrowserTarget
 from browsers.checked_session import passes
 from browsers.dotnet_fault import DotnetFault
 from browsers.faulty_dotnet_handler import FaultyDotnetHandler
+from browsers.file_request import FileRequest
 from browsers.page_loads import PageLoads
 from browsers.page_toasts import LATE_TOAST, NOT_LOADED_TOAST, page_toasts
 from browsers.start_limits import STEP_SECONDS
@@ -53,7 +56,7 @@ class DotnetStartChecks:
     # outside the page.
     def check_late_start(self) -> bool:
         released = threading.Event()
-        browser = self._target(DotnetFault.LATE, released)
+        browser = self._target(DotnetFault.LATE, released, _StartingApp)
 
         # Waits for the toast, lets .NET start and waits until the toast is gone.
         def steps(session: Session) -> str:
@@ -73,7 +76,7 @@ class DotnetStartChecks:
     # Requires the toast about a file that did not load, as the only one, and an error that the page reports.
     def _check_failure(self, name: str, fault: DotnetFault) -> bool:
         released = threading.Event()
-        browser = self._target(fault, released)
+        browser = self._target(fault, released, _FailingStart)
 
         # Lets the fault happen, and waits for the toast and the error.
         def steps(session: Session) -> str:
@@ -85,12 +88,14 @@ class DotnetStartChecks:
                 lambda toasts: toasts == [NOT_LOADED_TOAST], HOLD_SECONDS)
             return f"the toast {NOT_LOADED_TOAST}, and first the error {errors[0].split(ENTRY_END)[0]!r}"
 
-        target = replace(browser.target, app=_FailingStart(browser.target.app))
-        return passes(name, target, self._clock, self._output, steps)
+        return passes(name, browser.target, self._clock, self._output, steps)
 
-    # The target whose server has the fault and answers for its file only once released is set.
-    def _target(self, fault: DotnetFault, released: threading.Event) -> BrowserTarget:
-        return self._target_of(functools.partial(FaultyDotnetHandler, fault, released))
+    # The target whose server has the fault and answers for its file only once released is set. Its app is of the type,
+    # so that the evidence of a failure tells the requests for that file.
+    def _target(self, fault: DotnetFault, released: threading.Event, app_type: type[_StartingApp]) -> BrowserTarget:
+        requests: list[FileRequest] = []
+        browser = self._target_of(functools.partial(FaultyDotnetHandler, fault, released, requests))
+        return replace(browser, target=replace(browser.target, app=app_type(browser.target.app, requests)))
 
     # Waits until the page shows the toasts and no other.
     def _wait_for_toasts(self, session: Session, step: str, toasts: list[list[str]], seconds: float) -> None:
@@ -98,12 +103,12 @@ class DotnetStartChecks:
             lambda shown: shown == toasts, seconds)
 
 
-# An app whose .NET fails to start on purpose. The errors of that fail no step, and logs still holds them. An error of
-# the app itself shows a toast of its own.
-class _FailingStart(AppProcess):
-    # Starts and stops the app.
-    def __init__(self, app: AppProcess) -> None:
+# An app whose logs also tell each request of the browser for the file of .NET that the test server has a fault for.
+class _StartingApp(AppProcess):
+    # Starts and stops the app, and reads the requests that the server adds.
+    def __init__(self, app: AppProcess, requests: list[FileRequest]) -> None:
         self._app = app
+        self._requests = requests
 
     # AppProcess: starts the app.
     def start(self) -> None:
@@ -113,14 +118,23 @@ class _FailingStart(AppProcess):
     def is_running(self) -> bool:
         return self._app.is_running()
 
-    # AppProcess: no error, because this app expects each of them.
+    # AppProcess: the errors of the app.
     def new_errors(self) -> tuple[str, ...]:
-        return ()
+        return self._app.new_errors()
 
-    # AppProcess: the output of the app.
+    # AppProcess: the output of the app and the requests.
     def logs(self) -> Mapping[str, str]:
-        return self._app.logs()
+        requests = "\n".join(map(str, self._requests)) or "The browser did not ask for it."
+        return {**self._app.logs(), "the test server on the file of .NET that it has a fault for": requests}
 
     # AppProcess: stops the app.
     def stop(self) -> None:
         self._app.stop()
+
+
+# An app whose .NET fails to start on purpose. The errors of that fail no step, and logs still holds them. An error of
+# the app itself shows a toast of its own.
+class _FailingStart(_StartingApp):
+    # AppProcess: no error, because this app expects each of them.
+    def new_errors(self) -> tuple[str, ...]:
+        return ()

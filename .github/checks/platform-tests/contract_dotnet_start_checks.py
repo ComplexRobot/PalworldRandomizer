@@ -81,6 +81,16 @@ class DotnetStartChecksTests(unittest.TestCase):
                 self.assertFalse(self.checks.check_refused_file())
                 self.assertIn(f"last observed {list(toasts)}", self.output.getvalue())
 
+    # The evidence of a failure tells each request for the file of .NET, or that the browser did not ask for it.
+    def test_a_failure_tells_the_requests_for_the_file(self) -> None:
+        self.assertFalse(self.checks.check_refused_file())
+        self.assertIn("The browser did not ask for it.", self.output.getvalue())
+
+        self.clock.act_at(0, lambda: request(self.browser.address + SCRIPT))
+
+        self.assertFalse(self.checks.check_refused_file())
+        self.assertRegex(self.output.getvalue(), f"{SCRIPT}, asked for at .*: refused with 404 at ")
+
     # A fault: the toast shows, and the page reports no error.
     def test_a_failure_without_an_error_fails(self) -> None:
         self.show(NOT_LOADED_TOAST)
