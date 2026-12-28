@@ -20,8 +20,7 @@ LIBRARY = HOME / "Library"
 TEMPORARY = Path(tempfile.gettempdir()).resolve()
 
 # The folders of the user that are copied and restored, beside the files that lie in the user's folder itself.
-RESTORED = ("Library/Preferences", "Library/LaunchAgents", "Library/Safari", "Library/Containers/com.apple.Safari",
-    ".dotnet", ".config")
+RESTORED = ("Library/Preferences", "Library/LaunchAgents", ".dotnet", ".config")
 
 # Those of RESTORED that hold so many files that a new copy takes less time than a comparison.
 REPLACED = (".dotnet",)

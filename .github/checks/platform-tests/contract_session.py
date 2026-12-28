@@ -66,6 +66,8 @@ class SessionTests(unittest.TestCase):
         self.assertEqual([
             "::error title=plus adds a tab::StepFailure: drag the tab: expected the tab at 100; last observed the tab "
             "at 140",
+            "Last press of the mouse by the case:",
+            "0.0 seconds ago, left at 5,5",
             "Controls of the app window:",
             "document 'Palworld Randomizer' value '' at 40,40 size 900x600",
             "    tab 'New Tab' value '' selected at 40,40 size 200x30",

@@ -16,9 +16,12 @@ ONE_WHEEL = 1
 ON_SCREEN_ONLY = 1
 EXCLUDE_DESKTOP_ELEMENTS = 16
 NULL_WINDOW = 0
-# The keys of a window's dictionary that hold the id and the name of the process that owns the window.
+# The keys of a window's dictionary that hold the id and the name of the process that owns the window, its layer, of
+# which a higher one lies in front, and its area.
 OWNER_ID = "kCGWindowOwnerPID"
 OWNER_NAME = "kCGWindowOwnerName"
+LAYER = "kCGWindowLayer"
+BOUNDS = "kCGWindowBounds"
 # The bits of an event's flags that say which modifier keys are down, by side and in all; the event's other bits stay.
 MODIFIER_FLAGS = 0x00FF20FF
 

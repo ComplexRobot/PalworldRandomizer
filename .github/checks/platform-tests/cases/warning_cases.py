@@ -1,4 +1,3 @@
-from cases.browser import Browser
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.date_cases import FORMAT_LABEL, ORDER_LABEL, WARNING, type_bad_format
@@ -6,7 +5,6 @@ from cases.geometry import grown, intersection, lies_in, overlaps
 from cases.new_tab_page import SETTINGS_PAGE
 from cases.settings_page import open_settings_page, scroll_to_dropdown, scroll_to_text_box, shows_whole
 from cases.shown_message import WHOLE_MESSAGE, read_message
-from cases.target_profile import TargetProfile
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 
@@ -59,10 +57,5 @@ def _whole_icon(context: CaseContext, page: Rectangle) -> Rectangle:
     return icons[0]
 
 
-# The case of the warnings on the target. Safari has none, because it draws no page on the Macs of GitHub, so that no
-# picture shows the message there, see #702. A live test of the desktop app runs the steps of the case too.
-def warning_cases(profile: TargetProfile) -> tuple[Case, ...]:
-    if profile.browser is Browser.SAFARI:
-        return ()
-
-    return (Case(WARNING_CASE_NAME, resting_on_a_warning_shows_its_message),)
+# The case of the warnings. A live test of the desktop app runs its steps too.
+WARNING_CASES = (Case(WARNING_CASE_NAME, resting_on_a_warning_shows_its_message),)

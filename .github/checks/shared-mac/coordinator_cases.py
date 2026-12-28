@@ -9,7 +9,6 @@ from collections.abc import Callable
 from unittest import mock
 
 import coordinator
-from artifacts import PUBLICATION
 from coordinator import ASK_SECONDS, ENDED_SECONDS, LOST_SECONDS
 from fake_hub import QUEUED, FakeHub, waiting, work
 from mac_run import COMPLETED, IN_PROGRESS
@@ -40,32 +39,12 @@ class OrderCases(unittest.TestCase):
         hub = FakeHub(waiting(1), waiting(2), waiting(3), waiting(4), contains={1: {2, 3}, 2: {3}})
         self.assertEqual([3, 2, 1, 4], work(hub, 1))
 
-    # Heads whose Tests run has no publication yet go after the others.
-    def test_a_head_that_makes_the_mac_wait_goes_last(self) -> None:
-        running = [waiting(number, TestsState.RUNNING) for number in (1, 2, 4, 5)]
-        hub = FakeHub(*running, waiting(3), contains={5: {1, 2, 4}, 2: {4}})
-        hub.published = {2, 4}
-        self.assertEqual([3, 4, 2, 1, 5], work(hub, 1))
-
-    # No head has a publication. The Mac gets the first one, and the log says what it may wait for and how long it had
-    # the head.
-    def test_a_mac_starts_at_once_when_each_head_makes_it_wait_and_the_log_says_so(self) -> None:
-        hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING))
-
+    # The log says how long the Mac had each head, also one whose other tests still run.
+    def test_the_log_says_how_long_a_mac_had_a_head(self) -> None:
         with contextlib.redirect_stdout(io.StringIO()) as log:
-            self.assertEqual([1, 2], work(hub, 7))
+            self.assertEqual([1, 2], work(FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING)), 7))
 
-        self.assertIn(f"The Mac of run 7 gets #1 and may wait for the {PUBLICATION} of Tests run 1", log.getvalue())
         self.assertIn("The Mac of run 7 had #1 for 0 minutes", log.getvalue())
-
-    # GitHub fails at the question about the first head, and the Mac gets the second.
-    def test_an_error_with_the_publication_of_one_head_does_not_stop_the_others(self) -> None:
-        hub = FakeHub(waiting(1, TestsState.RUNNING), waiting(2, TestsState.RUNNING))
-
-        with mock.patch.object(hub, "artifact", side_effect=[OUTAGE, 1]):
-            hub.start(1)
-
-        self.assertEqual(2, hub.tested_by(1))
 
     # Two Macs get different heads. After each result comes the next head, also one that is new.
     def test_macs_share_the_list_and_take_what_comes_later(self) -> None:

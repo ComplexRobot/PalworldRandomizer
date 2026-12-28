@@ -9,13 +9,11 @@ from driver.window_state import WindowState
 from macos.accessibility import Accessibility
 from macos.accessibility_attributes import MINIMIZED, POSITION, SIZE, TITLE
 from macos.app_window import AppWindow
-from macos.core_graphics import OWNER_ID, CoreGraphics
+from macos.core_graphics import BOUNDS, LAYER, OWNER_ID, CoreGraphics
 from macos.mac_window_state import MacWindowState
-from macos.places import NO_AREA, area_of
+from macos.places import area_of, window_area
 from macos.visible_area import read_visible_area
 
-LAYER = "kCGWindowLayer"
-BOUNDS = "kCGWindowBounds"
 APP_LAYER = 0
 TOLERANCE = 1.0
 
@@ -54,7 +52,7 @@ class MacWindowReader(AppWindowReader):
     # Whether the window server lists a window of the app's process with the bounds on the screen.
     def _is_on_screen(self, bounds: Rectangle) -> bool:
         return any(window.get(OWNER_ID) == self._process.process_id and window.get(LAYER) == APP_LAYER
-            and _same(_server_bounds(window.get(BOUNDS)), bounds) for window in self._graphics.windows_on_screen())
+            and _same(window_area(window.get(BOUNDS)), bounds) for window in self._graphics.windows_on_screen())
 
     # The width of the area for windows, which the Dock at the bottom of the screen does not change. Read once, since
     # each read takes a process.
@@ -69,14 +67,6 @@ class MacWindowReader(AppWindowReader):
 
         fills = bounds.width >= self._area_width and _same(bounds, read_visible_area())
         return ShowState.MAXIMIZED if fills else ShowState.NORMAL
-
-
-# The rectangle of the window server's bounds dictionary, NO_AREA when it is missing.
-def _server_bounds(bounds: object) -> Rectangle:
-    if not isinstance(bounds, dict):
-        return NO_AREA
-
-    return Rectangle(bounds["X"], bounds["Y"], bounds["Width"], bounds["Height"])
 
 
 # Whether the two rectangles are the same, to within a point.

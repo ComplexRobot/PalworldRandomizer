@@ -1,12 +1,14 @@
 from typing import NamedTuple
 
+from cases.geometry import contains
 from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
 from driver.point import Point
-from macos.core_graphics import CoreGraphics
+from macos.core_graphics import BOUNDS, LAYER, OWNER_ID, OWNER_NAME, CoreGraphics
+from macos.places import window_area
 
 EVENT_GAP_SECONDS = 0.05
 FLAGS_CHANGED = 12
@@ -71,6 +73,14 @@ class QuartzInputDevice(InputDevice):
         self._held_buttons: list[MouseButton] = []
         self._held_modifiers: list[Key] = []
         self._pointer: Point | None = None
+
+    # InputDevice: the windows on the screen that cover the point, the front one first, each by its process and layer.
+    # They include a window that the accessibility interface does not know, which can take a click unseen. The Dock
+    # always has a clear one over the whole screen, which lets every click through.
+    def describe_place(self, point: Point) -> str:
+        windows = [f"{window.get(OWNER_NAME)} (process {window.get(OWNER_ID)}, layer {window.get(LAYER)})"
+            for window in self._graphics.windows_on_screen() if contains(window_area(window.get(BOUNDS)), point)]
+        return f"the window of {' over that of '.join(windows)}" if windows else "no window"
 
     # Moves the pointer to the point, dragging the button held last.
     def move_pointer(self, point: Point) -> None:

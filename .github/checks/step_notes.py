@@ -1,22 +1,18 @@
-# What system_checks.py and the shared Mac, which runs it, must both know: the notes on the steps, and the paths and the
-# variable that one side writes and the other reads.
+# What system_checks.py and the shared Mac, which runs it, must both know: the notes on the steps, and the paths that
+# one side writes and the other reads.
 import enum
 from pathlib import Path
 
 from text_files import ENCODING
 
-# The files and the folder in RUNNER_TEMP that hold the notes and the screenshots of the failed cases in Safari.
+# The file in RUNNER_TEMP that holds the notes.
 NOTES_FILE = "system-checks.txt"
-SCREENSHOTS_FOLDER = "case-screenshots"
 
 # The folder in the checkout with the app that the start is compared with.
 BASE_APP = ".build/base-app"
 
 # The folder in the checkout with the state of the desktop app at the first failed test, and with that app.
 APP_STATE = ".build/app-state"
-
-# The variable with the folder of the checkout that holds the browser publication and the cases for it in Safari.
-BROWSER_CHECKOUT = "BROWSER_CHECKOUT"
 
 
 # What happened to a step: it started, and then it passed, failed or could not download what the later ones need.

@@ -1,17 +1,16 @@
 # Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform or built>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
 # app, drives it, on Linux under both window managers, and compares its start with that of an app of the base branch,
-# and platform runs the driver contract tests, the shared case tests and on macOS the shared cases on the browser
-# publication in .publish/Browser in Safari. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
+# and platform runs the driver contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux,
+# and mac-tests.yml on macOS.
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
 # tests.yml. The C# tests of the generated files belong to built on Windows and to desktop on macOS, and the job
 # csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs only while none failed, one
 # that needs a change of the app runs only after such a change, and every other step runs in any case. Prints each
 # step's output in a group of its own, notes the start and the end of each in the file system-checks.txt of
 # RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
-# BROWSER_CHECKOUT is the checkout with the browser publication and the shared cases that run on it in Safari, by
-# default the working folder. BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and
-# DESKTOP_PYTHON the Python with the packages of the system, by default python3.
+# BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
+# the packages of the system, by default python3.
 import os
 import subprocess
 import sys
@@ -23,7 +22,7 @@ from string import Template
 from app_changes import CHECKS, changes_app
 from file_kinds import DESKTOP_HOST
 from report import fail, print_error
-from step_notes import APP_STATE, BASE_APP, BROWSER_CHECKOUT, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
+from step_notes import APP_STATE, BASE_APP, NOTES_FILE, Note, write_note
 from text_files import ENCODING
 
 WINDOWS = "Windows"
@@ -59,9 +58,6 @@ FILE_NAME_TESTS = ("GeneratedFileTests", "FileNameDateTests")
 # GITHUB_ENV.
 NOTES = Path(os.environ["RUNNER_TEMP"], NOTES_FILE)
 VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
-
-# The folder whose screenshots the job with a Mac uploads.
-SCREENSHOTS = str(Path(os.environ["RUNNER_TEMP"], SCREENSHOTS_FOLDER))
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
@@ -190,9 +186,6 @@ def platform_steps(packages: dict[str, str]) -> list[Step]:
             f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM,
             environment=packages),
-        Step("Shared cases in Safari",
-            [PYTHON, "-B", "-u", "-W", "error", f"{PLATFORM_TESTS}/browser_cases.py", "Safari", SCREENSHOTS],
-            PLATFORM, systems=(MACOS,), folder=os.environ.get(BROWSER_CHECKOUT, "."), environment=packages),
     ]
 
 

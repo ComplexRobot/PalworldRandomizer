@@ -224,18 +224,11 @@ jobs:
         run: python3 -B .github/checks/notices.py browser
       - name: Licenses of everything in the browser app, failing cases
         run: bash .github/checks/notices_cases.sh browser
-      # GitHub tells the Mac only the head, and not into which commit it was merged for this run.
-      - name: Name the commit of the base branch in the app for the cases on the Mac
-        run: git rev-parse HEAD^1 > "$SCRIPTS/BaseCommit.txt"
-        env:
-          SCRIPTS: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
-      # Before the publication, because the Mac takes both once the publication is there.
-      - name: Upload the page report scripts and the name of the commit for the browser tests
+      - name: Upload the page report scripts for the browser tests
         uses: actions/upload-artifact@v7
         with:
           name: page-report-scripts
           path: |
-            .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/BaseCommit.txt
             .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/PageReports
             .build/Release/PalworldRandomizer.DomRenderer/obj/scripts/Renderer
           if-no-files-found: error
@@ -286,6 +279,7 @@ jobs:
     needs: browser-start
     if: ${{ !cancelled() }}
     runs-on: ${{ matrix.runner }}
+    timeout-minutes: ${{ matrix.minutes || 360 }}
     name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
     strategy:
       fail-fast: false
@@ -300,6 +294,14 @@ jobs:
             runner: ubuntu-latest
             packages: psutil Pillow PyGObject
             session: bash .github/checks/platform-tests/linux_session.sh xfwm4
+          # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip. The cases end before the job
+          # does, so that the screenshots still get uploaded.
+          - browser: Safari
+            system: macOS
+            runner: macos-26-intel
+            minutes: 45
+            case-minutes: 38
+            packages: psutil Pillow
     env:
       PACKAGES: ${{ github.workspace }}/.build/python-packages
       SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
@@ -333,7 +335,25 @@ jobs:
       - name: Turn off the updates of Firefox
         if: ${{ matrix.browser == 'Firefox' && runner.os == 'Windows' }}
         run: reg add 'HKLM\SOFTWARE\Policies\Mozilla\Firefox' //v DisableAppUpdate //t REG_DWORD //d 1 //f
+      - name: Dismiss the Local Network alert
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_network_alert.py
+        env:
+          PYTHONPATH: ${{ env.PACKAGES }}
+      - name: Small icons in the Dock
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_dock.py
+        env:
+          PYTHONPATH: ${{ env.PACKAGES }}
+      # Two programs of macOS crash on this image again and again, both in the same function of Metal. While macOS waits
+      # to start the one that draws the icons again (actions/runner-images#14751), no dialog for a file opens and no
+      # drag with an icon ends. Spotlight takes the keyboard from Safari for a moment at each start. The step can go
+      # once neither of them crashes any more.
+      - name: Switch off the programs of macOS that crash
+        if: runner.os == 'macOS'
+        run: python3 -B -W error .github/checks/platform-tests/mac_crashing_programs.py
       - name: Shared cases
+        timeout-minutes: ${{ matrix.case-minutes || 360 }}
         run: $SESSION python3 -B -u -W error .github/checks/platform-tests/browser_cases.py "$BROWSER" "$SCREENSHOTS"
         env:
           BROWSER: ${{ matrix.browser }}

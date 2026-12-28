@@ -1,6 +1,7 @@
 from collections.abc import Iterator
 from contextlib import ExitStack, contextmanager
 
+from driver.clock import Clock
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.mouse_button import MouseButton
@@ -12,17 +13,22 @@ type Held = MouseButton | Key | str
 
 
 # The input a case sends, built on a driver's InputDevice. Sends keys and text only while the app window is in the
-# foreground, and keeps track of every held button and key so that release_held can let go of them.
+# foreground, and keeps track of every held button and key so that release_held can let go of them. Remembers the last
+# press of the mouse, so that the evidence of a failed case tells where it went.
 class InputActions:
-    # Sends through the device and reads the foreground from the window reader.
-    def __init__(self, device: InputDevice, window_reader: WindowReader) -> None:
+    # Sends through the device, reads the foreground from the window reader and measures time with the clock.
+    def __init__(self, device: InputDevice, window_reader: WindowReader, clock: Clock | None = None) -> None:
         self._device = device
         self._window_reader = window_reader
+        self._clock = clock or Clock()
         self._held: list[Held] = []
+        self._last_press = ""
+        self._last_press_time = 0.0
 
     # Moves the pointer to the point and clicks the button count times in a row there.
     def click(self, point: Point, button: MouseButton = MouseButton.LEFT, count: int = 1) -> None:
         self._device.move_pointer(point)
+        self._note_press(point, button)
         self._device.click(button, count)
 
     # Holds Control, moves the pointer to the point and clicks the left button once there.
@@ -35,8 +41,22 @@ class InputActions:
     # Moves the pointer to the point and presses the button there, holding it.
     def press(self, point: Point, button: MouseButton = MouseButton.LEFT) -> None:
         self._device.move_pointer(point)
+        self._note_press(point, button)
         self._device.press_button(button)
         self._held.append(button)
+
+    # Remembers the press of the button at the point, which follows, and what lies there right before it.
+    def _note_press(self, point: Point, button: MouseButton) -> None:
+        place = self._device.describe_place(point)
+        self._last_press = f"{button.value} at {point.left:g},{point.top:g}" + (f" on {place}" if place else "")
+        self._last_press_time = self._clock.now()
+
+    # The last press of the mouse that the case sent, with what lay at its place and the seconds since then.
+    def describe_last_press(self) -> str:
+        if not self._last_press:
+            return "None."
+
+        return f"{self._clock.now() - self._last_press_time:.1f} seconds ago, {self._last_press}"
 
     # Moves the pointer to the point.
     def move(self, point: Point) -> None:

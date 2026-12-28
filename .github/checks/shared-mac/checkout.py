@@ -1,5 +1,5 @@
-# The checkouts of a pull request: its merge into the newest commit of the base branch, made here, because GitHub's own
-# merge stays that into an older one for hours after the branch moved, and the merge that GitHub made for a Tests run.
+# The checkout of a pull request: its merge into the newest commit of the base branch, made here, because GitHub's own
+# merge stays that into an older one for hours after the branch moved.
 import os
 import subprocess
 from pathlib import Path
@@ -17,26 +17,10 @@ class Conflict(Exception):
     pass
 
 
-# The commit is not in the history of the base branch.
-class ForeignCommit(Exception):
-    pass
-
-
 # Merges the head into the newest commit of the base branch in the folder and checks the merge out, whose first parent
 # is that commit. Returns the subject and the parents of the merge.
 def check_out(head: str, base: str, folder: Path) -> str:
     merge(head, fetch_both(head, base, folder), folder)
-    return described(folder)
-
-
-# Merges the head into the commit of the base branch in the folder, as GitHub did for the Tests run that names the
-# commit, and checks the merge out. Returns its subject and its parents. Raises ForeignCommit for a commit, or any other
-# text, that is not in the history of the base branch.
-def check_out_tested(head: str, base: str, commit: str, folder: Path) -> str:
-    if commit not in git(folder, "rev-list", fetch_both(head, base, folder)).splitlines():
-        raise ForeignCommit
-
-    merge_plainly(head, commit, folder)
     return described(folder)
 
 

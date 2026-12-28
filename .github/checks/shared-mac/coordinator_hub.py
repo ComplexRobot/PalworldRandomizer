@@ -23,9 +23,6 @@ class CoordinatorHub(Protocol):
     # Whether the run ended.
     def has_ended(self, run: int) -> bool: ...
 
-    # The ID of the run's artifact with the name that GitHub still has, or None.
-    def artifact(self, run: int, name: str) -> int | None: ...
-
     # What the Mac handed over for the head that it tests, and whether it takes no further one, or None.
     def result(self, pull_request: PullRequest) -> tuple[Status, bool] | None: ...
 

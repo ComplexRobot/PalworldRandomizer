@@ -38,10 +38,10 @@ class CleaningCases(unittest.TestCase):
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_text(text)
 
-            # The container of Safari holds such links, which lead nowhere from the folder of the copies.
-            link = home / "Library/Safari/Desktop"
+            # Such a link leads nowhere from the folder of the copies.
+            link = home / ".config/link"
             link.parent.mkdir()
-            link.symlink_to("../../.cargo")
+            link.symlink_to("../.cargo")
             self.clean_mac(folder)
             settings.write_text("changed")
             runtime.unlink()
@@ -62,7 +62,7 @@ class CleaningCases(unittest.TestCase):
             self.assertEqual([], [path for path in left if path.exists()])
             self.assertEqual(known, {path: path.read_text() for path in known})
             self.assertEqual([], [path for path in crates if not path.exists()])
-            self.assertEqual(Path("../../.cargo"), link.readlink())
+            self.assertEqual(Path("../.cargo"), link.readlink())
 
     # A part of the folder cannot be deleted, and then a part of the copy cannot be read. The cleaning names the folder
     # each time.

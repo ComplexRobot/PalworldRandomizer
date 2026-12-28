@@ -18,8 +18,5 @@ RESULT = FOLDER / RESULT_FILE
 CHECKOUT = FOLDER / "checkout"
 TEMP = FOLDER / "temp"
 
-# The checkout of the merge from which the browser app was built.
-APP_CHECKOUT = FOLDER / "app-checkout"
-
 # The archives of the compiled crates that one pull request leaves to the next one.
 CRATES = FOLDER / "crates"

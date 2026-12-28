@@ -1,5 +1,6 @@
 # Contract tests of InputActions, the input a case sends through a driver's InputDevice.
 import unittest
+from unittest import mock
 
 from driver.driver_error import DriverError
 from driver.input_actions import InputActions
@@ -15,7 +16,7 @@ class InputActionsTests(unittest.TestCase):
     # Builds the actions on a fresh fake target.
     def setUp(self) -> None:
         self.fake = FakeTarget()
-        self.actions = InputActions(self.fake.input_device, self.fake.window_reader)
+        self.actions = InputActions(self.fake.input_device, self.fake.window_reader, self.fake.clock)
 
     # A double-click moves the pointer first and then clicks twice in a row.
     def test_a_double_click_moves_the_pointer_then_clicks_twice_in_a_row(self) -> None:
@@ -28,6 +29,20 @@ class InputActionsTests(unittest.TestCase):
         self.actions.click(Point(10, 20), MouseButton.MIDDLE)
 
         self.assertEqual(["move 10,20", "click middle 1"], self.fake.events)
+
+    # The last press is the one that the evidence tells, with the seconds since then and what the device found at its
+    # place before the button went down.
+    def test_the_last_press_tells_its_place_and_its_age(self) -> None:
+        self.assertEqual("None.", self.actions.describe_last_press())
+        self.actions.click(Point(10, 20))
+        self.fake.clock.sleep(2)
+
+        with mock.patch.object(self.fake.input_device, "describe_place", return_value="a window"):
+            self.actions.press(Point(30.5, 40), MouseButton.RIGHT)
+
+        self.fake.clock.sleep(3)
+        self.actions.release(MouseButton.RIGHT)
+        self.assertEqual("3.0 seconds ago, right at 30.5,40 on a window", self.actions.describe_last_press())
 
     # The wheel turns once the pointer is at the point.
     def test_the_wheel_turns_at_the_point(self) -> None:

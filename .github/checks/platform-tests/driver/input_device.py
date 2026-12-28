@@ -8,6 +8,11 @@ from driver.point import Point
 # Sends real input through the system's own input path, as a user's mouse and keyboard would, to whichever window the
 # system routes it to. A driver implements it for each way in which its system takes input.
 class InputDevice(ABC):
+    # What lies at the point according to the system, in words, for the evidence of a failed case. Empty on a system
+    # whose driver does not ask.
+    def describe_place(self, point: Point) -> str:
+        return ""
+
     # Moves the pointer to the point.
     @abstractmethod
     def move_pointer(self, point: Point) -> None:

@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/macos_jobs_cases.sh, with PyYAML on the PYTHONPATH.
 # Runs macos_jobs.py once for each case below, in a folder of the case's own under $RUNNER_TEMP/macos-jobs-cases whose
-# .github/workflows holds the one workflow mac-tests.yml, or tests.yml where a case says so, with the jobs of the case,
+# .github/workflows holds the one workflow mac-tests.yml, or another where a case says so, with the jobs of the case,
 # and keeps each run's log apart. A case that must pass exits 0, and a case that must fail exits nonzero, and each
 # prints its line exactly once. The jobs of each case, whose names tell its rule, stand at its call. One case has no
 # workflow. Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
@@ -77,5 +77,22 @@ workflow=.github/workflows/tests.yml
 run_case "tests.yml without a macOS job" pass "$passed" "$linux" "$windows"
 run_case "macOS job in tests.yml" fail "$workflow: macOS job mac: only mac-tests.yml may ask for a Mac." "$linux" "$mac"
 over_limit_case "Two macOS jobs in tests.yml" "mac, second" "$mac" 'second: {runs-on: macos-26}'
+run_case "Intel Mac in tests.yml" pass "$passed" "$linux" 'intel: {runs-on: macos-26-intel}'
+run_case "Matrix with an Intel Mac beside another one in tests.yml" pass "$passed" 'intel: {runs-on: macos-15-intel}' \
+    'rows: {strategy: {matrix: {include: [{os: windows-latest}, {os: macos-26-intel}]}}, runs-on: "${{ matrix.os }}"}'
+over_limit_case "Matrix with an Intel Mac and another Mac in tests.yml" "rows with a matrix" \
+    'rows: {strategy: {matrix: {os: [macos-26-intel, macos-26]}}, runs-on: "${{ matrix.os }}"}'
+run_case "macOS job beside an Intel Mac in tests.yml" fail \
+    "$workflow: macOS job mac: only mac-tests.yml may ask for a Mac." "$mac" 'intel: {runs-on: macos-26-intel}'
+
+for label in macos-latest-large macos-26-xlarge xcode-27 macos-intel macos-26-intel-large \
+    '[self-hosted, macOS, macos-26-intel]' '{group: Intel, labels: macos-26}'; do
+    run_case "macOS job on $label in tests.yml" fail \
+        "$workflow: macOS job mac: only mac-tests.yml may ask for a Mac." "mac: {runs-on: $label}"
+done
+
+workflow=.github/workflows/Other.yml
+run_case "Intel Mac in another workflow" fail "$workflow: macOS job intel: only mac-tests.yml may ask for a Mac." \
+    'intel: {runs-on: macos-26-intel}'
 
 end_cases "cases of macos_jobs.py" "Every case of macos_jobs.py passed or failed as it must, with its line once."

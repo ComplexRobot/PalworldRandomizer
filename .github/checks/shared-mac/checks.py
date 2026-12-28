@@ -15,8 +15,6 @@ print_warning = report.print_warning
 
 APP_STATE = step_notes.APP_STATE
 BASE_APP = step_notes.BASE_APP
-BROWSER_CHECKOUT = step_notes.BROWSER_CHECKOUT
 NOTES_FILE = step_notes.NOTES_FILE
-SCREENSHOTS_FOLDER = step_notes.SCREENSHOTS_FOLDER
 Note = step_notes.Note
 noted_steps = step_notes.noted_steps

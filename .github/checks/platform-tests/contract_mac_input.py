@@ -15,6 +15,7 @@ from driver.step_failure import StepFailure
 from driver.synchronizer import POLL_SECONDS
 from fakes.fake_clock import FakeClock
 from macos.app_only_input_device import ANSWER_SECONDS, AppOnlyInputDevice
+from macos.core_graphics import BOUNDS, LAYER, OWNER_ID, OWNER_NAME
 from macos.quartz_input_device import KEY_CODES, QuartzInputDevice
 
 APP = 7
@@ -73,6 +74,17 @@ class MacInputTests(unittest.TestCase):
 
         self.assertEqual(2, self.accessibility.element_at.call_count)
         self.graphics.post_mouse.assert_not_called()
+
+    # A window that covers the app is named before the app's own, and one beside the point is left out.
+    def test_the_place_of_a_press_names_each_window_over_it(self) -> None:
+        self.graphics.windows_on_screen.return_value = [{OWNER_NAME: name, OWNER_ID: process, LAYER: layer,
+            BOUNDS: {"X": left, "Y": 0, "Width": 100, "Height": 100}}
+            for name, process, layer, left in (("Dock", 5, 20, 200), ("Cover", OTHER_APP, 25, 0),
+            ("Safari", APP, 0, 0))]
+
+        self.assertEqual("the window of Cover (process 8, layer 25) over that of Safari (process 7, layer 0)",
+            self.device.describe_place(Point(10, 20)))
+        self.assertEqual("no window", self.device.describe_place(Point(150, 20)))
 
     # Each notch of the wheel turns it by one line, which a number below 0 turns toward the user. A fault: another app
     # is under the pointer. The step fails before the wheel turns.

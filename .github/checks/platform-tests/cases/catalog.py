@@ -17,7 +17,7 @@ from cases.search_cases import search_cases
 from cases.shortcut_cases import shortcut_cases
 from cases.tab_cases import tab_cases
 from cases.target_profile import TargetProfile
-from cases.warning_cases import warning_cases
+from cases.warning_cases import WARNING_CASES
 from cases.window_cases import window_cases
 
 
@@ -44,7 +44,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *RANDOMIZER_CASES,
         *shortcut_cases(profile.operating_system),
         *DOCKING_KEYS_CASES,
-        *warning_cases(profile),
+        *WARNING_CASES,
         *window_cases(profile),
     )
     applicable = tuple(case for case in cases if profile.brings_contents or not case.needs_contents)

@@ -7,6 +7,14 @@ from macos.accessibility_attributes import POSITION, SIZE
 NO_AREA = Rectangle(0, 0, 0, 0)
 
 
+# The area of a window by the dictionary that the window server gives for its bounds, NO_AREA when it is missing.
+def window_area(bounds: object) -> Rectangle:
+    if not isinstance(bounds, dict):
+        return NO_AREA
+
+    return Rectangle(bounds["X"], bounds["Y"], bounds["Width"], bounds["Height"])
+
+
 # The area of the element with the attribute values, NO_AREA when the system gives no place or no size.
 def area_of(values: Mapping[str, object]) -> Rectangle:
     position = values.get(POSITION)

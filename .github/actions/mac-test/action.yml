@@ -34,15 +34,6 @@ runs:
         path: ${{ steps.test.outputs.log }}
         archive: false
         retention-days: 7
-    - name: Upload the screenshots of the failed cases in Safari
-      if: steps.test.outputs.name
-      continue-on-error: true
-      uses: actions/upload-artifact@v7
-      with:
-        name: case-screenshots-${{ steps.test.outputs.name }}
-        path: ${{ steps.test.outputs.screenshots }}
-        if-no-files-found: ignore
-        retention-days: 7
     # The default time of 90 days stays, because the cause of a rare failure can be looked for long after it.
     - name: Upload the state of the desktop app at the first failed test
       if: steps.test.outputs.name

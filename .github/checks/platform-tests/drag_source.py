@@ -72,6 +72,7 @@ $form.Add_Shown({ [Console]::WriteLine('ready') })
 # parts of the page that a test looks at before the drop.
 # The first numbers are constants of AppKit: NSUTF8StringEncoding, NSDragOperationCopy, NSWindowOcclusionStateVisible,
 # NSApplicationActivationPolicyAccessory, NSWindowStyleMaskBorderless, NSBackingStoreBuffered and NSFloatingWindowLevel.
+# acceptsFirstMouse: takes its type from NSView, because its answer is a char on an Intel Mac and a bool on the others.
 MAC_PROGRAM = r"""
 ObjC.import("AppKit");
 const utf8Encoding = 4;
@@ -93,7 +94,7 @@ ObjC.registerSubclass({
     superclass: "NSView",
     protocols: ["NSDraggingSource", "NSWindowDelegate"],
     methods: {
-        "acceptsFirstMouse:": { types: ["bool", ["id"]], implementation: function () { return true; } },
+        "acceptsFirstMouse:": function () { return true; },
         "draggingSession:sourceOperationMaskForDraggingContext:": {
             types: ["unsigned long", ["id", "long"]],
             implementation: function () { return copyOperation; },

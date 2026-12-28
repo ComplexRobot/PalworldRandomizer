@@ -2,7 +2,6 @@
 import time
 from dataclasses import replace
 
-from artifacts import PUBLICATION
 from coordinator import Coordinator
 from coordinator_hub import CoordinatorHub
 from mac_run import COMPLETED, IN_PROGRESS, MacRun
@@ -29,7 +28,6 @@ class FakeHub(CoordinatorHub):
         self.shown: list[tuple[str, Status]] = []
         self.canceled: list[int] = []
         self.asked: list[str] = []
-        self.published: set[int] = set()
         self._contains = contains or {}
 
     # A coordinator that has not looked yet.
@@ -108,10 +106,6 @@ class FakeHub(CoordinatorHub):
     # Whether the run has ended.
     def has_ended(self, run: int) -> bool:
         return self.mac_runs[run].has_ended
-
-    # The number of the publication when the Tests run has one, or None.
-    def artifact(self, run: int, name: str) -> int | None:
-        return 1 if run in self.published and name == PUBLICATION else None
 
     # What a Mac handed over for the pull request, or None. Each result comes once.
     def result(self, pull_request: PullRequest) -> tuple[Status, bool] | None:
