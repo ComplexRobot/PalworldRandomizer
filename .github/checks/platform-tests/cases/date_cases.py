@@ -29,12 +29,17 @@ CLOCK_LABEL = "Clock"
 FIRST_CLOCK = "12 hours"
 CHOSEN_CLOCK = "24 hours"
 
+# The time in the examples of a date on the clock of English and on the other one.
+FIRST_TIME = "5:08 PM"
+CHOSEN_TIME = "17:08"
+
 # The label of the example of a date, and the example in each of the two orders. Below them, the example in CHOSEN_ORDER
 # with CHOSEN_SEPARATOR, and the one with CHOSEN_CLOCK as well.
 EXAMPLE_LABEL = "Example"
-EXAMPLES: Mapping[str, str] = MappingProxyType({FIRST_ORDER: "12/31/2026 5:08 PM", CHOSEN_ORDER: "31/12/2026 5:08 PM"})
-HYPHEN_EXAMPLE = "31-12-2026 5:08 PM"
-CHOSEN_EXAMPLE = "31-12-2026 17:08"
+EXAMPLES: Mapping[str, str] = MappingProxyType({FIRST_ORDER: f"12/31/2026 {FIRST_TIME}",
+    CHOSEN_ORDER: f"31/12/2026 {FIRST_TIME}"})
+HYPHEN_EXAMPLE = f"31-12-2026 {FIRST_TIME}"
+CHOSEN_EXAMPLE = f"31-12-2026 {CHOSEN_TIME}"
 
 # The label of the date format for file names and that of the example of a name, with their texts at a first start.
 FORMAT_LABEL = "Date format for file names"

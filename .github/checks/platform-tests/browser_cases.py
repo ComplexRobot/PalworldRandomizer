@@ -27,16 +27,13 @@ from browsers.this_browser_system import this_browser_system
 from cases.browser import Browser
 from cases.operating_system import OperatingSystem
 from cases.runner import CaseRunner
-from cases.shortcuts import TAB_MODIFIERS
+from cases.shortcuts import RELOAD_KEY, TAB_MODIFIERS
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from driver.clock import Clock
 from driver.pillow_camera import PillowCamera
 from driver.screen_picture import take_picture
 from system_drag import SystemDrag
-
-# The key with which, beside the modifier of the tabs, every browser loads the page again.
-RELOAD_KEY = "r"
 
 
 # Runs the cases, the checks of the start and those of the game files in the browser and returns the exit code.

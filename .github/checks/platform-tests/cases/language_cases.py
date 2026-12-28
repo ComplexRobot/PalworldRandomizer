@@ -10,6 +10,10 @@ from driver.control import Control
 from driver.key import Key
 from driver.role import Role
 
+# The names of the cases.
+LANGUAGE_LIST_CASE_NAME = "The language list keeps the keys, and a reload the chosen language"
+LANGUAGE_DROPDOWN_CASE_NAME = "The dropdown and the language button show the same language"
+
 # A language of the list that is neither its first nor its last one.
 LANGUAGE = "Deutsch"
 
@@ -94,6 +98,6 @@ def dropdown_and_button_show_the_same_language(context: CaseContext) -> None:
 # The cases of the language, the same in every browser. The live tests of the desktop app take the steps of the first
 # one apart and start the app again in the place of the reload.
 LANGUAGE_CASES = (
-    Case("The language list keeps the keys, and a reload the chosen language", chosen_language_survives_a_reload),
-    Case("The dropdown and the language button show the same language", dropdown_and_button_show_the_same_language),
+    Case(LANGUAGE_LIST_CASE_NAME, chosen_language_survives_a_reload),
+    Case(LANGUAGE_DROPDOWN_CASE_NAME, dropdown_and_button_show_the_same_language),
 )

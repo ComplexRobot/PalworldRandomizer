@@ -8,6 +8,7 @@ from case_fakes.focusable import Focusable
 from case_fakes.region import Region
 from case_fakes.region_kind import RegionKind
 from case_fakes.simulated_dates import SimulatedDates
+from case_fakes.simulated_dates_layout import SimulatedDatesLayout
 from case_fakes.simulated_docks import SimulatedDocks
 from case_fakes.simulated_languages import LANGUAGE_NAMES, SimulatedLanguages
 from case_fakes.simulated_menu import SimulatedMenu
@@ -15,7 +16,7 @@ from case_fakes.simulated_tab import SimulatedTab
 from cases.category_cases import BACK, FORWARD, LICENSES, SETUP
 from cases.geometry import bottom, contains, intersection, right
 from cases.language_cases import LANGUAGE_LABEL
-from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, SETTINGS_PAGE
+from cases.new_tab_page import FOUND_PAGE, FOUND_PANEL, NEW_TAB, SETTINGS_PAGE
 from cases.panel_cases import HIDE_PANEL
 from cases.tab_cases import MOVE_RIGHT
 from cases.window_button import WindowButton
@@ -50,7 +51,7 @@ SEARCH_NAME = "Search"
 SEARCH_BOX = Rectangle(100, 100, 300, 30)
 CONTENTS_TOP = 200
 PAGE_BUTTON = Rectangle(100, 150, 300, 30)
-DROPDOWN = Rectangle(300, 100, 150, 30)
+LANGUAGE_DROPDOWN = Rectangle(300, 100, 150, 30)
 # The place of the dates in the window at the start of the Settings page: below the window, so that a case has to
 # scroll.
 DATES = Point(300, 620)
@@ -176,7 +177,7 @@ class SimulatedLayout:
             buttons += [(RegionKind.HISTORY_BUTTON, name, _inside(page, place))
                 for name, place in HISTORY_BUTTONS.items()]
 
-        self._regions.extend(Region(kind, area, tab, row=name) for kind, name, area in buttons)
+        self._regions.extend(Region(kind, area, tab, name=name) for kind, name, area in buttons)
         section = [Control(Role.OTHER, LICENSES, _inside(page, LICENSES_SECTION))]
         return [*(Control(Role.BUTTON, name, area, focused=name == tab.categories.focused)
             for _, name, area in buttons),
@@ -188,14 +189,14 @@ class SimulatedLayout:
         dates: SimulatedDates) -> Control:
         visible = _settings_area(page)
         start = Rectangle(page.left, page.top - tab.settings_down, page.width, page.height)
-        dropdown = _in_page(start, DROPDOWN)
-        left, top = start.left + DATES.left, start.top + DATES.top
-        self._regions.append(Region(RegionKind.DROPDOWN, intersection(dropdown, visible), tab))
-        self._regions.append(Region(RegionKind.DATE_DROPDOWN, intersection(dates.dropdown_area(left, top), visible),
-            tab))
+        dropdown = _in_page(start, LANGUAGE_DROPDOWN)
+        dates_layout = SimulatedDatesLayout(dates, Point(start.left + DATES.left, start.top + DATES.top))
+        self._regions.append(Region(RegionKind.LANGUAGE_DROPDOWN, intersection(dropdown, visible), tab))
+        self._regions.extend(Region(RegionKind.DATE_DROPDOWN, intersection(area, visible), tab, name=label)
+            for label, area in dates_layout.dropdown_areas.items())
         language = Control(Role.COMBO_BOX, LANGUAGE_LABEL, dropdown, LANGUAGE_NAMES[languages.in_dropdown],
             focused=languages.marked_choice is not None, expanded=languages.marked_choice is not None)
-        return Control(Role.OTHER, SETTINGS_PAGE, visible, children=(language, *dates.controls(left, top)))
+        return Control(Role.OTHER, SETTINGS_PAGE, visible, children=(language, *dates_layout.controls))
 
     # The controls of the three window buttons at the top right. The entries of the strip take the input over them.
     def _window_buttons(self, window: Rectangle, button_room: float) -> list[Control]:
@@ -216,7 +217,7 @@ class SimulatedLayout:
             return []
 
         areas = list_rows(menu.place.left, menu.place.top, len(MENU_ROWS))
-        self._regions.extend(Region(RegionKind.MENU_ROW, area, menu.tab, row=name)
+        self._regions.extend(Region(RegionKind.MENU_ROW, area, menu.tab, name=name)
             for name, area in zip(MENU_ROWS, areas))
         return [Control(Role.OTHER, name, area) for name, area in zip(MENU_ROWS, areas)]
 
@@ -256,9 +257,9 @@ class SimulatedLayout:
                 self._regions.append(Region(RegionKind.CLOSE_BUTTON, close, entry))
                 self._regions.append(Region(RegionKind.TAB, place, entry))
                 tab = Rectangle(place.left, place.top, close.left - place.left, place.height)
-                controls.append(Control(Role.TAB, "New Tab", tab, focused=entry is focused,
+                controls.append(Control(Role.TAB, NEW_TAB, tab, focused=entry is focused,
                     selected=entry is selected))
-                controls.append(Control(Role.BUTTON, "Close tab New Tab", close))
+                controls.append(Control(Role.BUTTON, f"Close tab {NEW_TAB}", close))
             else:
                 self._regions.append(Region(RegionKind.UNDO_ITEM, place, entry))
                 controls.append(Control(Role.BUTTON, "Undo", place))

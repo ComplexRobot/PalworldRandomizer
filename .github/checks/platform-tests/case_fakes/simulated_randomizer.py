@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from case_fakes.fault import Fault
+from case_fakes.marked_place import marked_place
 from case_fakes.simulated_setting import FIRST_SCALE_MODE, SETTINGS, SettingKind
 from cases.panel_cases import SPACE
 from cases.randomizer_cases import (AUTO_RESTORE, CHOSEN_SCALE_MODE, LEVEL_CAP, OFF, ON, RARITY_WEIGHT)
@@ -13,6 +14,9 @@ STEP_WIDTH = 4
 # The other value of a switch, and the steps of the keys that change a number.
 TURNED = {ON: OFF, OFF: ON}
 KEY_STEPS = {Key.UP: 1, Key.DOWN: -1}
+
+# The choices of the dropdown in the order of its list.
+SCALE_MODES = (FIRST_SCALE_MODE, CHOSEN_SCALE_MODE)
 
 
 # The settings of the randomizer in the simulated app: their values, the control with the keys, the text of an entry
@@ -51,6 +55,14 @@ class SimulatedRandomizer:
 
         started._values[AUTO_RESTORE] = switch if keeps_switch else ON
         return started
+
+    # Damages the saved settings.
+    def damage(self) -> None:
+        self.is_damaged = True
+
+    # Closes the message about damaged settings.
+    def close_message(self) -> None:
+        self.has_message = False
 
     # What the control of the name shows.
     def shown_value(self, name: str) -> str:
@@ -131,8 +143,7 @@ class SimulatedRandomizer:
             if Fault.SPACE_LEAVES_THE_SWITCH not in self._faults:
                 self._values[self.focused] = TURNED[self._values[self.focused]]
         elif self._marked is not None and isinstance(key, str):
-            self._marked = next((choice for choice in (FIRST_SCALE_MODE, CHOSEN_SCALE_MODE)
-                if choice.lower().startswith(key)), self._marked)
+            self._marked = SCALE_MODES[marked_place(key, SCALE_MODES, SCALE_MODES.index(self._marked))]
 
     # Brings back the number from before the drag or the entry, unless the matching fault keeps the new one.
     def _take_back(self) -> None:

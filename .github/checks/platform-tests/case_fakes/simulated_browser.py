@@ -3,12 +3,14 @@ from collections.abc import Callable, Mapping
 from case_fakes.browser_reaction import BrowserReaction
 from case_fakes.key_press import KeyPress
 from case_fakes.passing_input_device import PassingInputDevice
-from case_fakes.simulated_app import MODIFIERS, SimulatedApp
+from case_fakes.simulated_app import SimulatedApp
+from case_fakes.simulated_keys import MODIFIERS
 from cases.browser import Browser
 from cases.key_observation import KeyObservation
 from cases.key_observer import KeyObserver
 from cases.operating_system import OperatingSystem
 from cases.shortcut import Chord
+from cases.shortcuts import RELOAD_KEY
 from driver.key import Key
 
 # The state of the simulated browser at its start, in the words of its observations.
@@ -113,7 +115,7 @@ def _reactions(browser: Browser, system: OperatingSystem) -> dict[KeyPress, Brow
     reactions = {
         (frozenset({modifier}), "t"): BrowserReaction.OPEN_TAB,
         (frozenset({modifier}), "w"): BrowserReaction.CLOSE_TAB,
-        (frozenset({modifier}), "r"): BrowserReaction.RELOAD,
+        (frozenset({modifier}), RELOAD_KEY): BrowserReaction.RELOAD,
         (frozenset({Key.CONTROL}), Key.TAB): BrowserReaction.SWITCH_TAB,
         (frozenset({Key.CONTROL, Key.SHIFT}), Key.TAB): BrowserReaction.SWITCH_TAB,
     }

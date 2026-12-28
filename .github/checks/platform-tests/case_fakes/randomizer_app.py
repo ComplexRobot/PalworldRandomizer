@@ -2,11 +2,13 @@ from dataclasses import replace
 
 from case_fakes.fault import Fault
 from case_fakes.keyboard_app import KeyboardApp
-from case_fakes.simulated_app import BOUNDS
 from case_fakes.simulated_contents import NOTCH_PIXELS
+from case_fakes.simulated_dates import SimulatedDates
+from case_fakes.simulated_languages import SimulatedLanguages
 from case_fakes.simulated_layout import PAGES_TOP, SEARCH_BOX, SEARCH_NAME
 from case_fakes.simulated_randomizer import SimulatedRandomizer
 from case_fakes.simulated_setting import SETTINGS, SettingKind
+from case_fakes.simulated_window import BOUNDS
 from cases.control_state import ControlState
 from cases.damaged_settings import DAMAGED_TITLE
 from cases.geometry import bottom, contains
@@ -39,8 +41,8 @@ SETTING_HEIGHT = 30
 # a case uses.
 class RandomizerApp(KeyboardApp):
     # Starts with the page closed and the default values.
-    def _reset(self) -> None:
-        super()._reset()
+    def _reset(self, languages: SimulatedLanguages, dates: SimulatedDates) -> None:
+        super()._reset(languages, dates)
         self._randomizer = SimulatedRandomizer(self._faults)
         self._is_open = False
         self._category = ""
@@ -53,12 +55,12 @@ class RandomizerApp(KeyboardApp):
         self._randomizer = saved.restarted()
 
         if saved.is_damaged:
-            self._errors.append(f"Error: {UNREADABLE_FILE}")
+            self._process.report(f"Error: {UNREADABLE_FILE}")
 
     # Puts the text into the entry of the storage. The app takes every text of a case for damage to the settings.
     def save_text(self, name: str, _text: str) -> None:
         if name == SETTINGS_ENTRY:
-            self._randomizer.is_damaged = True
+            self._randomizer.damage()
 
     # ControlReader: the controls of the app with the message about damaged settings, and with the button of the page or
     # the page itself.
@@ -79,7 +81,8 @@ class RandomizerApp(KeyboardApp):
     # The state of the control of the name in the page, as the page itself tells it.
     def control_state(self, name: str) -> ControlState:
         if name == SEARCH_NAME and not self._is_open:
-            return _state_at(SEARCH_BOX, ControlState(1, self._selected.text, "", False, True, True, 0, 0, 0, 0, 0))
+            text = self._parts.focus.selected.text
+            return _state_at(SEARCH_BOX, ControlState(1, text, "", False, True, True, 0, 0, 0, 0, 0))
 
         randomizer = self._randomizer
         area = (self._buttons() | self._settings()).get(name)
@@ -101,7 +104,7 @@ class RandomizerApp(KeyboardApp):
         name = self._name_at_pointer(self._buttons())
 
         if name == CLOSE_MESSAGE:
-            self._randomizer.has_message = False
+            self._randomizer.close_message()
         elif name == RANDOMIZER_PAGE:
             self._is_open = True
         elif name is not None:
@@ -116,7 +119,7 @@ class RandomizerApp(KeyboardApp):
     # InputDevice: presses the button where the pointer is, which can start the drag of a number.
     def press_button(self, button: MouseButton) -> None:
         if self._is_open:
-            self._randomizer.press(self._name_at_pointer(self._settings()), self._pointer.left)
+            self._randomizer.press(self._name_at_pointer(self._settings()), self._mouse.place.left)
         else:
             super().press_button(button)
 
@@ -140,9 +143,10 @@ class RandomizerApp(KeyboardApp):
     # InputDevice: presses the key, which goes to the page as well unless a chord of the app or the browser holds it.
     def press_key(self, key: Key | str) -> None:
         super().press_key(key)
+        held = self._keyboard.held_modifiers
 
-        if self._is_open and self.has_focus and not self._held_modifiers & {Key.CONTROL, Key.COMMAND}:
-            self._randomizer.press_key(key, Key.SHIFT in self._held_modifiers)
+        if self._is_open and self.has_focus and not held & {Key.CONTROL, Key.COMMAND}:
+            self._randomizer.press_key(key, Key.SHIFT in held)
 
     # InputDevice: types the text into the number with the keys.
     def type_text(self, text: str) -> None:
@@ -154,7 +158,7 @@ class RandomizerApp(KeyboardApp):
     # Clicks the control under the pointer. A press on a number selects it.
     def _click_setting(self) -> None:
         name = self._name_at_pointer(self._settings())
-        self._randomizer.press(name, self._pointer.left)
+        self._randomizer.press(name, self._mouse.place.left)
         self._randomizer.release()
 
         if name is not None:
@@ -163,11 +167,12 @@ class RandomizerApp(KeyboardApp):
     # The buttons that show, by their names, with their places on the screen: that of the message, those of the
     # categories on the page, and that of the page on the New Tab page of the only tab while no menu covers it.
     def _buttons(self) -> dict[str, Rectangle]:
+        parts = self._parts
         places = {CLOSE_MESSAGE: MESSAGE_BUTTON} if self._randomizer.has_message else {}
 
         if self._is_open:
             places |= CATEGORIES
-        elif len(self._entries) == 1 and self._selected.shows_new_tab_page and self._menu is None:
+        elif len(parts.tabs.entries) == 1 and parts.focus.selected.shows_new_tab_page and parts.menu.opened is None:
             places[RANDOMIZER_PAGE] = PAGE_BUTTON
 
         return {name: _on_screen(place) for name, place in places.items()}
@@ -179,8 +184,8 @@ class RandomizerApp(KeyboardApp):
 
     # The name of the area under the pointer, or None without one and under another window.
     def _name_at_pointer(self, areas: dict[str, Rectangle]) -> str | None:
-        return next((name for name, area in areas.items() if contains(area, self._pointer) and not self._covered()),
-            None)
+        return next((name for name, area in areas.items()
+            if contains(area, self._mouse.place) and not self._mouse.is_covered), None)
 
 
 # The area on the screen of the place in the window.

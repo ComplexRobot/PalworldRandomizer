@@ -20,7 +20,7 @@ from cases.catalog import cases_for
 from cases.key_observer import KeyObserver
 from cases.key_press_record import KeyPressRecord
 from cases.runner import CaseRunner
-from cases.shortcuts import TAB_MODIFIERS
+from cases.shortcuts import RELOAD_KEY, TAB_MODIFIERS
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from driver.clock import Clock
@@ -72,7 +72,7 @@ class SimulatedTarget:
         if self.profile.is_desktop:
             self.app.reload()
         else:
-            session.actions.press_keys(TAB_MODIFIERS[self.profile.operating_system], "r")
+            session.actions.press_keys(TAB_MODIFIERS[self.profile.operating_system], RELOAD_KEY)
 
     # Every case of the target, and on the desktop the steps that only its live tests share.
     def cases(self) -> tuple[Case, ...]:

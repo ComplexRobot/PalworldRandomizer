@@ -35,8 +35,8 @@ def holder(role: Role, *children: Control) -> Control:
 # The page of the simulated app with the number of tabs, the last one selected with the text in its search box.
 def app_page(tab_count: int, text: str) -> Control:
     tabs = [SimulatedTab() for _ in range(tab_count)]
-    tabs[-1].text = text
-    return SimulatedLayout(WINDOW, tabs, tabs[-1], None, False, SimulatedLanguages(),
+    tabs[-1].type_text(text)
+    return SimulatedLayout(WINDOW, tabs, tabs[-1], None, False, SimulatedLanguages(frozenset()),
         SimulatedDates(frozenset()), None, frozenset(), SimulatedDocks(tabs[-1])).root
 
 

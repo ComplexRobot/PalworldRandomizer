@@ -2,7 +2,7 @@ from dataclasses import dataclass, field
 
 from case_fakes.focus_place import FocusPlace
 from case_fakes.simulated_categories import SimulatedCategories
-from case_fakes.simulated_contents import SimulatedContents
+from case_fakes.simulated_contents import NOTCH_PIXELS, SimulatedContents
 from case_fakes.simulated_panel import SimulatedPanel
 from case_fakes.simulated_panel_move import SimulatedPanelMove
 
@@ -53,11 +53,54 @@ class SimulatedTab:
         if place in (FocusPlace.SEARCH_BOX, FocusPlace.CONTENTS):
             self.last_text_box = place
 
+    # Types the text into the search box at the caret, which then stands behind it.
+    def type_text(self, text: str) -> None:
+        self.text = f"{self.text[:self.caret]}{text}{self.text[self.caret:]}"
+        self.caret += len(text)
+
+    # Moves the caret by the step, at most to an end of the text.
+    def move_caret(self, step: int) -> None:
+        self.caret = min(max(self.caret + step, 0), len(self.text))
+
+    # Moves the caret by a word in the direction of the step.
+    def move_caret_by_word(self, step: int) -> None:
+        self.caret = _word_edge(self.text, self.caret, step)
+
+    # Moves the caret before the text.
+    def move_caret_to_start(self) -> None:
+        self.caret = 0
+
+    # Moves the caret behind the text.
+    def move_caret_to_end(self) -> None:
+        self.caret = len(self.text)
+
     # Loses the text of the search box.
     def lose_text(self) -> None:
         self.text = ""
         self.caret = 0
 
+    # Scrolls the Settings page down by the notches of the wheel.
+    def scroll_settings(self, notches: int) -> None:
+        self.settings_down += notches * NOTCH_PIXELS
+
     # Gives the panel of the Settings page the width.
     def resize_settings_panel(self, width: float) -> None:
         self.settings_panel_width = width
+
+
+# The caret's place after a move by a word from the caret in the step's direction: past the spaces, then to the edge
+# of the word.
+def _word_edge(text: str, caret: int, step: int) -> int:
+    # Whether a character of the text stands at the place.
+    def inside(place: int) -> bool:
+        return 0 <= place < len(text)
+
+    place = caret if step > 0 else caret - 1
+
+    while inside(place) and text[place] == " ":
+        place += step
+
+    while inside(place) and text[place] != " ":
+        place += step
+
+    return place if step > 0 else place + 1

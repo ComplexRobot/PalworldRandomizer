@@ -6,6 +6,7 @@ from unittest import mock
 
 from case_fakes.profiles import WINDOWS_DESKTOP
 from case_fakes.simulated_target import SimulatedTarget
+from cases.language_cases import LANGUAGE_DROPDOWN_CASE_NAME
 from driver.control import Control
 
 
@@ -29,6 +30,6 @@ class DropdownTests(unittest.TestCase):
             return replace(root, children=())
 
         with mock.patch.object(simulated.app, "read_controls", read_controls):
-            simulated.run_case("The dropdown and the language button show the same language")
+            simulated.run_case(LANGUAGE_DROPDOWN_CASE_NAME)
 
         self.assertEqual([False, True, False], seen)

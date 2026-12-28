@@ -6,6 +6,9 @@ from driver.key import Key
 
 type ShortcutEntry = tuple[ShortcutAction, int | None]
 
+# The keys that change what another key does.
+MODIFIERS = frozenset({Key.CONTROL, Key.SHIFT, Key.ALT, Key.COMMAND})
+
 
 # The simulated app's own table of the keys that it acts on, written apart from the cases' table in cases.shortcuts, so
 # that a mistake in either shows as a failed test: each key press, to the action and the tab number of a digit.

@@ -2,9 +2,9 @@ from dataclasses import replace
 
 from case_fakes.fault import Fault
 from case_fakes.page_border_app import BORDER_WIDTH, PageBorderApp, border_area
-from case_fakes.simulated_app import BOUNDS
 from case_fakes.simulated_layout import PANEL_TOP
 from case_fakes.simulated_tab import SETTINGS_PANEL_WIDTH
+from case_fakes.simulated_window import BOUNDS
 from cases.border_cases import PANEL
 from cases.geometry import right
 from driver.control import Control
@@ -43,7 +43,7 @@ class PanelBorderApp(PageBorderApp):
     # InputDevice: presses the button, which takes hold of the border of the panel under the pointer.
     def press_button(self, button: MouseButton) -> None:
         super().press_button(button)
-        tab = self._selected
+        tab = self._parts.focus.selected
         width = tab.settings_panel_width
 
         # Gives the panel the width at the distance from the one that it had at the press.
@@ -54,8 +54,10 @@ class PanelBorderApp(PageBorderApp):
 
     # The area of the border beside the panel of the Settings page, or None while the selected tab shows another page.
     def _panel_border(self) -> Rectangle | None:
-        if not self._selected.shows_settings:
+        tab = self._parts.focus.selected
+
+        if not tab.shows_settings:
             return None
 
-        end = BOUNDS.left + self._selected.settings_panel_width
+        end = BOUNDS.left + tab.settings_panel_width
         return border_area(end - BORDER_WIDTH, BOUNDS.top + PANEL_TOP)

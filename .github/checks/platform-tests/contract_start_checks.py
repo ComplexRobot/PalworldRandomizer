@@ -5,6 +5,7 @@ import unittest
 from browsers.report_kind import ReportKind
 from browsers.start_checks import StartChecks
 from browsers.start_limits import RELOAD_SECONDS
+from cases.shortcuts import RELOAD_KEY
 from driver.key import Key
 from fakes.controls import SEARCH_BOX, content
 from fakes.fake_browser import FakeBrowser
@@ -43,7 +44,7 @@ class StartChecksTests(unittest.TestCase):
         def press(key: Key | str) -> None:
             press_key(key)
 
-            if key == "r":
+            if key == RELOAD_KEY:
                 self.fake.clock.act_at(self.fake.clock.now() + seconds, lambda: self.load(2.5, *again))
 
         self.browser.launcher.show = show

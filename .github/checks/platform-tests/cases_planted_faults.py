@@ -16,6 +16,7 @@ from cases.docking_cases import DOCKED_CONTENTS_CASE_NAME, DOCKING_CASE_NAME
 from cases.docking_keys_cases import KEYBOARD_CASE_NAME
 from cases.drag_cases import DRAG_CASE_NAME, DRAGGED_CONTENTS_CASE_NAME
 from cases.drop_cases import DROP_CASE_NAME
+from cases.language_cases import LANGUAGE_DROPDOWN_CASE_NAME, LANGUAGE_LIST_CASE_NAME
 from cases.new_tab_page import NEW_TAB
 from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME, PAGE_BORDER_CASE_NAME
 from cases.page_cases import KEPT_CONTENTS_CASE_NAME
@@ -195,31 +196,23 @@ PLANTED = (
         "drop a text on the search box: expected one tab, its search box holding 'pal' within"),
     (Fault.HOST_LEAVES_A_DROPPED_TEXT_TO_THE_PAGE, WINDOWS_DESKTOP, DROP_CASE_NAME,
         "drop a text on the search box: expected one tab, its search box holding '' "),
-    (Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST, CHROME_ON_LINUX,
-        "The language list keeps the keys, and a reload the chosen language",
+    (Fault.SHIFT_TAB_LEAVES_THE_LANGUAGE_LIST, CHROME_ON_LINUX, LANGUAGE_LIST_CASE_NAME,
         "press Shift+Tab: expected a row under the first with the keys within"),
-    (Fault.RELOAD_FORGETS_THE_LANGUAGE, SAFARI_ON_MAC,
-        "The language list keeps the keys, and a reload the chosen language",
+    (Fault.RELOAD_FORGETS_THE_LANGUAGE, SAFARI_ON_MAC, LANGUAGE_LIST_CASE_NAME,
         "open the language list: expected the check mark at 'Deutsch' within"),
-    (Fault.DROPDOWN_STAYS_SHUT, CHROME_ON_LINUX,
-        "The dropdown and the language button show the same language",
+    (Fault.DROPDOWN_STAYS_SHUT, CHROME_ON_LINUX, LANGUAGE_DROPDOWN_CASE_NAME,
         "click the dropdown 'Language': expected the list of the dropdown 'Language' open within 10.0 seconds; last "
         "observed False"),
-    (Fault.DROPDOWN_STAYS_OPEN, CHROME_ON_WINDOWS,
-        "The dropdown and the language button show the same language",
+    (Fault.DROPDOWN_STAYS_OPEN, CHROME_ON_WINDOWS, LANGUAGE_DROPDOWN_CASE_NAME,
         "choose 'Deutsch' in the dropdown: expected the list of the dropdown 'Language' closed within 10.0 seconds; "
         "last observed True"),
-    (Fault.DROPDOWN_CHOOSES_NOTHING, WINDOWS_DESKTOP,
-        "The dropdown and the language button show the same language",
+    (Fault.DROPDOWN_CHOOSES_NOTHING, WINDOWS_DESKTOP, LANGUAGE_DROPDOWN_CASE_NAME,
         "choose 'Deutsch' in the dropdown: expected the dropdown 'Language' with 'Deutsch' within"),
-    (Fault.DROPDOWN_CHANGES_AT_THE_CLICK, FIREFOX_ON_WINDOWS,
-        "The dropdown and the language button show the same language",
+    (Fault.DROPDOWN_CHANGES_AT_THE_CLICK, FIREFOX_ON_WINDOWS, LANGUAGE_DROPDOWN_CASE_NAME,
         "click the dropdown 'Language': expected 'English' still chosen for 1.0 seconds; last observed 'Italiano'"),
-    (Fault.LANGUAGE_LIST_IGNORES_THE_DROPDOWN, SAFARI_ON_MAC,
-        "The dropdown and the language button show the same language",
+    (Fault.LANGUAGE_LIST_IGNORES_THE_DROPDOWN, SAFARI_ON_MAC, LANGUAGE_DROPDOWN_CASE_NAME,
         "open the language list: expected the check mark at 'Deutsch' within"),
-    (Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST, LINUX_DESKTOP,
-        "The dropdown and the language button show the same language",
+    (Fault.DROPDOWN_IGNORES_THE_LANGUAGE_LIST, LINUX_DESKTOP, LANGUAGE_DROPDOWN_CASE_NAME,
         "choose 'English' in the language list: expected the dropdown 'Language' with 'English' within"),
     (Fault.POINTER_OPENS_NO_MESSAGE, WINDOWS_DESKTOP, WARNING_CASE_NAME,
         "within 10.0 seconds; last observed the window without a change"),
