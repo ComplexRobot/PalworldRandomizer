@@ -4,6 +4,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import type { GameDataState } from "../Host/GameDataState.js";
 import type { IGameFiles } from "../Host/IGameFiles.js";
 import { TestGameData, TestGameFiles, TestHost } from "../Host/TestHost.ts";
+import { NoIcons } from "../Icons/TestIconFiles.ts";
 import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
@@ -66,7 +67,7 @@ export async function StartApp(plan: IPlannedStart = {}): Promise<IStartedApp> {
     Assert.ok(files);
     render(<LocalizedApp Host={host} Tabs={tabs} Licenses={NewLicenses()} GameFiles={files} Toasts={toasts}
         Settings={settings} Randomizer={NewRandomizer()} Languages={LanguagesOf("en", "de")}
-        LanguageTexts={_languageTexts} />);
+        Icons={NoIcons()} LanguageTexts={_languageTexts} />);
     await Settle();
     act(() => {
         files.ShowPage();

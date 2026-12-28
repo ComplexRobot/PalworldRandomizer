@@ -1,3 +1,5 @@
+import { PngType } from "../Renderer/PngType.ts";
+import type { IIconFiles } from "../UI/Host/IIconFiles.js";
 import { PageDatabase } from "./PageDatabase.ts";
 
 /** The name and the version of the database of the icons. */
@@ -7,15 +9,12 @@ const _databaseVersion = 1;
 /** The part of the database that holds each icon by its name. */
 const _storeName = "Images";
 
-/** The media type of the icons. */
-const _pngType = "image/png";
-
 /**
  * The icons of the game, each a PNG file under its name. The database of the browser holds them, so that the next visit
  * finds them. An icon that the database does not take stays in memory until the page closes, and an older one with its
  * name leaves the database, so that the next visit does not take that for the new one.
  */
-export class IconStore {
+export class IconStore implements IIconFiles {
     /** Holds the icons. */
     private readonly _database: PageDatabase;
 
@@ -53,9 +52,19 @@ export class IconStore {
         }
     }
 
+    /**
+     * The icon with the name, or null when the store holds none. Rejects with the error of the browser. The icon comes
+     * as a copy in memory, which a later change of the database cannot take away.
+     */
+    public async Read(name: string): Promise<Blob | null> {
+        const icon = this._unkept.get(name)
+            ?? await this._database.Ask<unknown>("readonly", icons => icons.get(name));
+        return icon instanceof Blob ? new Blob([await icon.arrayBuffer()], { type: PngType }) : null;
+    }
+
     /** Stores the bytes of a PNG file as the icon with the name, in the place of the one before. */
     public async Write(name: string, png: Uint8Array<ArrayBuffer>): Promise<void> {
-        const icon = new Blob([png], { type: _pngType });
+        const icon = new Blob([png], { type: PngType });
 
         try {
             await this._database.Ask("readwrite", icons => icons.put(icon, name));

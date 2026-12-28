@@ -1,10 +1,11 @@
 # Live tests of the desktop app with a script of the tests in its page. They build the host again in the folder in which
 # Cargo built the published one, with a page that also loads that script. The script puts code as text into the page and
 # opens each part of the page that loads something. It writes to the output of the app which code ran and what the
-# Content Security Policy of tauri.conf.json blocked. The policy must block all of that code and nothing else. The
-# script also loses one answer of the page to the host, which must ask again. The tests need the publish of the desktop
-# app before them, and on Linux the session that linux_session.sh starts. They send no input, because Windows gives the
-# foreground to no app that a second run of Python starts.
+# Content Security Policy of tauri.conf.json blocked. The policy must block all of that code, a picture in an address
+# and nothing else. The script also draws the icons that the app saved from the made-up game files, and tries what the
+# capabilities of the page have to refuse in the data folder. It loses one answer of the page to the host, which must
+# ask again. The tests need the publish of the desktop app before them, and on Linux the session that linux_session.sh
+# starts. They send no input, because Windows gives the foreground to no app that a second run of Python starts.
 import json
 import os
 import shutil
@@ -13,8 +14,11 @@ import sys
 import unittest
 from pathlib import Path
 
+from browsers.drawn_icons import DRAWN_NAMES, SHOWN_ICONS, bundle_script
+from browsers.loaded_game_data import ready
 from desktop.kept_files import keep_game_files
 from desktop.live_run import run_live_tests
+from driver.app_data import images_folder
 from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
 from driver.synchronizer import wait_until
@@ -39,22 +43,63 @@ PAGE = "index.html"
 HEAD = "<head>\n"
 SCRIPT = "Planted.js"
 
+# The script that draws the icons, which the script of the test loads.
+ICON_SCRIPT = "DesktopIcons"
+
 # What the lines of the script in the output start with, and the lines of code that ran, of a blocked address or code
-# with its directive, of the refused call of eval, of the end, once the page shows the licenses, and of the first answer
-# of the page after the lost one.
+# with its directive, of the refused call of eval, of what shows for the icons, of a file that the host refused or did
+# not refuse, of the end, once the page shows the licenses, and of the first answer of the page after the lost one.
 PLANTED = "Planted "
 RAN = "ran "
 BLOCKED = "blocked "
 REFUSED = "refused eval"
+DREW = "drew "
+FORBIDDEN = "forbidden "
+PERMITTED = "permitted "
 DONE = "done"
 ANSWERED = "answered again"
 
-# The directive and the address or the kind of each piece of code that the policy blocks, in alphabetical order.
-BLOCKED_CODE = ["script-src eval", "script-src-attr inline", "script-src-elem data", "script-src-elem inline"]
+# The directive and the address or the kind of the picture and of each piece of code that the policy blocks, in
+# alphabetical order.
+BLOCKED_CONTENTS = ["img-src data", "script-src eval", "script-src-attr inline", "script-src-elem data",
+    "script-src-elem inline"]
 
 # The setting of Cargo that builds the crate of the host without optimization. The policy does not depend on it, and the
 # link step, which optimizes all crates together, then takes a quarter of its time.
 UNOPTIMIZED = 'profile.release.package."palworld-randomizer".opt-level=0'
+
+# The icons as the app names them on this system, and one of them in the data folder.
+ICON_NAMES = [str(Path(name)) for name in DRAWN_NAMES]
+SAVED_ICON = f"Images/{DRAWN_NAMES[0]}"
+
+# What the page may not do in the data folder: a command of Tauri with the path that it gets. The page may use each
+# command, but not at that path.
+FORBIDDEN_WORK = (("read_file", "Logs/errors.log"), ("read_file", "Images/draft.txt"), ("read_text_file", SAVED_ICON),
+    ("read_dir", "Images"), ("exists", SAVED_ICON), ("stat", SAVED_ICON), ("mkdir", "Images/New"),
+    ("remove", SAVED_ICON))
+
+# The function of the script that waits until the game data is loaded, draws the icons and tries FORBIDDEN_WORK. Its
+# number is that of the app's data folder among the base folders of Tauri.
+ICON_CODE = f"""
+const dataFolder = 15;
+const tryIcons = async () => {{
+    await find(".files-status", status => status.textContent.includes({json.dumps(ready())}));
+    const {{ DrawDesktopIcons: draw }} = await import("./PageReports/{ICON_SCRIPT}.js");
+    const icons = draw({json.dumps(ICON_NAMES)});
+    while (icons.Shown().includes("")) {{
+        await new Promise(resolve => setTimeout(resolve, lookPause));
+    }}
+    log(`{DREW}${{JSON.stringify(icons.Shown())}}`);
+    for (const [command, path] of {json.dumps(FORBIDDEN_WORK)}) {{
+        try {{
+            await __TAURI_INTERNALS__.invoke(`plugin:fs|${{command}}`, {{ path, options: {{ baseDir: dataFolder }} }});
+            log(`{PERMITTED}${{command}} ${{path}}`);
+        }} catch (error) {{
+            log(`${{String(error).includes("forbidden path") ? "{FORBIDDEN}" : "{PERMITTED}"}}${{command}} ${{path}}`);
+        }}
+    }}
+}};
+"""
 
 # The script. It adds code to the page as an element, as an address, as a handler in markup and through eval. Of the
 # answers of the page, which go to the host through fetch, it sends the first one, that the UI shows, and loses the
@@ -98,13 +143,16 @@ addEventListener("load", async () => {
     address.src = "data:text/javascript,ran('address')";
     const markup = document.createElement("div");
     markup.innerHTML = "<img src=\\"none\\" onerror=\\"ran('handler')\\">";
-    document.body.append(element, address, markup);
+    const picture = document.createElement("img");
+    picture.src = "data:image/gif;base64,R0lGODlhAQABAAAAACw=";
+    document.body.append(element, address, markup, picture);
     try {
         eval("ran('eval')");
     } catch {
         log("refused eval");
     }
     (await find("button[aria-label=Settings]")).click();
+    await tryIcons();
     (await find("li:last-child > .category")).click();
     (await find("details.licenses summary")).click();
     await find(".licenses-text", box => box.value.includes("\\ntauri 2."));
@@ -117,7 +165,8 @@ addEventListener("load", async () => {
 def build_planted_host() -> None:
     shutil.rmtree(PLANTED_PAGE, ignore_errors=True)
     shutil.copytree(BUILT / "page", PLANTED_PAGE)
-    (PLANTED_PAGE / SCRIPT).write_text(PLANTED_CODE, encoding=ENCODING)
+    (PLANTED_PAGE / SCRIPT).write_text(PLANTED_CODE + ICON_CODE, encoding=ENCODING)
+    bundle_script(ICON_SCRIPT, PLANTED_PAGE)
     text = (PLANTED_PAGE / PAGE).read_text(encoding=ENCODING)
 
     if text.count(HEAD) != 1:
@@ -131,10 +180,12 @@ def build_planted_host() -> None:
         str(CARGO)], cwd=HOST, env={**os.environ, "TAURI_CONFIG": json.dumps(settings)}, check=True)
 
 
-# Runs the app, with two game files that the user chose before, until its script is done and the page has answered
-# again, for at most RUN_SECONDS, prints its output and returns the lines of the script without what they start with.
+# Runs the app, with two game files that the user chose before and without a saved icon, until its script is done and
+# the page has answered again, for at most RUN_SECONDS, prints its output and returns the lines of the script without
+# what they start with.
 def run_planted_host() -> list[str]:
     keep_game_files()
+    shutil.rmtree(images_folder(), ignore_errors=True)
     app = LaunchedProcess(EXECUTABLE)
     app.start()
 
@@ -159,12 +210,23 @@ class PlantedPageTests(unittest.TestCase):
         cls.lines = run_planted_host()
 
     # The policy blocks every script that comes into the page as text, each once, and nothing that the page itself
-    # loads: its styles, fonts and pictures, the connection to the host and the file with the licenses.
+    # loads: its styles, fonts, pictures and icons, the connection to the host and the file with the licenses.
     def test_only_the_scripts_of_the_app_run(self) -> None:
         blocked = sorted(line.removeprefix(BLOCKED) for line in self.lines if line.startswith(BLOCKED))
         self.assertEqual([], [line for line in self.lines if line.startswith(RAN)])
         self.assertIn(REFUSED, self.lines)
-        self.assertEqual(BLOCKED_CODE, blocked)
+        self.assertEqual(BLOCKED_CONTENTS, blocked)
+
+    # The page shows the picture of each icon that the app saved just now, by the name that .NET gave it on this system,
+    # and the text in the place of a missing one.
+    def test_the_page_shows_the_saved_icons(self) -> None:
+        drawn, = [line.removeprefix(DREW) for line in self.lines if line.startswith(DREW)]
+        self.assertEqual(SHOWN_ICONS, json.loads(drawn))
+
+    # The page may read the icons, and may neither do anything else in their folder nor read the error log.
+    def test_the_page_gets_nothing_else_from_the_data_folder(self) -> None:
+        tried = [line for line in self.lines if line.startswith((FORBIDDEN, PERMITTED))]
+        self.assertCountEqual([f"{FORBIDDEN}{command} {path}" for command, path in FORBIDDEN_WORK], tried)
 
     # The host asks a page again whose answer got lost, long before it would tell the user that the app does not
     # respond.

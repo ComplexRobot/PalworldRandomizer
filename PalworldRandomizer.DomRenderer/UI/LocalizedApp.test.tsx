@@ -6,6 +6,7 @@ import EnglishTexts from "../../PalworldRandomizer.Core/Metadata/Locales/en.yml"
 import { GoBack, Visit } from "./History/HistoryRules.ts";
 import type { IHostWindow } from "./Host/IHostWindow.js";
 import { TestHost, TestWindow } from "./Host/TestHost.ts";
+import { NoIcons } from "./Icons/TestIconFiles.ts";
 import type { LanguageTexts } from "./Languages/LanguageTexts.ts";
 import { NewLicenses } from "./Licenses/TestLicenses.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
@@ -49,7 +50,7 @@ function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
     const settings = NewSettings("en");
     render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()} GameFiles={null}
         Toasts={new ToastCommands()} Settings={settings} Randomizer={NewRandomizer()}
-        Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
+        Icons={NoIcons()} Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };
 }
 

@@ -6,6 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import type { DotNetState } from "../Host/DotNetState.js";
 import type { IUIHost } from "../Host/IUIHost.js";
 import { TestHost } from "../Host/TestHost.ts";
+import { NoIcons } from "../Icons/TestIconFiles.ts";
 import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
@@ -57,7 +58,7 @@ function DrawSetup(context: TestContext, dotNet: IUIHost["DotNet"], count = 1): 
 
     render(<LocalizedApp Host={TestHost({ DotNet: dotNet })} Tabs={tabs} Licenses={NewLicenses()} Toasts={toasts}
         GameFiles={null} Settings={NewSettings("en")} Randomizer={NewRandomizer()} Languages={LanguagesOf("en")}
-        LanguageTexts={_languageTexts} />);
+        Icons={NoIcons()} LanguageTexts={_languageTexts} />);
     context.after(() => {
         act(() => {
             toasts.State.getState().Toasts.forEach(toast => {

@@ -29,14 +29,15 @@ interface ILocalizedAppProperties extends Omit<IPageServices, "DotNet"> {
  */
 export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     const { Tabs: tabs, Licenses: licenses, Settings: settings, Languages: languages } = properties;
-    const { Host: host, Randomizer: randomizer, GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
+    const { Host: host, Randomizer: randomizer, GameFiles: gameFiles, Icons: icons } = properties;
+    const { LanguageTexts: languageTexts } = properties;
     const dotNet = typeof host.DotNet === "string" ? null : host.DotNet;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
     const services = useMemo((): IPageServices => ({
         Licenses: licenses, Settings: settings, Randomizer: randomizer, Languages: languages, GameFiles: gameFiles,
-        DotNet: dotNet,
-    }), [licenses, settings, randomizer, languages, gameFiles, dotNet]);
+        Icons: icons, DotNet: dotNet,
+    }), [licenses, settings, randomizer, languages, gameFiles, icons, dotNet]);
     const language = TextsLanguage(languageTexts, code);
     useLayoutEffect(() => {
         document.documentElement.lang = language;

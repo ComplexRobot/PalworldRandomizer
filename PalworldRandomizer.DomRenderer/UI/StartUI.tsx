@@ -11,6 +11,7 @@ import { StartGameFiles } from "./GameFiles/StartGameFiles.ts";
 import { HistoryShortcuts } from "./History/HistoryShortcuts.ts";
 import type { IUIHost } from "./Host/IUIHost.js";
 import type { UIStart } from "./Host/UIStart.js";
+import { StartIcons } from "./Icons/StartIcons.ts";
 import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
 import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
@@ -103,6 +104,7 @@ export const StartUI: UIStart = async host => {
             ReportError(host, toasts, error);
         },
     });
+    const icons = StartIcons(host, gameFiles);
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());
     ListenToShortcuts(document, () => new Map([...tabShortcuts, ...HistoryShortcuts(tabs, isMac)]), RepeatedTabChords);
@@ -113,8 +115,8 @@ export const StartUI: UIStart = async host => {
 
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
-            Settings={settings} Randomizer={randomizer} GameFiles={gameFiles} Languages={Languages}
-            LanguageTexts={LanguageTexts} />);
+            Settings={settings} Randomizer={randomizer} GameFiles={gameFiles} Icons={icons}
+            Languages={Languages} LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
     TellFreeFocus();

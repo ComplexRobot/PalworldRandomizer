@@ -30,7 +30,7 @@
                 "script-src": "'self'",
                 "style-src": "'self'",
                 "font-src": "'self'",
-                "img-src": "'self'",
+                "img-src": "'self' blob:",
                 "connect-src": "'self' ipc: http://ipc.localhost",
                 "base-uri": "'none'",
                 "form-action": "'none'"

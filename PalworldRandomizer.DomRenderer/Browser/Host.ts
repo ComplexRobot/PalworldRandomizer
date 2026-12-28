@@ -17,8 +17,8 @@ import { ShowRefusals } from "./RefusalToast.ts";
 /** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
 const _threadPoolSize = 16;
 
-/** What the UI gets of .NET. */
-type DotNetParts = Pick<IUIHost, "DotNet" | "DotNetStart" | "GameData">;
+/** What the UI gets of .NET and of what .NET saved. */
+type DotNetParts = Pick<IUIHost, "DotNet" | "DotNetStart" | "GameData" | "Icons">;
 
 /**
  * Shows the UI, which takes over the watch of the log for errors that no code of the page handles, and returns its
@@ -107,6 +107,13 @@ async function StartRuntime(end: (error: Error) => void) {
         .create();
 }
 
+/** The icons in the database of the page, which adds its errors to the log. */
+function NewIconStore(errors: BrowserErrorLog): IconStore {
+    return new IconStore(window, error => {
+        errors.AddError(error);
+    });
+}
+
 /**
  * Shows the UI and starts .NET once the splash has closed, so that no file of .NET loads before those of the UI. An
  * error of .NET until it takes the game files goes to the log, and the UI tells the user what to do in place of the
@@ -120,9 +127,7 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
         dotNet.Fail(error);
     }
 
-    const icons = new IconStore(window, error => {
-        errors.AddError(error);
-    });
+    const icons = NewIconStore(errors);
     const gameData: IGameData = {
         /** Lets the store of the icons log its errors for the new loading. */
         Load(files, savedGameVersion, changed) {
@@ -131,7 +136,8 @@ async function StartWithDotNet(errors: BrowserErrorLog): Promise<void> {
         },
     };
     const endErrors = TakeDotNetErrors(window, Fail);
-    const toasts = await ShowUI(errors, { DotNet: null, DotNetStart: dotNet.Start, GameData: gameData });
+    const toasts = await ShowUI(errors,
+        { DotNet: null, DotNetStart: dotNet.Start, GameData: gameData, Icons: icons });
     await StartRuntime(error => {
         dotNet.End(error);
     }).then(async runtime => {
@@ -147,7 +153,9 @@ async function StartWithoutDotNet(errors: BrowserErrorLog, reason: unknown): Pro
     errors.AddError(reason);
     const dotNet = new PageDotNet(errors);
     dotNet.NoteStopped();
-    await ShowUI(errors, { DotNet: ObstacleOf(reason), DotNetStart: null, GameData: dotNet.GameData });
+    await ShowUI(errors, {
+        DotNet: ObstacleOf(reason), DotNetStart: null, GameData: dotNet.GameData, Icons: NewIconStore(errors),
+    });
 }
 
 /**

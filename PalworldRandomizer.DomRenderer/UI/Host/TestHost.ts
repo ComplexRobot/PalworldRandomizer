@@ -1,4 +1,5 @@
 import Assert from "node:assert/strict";
+import { TestIconFiles } from "../Icons/TestIconFiles.ts";
 import type { DragListener } from "./DragListener.js";
 import type { GameDataState } from "./GameDataState.js";
 import type { GameFilePair } from "./GameFilePair.js";
@@ -125,7 +126,7 @@ interface IHostChanges extends Partial<IUIHost> {
 export function TestHost(changes: IHostChanges = {}): IUIHost {
     return {
         Window: null, DotNet: null, DotNetStart: null, Settings: null, RandomizerSettings: null,
-        ReleasedSettings: null, GameFiles: null, GameData: null,
+        ReleasedSettings: null, GameFiles: null, GameData: null, Icons: new TestIconFiles(),
         FileDrags: changes.GameFiles?.Drags ?? null, ReportError: Assert.fail, ...changes,
     };
 }

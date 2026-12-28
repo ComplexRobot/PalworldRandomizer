@@ -16,10 +16,15 @@ function NewStore() {
     return { Browser: browser, Errors: errors, Store: new IconStore(browser.Page, errors.Log) };
 }
 
+/** The bytes of the icon, or null for none. */
+async function BytesOf(icon: Blob | null): Promise<readonly number[] | null> {
+    return icon === null ? null : [...new Uint8Array(await icon.arrayBuffer())];
+}
+
 /** The bytes of the icon that the database of the browser holds under the name, or null when it holds none. */
-async function BytesIn(browser: TestDatabase, name: string): Promise<readonly number[] | null> {
+function BytesIn(browser: TestDatabase, name: string): Promise<readonly number[] | null> {
     const icon = browser.Entries.get(name);
-    return icon instanceof Blob ? [...new Uint8Array(await icon.arrayBuffer())] : null;
+    return BytesOf(icon instanceof Blob ? icon : null);
 }
 
 await test("the icons stay in memory when the browser blocks the database, with one log entry", async () => {
@@ -96,4 +101,24 @@ await test("an icon that the database does not take leaves no older one for the 
     Assert.equal(await nextVisit.Has(_pal), false);
     Assert.deepEqual(await BytesIn(browser, _weapon), [2]);
     Assert.deepEqual(errors.Texts, ["QuotaExceededError: full"]);
+});
+
+await test("the page gets the newest icon from the database or from memory, and none for another name", async () => {
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
+    await store.Write(_pal, new Uint8Array([1]));
+    await store.Write(_pal, new Uint8Array([2]));
+    const icon = await new IconStore(browser.Page, errors.Log).Read(_pal);
+    Assert.equal(icon?.type, "image/png");
+    Assert.deepEqual(await BytesOf(icon), [2]);
+    browser.Refusal = { Error: new DOMException("full", "QuotaExceededError") };
+    await store.Write(_pal, new Uint8Array([3]));
+    Assert.deepEqual(await BytesOf(await store.Read(_pal)), [3]);
+    Assert.equal(await store.Read(_human), null);
+});
+
+await test("a read of an icon fails with the error of the database, and the store logs nothing", async () => {
+    const { Browser: browser, Errors: errors, Store: store } = NewStore();
+    browser.OpeningError = new DOMException("planted", "SecurityError");
+    await Assert.rejects(store.Read(_pal), { name: "SecurityError", message: "planted" });
+    Assert.deepEqual(errors.Texts, []);
 });

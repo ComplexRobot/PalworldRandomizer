@@ -1,3 +1,4 @@
+import { NoIcons } from "../Icons/TestIconFiles.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
@@ -13,6 +14,7 @@ export function NewServices(changes: Partial<IPageServices> = {}): IPageServices
         Randomizer: NewRandomizer(),
         Languages: LanguagesOf("en", "fr", "de"),
         GameFiles: null,
+        Icons: NoIcons(),
         DotNet: null,
         ...changes,
     };

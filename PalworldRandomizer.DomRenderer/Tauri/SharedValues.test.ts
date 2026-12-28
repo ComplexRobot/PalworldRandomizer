@@ -20,6 +20,10 @@ const _nameHolders: readonly Holder[] = [
     ["PalworldRandomizer.Desktop/tauri.conf.json", /"title": "(.+)"/],
 ];
 
+/** The file in which the page holds the name of the folder with the icons, and the text around the name. */
+const _iconFiles = "PalworldRandomizer.DomRenderer/Tauri/IconFiles.ts";
+const _iconFolder = /_folder = "(.+)";/;
+
 /** Each value that two languages share, by what it is, with the two places that hold it. */
 const _sharedValues: readonly (readonly [string, Holder, Holder])[] = [
     ["the width of the edges that resize the window on Linux",
@@ -43,6 +47,10 @@ const _sharedValues: readonly (readonly [string, Holder, Holder])[] = [
     ["the variable that names each .NET that the app installed",
         ["PalworldRandomizer.DomRenderer/Tauri/StartProgram.ts", /_installedDotNets = "(.+)";/],
         ["PalworldRandomizer.Desktop/Program.cs", /_installedDotNets = "(.+)";/]],
+    ["the folder of the icons in the data folder", [_iconFiles, _iconFolder],
+        ["PalworldRandomizer.Core/Serializer/UAssetData.cs", /ImagesPath\(.+Combine\("(.+?)"/]],
+    ["the folder of the icons that the page may read", [_iconFiles, _iconFolder],
+        ["PalworldRandomizer.Desktop/capabilities/Icons.json", /"\$APPLOCALDATA\/(.+?)\//]],
 ];
 
 /** The folders with the files of the app that hold texts for the user. */

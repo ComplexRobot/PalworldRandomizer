@@ -1,0 +1,11 @@
+{
+    "identifier": "Icons",
+    "description": "Lets the page read the saved icons of the game and use their folder for nothing else.",
+    "windows": ["main"],
+    "permissions": [
+        {
+            "identifier": "fs:allow-read-file",
+            "allow": [{ "path": "$APPLOCALDATA/Images/**/*.png" }]
+        }
+    ]
+}

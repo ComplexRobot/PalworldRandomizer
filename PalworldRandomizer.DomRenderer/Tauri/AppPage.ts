@@ -12,6 +12,7 @@ import type { IToastCommands } from "../UI/Toasts/IToastCommands.ts";
 import { DraftedFile } from "./DraftedFile.ts";
 import { GameFiles } from "./GameFiles.ts";
 import { LogError } from "./HostLog.ts";
+import { IconFiles } from "./IconFiles.ts";
 import { KeptPaths } from "./KeptPaths.ts";
 import { SettingsFile } from "./SettingsFile.ts";
 import { SystemFiles } from "./SystemFiles.ts";
@@ -23,9 +24,9 @@ function ConfigFile(name: string): DraftedFile {
 
 /**
  * Draws the UI, which controls the window, shows the installation of .NET, lets the user choose the game files, also
- * with a drag, has .NET test and load them, and logs each error of the page. A change of the size of the window closes
- * each open list and menu, because the page gets no press on an edge of the window, and on Windows none on the maximize
- * button.
+ * with a drag, has .NET test and load them, reads the icons that .NET saved, and logs each error of the page. A change
+ * of the size of the window closes each open list and menu, because the page gets no press on an edge of the window,
+ * and on Windows none on the maximize button.
  */
 export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow, drags: IFileDrags,
     gameData: IGameData): Promise<IToastCommands> {
@@ -42,6 +43,7 @@ export async function StartAppPage(dotNet: IDotNetSetup, frame: IHostWindow, dra
         GameFiles: new GameFiles(new SystemFiles(), new KeptPaths(settings), PageTexts),
         FileDrags: drags,
         GameData: gameData,
+        Icons: new IconFiles(),
         ReportError: LogError,
     });
 }

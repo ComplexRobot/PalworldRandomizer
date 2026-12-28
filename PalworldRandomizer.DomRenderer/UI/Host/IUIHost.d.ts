@@ -5,6 +5,7 @@ import type { IFileDrags } from "./IFileDrags.js";
 import type { IGameData } from "./IGameData.js";
 import type { IGameFiles } from "./IGameFiles.js";
 import type { IHostWindow } from "./IHostWindow.js";
+import type { IIconFiles } from "./IIconFiles.js";
 import type { ISettingsStorage } from "./ISettingsStorage.js";
 
 /** What a host supplies to the UI. */
@@ -38,6 +39,9 @@ export interface IUIHost {
 
     /** The test and the loading of the game files, or null where the host does not offer them. */
     readonly GameData: IGameData | null;
+
+    /** The icons of the game that .NET saved. */
+    readonly Icons: IIconFiles;
 
     /** Logs the text of an error that the page met, whether code of the page handled it or not. */
     ReportError(text: string): void;

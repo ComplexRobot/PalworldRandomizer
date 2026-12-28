@@ -11,6 +11,7 @@ from browser_app import (ALL_TOASTS, CLOSE_TOAST, ERROR_LOG, PLUS, SCROLL_ROOM_O
 from browser_chromium import TEMP
 from browser_dates import MESSAGE_ON_SCREEN, press_in_view
 from browser_files import ARCHIVE, MAPPINGS, box_of, check_boxes, drop_on, game_folder, kept, unopened
+from browser_icons import check_damaged_icons, check_pictures
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH
 from browser_pages import SCROLLER
 from browser_phone import UPRIGHT_SIZE
@@ -263,7 +264,8 @@ def check_told(page, results, name, expected, shown=TOLD_TOASTS):
 
 
 # Checks that a first choice of both files loads the game data, that one toast says so, that the plus points to a new
-# tab until a click, and that the browser keeps the icons and the version. Then checks the next visit.
+# tab until a click, and that the browser keeps the icons and the version. Checks the pictures of the icons before and
+# after damage to them. Then checks the next visit.
 def check_first_loading(page, results):
     start_without_files(page)
 
@@ -275,9 +277,11 @@ def check_first_loading(page, results):
         results.check_value(page, "Highlighted plus after the first loading", IS_PLUS_NEXT, True)
         page.click_element(PLUS)
         results.check_value(page, "Plus after a click", IS_PLUS_NEXT, False)
+        check_pictures(page, results)
         icons = page.value(f"{ICONS}(true)")
         results.check("Icons in the database", icons == [[name, "image/png", "PNG"] for name in ICON_NAMES],
             f"the database holds {icons}, expected {ICON_NAMES}")
+        check_damaged_icons(page, results)
         check_next_loading(page, results, icons)
 
 

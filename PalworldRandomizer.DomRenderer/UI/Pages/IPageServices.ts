@@ -1,5 +1,6 @@
 import type { IGameFilesCommands } from "../GameFiles/IGameFilesCommands.ts";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
+import type { IIconPictures } from "../Icons/IIconPictures.ts";
 import type { ILanguage } from "../Languages/ILanguage.ts";
 import type { ILicensesCommands } from "../Licenses/ILicensesCommands.ts";
 import type { IRandomizerCommands } from "../Randomizer/IRandomizerCommands.ts";
@@ -21,6 +22,9 @@ export interface IPageServices {
 
     /** The game files, or null when the host offers none. */
     readonly GameFiles: IGameFilesCommands | null;
+
+    /** The pictures of the game's icons. */
+    readonly Icons: IIconPictures;
 
     /** The installation of .NET, or null where the host brings .NET along. */
     readonly DotNet: IDotNetSetup | null;
