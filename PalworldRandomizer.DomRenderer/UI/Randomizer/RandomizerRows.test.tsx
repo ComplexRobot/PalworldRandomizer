@@ -10,7 +10,7 @@ import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { RandomizerCategories, type RandomizerCategory } from "./RandomizerCategory.ts";
 import { RandomizerRules } from "./RandomizerRules.ts";
-import { RandomizerSettings } from "./RandomizerSettings.ts";
+import { RandomizerSettings, SettingsOf } from "./RandomizerSettings.ts";
 import { SavedRandomizer } from "./SavedRandomizer.ts";
 import { RowsOf } from "./SettingRows.ts";
 import { ControlName, RowDescription, RowName } from "./SettingTexts.ts";
@@ -90,11 +90,6 @@ const _states: readonly SettingValues[] = [
         RandomizeCages: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false },
 ];
 
-/** The settings that the category shows. */
-function SettingsOf(category: RandomizerCategory): readonly IRandomizerSetting[] {
-    return RandomizerSettings.filter(setting => setting.Category === category);
-}
-
 /**
  * The accessible name of the control of the setting. A switch or an option that begins its row has the name of the row
  * alone.
@@ -134,6 +129,12 @@ function IsDisabled(control: HTMLElement): boolean {
 function DescriptionIds(row: Element): readonly (string | null)[] {
     return [...new Set(Array.from(row.querySelectorAll("[aria-describedby]"),
         control => control.getAttribute("aria-describedby")))];
+}
+
+/** The ids of the description of the row and of the warning about its group, if it has one, as a control names them. */
+function ShownIds(row: Element, description: Element): string {
+    const warning = row.parentElement?.querySelector(":scope > .group-warning");
+    return warning ? `${description.id} ${warning.id}` : description.id;
 }
 
 /** What the control shows: whether it is on, or its text or choice. */
@@ -204,7 +205,7 @@ await test("each row shows its description, which each of its controls names", (
             Assert.ok(description, row.Name);
             Assert.equal(description.textContent,
                 RowDescription(row.Name, EnglishTexts).replaceAll(/\n+(?:- )?/g, ""), row.Name);
-            Assert.deepEqual(DescriptionIds(shown), [description.id], row.Name);
+            Assert.deepEqual(DescriptionIds(shown), [ShownIds(shown, description)], row.Name);
         });
         cleanup();
     });

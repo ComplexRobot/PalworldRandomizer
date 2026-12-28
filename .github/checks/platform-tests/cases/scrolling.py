@@ -19,8 +19,8 @@ def scroll_to_dropdown(context: CaseContext, label: str) -> Control:
 
 
 # Scrolls to the button with the name, as scroll_to does.
-def scroll_to_button(context: CaseContext, name: str) -> Control:
-    return scroll_to(context, "button", name, lambda locators: locators.button(name))
+def scroll_to_button(context: CaseContext, name: str, title: str = SETTINGS_PAGE) -> Control:
+    return scroll_to(context, "button", name, lambda locators: locators.button(name), title=title)
 
 
 # Scrolls to the text box with the label, as scroll_to does.

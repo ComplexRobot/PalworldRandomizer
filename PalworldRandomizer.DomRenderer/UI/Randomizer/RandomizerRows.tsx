@@ -11,8 +11,8 @@ import { SwitchRow } from "../Settings/SwitchRow.tsx";
 import type { Texts } from "../Texts/Texts.ts";
 import { CategoryBlocks } from "./CategoryBlocks.ts";
 import { ChosenOption } from "./ChosenOption.ts";
-import { DisabledSettings, IsRowDisabled } from "./DisabledSettings.ts";
-import { CountedValues } from "./GroupState.ts";
+import { IsRowDisabled } from "./DisabledSettings.ts";
+import { DisabledNow } from "./GroupState.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerRow } from "./IRandomizerRow.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
@@ -128,7 +128,7 @@ export function RandomizerRows(properties: IRandomizerRowsProperties): ReactNode
     const members = useStore(randomizer.Members);
     const view: IRandomizerView = {
         Values: state.Values,
-        Disabled: DisabledSettings(RandomizerSettings, CountedValues(RandomizerSettings, state, members)),
+        Disabled: DisabledNow(RandomizerSettings, state, members),
         Texts: texts,
 
         /** Hands the change to the settings, which keep every value good. */

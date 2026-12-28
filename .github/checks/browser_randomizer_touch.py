@@ -14,9 +14,9 @@ from browser_page import shown
 from browser_pages import check_text_size
 from browser_panel_parts import strip_of
 from browser_pen import Pen
-from browser_randomizer_parts import (COUNTS, DRAG, DRAG_STEPS, GROUP_MAXIMUM, GROUP_MINIMUM, GROUP_RANGE, PROBABILITY,
-    SAVED, SPAWN_GROUPS, SPAWNS, WEIGHTS, control_of, middle_of, open_category, open_randomizer, saved_value,
-    shown_range, value_of)
+from browser_randomizer_parts import (ADDITIONAL, COUNTS, DRAG, DRAG_STEPS, GROUP_MAXIMUM, GROUP_MINIMUM,
+    GROUP_RANGE, PROBABILITY, SAVED, SPAWN_GROUPS, WEIGHTS, control_of, middle_of, open_category, open_randomizer,
+    saved_value, shown_range, value_of)
 from browser_text_size import PHONE
 from cases.border_cases import PANEL
 from driver.point import Point
@@ -46,8 +46,8 @@ LEAST_SCROLL = 60
 TYPED = "57"
 
 # A switch that is on at first, and whether it is on and whether the browser keeps it as on.
-SWITCH = "Pals"
-SWITCH_STATE = f"[{value_of(SWITCH)}, {saved_value('SpawnPals')}]"
+SWITCH = "Nocturnal Pals Are Night-Only (Overworld)"
+SWITCH_STATE = f"[{value_of(SWITCH)}, {saved_value('NightOnly')}]"
 
 # Notes the kind of the pointer of each press.
 POINTER_KIND = "globalThis.browserCheckPointer"
@@ -170,7 +170,7 @@ def check_typing(page, results, number, tool):
 
 # Taps a switch, which turns it off, and its name, which turns it on again.
 def check_switch(page, results):
-    open_category(page, SPAWNS, page.tap_element)
+    open_category(page, ADDITIONAL, page.tap_element)
     page.tap_element(shown(page, control_of(SWITCH)))
     results.check_value(page, "Switch turned off by a finger", SWITCH_STATE, [False, False])
     page.tap_element(shown(page, f"{control_of(SWITCH)}.labels[0]"))

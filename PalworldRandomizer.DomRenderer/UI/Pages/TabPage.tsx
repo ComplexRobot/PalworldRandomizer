@@ -1,4 +1,5 @@
 import { memo, type ReactNode } from "react";
+import { OpenSetup } from "../GameFiles/OpenSetup.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
 import { CategoriesOf } from "../Settings/CategoriesOf.ts";
 import { CategoryList } from "../Settings/CategoryList.tsx";
@@ -23,7 +24,7 @@ interface ITabPageProperties {
     readonly Tab: ITab;
 
     /** The tabs of the window. */
-    readonly Tabs: Pick<ITabCommands, "SearchIn" | "OpenPage" | "ChangeHistory" | "ChangeArrangement" | "Use">;
+    readonly Tabs: ITabCommands;
 
     /** Whether the page is the one in use. */
     readonly IsInUse: boolean;
@@ -72,9 +73,11 @@ function CategoryPanel(categories: PageCategories, properties: ITabPagePropertie
 
 /** The page Randomizer Settings. */
 const _randomizerSettings: IPageDrawing = {
-    Main: ({ Tab: tab, Services: services, Texts: texts }) => <RandomizerSettingsPage
-        Category={CurrentCategory(CategoriesOf.RandomizerSettings, tab.Page.History)} Randomizer={services.Randomizer}
-        Texts={texts} />,
+    Main: ({ Tab: tab, Tabs: tabs, Services: services, Texts: texts }) => <RandomizerSettingsPage
+        Category={CurrentCategory(CategoriesOf.RandomizerSettings, tab.Page.History)} Services={services} Texts={texts}
+        OnOpenSetup={() => {
+            OpenSetup(tabs);
+        }} />,
     Panels: properties => CategoryPanel(CategoriesOf.RandomizerSettings, properties),
 };
 

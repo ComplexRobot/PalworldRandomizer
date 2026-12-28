@@ -1,27 +1,33 @@
 # The check of the Randomizer Settings page with the keyboard alone in a real browser, for browser_subpath.py. In each
 # category, the Tab key gives the focus to the main part of the page and then to each enabled control in it in the order
-# of the page, and passes over the disabled ones. Each shows the focus and changes by its keys.
+# of the page, and passes over the disabled ones. Each shows the focus and changes by its keys. With the game that the
+# browser remembers, two categories have a search box and a button at each group, which are controls here too.
 from browser_app import APP_RING, IS_INSIDE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_key_presses import press_to_next
+from browser_member_parts import MEMBER_SEARCH, OPEN_GROUPS
 from browser_page import AREA_IN_REACH, SHIFT
 from browser_pages import SCROLLER
 from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR, TRANSPARENT
-from browser_randomizer_parts import CATEGORY, CONTROLS, DISABLED, NAME_OF, open_randomizer
+from browser_randomizer_parts import AREAS, CATEGORY, CONTROLS, DISABLED, NAME_OF, SPAWNS, open_randomizer
+
+# The function that gives the name of the control, which is the text of a button.
+STOP_NAME_OF = f"(control => {NAME_OF}(control) ?? control.textContent)"
 
 # The element with the focus, and its name when it is a control of the category, or null.
 ACTIVE = "document.activeElement"
-FOCUSED = f"({CATEGORY}.contains({ACTIVE}) ? {NAME_OF}({ACTIVE}) : null)"
+FOCUSED = f"({CATEGORY}.contains({ACTIVE}) ? {STOP_NAME_OF}({ACTIVE}) : null)"
 
 # The names of the controls at which the Tab key stops: those that the page does not mark as disabled, and of the
 # options of a group the chosen one. They stand in the order of the page, in which a control comes after each one that
 # ends above it or stands left of it in the same line.
-STOPS = f"""{CONTROLS}.filter(control => !{IS_DISABLED}(control) && (control.type !== 'radio' || control.checked))
+STOPS = f"""[...{CATEGORY}.querySelectorAll('input, select, button')]
+    .filter(control => !{IS_DISABLED}(control) && (control.type !== 'radio' || control.checked))
     .map(control => [control, control.getBoundingClientRect()])
     .sort(([, first], [, second]) => first.bottom <= second.top ? -1 : second.bottom <= first.top ? 1
         : first.left - second.left)
-    .map(([control]) => {NAME_OF}(control))"""
+    .map(([control]) => {STOP_NAME_OF}(control))"""
 
 # What the element with the focus shows of it: whether the browser counts the focus as visible, the style and the width
 # of the ring, whether the whole element lies in the window and nothing covers it, and the colors of the ring and of the
@@ -36,7 +42,7 @@ RING = f"""(element => {{
 # The width of the ring in CSS pixels.
 RING_WIDTH = 2
 
-# The kind of the element with the focus: checkbox, radio, text or select-one.
+# The kind of the element with the focus: checkbox, radio, text, search, button or select-one.
 KIND = f"{ACTIVE}.type"
 
 # The names of the options of the group of the option with the focus, from this one on and around to it again.
@@ -54,6 +60,12 @@ LAST_CHOICE = f"{ACTIVE}.options.length - 1"
 # The number in the box with the focus, and the greatest one that it takes.
 NUMBER = f"Number({ACTIVE}.value)"
 GREATEST_NUMBER = f"Number({ACTIVE}.ariaValueMax)"
+
+# A letter to search for.
+SEARCHED = "a"
+
+# The categories whose groups have lists of members.
+LISTED = (AREAS, SPAWNS)
 
 
 # What goes wrong when the presses of keys change the control with the focus. Beside each key stand the name of the
@@ -77,6 +89,16 @@ def step_faults(page, name, expression, greatest, up, down):
     return wrong_presses(page, name, expression, [(there, [name, value + step]), (back, [name, value])])
 
 
+# Types into the search box of the name, which has the focus, and empties it by its keys. Returns what goes wrong. The
+# groups follow the box a little later, so this waits until they are open or closed as before the search.
+def search_faults(page, name):
+    opened = page.value(OPEN_GROUPS)
+    page.type_text(SEARCHED)
+    faults = wrong_presses(page, name, f"{ACTIVE}.value", [("ArrowLeft", [name, SEARCHED]), ("Delete", [name, ""])])
+    page.wait_for(OPEN_GROUPS, opened)
+    return faults
+
+
 # Changes the control of the name, which has the focus, by its keys and back. Returns what goes wrong.
 def change_faults(page, name):
     kind = page.value(KIND)
@@ -88,6 +110,13 @@ def change_faults(page, name):
     if kind == "radio":
         return wrong_presses(page, name, f"{ACTIVE}.checked",
             [("ArrowDown", [option, True]) for option in page.value(OPTIONS)])
+
+    if kind == "button":
+        return wrong_presses(page, name, f"{ACTIVE}.ariaExpanded",
+            [("Space", [name, "true"]), ("Enter", [name, "false"])])
+
+    if kind == "search":
+        return search_faults(page, name)
 
     if kind == "select-one":
         return step_faults(page, name, CHOICE, LAST_CHOICE, "ArrowDown", "ArrowUp")
@@ -158,6 +187,10 @@ def check_randomizer_keyboard(page, results):
             press_to_next(page, "Tab")
 
         page.wait_for(is_focused(category_button(last)), True)
+
+        if title in LISTED:
+            page.wait_for(f"{MEMBER_SEARCH} !== null", True)
+
         check_stops(page, results, title)
 
     check_way_back(page, results, last)

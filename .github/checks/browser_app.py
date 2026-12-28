@@ -112,7 +112,7 @@ PLUS = "[...document.querySelectorAll('[role=\"tablist\"] button')].at(-1)"
 MENU = "document.querySelector('[role=\"menu\"]:popover-open')"
 NO_MENU = f"{MENU} === null"
 
-# The search box of the New Tab page that shows.
+# The first search box that shows, which is that of the New Tab page wherever this page shows alone.
 SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getClientRects().length > 0)"
 
 # The area of the pages, and the first page in the document that shows, which is that of the selected tab while no tab
@@ -120,8 +120,8 @@ SEARCH_BOX = "[...document.querySelectorAll('.search-box')].find(box => box.getC
 PAGE_AREA = "document.querySelector('.page-area')"
 SHOWN_PAGE = "[...document.querySelectorAll('.page')].find(page => page.getClientRects().length > 0)"
 
-# Whether that page is the New Tab page, which alone has a search box.
-SHOWS_NEW_TAB_PAGE = f"{SHOWN_PAGE}.querySelector('.search-box') !== null"
+# Whether that page is the New Tab page, which alone has buttons that open the other pages.
+SHOWS_NEW_TAB_PAGE = f"{SHOWN_PAGE}.querySelector('.page-buttons') !== null"
 
 # The state of the tab strip: the place of the control with the keyboard focus among its tabs and buttons, how many tabs
 # it holds, the place of the selected tab, and whether the browser shows the focus.

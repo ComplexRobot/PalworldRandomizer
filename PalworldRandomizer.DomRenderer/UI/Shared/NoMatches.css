@@ -1,0 +1,9 @@
+/* The text for a search without a match. */
+.no-matches {
+    margin: 0;
+}
+
+/* The empty text takes no gap of the page, but stays there for a screen reader. */
+.no-matches:empty {
+    position: absolute;
+}

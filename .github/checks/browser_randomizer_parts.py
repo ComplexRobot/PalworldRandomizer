@@ -41,15 +41,16 @@ GROUP_MAXIMUM = "Randomized Group Size: Maximum"
 DRAG = 40
 DRAG_STEPS = 8
 
-# The roles of a number box and of a switch.
+# The roles of a number box, of a switch and of the switch of a group, which can be mixed.
 NUMBER_ROLE = Role.NUMBER_BOX.value
 SWITCH_ROLE = Role.SWITCH.value
+GROUP_ROLE = "checkbox"
 
-# The selector of the part of the page with the category, that part, and the list of its controls in the order of the
-# document.
+# The selector of the part of the page with the category, that part, and the list of the controls of its settings in the
+# order of the document, which leaves out the search box over the groups.
 CATEGORY_SELECTOR = ".randomizer-category"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
-CONTROLS = f"[...{CATEGORY}.querySelectorAll('input, select')]"
+CONTROLS = f"[...{CATEGORY}.querySelectorAll('input:not(.search-box), select')]"
 
 # The unit at the end of the names of some controls, and the function that gives the name of the control without it.
 PERCENT_UNIT = " (%)"

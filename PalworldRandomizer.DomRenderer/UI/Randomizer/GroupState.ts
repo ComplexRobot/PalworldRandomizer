@@ -1,12 +1,11 @@
+import type { SwitchState } from "../Shared/SwitchState.ts";
 import { WithGroup } from "./ChangedMembers.ts";
+import { DisabledSettings } from "./DisabledSettings.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
-import { KeptAreas } from "./MemberRules.ts";
+import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
 import type { SettingValues } from "./SettingValues.ts";
-
-/** What the switch of a group shows: that all of its members are on, that all are off, or that some are on. */
-export type GroupState = "On" | "Off" | "Mixed";
 
 /**
  * Whether members of the group are on and whether some are off. An area that stays as it is in the game does not count.
@@ -19,13 +18,13 @@ function StatesIn(settings: readonly IRandomizerSetting[], state: IRandomizerSta
     const kept = KeptAreas(settings, state.Values);
     const changed = new Set(state.ChangedMembers[group]);
     const names = members === null ? [...changed] : members.get(group) ?? [];
-    const states = names.filter(name => !kept.has(name)).map(name => isOn !== changed.has(name));
+    const states = names.filter(name => !kept.has(name)).map(name => IsMemberOn(isOn, changed, name));
     return new Set(members === null || states.length === 0 ? [isOn, ...states] : states);
 }
 
 /** What the switch of the group shows, whose members the loaded game gives, or null while none is loaded. */
 export function GroupStateOf(settings: readonly IRandomizerSetting[], state: IRandomizerState,
-    members: GroupMembers | null, group: string): GroupState {
+    members: GroupMembers | null, group: string): SwitchState {
     const states = StatesIn(settings, state, members, group);
 
     if (states.size > 1) {
@@ -36,11 +35,17 @@ export function GroupStateOf(settings: readonly IRandomizerSetting[], state: IRa
 }
 
 /** The values by which the conditions of the settings go, in which a group is on while one of its members is. */
-export function CountedValues(settings: readonly IRandomizerSetting[], state: IRandomizerState,
+function CountedValues(settings: readonly IRandomizerSetting[], state: IRandomizerState,
     members: GroupMembers | null): SettingValues {
     const groups = settings.filter(setting => setting.MemberKind !== null)
         .map(({ Name: group }) => [group, StatesIn(settings, state, members, group).has(true)] as const);
     return { ...state.Values, ...Object.fromEntries(groups) };
+}
+
+/** The internal names of the settings that have no effect now, as DisabledSettings finds them by these values. */
+export function DisabledNow(settings: readonly IRandomizerSetting[], state: IRandomizerState,
+    members: GroupMembers | null): ReadonlySet<string> {
+    return DisabledSettings(settings, CountedValues(settings, state, members));
 }
 
 /** The settings with the switch of the group turned, while each of these members of it keeps its own state. */

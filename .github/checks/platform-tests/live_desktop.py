@@ -15,7 +15,7 @@ RUN_SECONDS = 1500
 
 # The files that every system runs, and those of one system alone.
 MODULES = ("live_start", "live_window", "live_tabs", "live_docking", "live_page", "live_page_scale", "live_settings",
-    "live_game_files", "live_game_data", "live_dotnet", "live_program", "live_setup")
+    "live_game_files", "live_game_data", "live_member_lists", "live_dotnet", "live_program", "live_setup")
 SYSTEM_MODULES = {WINDOWS: ("live_maximize_button", "live_held_program", "live_contrast_theme",
     "live_randomizer_settings"),
     MAC: ("live_system_buttons",)}

@@ -1,6 +1,7 @@
 /*
     The name of a group, a button as wide as the texts, whose symbol points at the name while the group is closed. The
-    symbol turns around its middle, which lies left of that of its box.
+    arrow in the box of the symbol lies left of the middle. Each state moves it there, so that it stays at its place and
+    the box in the button.
 */
 .group-button {
     display: flex;
@@ -17,15 +18,36 @@
 
 .group-button > .symbol {
     flex: none;
+    width: 1em;
+    line-height: 1;
+    translate: 0.2em 0;
 }
 
 .group-button[aria-expanded="false"] > .symbol {
     rotate: -90deg;
-    transform-origin: 0.3em 50%;
+    translate: 0 -0.2em;
 }
 
-/* The description and the members begin where the name does. */
+/* The width of a group decides about the places in it. */
+.member-group {
+    container-type: inline-size;
+}
+
+/* The description, the warning and the members begin where the name does. */
 .group-button + .setting-description,
-.setting-row + .long-list {
+.group-warning,
+.member-group > .long-list {
     padding-inline-start: calc(var(--symbol-size) + var(--space-m));
+}
+
+.group-warning {
+    padding-block: var(--space-l);
+}
+
+/* A narrow group keeps its width for the texts of the members. */
+@container (width < 20rem) {
+    .group-warning,
+    .member-group > .long-list {
+        padding-inline-start: 0;
+    }
 }

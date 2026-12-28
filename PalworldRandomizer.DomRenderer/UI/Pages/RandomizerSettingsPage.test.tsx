@@ -128,7 +128,7 @@ await test("a category has the focus after a click on a text, and the Tab key st
     }
 
     await userEvent.tab();
-    Assert.ok(HasFocus(screen.getByRole("switch", { name: "Overworld Pals" })));
+    Assert.ok(HasFocus(screen.getByRole("checkbox", { name: "Overworld Pals" })));
     await userEvent.tab({ shift: true });
     Assert.ok(HasFocus(Scroller()));
     await userEvent.tab({ shift: true });
@@ -165,7 +165,7 @@ await test("in a small page, a second click changes no setting and opens no cate
         Assert.equal(MarkedTitles()[0], "Area Selections*");
         Assert.equal(getComputedStyle(Scroller()).visibility, "hidden");
         DoubleClick(pointer, CategoryButton("Possible Pal Spawns"),
-            () => screen.getByRole("switch", { name: "Humans (Aggressive)" }));
+            () => screen.getByRole("checkbox", { name: "Humans (Aggressive)" }));
         Assert.deepEqual(Headings(), ["Possible Pal Spawns"]);
         Assert.deepEqual(texts, []);
         cleanup();

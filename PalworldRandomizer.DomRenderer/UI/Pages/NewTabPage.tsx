@@ -37,6 +37,6 @@ export function NewTabPage(properties: INewTabPageProperties): ReactNode {
                 properties.OnOpen(page);
             }} />)}
         </div>
-        <p className="no-matching-pages" role="status">{pages.length === 0 && TextOf(texts, "NoMatchingPages")}</p>
+        <p className="no-matches" role="status">{pages.length === 0 && TextOf(texts, "NoMatchingPages")}</p>
     </div>;
 }

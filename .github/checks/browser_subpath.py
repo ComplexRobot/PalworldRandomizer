@@ -49,7 +49,9 @@ from browser_kept_focus import check_kept_focus
 from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
 from browser_least_panels import check_least_panels
+from browser_long_lists import check_long_lists
 from browser_many_tabs import check_many_tabs
+from browser_member_lists import check_member_lists
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
 from browser_own_strips import check_own_strips
@@ -254,6 +256,8 @@ def game_data_cases(chromium, failing_chromium, servers):
         Case("Full database case", check_full_database, chromium, servers.app, path=FIRST_VISIT),
         Case("Calls of .NET case", check_game_files, chromium, servers.app, path=FIRST_VISIT),
         Case("Game lists case", check_game_lists, chromium, servers.app, RECORD_TOLD + RECORD_GAMES, path=FIRST_VISIT),
+        Case("Member lists case", check_member_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Long lists case", check_long_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
     ]
 
 

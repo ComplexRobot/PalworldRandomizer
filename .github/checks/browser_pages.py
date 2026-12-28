@@ -106,7 +106,7 @@ STATE = """(() => {
         pages: textsOf('.page-button-title'),
         described: shown('.page-button').filter(button => isBelow(button.querySelector('.page-button-description'),
             button.querySelector('.page-button-title'))).length,
-        no_match: shown('.no-matching-pages').some(text => areaOf(text).height > 0),
+        no_match: shown('.no-matches').some(text => areaOf(text).height > 0),
         history_buttons: shown('.history-buttons button').length,
         toasts: """ + TOASTS + """,
         toasts_over_page: shown('.toast').map(areaOf).filter(toast => toast.left >= page.left
@@ -238,7 +238,7 @@ def check_symbols(page, results):
     looks = [[title, SYMBOLS[title], True] for title in (FOUND_PAGE, NEW_TAB, *others)]
     shown = page.waits_for(TAB_LOOKS, looks)
     results.check("Symbol of the page on each tab", shown, f"the tabs show {page.value(TAB_LOOKS)}, expected {looks}")
-    fonts = symbol_fonts(page)
+    fonts = drawn_fonts(page, STRIP_SYMBOLS)
     results.check("Symbols in the symbol font", len(fonts) > len(looks)
         and all(font == [(SYMBOL_FONT, True)] for font in fonts),
         f"the family and whether the page brings the font, for each symbol: {fonts}")
@@ -350,15 +350,15 @@ def check_failed_page(page, results):
     check_state(page, results, "Other tabs after a page that failed", tabs=tabs, selected=0, page_name=FOUND_PAGE)
 
 
-# The fonts in which the browser drew each symbol of the strip, each font as its family name and whether the page
-# brought it.
-def symbol_fonts(page):
+# The fonts in which the browser drew each element that the selector finds, each font as its family name and whether the
+# page brought it.
+def drawn_fonts(page, selector):
     for domain in ("DOM", "CSS"):
         page.send(f"{domain}.enable")
 
     document = page.send("DOM.getDocument", {"depth": 0})["root"]["nodeId"]
-    symbols = page.send("DOM.querySelectorAll", {"nodeId": document, "selector": STRIP_SYMBOLS})["nodeIds"]
-    drawn = [page.send("CSS.getPlatformFontsForNode", {"nodeId": symbol})["fonts"] for symbol in symbols]
+    elements = page.send("DOM.querySelectorAll", {"nodeId": document, "selector": selector})["nodeIds"]
+    drawn = [page.send("CSS.getPlatformFontsForNode", {"nodeId": element})["fonts"] for element in elements]
     return [[(font["familyName"], font["isCustomFont"]) for font in fonts] for fonts in drawn]
 
 

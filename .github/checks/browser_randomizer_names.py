@@ -7,8 +7,8 @@ import struct
 
 from browser_app import wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES
-from browser_randomizer_parts import (ADDITIONAL, AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, NUMBER_ROLE,
-    PERCENT_UNIT, PROBABILITY, SPAWN_GROUPS, SWITCH_ROLE, WEIGHT_ROW, WEIGHTS, open_category,
+from browser_randomizer_parts import (ADDITIONAL, AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, GROUP_ROLE, LEVELS,
+    NUMBER_ROLE, PERCENT_UNIT, PROBABILITY, SPAWN_GROUPS, SWITCH_ROLE, WEIGHT_ROW, WEIGHTS, open_category,
     open_randomizer)
 from cases.border_cases import MAIN_PART
 from cases.randomizer_cases import CAP_LEVEL
@@ -17,7 +17,7 @@ from driver.role import Role
 # The roles of the controls in the tree, and those of the groups around some of them.
 OPTION_ROLE = "radio"
 DROPDOWN_ROLE = Role.COMBO_BOX.value
-CONTROL_ROLES = (NUMBER_ROLE, SWITCH_ROLE, OPTION_ROLE, DROPDOWN_ROLE)
+CONTROL_ROLES = (NUMBER_ROLE, SWITCH_ROLE, GROUP_ROLE, OPTION_ROLE, DROPDOWN_ROLE)
 GROUP_ROLES = ("group", "radiogroup")
 
 # The groups that the tree holds beside those of the category: the one of the tabs in the strip, and the main part of
@@ -25,19 +25,21 @@ GROUP_ROLES = ("group", "radiogroup")
 OUTER_GROUPS = ("Open tabs", MAIN_PART)
 
 # What the page shows of each control: its role, its name from the label of its row, its caption and its unit, the
-# description of its row, its value and whether it is disabled.
+# description of its row with the warning below it, its value and whether it is disabled.
 SHOWN = f"""{CONTROLS}.map(control => {{
     const row = control.closest('.setting-row');
     const part = control.closest('.row-part, .rarity-weight');
     const caption = part?.querySelector('.row-part-caption, .rarity-caption').textContent;
     const unit = control.closest('.number-place')?.querySelector('.number-unit')?.textContent;
+    const group = control.closest('.member-group');
+    const warning = group?.querySelector('.warning-block > span:last-child')?.innerText ?? '';
     const isNumber = control.type === 'text';
     return {{
         role: isNumber ? '{NUMBER_ROLE}' : control.localName === 'select' ? '{DROPDOWN_ROLE}'
-            : control.type === 'radio' ? '{OPTION_ROLE}' : '{SWITCH_ROLE}',
+            : control.type === 'radio' ? '{OPTION_ROLE}' : group === null ? '{SWITCH_ROLE}' : '{GROUP_ROLE}',
         name: row.querySelector('.setting-label').textContent + (caption === undefined ? '' : `: ${{caption}}`)
             + (unit === undefined ? '' : ` (${{unit}})`),
-        description: row.querySelector('.setting-description').innerText,
+        description: row.querySelector('.setting-description').innerText + warning,
         value: isNumber ? control.value : control.selectedOptions?.[0].text ?? String(control.checked),
         is_disabled: control.disabled,
     }};

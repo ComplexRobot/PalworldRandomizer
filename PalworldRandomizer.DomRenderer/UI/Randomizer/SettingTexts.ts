@@ -14,6 +14,11 @@ export function RowDescription(row: string, texts: Texts): string {
     return TextOf(texts, `${row}SettingDescription`);
 }
 
+/** What the user has to know before turning the setting of the row on, or null when that is nothing. */
+export function RowWarning(row: string, texts: Texts): string | null {
+    return texts[`${row}Warning`] ?? null;
+}
+
 /** The name of the control of the setting within its row, which is the name of the row when it stands there alone. */
 export function ControlName(setting: IRandomizerSetting, texts: Texts): string {
     return setting.Control === null ? RowName(setting.Row, texts) : TextOf(texts, `${setting.Control}ControlName`);

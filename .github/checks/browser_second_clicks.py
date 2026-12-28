@@ -11,7 +11,7 @@ from browser_history import BACK, check_open, right_click
 from browser_page import AREA_IN_REACH, shown
 from browser_pages import SCROLLER
 from browser_panel_parts import hide_button, open_in_new_tab, strip_of
-from browser_randomizer_parts import (AREAS, CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, SPAWNS, SWITCH_ROLE,
+from browser_randomizer_parts import (AREAS, CONTROLS, COUNTS, LEVELS, NAME_OF, PROBABILITY, SPAWNS,
     control_of, value_of)
 from browser_text_size import LARGER_PHONE
 from cases.border_cases import PANEL
@@ -38,7 +38,7 @@ APART = 40
 STORED = "JSON.stringify(Object.entries(localStorage).sort())"
 
 # The names of the switches of the category that a finger can tap now.
-SWITCHES = (f"{CONTROLS}.filter(control => control.role === '{SWITCH_ROLE}' && !control.disabled"
+SWITCHES = (f"{CONTROLS}.filter(control => control.matches('.switch') && !control.disabled"
     f" && {AREA_IN_REACH}(control) !== null).map({NAME_OF})")
 
 # The category with which each page opens, and another one of the page.

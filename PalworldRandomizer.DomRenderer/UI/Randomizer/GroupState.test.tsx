@@ -1,11 +1,11 @@
 import Assert from "node:assert/strict";
 import { test } from "node:test";
+import type { SwitchState } from "../Shared/SwitchState.ts";
 import type { ChangedMembers } from "./ChangedMembers.ts";
-import { DisabledSettings } from "./DisabledSettings.ts";
 import { type GroupMembers, MembersIn } from "./GroupMembers.ts";
-import { CountedValues, type GroupState, GroupStateOf } from "./GroupState.ts";
+import { DisabledNow, GroupStateOf } from "./GroupState.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
-import { IsMemberDisabled } from "./MemberRules.ts";
+import { IsMemberDisabled, KeptAreas } from "./MemberRules.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { LamballArea, SmallGame } from "./TestGameLists.ts";
@@ -15,7 +15,7 @@ import { ValuesWith } from "./TestRandomizerValues.ts";
  * The values that are no defaults and the changed members, then a group, and what its switch shows with the lists of
  * the game and without them.
  */
-type Case = readonly [SettingValues, ChangedMembers, string, GroupState, GroupState];
+type Case = readonly [SettingValues, ChangedMembers, string, SwitchState, SwitchState];
 
 /** The members of each group in the made-up game. */
 const _members: GroupMembers = MembersIn(SmallGame);
@@ -73,8 +73,7 @@ function CheckCases(cases: readonly Case[]): void {
 /** Whether the setting of the name is disabled with these changes, with the lists of the game and without them. */
 function DisabledWith(name: string, changes: SettingValues, changed: ChangedMembers): readonly boolean[] {
     const state = StateWith(changes, changed);
-    return [_members, null].map(members =>
-        DisabledSettings(RandomizerSettings, CountedValues(RandomizerSettings, state, members)).has(name));
+    return [_members, null].map(members => DisabledNow(RandomizerSettings, state, members).has(name));
 }
 
 await test("a group shows on, off or mixed by all of its members, and without the game by what is saved", () => {
@@ -117,7 +116,9 @@ await test("the members of a disabled group are disabled, and the area of Lambal
     const cases = [
         ["SpawnAlphas", "AlphaA"], ["SpawnPals", "PalA"], ["RandomizeField", "FieldA"], ["RandomizeField", LamballArea],
     ] as const;
-    const shown = [true, false].map(isOn => cases.map(([group, name]) =>
-        IsMemberDisabled(RandomizerSettings, ValuesWith({ StartSheepBall: isOn }), disabled, group, name)));
+    const shown = [true, false].map(isOn => {
+        const kept = KeptAreas(RandomizerSettings, ValuesWith({ StartSheepBall: isOn }));
+        return cases.map(([group, name]) => IsMemberDisabled(disabled.has(group), kept, name));
+    });
     Assert.deepEqual(shown, [[true, false, false, true], [true, false, false, false]]);
 });

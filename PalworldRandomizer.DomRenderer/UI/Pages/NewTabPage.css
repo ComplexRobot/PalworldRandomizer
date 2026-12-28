@@ -16,12 +16,3 @@
 .page-buttons:empty {
     display: none;
 }
-
-.no-matching-pages {
-    margin: 0;
-}
-
-/* The empty text takes no gap of the page either, but stays there for a screen reader. */
-.no-matching-pages:empty {
-    position: absolute;
-}

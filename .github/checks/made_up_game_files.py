@@ -363,8 +363,9 @@ def spawners():
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
 # and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2. HUMAN deals more damage than the cap that a
 # preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more. The archive
-# also gets the rows of more Pals and humans, more spawners, and more files by their paths, which replace those there.
-def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_files=None):
+# also gets the rows of more Pals and humans, more spawners, more files by their paths, which replace those there, and
+# more English names of Pals by the IDs of their texts.
+def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_files=None, more_names=None):
     columns = character_columns()
     types = structs(columns)
     pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
@@ -374,6 +375,7 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_fil
     bosses = {f"{BOSS_PREFIX}{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
     humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}
     all_spawners = spawners() | (more_spawners or {})
+    names = {PAL_TEXT: NAMES["en"][0]} | (more_names or {})
     placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in all_spawners}
     return archive(made_up_files(GAME_VERSION, columns, {}) | dict([
         table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, normal | bosses | (more_pals or {})),
@@ -382,6 +384,8 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_fil
         table_at(types, ASSETS["SpawnerPlacementTable"], PATH_ROW, placed),
         *((package_path(placed[path]["Path"]), blueprint(types, *spawner)) for path, spawner in all_spawners.items()),
         egg_spawner(types, PAL, NIGHT_PAL),
+        table_at(types, localized_path("PalNameTextTable", "en"), TEXT_ROW,
+            {text_id: {"TextData": name} for text_id, name in names.items()}),
     ]) | (more_files or {}))
 
 

@@ -4,21 +4,20 @@ import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { SettingValues } from "./SettingValues.ts";
 
-/** Whether the member of the group is on: as the switch of the group is, unless the user changed the member alone. */
-export function IsMemberOn(state: IRandomizerState, group: string, name: string): boolean {
-    const isChanged = state.ChangedMembers[group]?.includes(name) === true;
-    return (state.Values[group] === true) !== isChanged;
+/** Whether a member is on: as the switch of its group is, unless it is one of the changed members of the group. */
+export function IsMemberOn(isGroupOn: boolean, changed: ReadonlySet<string>, name: string): boolean {
+    return isGroupOn !== changed.has(name);
 }
 
 /** The settings after the user turned a member on or off alone. */
 export function WithMember(state: IRandomizerState, choice: IMemberChoice): IRandomizerState {
     const { Group: group, Name: name, IsOn: isOn } = choice;
+    const changed = state.ChangedMembers[group] ?? [];
 
-    if (IsMemberOn(state, group, name) === isOn) {
+    if (IsMemberOn(state.Values[group] === true, new Set(changed), name) === isOn) {
         return state;
     }
 
-    const changed = state.ChangedMembers[group] ?? [];
     const names = changed.includes(name) ? changed.filter(other => other !== name) : [...changed, name];
     return { ...state, ChangedMembers: WithGroup(state.ChangedMembers, group, names) };
 }
@@ -29,11 +28,7 @@ export function KeptAreas(settings: readonly IRandomizerSetting[], values: Setti
         area !== null && values[name] === true ? [area] : []));
 }
 
-/**
- * Whether the switch of the member is disabled: with the whole group, whose setting is then among the disabled ones, or
- * alone as an area that stays as it is in the game.
- */
-export function IsMemberDisabled(settings: readonly IRandomizerSetting[], values: SettingValues,
-    disabled: ReadonlySet<string>, group: string, name: string): boolean {
-    return disabled.has(group) || KeptAreas(settings, values).has(name);
+/** Whether the switch of the member is disabled: with its whole group, or alone as one of the areas that stay. */
+export function IsMemberDisabled(isGroupDisabled: boolean, keptAreas: ReadonlySet<string>, name: string): boolean {
+    return isGroupDisabled || keptAreas.has(name);
 }

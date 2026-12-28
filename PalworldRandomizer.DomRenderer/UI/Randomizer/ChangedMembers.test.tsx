@@ -3,9 +3,8 @@ import { test } from "node:test";
 import type { IGameLists } from "../Host/IGameLists.js";
 import { Fail, MemoryStorage, WaitForStorage } from "../Settings/TestSettings.ts";
 import type { ChangedMembers } from "./ChangedMembers.ts";
-import { DisabledSettings } from "./DisabledSettings.ts";
 import { MembersIn } from "./GroupMembers.ts";
-import { CountedValues, GroupStateOf } from "./GroupState.ts";
+import { DisabledNow, GroupStateOf } from "./GroupState.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { IsMemberOn } from "./MemberRules.ts";
@@ -57,6 +56,12 @@ function ChoicesIn(state: IRandomizerState, group: string): readonly unknown[] {
     return [state.Values[group], state.ChangedMembers];
 }
 
+/** Whether each of these members of the group is on. */
+function AreOn(state: IRandomizerState, group: string, names: readonly string[]): readonly boolean[] {
+    const changed = new Set(state.ChangedMembers[group]);
+    return names.map(name => IsMemberOn(state.Values[group] === true, changed, name));
+}
+
 /** Turns the members of the group on or off, one after the other. */
 function Turn(randomizer: IRandomizerCommands, group: string, names: readonly string[], isOn: boolean): void {
     names.forEach(name => {
@@ -72,9 +77,8 @@ await test("a click on a member changes and saves this member alone, and the nex
     const state = randomizer.State.getState();
     Assert.deepEqual(state, { AutoRestore: true, Values: ValuesWith({}),
         ChangedMembers: { SpawnPals: ["PalA"], SpawnAdditionalSymbols: ["OtherB"] } });
-    Assert.deepEqual(["PalA", "PalB"].map(name => IsMemberOn(state, "SpawnPals", name)), [false, true]);
-    Assert.deepEqual(["OtherA", "OtherB"].map(name => IsMemberOn(state, "SpawnAdditionalSymbols", name)),
-        [false, true]);
+    Assert.deepEqual(AreOn(state, "SpawnPals", ["PalA", "PalB"]), [false, true]);
+    Assert.deepEqual(AreOn(state, "SpawnAdditionalSymbols", ["OtherA", "OtherB"]), [false, true]);
     await WaitForStorage();
     Assert.deepEqual(JSON.parse(texts.at(-1) ?? ""), state);
     Assert.deepEqual((await Start(texts, null)).State.getState(), state);
@@ -139,7 +143,7 @@ await test("a name that the game lacks stays through clicks on members and keeps
     Turn(randomizer, "RandomizeCages", ["Cage:A", "Cage:B"], false);
     const state = randomizer.State.getState();
     Assert.deepEqual(ChoicesIn(state, "RandomizeCages"), [false, {}]);
-    Assert.equal(IsMemberOn(state, "RandomizeCages", "Gone"), false);
+    Assert.deepEqual(AreOn(state, "RandomizeCages", ["Gone"]), [false]);
 });
 
 await test("the area of Lamball At Start keeps its own state while the others of its group agree", async () => {
@@ -196,7 +200,7 @@ async function TimeOf(randomizer: IRandomizerCommands, click: () => void): Promi
     click();
     const state = randomizer.State.getState();
     const members = randomizer.Members.getState();
-    DisabledSettings(RandomizerSettings, CountedValues(RandomizerSettings, state, members));
+    DisabledNow(RandomizerSettings, state, members);
     RandomizerSettings.filter(setting => setting.MemberKind !== null).forEach(({ Name: group }) => {
         GroupStateOf(RandomizerSettings, state, members, group);
     });

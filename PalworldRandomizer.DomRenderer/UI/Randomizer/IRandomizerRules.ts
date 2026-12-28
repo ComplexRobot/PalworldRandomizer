@@ -1,6 +1,6 @@
+import type { SwitchState } from "../Shared/SwitchState.ts";
 import type { ChangedMembers } from "./ChangedMembers.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
-import type { GroupState } from "./GroupState.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { SettingValue } from "./SettingValue.ts";
@@ -30,7 +30,7 @@ export interface IRandomizerRules {
     SavedMembers(saved: object): ChangedMembers;
 
     /** What the switch of the group shows, whose members the loaded game gives, or null while none is loaded. */
-    GroupStateOf(state: IRandomizerState, members: GroupMembers | null, group: string): GroupState;
+    GroupStateOf(state: IRandomizerState, members: GroupMembers | null, group: string): SwitchState;
 
     /**
      * The settings with the switch of each group turned whose members all have the other state. The loaded game gives

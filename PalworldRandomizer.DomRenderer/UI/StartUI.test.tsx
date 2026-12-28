@@ -164,7 +164,7 @@ async function TestReports(context: TestContext, errors: readonly string[]): Pro
 
     await context.test("the page of the randomizer shows a saved value, and saves a change of it", async () => {
         await userEvent.click(screen.getByRole("button", { name: "Pal Spawn Randomizer Settings" }));
-        const overworld = screen.getByRole<HTMLInputElement>("switch", { name: "Overworld Pals" });
+        const overworld = screen.getByRole<HTMLInputElement>("checkbox", { name: "Overworld Pals" });
         Assert.equal(overworld.checked, false);
         await userEvent.click(overworld);
         Assert.equal(overworld.checked, true);

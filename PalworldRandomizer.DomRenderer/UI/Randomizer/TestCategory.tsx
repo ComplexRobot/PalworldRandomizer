@@ -1,6 +1,8 @@
+import Assert from "node:assert/strict";
 import { render, screen } from "@testing-library/react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
+import { NewServices } from "../Pages/TestServices.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
@@ -19,7 +21,8 @@ export const GroupMaximum = "Randomized Group Size: Maximum";
 export function DrawCategory(category: RandomizerCategory, changes: SettingValues = {},
     texts: string[] = []): IRandomizerCommands {
     const randomizer = NewRandomizer(changes, texts);
-    render(<RandomizerSettingsPage Category={category} Randomizer={randomizer} Texts={EnglishTexts} />);
+    render(<RandomizerSettingsPage Category={category} Services={NewServices({ Randomizer: randomizer })}
+        Texts={EnglishTexts} OnOpenSetup={Assert.fail} />);
     return randomizer;
 }
 
