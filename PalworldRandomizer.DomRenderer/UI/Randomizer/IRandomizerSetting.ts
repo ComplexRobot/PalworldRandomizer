@@ -21,6 +21,9 @@ export interface IRandomizerSetting {
     /** The greatest number, also of each number in a list, or null for a setting without numbers. */
     readonly Greatest: number | null;
 
+    /** The sign after the number, such as %, or null for a setting without one. */
+    readonly Unit: string | null;
+
     /** The choices of a dropdown, or null for any other setting. */
     readonly Choices: readonly string[] | null;
 

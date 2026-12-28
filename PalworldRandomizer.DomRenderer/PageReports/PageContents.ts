@@ -16,7 +16,7 @@ function Pixels(count: number): string {
 }
 
 /** Whether the element shows, which it does not in the page of another tab or in a hidden panel. */
-function IsShown(element: Element): boolean {
+export function IsShown(element: Element): boolean {
     return element.checkVisibility({ visibilityProperty: true });
 }
 

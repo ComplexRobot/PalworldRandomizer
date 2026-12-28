@@ -1,6 +1,7 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
+from cases.app_controls import AppControls
 from cases.foreign_drag import ForeignDrag
 from cases.key_observer import KeyObserver
 from cases.other_window import OtherWindow
@@ -22,6 +23,7 @@ class Supplies:
     page_contents: PageContents | None = None
     # Takes a picture of the area of the screen.
     take_picture: Callable[[Rectangle], Picture] | None = None
+    app_controls: AppControls | None = None
 
 
 # What the driver supplies. Fails the step when that is None, naming what is missing.

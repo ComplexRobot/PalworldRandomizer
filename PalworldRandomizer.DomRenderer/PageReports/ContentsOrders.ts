@@ -1,3 +1,4 @@
+import type { IAppOrders } from "./IAppOrders.ts";
 import type { IContentsState } from "./IContentsState.ts";
 import type { PageContents } from "./PageContents.ts";
 
@@ -37,8 +38,29 @@ interface IStateOrder extends INumberedOrder {
     readonly Kind: "State";
 }
 
+/** An order to tell the state of a control of the app. */
+interface IControlOrder extends INumberedOrder {
+    /** The kind of the order. */
+    readonly Kind: "Control";
+
+    /** The name of the control. */
+    readonly Name: string;
+}
+
+/** An order to put a text into the local storage of the page. */
+interface ISaveOrder extends INumberedOrder {
+    /** The kind of the order. */
+    readonly Kind: "Save";
+
+    /** The name of the entry. */
+    readonly Name: string;
+
+    /** The text. */
+    readonly Text: string;
+}
+
 /** An order of the tests, with its kind in the field Kind. */
-type Order = IPutOrder | IReadOrder | IStateOrder;
+type Order = IPutOrder | IReadOrder | IStateOrder | IControlOrder | ISaveOrder;
 
 /** The order in the text, which must be a JSON object with the fields of its kind. */
 function ParsedOrder(text: string): Order {
@@ -51,8 +73,12 @@ function ParsedOrder(text: string): Order {
         }
 
         if ("Name" in order && typeof order.Name === "string") {
-            if (order.Kind === "Read") {
-                return { Kind: "Read", Number: order.Number, Name: order.Name };
+            if (order.Kind === "Read" || order.Kind === "Control") {
+                return { Kind: order.Kind, Number: order.Number, Name: order.Name };
+            }
+
+            if (order.Kind === "Save" && "Text" in order && typeof order.Text === "string") {
+                return { Kind: "Save", Number: order.Number, Name: order.Name, Text: order.Text };
             }
 
             if (order.Kind === "Put" && "Selector" in order && typeof order.Selector === "string"
@@ -71,7 +97,7 @@ function ParsedOrder(text: string): Order {
     throw new Error(`The test server gave a text that is no order: ${text}`);
 }
 
-/** Carries out the orders of the tests about the contents that they bring into the page and about the page itself. */
+/** Hands each order of the tests to what carries it out: the contents that they bring into the page, or the app. */
 export class ContentsOrders {
     /** The contents in the page. */
     private readonly _contents: PageContents;
@@ -82,15 +108,22 @@ export class ContentsOrders {
     /** Tells the state of the page as the answer to the order of the number. */
     private readonly _tellState: (order: number) => void;
 
+    /** Carries out the orders about the app. */
+    private readonly _app: IAppOrders;
+
     /** The number of the last order that the page got. */
     private _last = 0;
 
-    /** Carries out orders about the contents and answers each through the first call, and the others by the second. */
+    /**
+     * Carries out orders about the contents and answers each through the first call, those for the state of the page by
+     * the second and the others by the app.
+     */
     public constructor(contents: PageContents, answer: (order: number, state: IContentsState) => void,
-        tellState: (order: number) => void) {
+        tellState: (order: number) => void, app: IAppOrders) {
         this._contents = contents;
         this._answer = answer;
         this._tellState = tellState;
+        this._app = app;
     }
 
     /**
@@ -120,6 +153,12 @@ export class ContentsOrders {
                 break;
             case "State":
                 this._tellState(order.Number);
+                break;
+            case "Control":
+                this._app.TellControl(order.Number, order.Name);
+                break;
+            case "Save":
+                this._app.SaveText(order.Number, order.Name, order.Text);
                 break;
         }
     }

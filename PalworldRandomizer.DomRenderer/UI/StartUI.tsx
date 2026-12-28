@@ -15,6 +15,8 @@ import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
 import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { TellFreeFocus } from "./Pages/PageEvents.ts";
+import { RandomizerRules } from "./Randomizer/RandomizerRules.ts";
+import { StartRandomizer } from "./Randomizer/StartRandomizer.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
 import { IsFirefox } from "./Shared/Browser.ts";
 import { CancelDrops } from "./Shared/Drops.ts";
@@ -78,7 +80,9 @@ export const StartUI: UIStart = async host => {
     ReportErrors(host, toasts);
     CancelDrops(document);
     ClickOncePerEnter(document);
-    const settings = await StartSettings(host, toasts, Languages);
+    const [settings, randomizer] = await Promise.all([
+        StartSettings(host, toasts, Languages), StartRandomizer(host, toasts, RandomizerRules()),
+    ]);
 
     if (host.DotNet !== null) {
         ShowDotNetSetup(host.DotNet, toasts);
@@ -109,7 +113,8 @@ export const StartUI: UIStart = async host => {
 
     flushSync(() => {
         createRoot(mount).render(<LocalizedApp Host={host} Tabs={tabs} Licenses={licenses} Toasts={toasts}
-            Settings={settings} GameFiles={gameFiles} Languages={Languages} LanguageTexts={LanguageTexts} />);
+            Settings={settings} Randomizer={randomizer} GameFiles={gameFiles} Languages={Languages}
+            LanguageTexts={LanguageTexts} />);
     });
     await CloseSplash(window, mount, splash);
     TellFreeFocus();

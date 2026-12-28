@@ -54,6 +54,19 @@ DROPDOWN_ELEMENTS = {
     DROPDOWN: {ROLE: "AXPopUpButton", TITLE: "Language", VALUE: "Deutsch"},
 }
 
+# A window with a number box and with a check box and two switches, of which the last one is on, as WebKit gives them.
+NUMBER_BOX = 11
+CHECK_BOX = 12
+SWITCH = 13
+SWITCH_THAT_IS_ON = 14
+SETTING_ELEMENTS = {
+    WINDOW: window_element(NUMBER_BOX, CHECK_BOX, SWITCH, SWITCH_THAT_IS_ON),
+    NUMBER_BOX: {ROLE: "AXIncrementor", TITLE: "Seed", VALUE: 7654321.0},
+    CHECK_BOX: {ROLE: "AXCheckBox", TITLE: "Show all files", VALUE: 0},
+    SWITCH: {ROLE: "AXCheckBox", SUBROLE: "AXSwitch", TITLE: "Lock Seed", VALUE: 0},
+    SWITCH_THAT_IS_ON: {ROLE: "AXCheckBox", SUBROLE: "AXSwitch", TITLE: "Cages", VALUE: 1},
+}
+
 # A window with a part of a page and the border beside it, which has the name of the part.
 PART = 9
 BORDER = 10
@@ -139,6 +152,15 @@ class AccessibilityControlReaderTests(unittest.TestCase):
         dropdown, = self.reader.read_controls().children
 
         self.assertEqual((Role.COMBO_BOX, "Language", "Deutsch"), (dropdown.role, dropdown.name, dropdown.value))
+
+    # The driver gives a number box its number as its value, tells a switch from a check box, and takes the switch that
+    # is on as selected.
+    def test_a_number_box_has_its_number_and_a_switch_its_state(self) -> None:
+        self.elements = SETTING_ELEMENTS
+        controls = self.reader.read_controls().children
+
+        self.assertEqual([(Role.NUMBER_BOX, "7654321", False), (Role.OTHER, "", False), (Role.SWITCH, "", False),
+            (Role.SWITCH, "", True)], [(control.role, control.value, control.selected) for control in controls])
 
     # The driver takes the row of a menu that has the check mark as selected.
     def test_the_checked_row_of_a_menu_is_selected(self) -> None:

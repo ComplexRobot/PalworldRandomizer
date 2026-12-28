@@ -107,6 +107,14 @@ class Locators:
     def text_box(self, label: str) -> Control:
         return self._labeled(Role.TEXT_BOX, "text box", label)
 
+    # The box for a number with the label. Fails the step unless the tree holds exactly one.
+    def number_box(self, label: str) -> Control:
+        return self._labeled(Role.NUMBER_BOX, "number box", label)
+
+    # The switch with the label. Fails the step unless the tree holds exactly one.
+    def switch(self, label: str) -> Control:
+        return self._labeled(Role.SWITCH, "switch", label)
+
     # The border with the label. Fails the step unless the tree holds exactly one.
     def border(self, label: str) -> Control:
         return self._labeled(Role.SEPARATOR, "border", label)

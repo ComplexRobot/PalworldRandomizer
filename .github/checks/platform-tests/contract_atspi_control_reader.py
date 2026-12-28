@@ -94,6 +94,31 @@ class AtspiControlReaderTests(unittest.TestCase):
         self.assertEqual([ControlRole.OTHER, ControlRole.SEPARATOR],
             [control.role for control in self.reader.read_controls().children[-2:]])
 
+    # The value of a number box is its number as the page writes it, although the bus gives 0.1 as WebKit counts it.
+    def test_the_value_of_a_number_box_is_its_number(self) -> None:
+        for number, text in ((7654321.0, "7654321"), (0.10000000149011612, "0.1"), (0.0, "0")):
+            with self.subTest(text=text):
+                box = FakeAccessible(Role.SPIN_BUTTON, "Seed")
+                box.number = number
+                self.frame.add_child(box)
+                found = self.reader.read_controls().children[-1]
+                self.assertEqual((ControlRole.NUMBER_BOX, "Seed", text), (found.role, found.name, found.value))
+
+    # The bus lists a switch as a toggle button, as it lists a button that opens a list. The role that the page gives it
+    # tells the two apart.
+    def test_a_switch_is_no_button_and_is_selected_while_it_is_on(self) -> None:
+        opener = FakeAccessible(Role.TOGGLE_BUTTON, "Language")
+        self.frame.add_child(opener)
+
+        for states in (set(), {"checked"}):
+            switch = FakeAccessible(Role.TOGGLE_BUTTON, "Lock Seed")
+            switch.attributes = {"xml-roles": "switch"}
+            switch.states = states
+            self.frame.add_child(switch)
+
+        self.assertEqual([(ControlRole.BUTTON, False), (ControlRole.SWITCH, False), (ControlRole.SWITCH, True)],
+            [(control.role, control.selected) for control in self.reader.read_controls().children[-3:]])
+
     # The value of a dropdown is the name of its selected choice, which the bus lists in a menu. The driver lists no
     # choices as controls.
     def test_a_dropdown_has_the_name_of_its_selected_choice_as_its_value(self) -> None:

@@ -19,10 +19,9 @@ export function ControlName(setting: IRandomizerSetting, texts: Texts): string {
     return setting.Control === null ? RowName(setting.Row, texts) : TextOf(texts, `${setting.Control}ControlName`);
 }
 
-/** The accessible name of the control of the setting, which holds the name of its row. */
-export function AccessibleName(setting: IRandomizerSetting, texts: Texts): string {
-    const row = RowName(setting.Row, texts);
-    return setting.Control === null ? row : `${row}: ${ControlName(setting, texts)}`;
+/** The name of the group of options, which a screen reader tells. */
+export function GroupName(group: string, texts: Texts): string {
+    return TextOf(texts, `${group}GroupName`);
 }
 
 /** The name that the user sees for the choice of the setting. */

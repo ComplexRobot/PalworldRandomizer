@@ -88,3 +88,22 @@
     flex: 1 1 20rem;
     min-width: 0;
 }
+
+/*
+    On a phone with text at 200 percent, the text of a control stops growing at a share of the width of the rows, before
+    a dropdown cuts its choice.
+*/
+.setting-rows {
+    container-type: inline-size;
+}
+
+.setting-rows .setting-control {
+    font-size: min(1em, 8cqi);
+}
+
+/* Where the parts of a row stand below each other, their controls start in one line. */
+@container (width < 20rem) {
+    .row-part-caption {
+        min-width: 4.75em;
+    }
+}

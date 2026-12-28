@@ -37,6 +37,7 @@ class FakeAccessible:
         self._process_id = process_id
         self._gone = False
         self.text = ""
+        self.number = 0.0
         self.caret_offset = -1
         self.states: set[str] = set()
         self.attributes: dict[str, str] = {}
@@ -89,6 +90,11 @@ class FakeAccessible:
     def get_text(self, start: int, end: int) -> str:
         self._answer("get_text")
         return self.text[start:] if end == -1 else self.text[start:end]
+
+    # The number of a number box.
+    def get_current_value(self) -> float:
+        self._answer("get_current_value")
+        return self.number
 
     # The offset of the caret.
     def get_caret_offset(self) -> int:

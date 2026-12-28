@@ -8,6 +8,7 @@ from driver.role import Role
 from windows.ui_automation import INTERFACES, COMError, new_automation
 
 CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_ControlTypePropertyId,
+    INTERFACES.UIA_AriaRolePropertyId, INTERFACES.UIA_ToggleToggleStatePropertyId,
     INTERFACES.UIA_NamePropertyId, INTERFACES.UIA_HasKeyboardFocusPropertyId, INTERFACES.UIA_IsOffscreenPropertyId,
     INTERFACES.UIA_IsTextPatternAvailablePropertyId, INTERFACES.UIA_ValueValuePropertyId,
     INTERFACES.UIA_SelectionItemIsSelectedPropertyId, INTERFACES.UIA_ExpandCollapseExpandCollapseStatePropertyId)
@@ -15,9 +16,12 @@ CACHED_PROPERTIES = (INTERFACES.UIA_BoundingRectanglePropertyId, INTERFACES.UIA_
 ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_ButtonControlTypeId: Role.BUTTON,
     INTERFACES.UIA_TabControlTypeId: Role.TAB_LIST, INTERFACES.UIA_TabItemControlTypeId: Role.TAB,
     INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX,
-    INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR}
+    INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR,
+    INTERFACES.UIA_SpinnerControlTypeId: Role.NUMBER_BOX}
+# The role that the page gives a switch. The system lists it as a button that can be on.
+SWITCH_ROLE = "switch"
 # The roles of the controls with a value.
-VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
+VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX, Role.NUMBER_BOX)
 # Whether the list of a dropdown is open, by its state. Every other state tells nothing about a list.
 EXPANDED = {INTERFACES.ExpandCollapseState_Collapsed: False, INTERFACES.ExpandCollapseState_Expanded: True}
 WHOLE_TEXT = -1
@@ -70,13 +74,17 @@ def _control(element: INTERFACES.IUIAutomationElement, role: Role) -> Control:
         text or "",
         _caret(element) if has_text else None,
         bool(element.CachedHasKeyboardFocus),
-        element.GetCachedPropertyValue(INTERFACES.UIA_SelectionItemIsSelectedPropertyId) is True,
+        element.GetCachedPropertyValue(INTERFACES.UIA_SelectionItemIsSelectedPropertyId) is True
+            or element.GetCachedPropertyValue(INTERFACES.UIA_ToggleToggleStatePropertyId) == INTERFACES.ToggleState_On,
         EXPANDED.get(state) if role is Role.COMBO_BOX else None,
         () if role is Role.COMBO_BOX else _children(element))
 
 
 # The role of the element.
 def _role(element: INTERFACES.IUIAutomationElement) -> Role:
+    if element.CachedAriaRole == SWITCH_ROLE:
+        return Role.SWITCH
+
     role = ROLES.get(element.CachedControlType, Role.OTHER)
     hidden = role is Role.DOCUMENT and (element.CachedIsOffscreen or not element.CachedName)
     return Role.OTHER if hidden else role

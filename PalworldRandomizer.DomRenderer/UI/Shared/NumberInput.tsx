@@ -6,6 +6,7 @@ import { IsLeftPress } from "./MouseButtons.ts";
 import { NumberDrag } from "./NumberDrag.ts";
 import { EnteredNumber, SteppedNumber } from "./NumberRules.ts";
 import { DragPressHandler } from "./PointerDrag.ts";
+import { IsTouchScreen } from "./TouchScreen.ts";
 
 /** The attributes with which a text box shows a number and takes the input of the user. */
 type NumberAttributes = Pick<ComponentProps<"input">, "value" | "onChange" | "onKeyDown" | "onBlur" | "onMouseDown"
@@ -42,13 +43,14 @@ interface INumberInput {
 const _escapeKey = "Escape";
 
 /**
- * Gives a box without the focus the focus at the press of the left button, and selects its number, so that the user can
- * type another one. The browser would start to select text there, also while the user drags the number.
+ * Gives the box the focus at the press of the left button and selects its number, so that the user can type another
+ * one. The browser would start to select text there, also while the user drags the number. On a touch screen, a tap on
+ * a box with the focus stays with the browser, which brings back the on-screen keyboard and selects nothing in a drag.
  */
 function SelectNumber(event: MouseEvent<HTMLInputElement>): void {
     const box = event.currentTarget;
 
-    if (IsLeftPress(event) && document.activeElement !== box) {
+    if (IsLeftPress(event) && (document.activeElement !== box || !IsTouchScreen())) {
         KeepFocus(event);
         box.focus();
         box.select();

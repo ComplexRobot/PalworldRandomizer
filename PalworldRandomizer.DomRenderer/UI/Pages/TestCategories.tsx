@@ -7,39 +7,48 @@ import { HistoryButtons } from "../History/HistoryButtons.tsx";
 import { TabCommands } from "../Tabs/TabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { AppPage } from "./AppPage.ts";
+import type { IPageServices } from "./IPageServices.ts";
 import { TestPageArea } from "./TestPageArea.tsx";
+import { NewServices } from "./TestServices.ts";
 
 /** The page area with the tabs under the history buttons. */
-function DrawnPages(tabs: TabCommands, texts: Texts): ReactNode {
+function DrawnPages(tabs: TabCommands, texts: Texts, services: IPageServices): ReactNode {
     return <>
         <HistoryButtons Tabs={tabs} Texts={texts} />
-        {TestPageArea(tabs, texts)}
+        {TestPageArea(tabs, texts, services)}
     </>;
 }
 
+/** The list of the categories in the tab that shows. */
+function List(): HTMLElement {
+    const list = screen.getAllByRole("list").find(shown => shown.matches(".category-list"));
+    Assert.ok(list);
+    return list;
+}
+
 /** Draws a window with one tab, which shows the page, and returns its tabs and what draws it in other texts. */
-export function DrawPage(page: AppPage) {
+export function DrawPage(page: AppPage, services = NewServices()) {
     const tabs = new TabCommands();
     tabs.OpenPage(1, page);
-    const { rerender } = render(DrawnPages(tabs, EnglishTexts));
+    const { rerender } = render(DrawnPages(tabs, EnglishTexts, services));
     return {
         Tabs: tabs,
 
         /** Draws the window again in the texts. */
         DrawIn(texts: Texts): void {
-            rerender(DrawnPages(tabs, texts));
+            rerender(DrawnPages(tabs, texts, services));
         },
     };
 }
 
 /** The button of the category with the title. */
 export function CategoryButton(title: string): HTMLElement {
-    return within(screen.getByRole("list")).getByRole("button", { name: title });
+    return within(List()).getByRole("button", { name: title });
 }
 
 /** The titles in the list of the categories, with a star after the current one. */
 export function MarkedTitles(): readonly string[] {
-    return within(screen.getByRole("list")).getAllByRole("button")
+    return within(List()).getAllByRole("button")
         .map(button => `${button.textContent}${button.getAttribute("aria-current") === "true" ? "*" : ""}`);
 }
 

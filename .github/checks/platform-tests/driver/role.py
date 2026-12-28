@@ -10,4 +10,6 @@ class Role(Enum):
     TEXT_BOX = "textbox"
     COMBO_BOX = "combobox"
     SEPARATOR = "separator"
+    NUMBER_BOX = "spinbutton"
+    SWITCH = "switch"
     OTHER = "other"

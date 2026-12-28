@@ -3,6 +3,7 @@ import { test } from "node:test";
 import type * as jsdom from "jsdom";
 import { NewWindow } from "../RendererTests/NewWindow.ts";
 import type { IContentsState } from "./IContentsState.ts";
+import type { IControlState } from "./IControlState.ts";
 import { PageReporter } from "./PageReporter.ts";
 
 /** The code of the key that the tests press. */
@@ -128,6 +129,17 @@ await test("the state of the contents of the tests is reported with the number o
     const state: IContentsState = { Shown: true, Text: "one", Selected: "", Right: 0, Down: 1.5, Focused: "body" };
     page.Reporter.ReportContents(7, state);
     Assert.deepEqual(page.Events(), [{ Kind: "Contents", Order: 7, ...state }]);
+});
+
+await test("the state of a control and a saved text are reported with the number of the order that they answer", () => {
+    const page = new WatchedPage();
+    const state: IControlState = {
+        Count: 1, Value: "4", Selected: "", Disabled: false, Focused: true, Reachable: true, Left: 1.5, Top: 2,
+        Width: 30, Height: 20, PageWidth: 800,
+    };
+    page.Reporter.ReportControl(7, state);
+    page.Reporter.ReportSavedText(8);
+    Assert.deepEqual(page.Events(), [{ Kind: "Control", Order: 7, ...state }, { Kind: "Saved", Order: 8 }]);
 });
 
 await test("the state of the page is reported with the number of the order that it answers", () => {

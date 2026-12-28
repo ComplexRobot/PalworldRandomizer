@@ -6,8 +6,9 @@ from case_fakes.browser_reaction import BrowserReaction
 from case_fakes.desktop_steps import DESKTOP_STEPS
 from case_fakes.fault import Fault
 from case_fakes.key_press import KeyPress
-from case_fakes.keyboard_app import KeyboardApp
+from case_fakes.randomizer_app import RandomizerApp
 from case_fakes.simulated_app import SimulatedApp
+from case_fakes.simulated_app_controls import SimulatedAppControls
 from case_fakes.simulated_browser import SimulatedBrowser
 from case_fakes.simulated_drag import SimulatedDrag
 from case_fakes.simulated_other_window import SimulatedOtherWindow
@@ -50,7 +51,7 @@ class SimulatedTarget:
         observe: Observation = observed_by_the_browser) -> None:
         self.profile = profile
         self.clock = FakeClock()
-        self.app = KeyboardApp(profile, self.clock, faults)
+        self.app = RandomizerApp(profile, self.clock, faults)
         device: InputDevice = self.app
         observer: KeyObserver | None = None
 
@@ -62,7 +63,7 @@ class SimulatedTarget:
         screen = SimulatedScreen(device, self.app, self.clock, faults)
         self.target = Target(screen, self.app, self.app, self.app)
         self.supplies = Supplies(SimulatedOtherWindow(self.app), observer, SimulatedDrag(self.app, self.clock),
-            self._reload, SimulatedPageContents(self.app), screen.picture)
+            self._reload, SimulatedPageContents(self.app), screen.picture, SimulatedAppControls(self.app))
         self.output = io.StringIO()
 
     # Loads the page of the session again: with the reload key of the browser, and in the desktop app, which has no such

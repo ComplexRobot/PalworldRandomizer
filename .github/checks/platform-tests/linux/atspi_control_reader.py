@@ -1,5 +1,6 @@
 from driver.control import Control
 from driver.control_left_error import ControlLeftError
+from driver.number_text import number_text
 from driver.rectangle import Rectangle
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
@@ -18,7 +19,14 @@ ROLES = {
     Atspi.Role.ENTRY: Role.TEXT_BOX,
     Atspi.Role.COMBO_BOX: Role.COMBO_BOX,
     Atspi.Role.SEPARATOR: Role.SEPARATOR,
+    Atspi.Role.SPIN_BUTTON: Role.NUMBER_BOX,
 }
+
+# The attribute with the role that the page gives a control, and that role of a switch. The bus lists a switch as a
+# toggle button, as it lists a button that opens a list.
+PAGE_ROLE = "xml-roles"
+SWITCH_ROLE = "switch"
+
 WHOLE_TEXT = (0, -1)
 
 # The attribute in which Firefox gives the name of the choice that a dropdown shows, whose choices it does not list
@@ -35,10 +43,10 @@ NO_CARET = -1
 
 # Reads the app window's live controls from the AT-SPI accessibility bus: the frame of the app's process with every
 # control it holds, each with its role, name, place on the screen, focus and selection, and for a text box its text and
-# caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected. A document is one that the
-# window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other is
-# named by its text, because Firefox lists a text only as that of the control around it. The value of a dropdown is the
-# name of the choice that it shows.
+# caret from the AT-SPI text interface. A row of a menu with a check mark counts as selected, and so does a switch that
+# is on. A document is one that the window shows, since Firefox also lists the pages of its other tabs. A control
+# without a name that holds no other is named by its text, because Firefox lists a text only as that of the control
+# around it. The value of a dropdown is the name of the choice that it shows, and that of a number box its number.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the one window of the app's process among the windows.
     def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:
@@ -73,9 +81,22 @@ def _text(accessible: Atspi.Accessible) -> str:
     return Atspi.Text.get_text(accessible, *WHOLE_TEXT) if accessible.get_text_iface() is not None else ""
 
 
+# The text of a text box or the number of a number box. Empty for the other roles.
+def _value(accessible: Atspi.Accessible, role: Role) -> str:
+    if role is Role.NUMBER_BOX:
+        return number_text(Atspi.Value.get_current_value(accessible))
+
+    return Atspi.Text.get_text(accessible, *WHOLE_TEXT) if role is Role.TEXT_BOX else ""
+
+
 # The role of the accessible, whose states are given.
 def _role(accessible: Atspi.Accessible, states: Atspi.StateSet) -> Role:
-    role = ROLES.get(accessible.get_role(), Role.OTHER)
+    listed = accessible.get_role()
+
+    if listed == Atspi.Role.TOGGLE_BUTTON and accessible.get_attributes().get(PAGE_ROLE) == SWITCH_ROLE:
+        return Role.SWITCH
+
+    role = ROLES.get(listed, Role.OTHER)
     return Role.OTHER if role is Role.DOCUMENT and not states.contains(Atspi.StateType.SHOWING) else role
 
 
@@ -109,7 +130,7 @@ def _control(accessible: Atspi.Accessible) -> Control:
 
         extents = accessible.get_extents(Atspi.CoordType.SCREEN)
         text_box = role is Role.TEXT_BOX
-        value = Atspi.Text.get_text(accessible, *WHOLE_TEXT) if text_box else ""
+        value = _value(accessible, role)
         caret = _caret(accessible, value) if text_box else None
         held = children(accessible)
         attributes = accessible.get_attributes() if role is Role.COMBO_BOX else {}

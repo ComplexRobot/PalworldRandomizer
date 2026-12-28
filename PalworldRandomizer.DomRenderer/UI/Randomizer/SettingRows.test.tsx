@@ -4,7 +4,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import { SettingNamed } from "./SettingNamed.ts";
 import { RowsOf } from "./SettingRows.ts";
-import { AccessibleName, ChoiceName, ControlName, RowDescription, RowName } from "./SettingTexts.ts";
+import { ChoiceName, ControlName, RowDescription, RowName } from "./SettingTexts.ts";
 
 /** The settings of each row that has several. */
 const _sharedRows: readonly (readonly string[])[] = [
@@ -59,16 +59,14 @@ await test("each row has a name and a description, and the language file has non
     Assert.deepEqual(_newNames.map(([row]) => RowName(row, EnglishTexts)), _newNames.map(([, name]) => name));
 });
 
-await test("each control of a row with several has a name of its own, which follows that of the row", () => {
+await test("each control of a row with several has a name of its own, and another control that of its row", () => {
     RowsOf(RandomizerSettings).forEach(({ Name: name, Settings: settings }) => {
         const controls = settings.map(setting => ControlName(setting, EnglishTexts));
         Assert.equal(new Set(controls).size, controls.length, name);
         Assert.ok(settings.every(setting => (setting.Control === null) === (settings.length === 1)), name);
     });
-    Assert.equal(AccessibleName(SettingNamed(RandomizerSettings, "GroupMin"), EnglishTexts),
-        "Randomized Group Size: Minimum");
-    Assert.equal(AccessibleName(SettingNamed(RandomizerSettings, "MultiBoss"), EnglishTexts),
-        "Boss Groups Are All Bosses");
+    Assert.deepEqual(["GroupMin", "MultiBoss"].map(name =>
+        ControlName(SettingNamed(RandomizerSettings, name), EnglishTexts)), ["Minimum", "Boss Groups Are All Bosses"]);
 });
 
 await test("each choice of a dropdown has a name", () => {

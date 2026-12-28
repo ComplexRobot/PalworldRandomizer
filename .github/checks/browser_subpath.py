@@ -59,6 +59,12 @@ from browser_panel_moves import check_panel_moves
 from browser_panels import check_panels, check_panels_by_finger
 from browser_phone import check_phone
 from browser_randomizer_categories import check_randomizer_categories
+from browser_randomizer_contrast import check_randomizer_contrast
+from browser_randomizer_disabled import check_randomizer_disabled
+from browser_randomizer_keyboard import check_randomizer_keyboard
+from browser_randomizer_names import check_randomizer_names
+from browser_randomizer_numbers import check_randomizer_numbers
+from browser_randomizer_sizes import check_randomizer_phone, check_randomizer_sizes
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_scrolled_parts import check_scrolled_parts
@@ -141,7 +147,6 @@ def tab_and_panel_cases(chromium, servers):
         Case("Least panels case", check_least_panels, chromium, servers.app),
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
-        Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
         Case("Page borders case", check_page_borders, chromium, servers.app),
         Case("Resting borders case", check_resting_borders, chromium, servers.app),
@@ -154,11 +159,26 @@ def tab_and_panel_cases(chromium, servers):
     ]
 
 
+# The cases of the Randomizer Settings page, in their order.
+def randomizer_cases(chromium, servers):
+    return [
+        Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
+        Case("Randomizer numbers case", check_randomizer_numbers, chromium, servers.app),
+        Case("Randomizer sizes case", check_randomizer_sizes, chromium, servers.app),
+        Case("Randomizer phone case", check_randomizer_phone, chromium, servers.app),
+        Case("Randomizer contrast case", check_randomizer_contrast, chromium, servers.app),
+        Case("Randomizer disabled case", check_randomizer_disabled, chromium, servers.app),
+        Case("Randomizer keyboard case", check_randomizer_keyboard, chromium, servers.app),
+        Case("Randomizer names case", check_randomizer_names, chromium, servers.app),
+    ]
+
+
 # The cases in their order, in Chromium, in the failing one, whose pages meet the uncaught error of a file that does not
 # load or of a .NET that does not start or ends during its work, or in the one that blocks the storage of every site.
 def cases_of(chromium, failing_chromium, blocked_chromium, servers):
     return [
         *tab_and_panel_cases(chromium, servers),
+        *randomizer_cases(chromium, servers),
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet_at_start), chromium,
             servers.held_dotnet_at_start, HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),

@@ -11,6 +11,7 @@ import { NewLicenses } from "./Licenses/TestLicenses.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { AppPages } from "./Pages/AppPage.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
+import { NewRandomizer } from "./Randomizer/TestRandomizerStore.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "./Settings/TestSettings.ts";
 import { HasFocus } from "./Shared/TestFocus.ts";
@@ -46,8 +47,8 @@ function DrawApp(frame: IHostWindow | null = null): IDrawnApp {
     const tabs = new TabCommands();
     const settings = NewSettings("en");
     render(<LocalizedApp Host={TestHost({ Window: frame })} Tabs={tabs} Licenses={NewLicenses()} GameFiles={null}
-        Toasts={new ToastCommands()} Settings={settings} Languages={LanguagesOf("en", "fr", "de")}
-        LanguageTexts={_languageTexts} />);
+        Toasts={new ToastCommands()} Settings={settings} Randomizer={NewRandomizer()}
+        Languages={LanguagesOf("en", "fr", "de")} LanguageTexts={_languageTexts} />);
     return { Tabs: tabs, Settings: settings };
 }
 

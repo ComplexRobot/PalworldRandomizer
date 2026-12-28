@@ -21,6 +21,7 @@ from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME, PAGE_BORDER_CASE_
 from cases.page_cases import KEPT_CONTENTS_CASE_NAME
 from cases.panel_cases import HIDDEN_PANEL_CASE_NAME
 from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME, PANEL_DRAG_CASE_NAME
+from cases.randomizer_cases import CONTROLS_CASE_NAME, SAVING_CASE_NAME
 from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from cases.warning_cases import WARNING_CASE_NAME
 from driver.step_failure import StepFailure
@@ -362,6 +363,51 @@ PLANTED = (
         f"last observed ({used_contents(selected="", focused=NEW_TAB)}"),
     (Fault.RESIZED_PAGE_LOSES_THE_SCROLL_POSITION, SAFARI_ON_MAC, BORDER_CONTENTS_CASE_NAME,
         f"focused={NEW_TAB!r}), {used_contents(down=0, focused=NEW_TAB)})"),
+    (Fault.DRAG_LEAVES_THE_NUMBER, CHROME_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "drag the number by 60: expected 'Overworld (%)' with another number than '100' and no selected text within"),
+    (Fault.DRAG_SELECTS_THE_NUMBER, FIREFOX_ON_LINUX, CONTROLS_CASE_NAME,
+        "drag the number by 60: expected 'Overworld (%)' with another number than '100' and no selected text within "
+        "10.0 seconds; last observed ControlState(count=1, value='115', selected='115'"),
+    (Fault.ESCAPE_KEEPS_THE_DRAGGED_NUMBER, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
+        "press Escape during the drag: expected 'Overworld (%)' with '115' within"),
+    (Fault.ENTER_DROPS_THE_TYPED_NUMBER, CHROME_ON_LINUX, CONTROLS_CASE_NAME,
+        "type '250' and press Enter: expected 'Dungeon (%)' with '250' within"),
+    (Fault.ARROW_KEYS_LEAVE_THE_NUMBER, FIREFOX_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "press Up: expected 'Dungeon (%)' with '251' within"),
+    (Fault.ENTER_TAKES_AN_ENTRY_THAT_IS_NO_NUMBER, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
+        "type 'x' and press Enter: expected 'Dungeon (%)' with '250' within"),
+    (Fault.ESCAPE_KEEPS_THE_TYPED_NUMBER, CHROME_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "type '7' and press Escape: expected 'Dungeon (%)' with '250' within"),
+    (Fault.DISABLED_NUMBER_TAKES_A_DRAG, FIREFOX_ON_LINUX, CONTROLS_CASE_NAME,
+        "drag the disabled number and type: expected 'Level Cap: Level' disabled with '80' for"),
+    (Fault.SWITCH_IGNORES_A_CLICK, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
+        "click 'Level Cap': expected 'Level Cap' with 'On' within"),
+    (Fault.SWITCH_ENABLES_NO_LEVEL, CHROME_ON_LINUX, CONTROLS_CASE_NAME,
+        "click 'Level Cap': expected 'Level Cap: Level' enabled within"),
+    (Fault.SPACE_LEAVES_THE_SWITCH, FIREFOX_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "press the space bar: expected 'Level Cap' with 'Off' within"),
+    (Fault.SCALE_MODE_IGNORES_A_CHOICE, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
+        "choose 'Random' in the dropdown: expected the dropdown 'Scale Mode' with 'Random' within"),
+    (Fault.OPTION_IGNORES_A_CLICK, CHROME_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "click 'Random Weight Range': expected 'Random Weight Range' with 'On' within"),
+    (Fault.ARROW_KEYS_LEAVE_THE_OPTION, FIREFOX_ON_LINUX, CONTROLS_CASE_NAME,
+        "press Down: expected 'Rarity-Based Weights' with 'On' within"),
+    (Fault.WEIGHT_IGNORES_A_NUMBER, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
+        "type '75' and press Enter: expected 'Weight Of Each Rarity: Rarity 1' with '75' within"),
+    (Fault.RELOAD_FORGETS_THE_RANDOMIZER, CHROME_ON_LINUX, SAVING_CASE_NAME,
+        "reload the page: expected 'Overworld (%)' with '250' within"),
+    (Fault.WHEEL_LEAVES_THE_RANDOMIZER, FIREFOX_ON_WINDOWS, SAVING_CASE_NAME,
+        "scroll to 'Auto-Restore Settings': expected 'Auto-Restore Settings' in reach, or further up than before "
+        "within"),
+    (Fault.AUTO_RESTORE_OFF_KEEPS_THE_VALUES, SAFARI_ON_MAC, SAVING_CASE_NAME,
+        "reload the page without its values: expected 'Overworld (%)' with '100' within"),
+    (Fault.RELOAD_TURNS_AUTO_RESTORE_ON, CHROME_ON_WINDOWS, SAVING_CASE_NAME,
+        "reload the page without its values: expected 'Auto-Restore Settings' with 'Off' within"),
+    (Fault.DAMAGED_SETTINGS_SHOW_NO_MESSAGE, FIREFOX_ON_LINUX, SAVING_CASE_NAME,
+        "damage the saved settings and reload the page: expected a message 'RandomizerSettings.json could not be "
+        "read. The randomizer settings have their default values.' within"),
+    (Fault.DAMAGED_SETTINGS_KEEP_THE_SWITCH_OFF, SAFARI_ON_MAC, SAVING_CASE_NAME,
+        "reload the page with damaged settings: expected 'Auto-Restore Settings' with 'On' within"),
 )
 
 

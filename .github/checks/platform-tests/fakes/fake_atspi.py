@@ -18,6 +18,7 @@ class Role(enum.Enum):
     ENTRY = enum.auto()
     COMBO_BOX = enum.auto()
     SEPARATOR = enum.auto()
+    SPIN_BUTTON = enum.auto()
     MENU = enum.auto()
     MENU_ITEM = enum.auto()
 
@@ -30,7 +31,8 @@ def fake_bindings(desktop: FakeAccessible) -> dict[str, ModuleType]:
     bindings.require_version = lambda namespace, version: None
     bindings.repository = repository
     repository.GLib = SimpleNamespace(Error=FakeBusError)
-    repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Text=FakeAccessible, Role=Role,
+    repository.Atspi = SimpleNamespace(Accessible=FakeAccessible, Text=FakeAccessible, Value=FakeAccessible,
+        Role=Role,
         CoordType=SimpleNamespace(SCREEN="screen"),
         StateSet=SimpleNamespace,
         StateType=SimpleNamespace(FOCUSED="focused", SELECTED="selected", CHECKED="checked", SHOWING="showing",

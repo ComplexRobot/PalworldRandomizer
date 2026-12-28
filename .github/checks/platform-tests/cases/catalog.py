@@ -11,6 +11,7 @@ from cases.page_border_cases import PAGE_BORDER_CASES
 from cases.page_cases import PAGE_CASES
 from cases.panel_cases import PANEL_CASES
 from cases.panel_move_cases import PANEL_MOVE_CASES
+from cases.randomizer_cases import RANDOMIZER_CASES
 from cases.scroll_cases import SCROLL_CASES
 from cases.search_cases import search_cases
 from cases.shortcut_cases import shortcut_cases
@@ -40,6 +41,7 @@ def cases_for(profile: TargetProfile) -> tuple[Case, ...]:
         *PANEL_CASES,
         *BORDER_CASES,
         *PAGE_BORDER_CASES,
+        *RANDOMIZER_CASES,
         *shortcut_cases(profile.operating_system),
         *DOCKING_KEYS_CASES,
         *warning_cases(profile),

@@ -1,0 +1,93 @@
+# The checks of the Randomizer Settings page in a contrast theme, in a real browser, for browser_subpath.py. The
+# switches, the options, the bars of the rarity weights and the disabled rows show their state in the colors of the
+# theme.
+from itertools import product
+
+from browser_app import wait_for_start
+from browser_contrast import COMPUTED_COLOR
+from browser_randomizer_looks import BAR_COUNT, OPTION, SHOWN_COLOR, SWITCH, bars_of, states_of, texts_of
+from browser_randomizer_parts import (AREA_GROUPS, CATEGORY, LEVELS, PROBABILITY, SPAWN_GROUPS, disable_most,
+    open_category, open_randomizer)
+
+# The colors of a contrast theme: those of texts and controls, of what is chosen, of what is disabled and of the page.
+GRAY = "GrayText"
+HIGHLIGHT = "Highlight"
+THEME_COLORS = ("Canvas", "CanvasText", "ButtonFace", "ButtonText", "Field", "FieldText", HIGHLIGHT, "HighlightText",
+    GRAY)
+
+# The red, green and blue that each of them shows on the page.
+PALETTE = f"{[*THEME_COLORS]}.map({COMPUTED_COLOR}).map(color => {SHOWN_COLOR}(color, {CATEGORY}))"
+
+# The categories whose looks the checks read. Together they have a switch and an option of each state.
+CATEGORIES = (AREA_GROUPS, SPAWN_GROUPS, PROBABILITY, LEVELS)
+
+
+# The looks in each category that the function reads on the page.
+def looks_in_categories(page, looks_of):
+    looks = []
+
+    for title in CATEGORIES:
+        open_category(page, title, page.click_element)
+        looks += looks_of(page)
+
+    return looks
+
+
+# Checks that each text has the gray of the theme when it is disabled and only then.
+def check_texts(results, state, looks, palette):
+    wrong = [look for look in looks
+        if (look.color == palette[GRAY]) != look.is_disabled or look.color not in palette.values()]
+    results.check(f"Gray of the disabled texts in a contrast theme {state}",
+        not wrong and any(look.is_disabled for look in looks),
+        f"{len(wrong)} of {len(looks)} texts have a wrong color: {wrong}")
+
+
+# Checks of the controls of the kind that every color is one of the theme, that the line is gray only on a disabled one,
+# that the thumb of a switch stands out from what fills it, and that a control that is on has another filling than one
+# that is off. The looks have to hold each state.
+def check_states(results, kind, looks, palette):
+    controls = [look for look in looks if look.kind == kind]
+    wrong = [look for look in controls if (look.line == palette[GRAY]) != look.is_disabled
+        or kind == SWITCH and look.thumb == look.filling
+        or any(color not in palette.values() for color in (look.line, look.filling, look.thumb))]
+    results.check(f"Colors of each {kind} in a contrast theme", not wrong, f"wrong ones of {len(controls)}: {wrong}")
+    fillings = {(is_on, is_disabled): {tuple(look.filling) for look in controls
+        if (look.is_on, look.is_disabled) == (is_on, is_disabled)}
+        for is_on, is_disabled in product((True, False), repeat=2)}
+    results.check(f"State of each {kind} in a contrast theme", all(fillings.values())
+        and all(fillings[True, is_disabled].isdisjoint(fillings[False, is_disabled]) for is_disabled in (True, False)),
+        f"the fillings, by whether the {kind} is on and whether it is disabled: {fillings}")
+
+
+# Checks that each bar is drawn in the color of the theme and stands out from its track.
+def check_bars(page, results, state, is_disabled, color):
+    open_category(page, PROBABILITY, page.click_element)
+    bars = bars_of(page)
+    passed = [bar.is_disabled == is_disabled and bar.color == color and bar.track != color and bar.has_area
+        for bar in bars]
+    page.save_screenshot(f"Randomizer-weights-in-contrast-theme-{state}")
+    results.check(f"Bars of the weights in a contrast theme {state}", len(passed) == BAR_COUNT and all(passed),
+        f"the bars are {bars}, expected the color {color}")
+
+
+# Runs every check of this file on the page, first as at a first start and then with most settings disabled.
+def check_randomizer_contrast(page, results):
+    wait_for_start(page)
+    page.emulate_contrast_theme(True)
+    open_randomizer(page, page.click_element)
+    palette = dict(zip(THEME_COLORS, page.value(PALETTE), strict=True))
+    results.check("Gray of its own in the contrast theme",
+        all(palette[GRAY] != palette[name] for name in THEME_COLORS if name != GRAY), f"the theme has {palette}")
+    check_texts(results, "at first", looks_in_categories(page, texts_of), palette)
+    states = looks_in_categories(page, states_of)
+    check_bars(page, results, "at first", False, palette[HIGHLIGHT])
+    disable_most(page)
+    check_texts(results, "with most settings disabled", looks_in_categories(page, texts_of), palette)
+    states += looks_in_categories(page, states_of)
+    check_bars(page, results, "disabled", True, palette[GRAY])
+
+    for kind in (SWITCH, OPTION):
+        check_states(results, kind, states, palette)
+
+    open_category(page, SPAWN_GROUPS, page.click_element)
+    page.save_screenshot("Randomizer-disabled-in-contrast-theme")

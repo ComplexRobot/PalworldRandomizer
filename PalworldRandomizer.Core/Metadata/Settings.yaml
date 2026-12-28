@@ -3,6 +3,7 @@
 #
 # Beside its name, type and default, an entry can hold these fields:
 # - min and max: the least and the greatest number that the page offers.
+# - unit: the sign after the number.
 # - values: the choices. The files of version 2.x hold them too.
 # - group: the options of one group, of which exactly one is on.
 # - category: the category of the page. Additional Settings shows the entries without one.
@@ -80,12 +81,12 @@
 -   name: MethodFull
     type: bool
     default: true
-    group: randomizationMethod
+    group: AreaGroupType
     category: "Area Group Type"
 -   name: MethodCustomSize
     type: bool
     default: false
-    group: randomizationMethod
+    group: AreaGroupType
     category: "Area Group Type"
     control: Option
 -   name: SpawnListSize
@@ -109,17 +110,17 @@
 -   name: MethodLocalSwap
     type: bool
     default: false
-    group: randomizationMethod
+    group: AreaGroupType
     category: "Area Group Type"
 -   name: MethodGlobalSwap
     type: bool
     default: false
-    group: randomizationMethod
+    group: AreaGroupType
     category: "Area Group Type"
 -   name: MethodNone
     type: bool
     default: false
-    group: randomizationMethod
+    group: AreaGroupType
     category: "Area Group Type"
 -   name: VanillaPlus
     type: bool
@@ -133,6 +134,7 @@
     default: 50
     min: 1
     max: 99
+    unit: "%"
     category: "Area Group Type"
     row: VanillaPlus
     control: Chance
@@ -161,14 +163,14 @@
 -   name: GroupVanilla
     type: bool
     default: false
-    group: groupType
+    group: SpawnGroupType
     category: "Spawn Group Settings"
     noEffect:
         - {MethodNone: true}
 -   name: GroupRandom
     type: bool
     default: true
-    group: groupType
+    group: SpawnGroupType
     category: "Spawn Group Settings"
     noEffect:
         - {MethodNone: true}
@@ -332,6 +334,7 @@
     default: 5
     min: 1
     max: 100
+    unit: "%"
     category: "Spawn Group Settings"
     row: BossesEverywhere
     control: Chance
@@ -352,6 +355,7 @@
     default: 5
     min: 1
     max: 100
+    unit: "%"
     category: "Spawn Group Settings"
     row: BossesEverywhereDungeons
     control: Chance
@@ -372,6 +376,7 @@
     default: 5
     min: 1
     max: 100
+    unit: "%"
     category: "Spawn Group Settings"
     row: BossEggs
     control: Chance
@@ -412,7 +417,7 @@
 -   name: WeightTypeUniform
     type: bool
     default: false
-    group: weightType
+    group: WeightType
     category: "Probability"
     control: Option
     noEffect:
@@ -420,7 +425,7 @@
 -   name: WeightTypeCustom
     type: bool
     default: true
-    group: weightType
+    group: WeightType
     category: "Probability"
     noEffect:
         - {MethodNone: true}
@@ -525,6 +530,7 @@
     default: 100
     min: 0
     max: 99999
+    unit: "%"
     category: "Probability"
     noEffect: &HumanWeight
         - {MethodNone: true}
@@ -534,6 +540,7 @@
     default: 25
     min: 0
     max: 99999
+    unit: "%"
     category: "Probability"
     noEffect: *HumanWeight
 -   name: WeightNightOnly
@@ -649,6 +656,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect: &FieldLevel
         - {LevelScaleMode: "Random"}
@@ -666,6 +674,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect: &DungeonLevel
         - {LevelScaleMode: "Random"}
@@ -679,6 +688,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect: *FieldLevel
 -   name: DungeonBossLevel
@@ -686,6 +696,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect: *DungeonLevel
 -   name: PredatorLevel
@@ -693,6 +704,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect:
         - {LevelScaleMode: "Random"}
@@ -701,6 +713,7 @@
     default: 100
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect:
         - {LevelScaleMode: "Random"}
@@ -728,6 +741,7 @@
     default: 85
     min: 0
     max: 9999
+    unit: "%"
     category: "Level Adjustment"
     noEffect:
         - {LevelScaleMode: "Random"}
@@ -807,6 +821,7 @@
     default: 100
     min: 0
     max: 999
+    unit: "%"
     category: "Individual Count Multiplier"
     noEffect: &FieldCount
         - *NoOverworldAreas
@@ -815,6 +830,7 @@
     default: 100
     min: 0
     max: 999
+    unit: "%"
     category: "Individual Count Multiplier"
     noEffect: &DungeonCount
         - *NoDungeonAreas
@@ -823,6 +839,7 @@
     default: 100
     min: 0
     max: 999
+    unit: "%"
     category: "Individual Count Multiplier"
     noEffect: *FieldCount
 -   name: DungeonBossCount
@@ -830,6 +847,7 @@
     default: 100
     min: 0
     max: 999
+    unit: "%"
     category: "Individual Count Multiplier"
     noEffect: *DungeonCount
 -   name: PredatorCount
@@ -837,6 +855,7 @@
     default: 100
     min: 0
     max: 999
+    unit: "%"
     category: "Individual Count Multiplier"
 -   name: CountClampMin
     type: int

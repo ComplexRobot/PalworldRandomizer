@@ -1,5 +1,6 @@
 from driver.control import Control
 from driver.control_left_error import ControlLeftError
+from driver.number_text import number_text
 from driver.repeating_control_reader import RepeatingControlReader
 from driver.role import Role
 from macos.accessibility import Accessibility, Element
@@ -15,7 +16,7 @@ ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED,
 STATIC_TEXT = "AXStaticText"
 UNKNOWN_SUBROLE = "AXUnknown"
 # The role of each accessibility role that maps to one other than OTHER. A tab is a radio button to the system: AppKit
-# gives it the subrole AXTabButton and WebKit gives it none. The app has no radio buttons of its own.
+# gives it the subrole AXTabButton and WebKit gives it none. So an option of a setting counts as a tab too.
 ROLES = {
     WINDOW_ROLE: Role.DOCUMENT,
     "AXWebArea": Role.DOCUMENT,
@@ -26,11 +27,15 @@ ROLES = {
     "AXTextArea": Role.TEXT_BOX,
     "AXPopUpButton": Role.COMBO_BOX,
     "AXSplitter": Role.SEPARATOR,
+    "AXIncrementor": Role.NUMBER_BOX,
 }
+# The subrole that tells a switch from a check box.
+SWITCH_SUBROLE = "AXSwitch"
 # The roles of the controls with a value.
-VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX)
-# The accessibility roles of what gives the value 1 while it is chosen: a tab, and a row of a menu with a check mark.
-CHOICES = ("AXRadioButton", "AXMenuItem")
+VALUE_ROLES = (Role.TEXT_BOX, Role.COMBO_BOX, Role.NUMBER_BOX)
+# The accessibility roles of what gives the value 1 while it is chosen or on: a tab, a row of a menu with a check mark,
+# and a check box or a switch.
+CHOICES = ("AXRadioButton", "AXMenuItem", "AXCheckBox")
 # The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
 # one that zooms while Option is down and in a window without full screen.
 WINDOW_BUTTONS = {
@@ -89,8 +94,8 @@ class AccessibilityControlReader(RepeatingControlReader):
 # The control of the element with the attribute values, whether it has the keys and the controls it holds, or those
 # alone when it gives way.
 def _control(values: dict[str, object], focused: bool, held: tuple[Control, ...]) -> tuple[Control, ...]:
-    role = ROLES.get(values[ROLE], Role.OTHER)
-    text = _text(values[VALUE])
+    role = Role.SWITCH if values[SUBROLE] == SWITCH_SUBROLE else ROLES.get(values[ROLE], Role.OTHER)
+    text = number_text(values[VALUE]) if isinstance(values[VALUE], (int, float)) else _text(values[VALUE])
     name = _name(values, role, held)
     selected = values[SELECTED] is True or (values[ROLE] in CHOICES and values[VALUE] == 1)
 

@@ -8,6 +8,7 @@ import { NumberBox } from "./NumberBox.tsx";
 import type { PointerPlace } from "./PointerPlace.ts";
 import { TestPointer } from "./TestPointer.ts";
 import { LoseDrag, LostDrags } from "./TestReleases.ts";
+import { RunOnTouchScreen } from "./TestSystem.ts";
 
 /** What a test sets of the box. */
 type BoxProperties = Partial<ComponentProps<typeof NumberBox>>;
@@ -106,6 +107,18 @@ await test("a click selects the number, also one that slips by a few pixels, and
         Assert.deepEqual(reports(), [35], String(slip));
         cleanup();
     }
+});
+
+await test("the browser selects no text from a press on, and a tap on a box with the focus stays with it", context => {
+    DrawBox();
+    Assert.equal(fireEvent.mouseDown(Box()), false);
+    Box().setSelectionRange(1, 1);
+    Assert.equal(fireEvent.mouseDown(Box()), false);
+    Assert.deepEqual([Box().selectionStart, Box().selectionEnd], [0, 2]);
+    RunOnTouchScreen(context);
+    Assert.equal(fireEvent.mouseDown(Box()), true);
+    Box().blur();
+    Assert.equal(fireEvent.mouseDown(Box()), false);
 });
 
 await test("a drag that ends a few pixels past the reach changes the number by one", async () => {

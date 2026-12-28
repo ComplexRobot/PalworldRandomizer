@@ -5,9 +5,12 @@ import { ScrollPlaces } from "./ScrollPlaces.ts";
 /** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
 const _focusedInStrip = `${StripSelector} :focus-visible:not(#${PlusElementId})`;
 
-/** The control of the page that gets the focus when none had it yet or the one that had it is gone, or null. */
+/**
+ * The text box of the page that gets the focus when no control had it yet or the one that had it is gone, or null. A
+ * number box does not get it, because the arrow keys would then change its number and not scroll the page.
+ */
 function FirstControl(page: HTMLElement): HTMLElement | null {
-    return page.querySelector<HTMLElement>("input[type=text]");
+    return page.querySelector<HTMLElement>("input[type=text]:not([role=spinbutton])");
 }
 
 /** The place at which the user left a page: how far it and its parts are scrolled, and which element had the focus. */

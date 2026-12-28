@@ -32,6 +32,9 @@ class OrderedPage {
     /** The number of each order to tell the state of the page. */
     public readonly StateOrders: number[] = [];
 
+    /** Each order about the app, as its number, its name and the text that it saves, or null when it only reads. */
+    public readonly AppOrders: (readonly [number, string, string | null])[] = [];
+
     /** Carries out the orders. */
     private readonly _orders: ContentsOrders;
 
@@ -53,6 +56,16 @@ class OrderedPage {
             this._answers.push([order, state]);
         }, order => {
             this.StateOrders.push(order);
+        }, {
+            /** Notes the order. */
+            TellControl: (order, name) => {
+                this.AppOrders.push([order, name, null]);
+            },
+
+            /** Notes the order. */
+            SaveText: (order, name, text) => {
+                this.AppOrders.push([order, name, text]);
+            },
         });
     }
 
@@ -163,6 +176,15 @@ await test("an order for the state of the page asks for it once and changes no c
     Assert.deepEqual(page.Answers(), []);
 });
 
+await test("an order about the app goes to the app once and changes no contents", () => {
+    const page = new OrderedPage();
+    page.Take({ Number: 1, Kind: "Control", Name: _name });
+    page.Take({ Number: 1, Kind: "Control", Name: _name });
+    page.Take({ Number: 2, Kind: "Save", Name: _name, Text: _typedWords });
+    Assert.deepEqual(page.AppOrders, [[1, _name, null], [2, _name, _typedWords]]);
+    Assert.deepEqual(page.Answers(), []);
+});
+
 await test("a text that is no order fails", () => {
     const page = new OrderedPage();
     const orders = [
@@ -172,6 +194,7 @@ await test("a text that is no order fails", () => {
         { Kind: "State" },
         { Number: 1, Kind: "Other", Name: _name },
         { Number: 1, Kind: "Read" },
+        { Number: 1, Kind: "Save", Name: _name },
         { Number: 1, Kind: "Put", Name: _name, Selector: _selector },
     ];
     orders.forEach(order => {

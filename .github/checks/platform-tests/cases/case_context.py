@@ -1,5 +1,6 @@
 from collections.abc import Callable
 
+from cases.app_controls import AppControls
 from cases.browser_keys import BrowserKeys
 from cases.drag_kind import DragKind
 from cases.entry_kind import EntryKind
@@ -82,6 +83,14 @@ class CaseContext:
     # A picture of the area of the screen. Fails the step when the driver supplies none.
     def picture(self, step: str, area: Rectangle) -> Picture:
         return supplied(self._supplies.take_picture, step, "a picture of the screen")(area)
+
+    # What reads the controls of the app from its page. Fails the step when the driver supplies nothing that does.
+    def app_controls(self, step: str) -> AppControls:
+        return supplied(self._supplies.app_controls, step, "the state of the controls from the page")
+
+    # Lets the app report one error with the text, whose absence at the end of the case then fails the case.
+    def expect_error(self, text: str) -> None:
+        self._session.waits.expect_error(text)
 
     # Has the browser load the page again, and returns once the app shows. Fails the step when the driver supplies no
     # way to do so.

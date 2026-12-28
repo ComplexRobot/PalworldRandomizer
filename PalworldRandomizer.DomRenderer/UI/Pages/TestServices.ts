@@ -1,4 +1,5 @@
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
+import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
 import type { IPageServices } from "./IPageServices.ts";
 
@@ -9,6 +10,7 @@ export function NewServices(changes: Partial<IPageServices> = {}): IPageServices
     return {
         Licenses: NewLicenses(),
         Settings: NewSettings("en"),
+        Randomizer: NewRandomizer(),
         Languages: LanguagesOf("en", "fr", "de"),
         GameFiles: null,
         DotNet: null,

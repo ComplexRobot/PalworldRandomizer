@@ -27,3 +27,7 @@ class ReportKind(Enum):
     ICONS = "Icons"
     # The page carried out an order to tell its own state.
     STATE = "State"
+    # The page carried out an order to tell the state of a control of the app.
+    CONTROL = "Control"
+    # The page carried out an order to put a text into its local storage.
+    SAVED = "Saved"

@@ -407,6 +407,11 @@ NightOnlyBossesSettingDescription: *NightOnly
 EggRespawnHoursSettingName: Egg Respawn Time
 EggRespawnHoursSettingDescription: >-
     The amount of time before a new egg spawns after collecting it on the overworld map. This is 3 hours in vanilla.
+AutoRestoreName: Auto-Restore Settings
+AutoRestoreDescription: Will automatically save options between opening and closing of the app.
+AreaGroupTypeGroupName: Area Group Type
+SpawnGroupTypeGroupName: Spawn Group Type
+WeightTypeGroupName: Weight Type
 SeedControlName: Seed
 SeedLockControlName: Lock Seed
 OptionControlName: Use This Option

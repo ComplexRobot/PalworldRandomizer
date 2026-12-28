@@ -41,6 +41,9 @@ declare module "*/Metadata/Settings.yaml" {
         /** The greatest number. */
         readonly max?: number;
 
+        /** The sign after the number. */
+        readonly unit?: string;
+
         /** The choices of a dropdown. */
         readonly values?: readonly string[];
 

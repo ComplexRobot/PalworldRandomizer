@@ -7,6 +7,7 @@ import type { ILanguage } from "./Languages/ILanguage.ts";
 import { type LanguageTexts, TextsIn, TextsLanguage } from "./Languages/LanguageTexts.ts";
 import type { ILicensesCommands } from "./Licenses/ILicensesCommands.ts";
 import type { IPageServices } from "./Pages/IPageServices.ts";
+import type { IRandomizerCommands } from "./Randomizer/IRandomizerCommands.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
 import { StripEnd } from "./StripEnd/StripEnd.tsx";
 import type { ITabCommands } from "./Tabs/ITabCommands.ts";
@@ -32,6 +33,9 @@ interface ILocalizedAppProperties {
     /** The settings, which hold the chosen language. */
     readonly Settings: ISettingsCommands;
 
+    /** The settings of the randomizer. */
+    readonly Randomizer: IRandomizerCommands;
+
     /** The languages that the user can choose, in their order. */
     readonly Languages: readonly ILanguage[];
 
@@ -45,13 +49,14 @@ interface ILocalizedAppProperties {
  */
 export function LocalizedApp(properties: ILocalizedAppProperties): ReactNode {
     const { Tabs: tabs, Licenses: licenses, Settings: settings, Languages: languages } = properties;
-    const { Host: host, GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
+    const { Host: host, Randomizer: randomizer, GameFiles: gameFiles, LanguageTexts: languageTexts } = properties;
     const dotNet = typeof host.DotNet === "string" ? null : host.DotNet;
     const { Language: code } = useStore(settings.State);
     const texts = useMemo(() => TextsIn(languageTexts, code), [languageTexts, code]);
     const services = useMemo((): IPageServices => ({
-        Licenses: licenses, Settings: settings, Languages: languages, GameFiles: gameFiles, DotNet: dotNet,
-    }), [licenses, settings, languages, gameFiles, dotNet]);
+        Licenses: licenses, Settings: settings, Randomizer: randomizer, Languages: languages, GameFiles: gameFiles,
+        DotNet: dotNet,
+    }), [licenses, settings, randomizer, languages, gameFiles, dotNet]);
     const language = TextsLanguage(languageTexts, code);
     useLayoutEffect(() => {
         document.documentElement.lang = language;

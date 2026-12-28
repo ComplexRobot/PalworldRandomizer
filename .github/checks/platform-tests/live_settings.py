@@ -6,9 +6,10 @@ from cases.damaged_settings import DAMAGED_FILE, DAMAGED_TEXT, DAMAGED_TITLE
 from cases.date_cases import CHOSEN_CLOCK, choose_date_form, require_date_form, type_bad_format
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
-from desktop.desktop_test_case import DesktopTestCase
 from desktop.kept_files import FILE_NAMES
 from desktop.limits import START_SECONDS
+from desktop.randomizer_steps import ADDITIONAL_SETTINGS, AUTO_RESTORE, open_category, require_switch
+from desktop.randomizer_test_case import CHOSEN_SEED, FIRST_SEED, SEED_NAME, RandomizerTestCase
 from desktop.setup_texts import EMPTY_TITLE
 from driver.app_data import settings_path
 from driver.session import Session
@@ -26,7 +27,7 @@ DAMAGED_SETTINGS = "{"
 
 # The settings. Each test starts with the paths of the two game files alone in them, with which the app opens the New
 # Tab page.
-class SettingsTests(DesktopTestCase):
+class SettingsTests(RandomizerTestCase):
     # Waits until the step left the file holding the saved value.
     def wait_until_saved(self, steps: CaseContext, step: str, settings: Path, saved: str) -> None:
         steps.wait(step, f"{saved} in {settings}", lambda: settings.read_text(ENCODING),
@@ -49,22 +50,49 @@ class SettingsTests(DesktopTestCase):
         with self.session() as session:
             require_language(self.shared_steps(session))
 
+    # Tests the form of dates and the settings of the randomizer together, because each start takes seconds.
+    #
     # A chosen order, separator and clock each change the example of a date and are there at the next start. A date
     # format for file names that is not good gets a warning, and the next start has the good one from before.
-    def test_the_next_start_has_the_chosen_form_of_dates(self) -> None:
+    #
+    # A number and a switch of the randomizer are on the disk as soon as the page shows them, so that an app that is
+    # killed shows them at the next start. The file with the other settings stays as it is. Once the user turned the
+    # switch for bringing back the values off, the next start has the default values, and the switch is still off.
+    # Turned on again, it saves what the page shows, and the start after that has it.
+    def test_the_next_starts_have_the_form_of_dates_and_the_settings_of_the_randomizer(self) -> None:
+        self.start_without_settings()
         settings = settings_path()
+        others = settings.read_bytes()
 
         with self.session() as session:
-            steps = self.shared_steps(session)
+            steps = self.open_randomizer(session, FIRST_SEED, False)
+            self.save_seed_lock(session, steps, True)
+            self.save_seed(session, steps, CHOSEN_SEED)
+            self.assertEqual(others, settings.read_bytes())
             choose_date_form(steps)
 
             for name in DATE_FORM_NAMES:
                 self.wait_until_saved(steps, f"choose {CHOSEN_CLOCK!r}", settings, name)
 
             type_bad_format(steps)
+            self.kill_app(session)
 
         with self.session() as session:
-            require_date_form(self.shared_steps(session))
+            steps = self.open_randomizer(session, CHOSEN_SEED, True)
+            open_category(steps, ADDITIONAL_SETTINGS)
+            self.save_auto_restore(session, steps, False)
+            require_date_form(steps)
+
+        with self.session() as session:
+            steps = self.open_randomizer(session, FIRST_SEED, False)
+            self.save_seed_lock(session, steps, True)
+            open_category(steps, ADDITIONAL_SETTINGS)
+            require_switch(steps, f"open {ADDITIONAL_SETTINGS!r}", AUTO_RESTORE, False)
+            saved = self.save_auto_restore(session, steps, True)
+            self.assertEqual(FIRST_SEED, saved["Values"][SEED_NAME])
+
+        with self.session() as session:
+            self.open_randomizer(session, FIRST_SEED, True)
 
     # The dropdown on the Settings page and the language button change the same language and both show it.
     def test_the_dropdown_and_the_language_button_show_the_same_language(self) -> None:

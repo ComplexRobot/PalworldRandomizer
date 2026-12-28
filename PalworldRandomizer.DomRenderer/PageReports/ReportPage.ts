@@ -3,7 +3,9 @@ import { ErrorText } from "../Renderer/ErrorText.ts";
 import { HasErrorName } from "../Renderer/HasErrorName.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
 import { ContentsOrders } from "./ContentsOrders.ts";
+import type { IAppOrders } from "./IAppOrders.ts";
 import { PageContents } from "./PageContents.ts";
+import { PageControls } from "./PageControls.ts";
 import { PageReporter } from "./PageReporter.ts";
 import { PageState } from "./PageState.ts";
 
@@ -122,6 +124,23 @@ async function TellState(state: PageState, reporter: PageReporter, order: number
     }
 }
 
+/** Carries out the orders about the app in this page, and answers them through the reporter. */
+function AppOrders(reporter: PageReporter): IAppOrders {
+    const controls = new PageControls(document);
+    return {
+        /** Reads the control now. */
+        TellControl(order, name) {
+            reporter.ReportControl(order, controls.StateOf(name));
+        },
+
+        /** Replaces the entry. */
+        SaveText(order, name, text) {
+            localStorage.setItem(name, text);
+            reporter.ReportSavedText(order);
+        },
+    };
+}
+
 /** Reports what this page sees to the test server, and carries out its orders. One that fails counts as an error. */
 function Start(): void {
     const reporter = new PageReporter(document, ReadErrorLog, Send);
@@ -133,7 +152,7 @@ function Start(): void {
         reporter.ReportContents(order, state);
     }, order => {
         TellState(pageState, reporter, order).catch(reportError);
-    });
+    }, AppOrders(reporter));
     setInterval(() => {
         reporter.ReportDotNet(IsDotNetLoaded());
         reporter.ReportLoggedErrors();

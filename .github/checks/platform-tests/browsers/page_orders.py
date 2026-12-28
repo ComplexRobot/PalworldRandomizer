@@ -30,6 +30,14 @@ class PageOrders(OrderGiver, OrderSource):
     def order_state(self) -> int:
         return self._give(OrderKind.STATE)
 
+    # OrderGiver: orders the state of a control.
+    def order_control(self, name: str) -> int:
+        return self._give(OrderKind.CONTROL, Name=name)
+
+    # OrderGiver: orders a text in the storage.
+    def order_save(self, name: str, text: str) -> int:
+        return self._give(OrderKind.SAVE, Name=name, Text=text)
+
     # OrderGiver: takes the order back.
     def withdraw(self) -> None:
         self._text = ""

@@ -10,6 +10,7 @@ import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
@@ -54,7 +55,8 @@ function DrawSetup(context: TestContext, dotNet: IUIHost["DotNet"], count = 1): 
     }
 
     render(<LocalizedApp Host={TestHost({ DotNet: dotNet })} Tabs={tabs} Licenses={NewLicenses()} Toasts={toasts}
-        GameFiles={null} Settings={NewSettings("en")} Languages={LanguagesOf("en")} LanguageTexts={_languageTexts} />);
+        GameFiles={null} Settings={NewSettings("en")} Randomizer={NewRandomizer()} Languages={LanguagesOf("en")}
+        LanguageTexts={_languageTexts} />);
     context.after(() => {
         act(() => {
             toasts.State.getState().Toasts.forEach(toast => {

@@ -2,8 +2,10 @@ import Assert from "node:assert/strict";
 import { mock, test, type TestContext } from "node:test";
 import { act, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import { Settle } from "./GameFiles/TestSettle.ts";
 import { TestHost } from "./Host/TestHost.ts";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
+import { RandomizerSettingsName } from "./Randomizer/RandomizerFiles.ts";
 import { StorageKey } from "./Settings/PageStorage.ts";
 import { SettingsName } from "./Settings/SettingsName.ts";
 import { MemoryStorage, SavedText } from "./Settings/TestSettings.ts";
@@ -15,15 +17,19 @@ import { StartUI } from "./StartUI.tsx";
 /** The key of the settings in the storage of the page. */
 const _settingsKey = StorageKey(SettingsName);
 
+/** The key of the settings of the randomizer there. */
+const _randomizerKey = StorageKey(RandomizerSettingsName);
+
 /**
- * Starts the UI in the page as the browser's host does, with French as the saved language, and returns the list of the
- * errors that it reports.
+ * Starts the UI in the page as the browser's host does, with French as the saved language and one saved setting of the
+ * randomizer, and returns the list of the errors that it reports.
  */
 async function StartInPage(): Promise<readonly string[]> {
     const errors: string[] = [];
     AddLayout();
     AddPopovers();
     window.localStorage.setItem(_settingsKey, SavedText("fr"));
+    window.localStorage.setItem(_randomizerKey, JSON.stringify({ Values: { RandomizeField: false } }));
     AddPageElements();
     await act(() => StartUI(TestHost({ ReportError: text => errors.push(text) })));
     return errors;
@@ -154,6 +160,16 @@ async function TestReports(context: TestContext, errors: readonly string[]): Pro
         Assert.equal(ButtonFlag(), "Assets/Pictures/Flags/IT.png");
         Assert.equal(errors.length, reported + 1);
         Assert.match(errors.at(-1) ?? "", /^Error: refused/);
+    });
+
+    await context.test("the page of the randomizer shows a saved value, and saves a change of it", async () => {
+        await userEvent.click(screen.getByRole("button", { name: "Pal Spawn Randomizer Settings" }));
+        const overworld = screen.getByRole<HTMLInputElement>("switch", { name: "Overworld Pals" });
+        Assert.equal(overworld.checked, false);
+        await userEvent.click(overworld);
+        Assert.equal(overworld.checked, true);
+        await Settle();
+        Assert.match(window.localStorage.getItem(_randomizerKey) ?? "", /"RandomizeField": ?true/);
     });
 }
 

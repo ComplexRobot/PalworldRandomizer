@@ -8,6 +8,7 @@ export const RandomizerSettings: readonly IRandomizerSetting[] = Entries.map(ent
     Default: entry.default,
     Least: entry.min ?? null,
     Greatest: entry.max ?? null,
+    Unit: entry.unit ?? null,
     Choices: entry.values ?? null,
     Category: entry.category ?? null,
     Group: entry.group ?? null,

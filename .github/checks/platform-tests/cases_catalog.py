@@ -14,6 +14,7 @@ from cases.operating_system import OperatingSystem
 from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME
 from cases.page_cases import KEPT_CONTENTS_CASE_NAME
 from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME
+from cases.randomizer_cases import CONTROLS_CASE_NAME, SAVING_CASE_NAME
 from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from cases.target_profile import TargetProfile
 from cases.warning_cases import WARNING_CASE_NAME
@@ -38,6 +39,8 @@ OWN_CASES: dict[str, Callable[[TargetProfile], bool]] = {
     MOVED_CONTENTS_CASE_NAME: in_a_browser,
     GROWN_BOX_CASE_NAME: in_a_browser,
     WARNING_CASE_NAME: lambda profile: profile.browser != Browser.SAFARI,
+    CONTROLS_CASE_NAME: in_a_browser,
+    SAVING_CASE_NAME: in_a_browser,
     "Wrapped tabs leave the language and the settings button at the end of the first row":
         lambda profile: profile.browser == Browser.FIREFOX,
 }

@@ -7,6 +7,7 @@ import { TestGameData, TestGameFiles, TestHost } from "../Host/TestHost.ts";
 import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
+import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
 import { TabCommands } from "../Tabs/TabCommands.ts";
@@ -64,7 +65,8 @@ export async function StartApp(plan: IPlannedStart = {}): Promise<IStartedApp> {
         { Log: error => errors.push(error), Show: error => errors.push(error) });
     Assert.ok(files);
     render(<LocalizedApp Host={host} Tabs={tabs} Licenses={NewLicenses()} GameFiles={files} Toasts={toasts}
-        Settings={settings} Languages={LanguagesOf("en", "de")} LanguageTexts={_languageTexts} />);
+        Settings={settings} Randomizer={NewRandomizer()} Languages={LanguagesOf("en", "de")}
+        LanguageTexts={_languageTexts} />);
     await Settle();
     act(() => {
         files.ShowPage();

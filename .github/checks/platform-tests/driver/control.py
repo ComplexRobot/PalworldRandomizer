@@ -14,6 +14,7 @@ OUTLINE_INDENT = "    "
 # other controls. Caret is the caret's place in the text of a text box, None for other controls. Expanded is whether the
 # list of a dropdown is open, None for other controls and where the driver does not know it. A dropdown holds no
 # controls, because its choices show only while it is open and the systems list them in different ways.
+# The value of a number box is its number, and a switch is selected while it is on.
 @dataclass(frozen=True)
 class Control:
     role: Role

@@ -43,18 +43,28 @@ def scroll_back_to_text_box(context: CaseContext, label: str) -> Control:
     return _scroll_to(context, "text box", label, lambda locators: locators.text_box(label), can_go_up=True)
 
 
-# Turns the wheel over the Settings page, which opens at its start, until a user sees the whole control of the kind with
-# the label, and returns the control at its place at rest. Fails the step with that place when the page cannot show it:
-# when it lies above the part that shows and the wheel cannot go up, when a turn moved it past that part, or when the
-# wheel no longer moves it.
+# Scrolls to the number box with the label on the page with the title, as _scroll_to does.
+def scroll_to_number_box(context: CaseContext, label: str, title: str) -> Control:
+    return _scroll_to(context, "number box", label, lambda locators: locators.number_box(label), title=title)
+
+
+# Scrolls to the switch with the label on the page with the title, as _scroll_to does.
+def scroll_to_switch(context: CaseContext, label: str, title: str) -> Control:
+    return _scroll_to(context, "switch", label, lambda locators: locators.switch(label), title=title)
+
+
+# Turns the wheel over the page with the title, which opens at its start, until a user sees the whole control of the
+# kind with the label, and returns the control at its place at rest. Fails the step with that place when the page cannot
+# show it: when it lies above the part that shows and the wheel cannot go up, when a turn moved it past that part, or
+# when the wheel no longer moves it.
 def _scroll_to(context: CaseContext, kind: str, label: str, find: Callable[[Locators], Control],
-    can_go_up: bool = False) -> Control:
+    can_go_up: bool = False, title: str = SETTINGS_PAGE) -> Control:
     step = f"scroll to the {kind} {label!r}"
 
     # The control and the part of the page that shows, as they are now.
     def read() -> tuple[Control, Rectangle]:
         locators = context.locators()
-        return find(locators), locators.page_area(SETTINGS_PAGE)
+        return find(locators), locators.page_area(title)
 
     # Both once two reads in a row are the same.
     def read_at_rest() -> tuple[Control, Rectangle]:

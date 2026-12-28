@@ -1,11 +1,16 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
+import { GoBack } from "../History/HistoryRules.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
+import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { BackTitles, CategoryButton, DrawPage, MarkedTitles, OpenTitles, Scroller } from "./TestCategories.tsx";
+import { NewServices } from "./TestServices.ts";
 
 /** The titles of the categories, in the order of the list. */
 const _titles: readonly string[] = [
@@ -80,4 +85,34 @@ await test("the list, the heading and the history name the categories in the lan
     Assert.deepEqual(OpenTitles(), ["Zufall"]);
     Assert.deepEqual(Headings(), ["Wahrscheinlichkeit"]);
     Assert.equal(MarkedTitles()[3], "Wahrscheinlichkeit*");
+});
+
+await test("a page or a category that opens gives the focus to no number box", async () => {
+    DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ RandomSeedLocked: true }) }));
+    Assert.ok(screen.getByRole("spinbutton", { name: "Random Seed: Seed" }).matches(":enabled"));
+    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+
+    for (const title of _titles) {
+        const button = CategoryButton(title);
+        await userEvent.click(button);
+        Assert.ok(HasFocus(button), title);
+    }
+
+    await Click("Back");
+    Assert.ok(HasFocus(screen.getByRole("button", { name: "Back" })));
+});
+
+await test("an unfinished entry counts for its own setting when the way back opens another category", async () => {
+    const services = NewServices();
+    const { Tabs: tabs } = DrawPage("RandomizerSettings", services);
+    await userEvent.click(CategoryButton("Individual Count Multiplier"));
+    await userEvent.click(CategoryButton("Level Adjustment"));
+    TypeAtOnce(screen.getByRole("spinbutton", { name: "Dungeon (%)" }), "77");
+    act(() => {
+        tabs.ChangeHistory(1, GoBack);
+    });
+    const shown = screen.getAllByRole<HTMLInputElement>("spinbutton", { name: /\(%\)$/ }).map(box => box.value);
+    Assert.deepEqual(shown, shown.map(() => "100"));
+    const { DungeonLevel: level, FieldCount: count } = services.Randomizer.State.getState().Values;
+    Assert.deepEqual([level, count], [77, 100]);
 });

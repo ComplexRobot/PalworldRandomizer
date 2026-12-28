@@ -6,6 +6,7 @@ from dataclasses import dataclass, fields
 
 from browsers.report_kind import ReportKind
 from cases.contents_state import ContentsState
+from cases.control_state import ControlState
 
 
 # One report that the report script sent from the page. Load is the time the page was loaded, which orders the loads,
@@ -31,6 +32,8 @@ class PageReport:
     order: int = 0
     # The state of the contents of the tests, or None in a report of another kind than CONTENTS.
     contents: ContentsState | None = None
+    # The state of a control of the app, or None in a report of another kind than CONTROL.
+    control: ControlState | None = None
     # The names of the icons in the database of the page.
     names: Sequence[str] = ()
 
@@ -58,6 +61,11 @@ def _contents_words(report: PageReport) -> str:
         f"selected {state.selected!r}, scrolled to {state.right},{state.down}, focus on {state.focused!r}")
 
 
+# The answer to an order about a control in words.
+def _control_words(report: PageReport) -> str:
+    return f"order {report.order} answered: {report.control}"
+
+
 # The format of each kind of report, and the fields that every report holds.
 FORMATS: Mapping[ReportKind, _Format] = {
     ReportKind.STARTED: _Format({"Isolated": (bool,)},
@@ -77,6 +85,10 @@ FORMATS: Mapping[ReportKind, _Format] = {
     ReportKind.ICONS: _Format({"Names": (list,)}, lambda report: f"icons in the database: {report.names}"),
     ReportKind.STATE: _Format({"Order": (int,), "Text": (str,)},
         lambda report: f"order {report.order} answered with the state of the page"),
+    ReportKind.CONTROL: _Format({"Order": (int,), "Count": (int,), "Value": (str,), "Selected": (str,),
+        "Disabled": (bool,), "Focused": (bool,), "Reachable": (bool,), "Left": (int, float), "Top": (int, float),
+        "Width": (int, float), "Height": (int, float), "PageWidth": (int, float)}, _control_words),
+    ReportKind.SAVED: _Format({"Order": (int,)}, lambda report: f"order {report.order} answered: text saved"),
 }
 SHARED_FIELDS: Mapping[str, tuple[type, ...]] = {"Load": (int, float), "Sequence": (int,), "Kind": (str,)}
 
@@ -100,5 +112,9 @@ def parse_report(message: str) -> PageReport:
 
     if kind is ReportKind.CONTENTS:
         members["contents"] = ContentsState(**{field.name: members.pop(field.name) for field in fields(ContentsState)})
+
+    if kind is ReportKind.CONTROL:
+        members["control"] = ControlState(**{field.name: members.pop(field.name.replace("_", ""))
+            for field in fields(ControlState)})
 
     return PageReport(**members)

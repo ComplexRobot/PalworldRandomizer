@@ -1,11 +1,21 @@
 import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import type { IContentsState } from "./IContentsState.ts";
+import type { IControlState } from "./IControlState.ts";
 
 /** The answer to an order: the state of the contents that the tests brought into the page. */
 interface IContentsEvent extends IContentsState {
     /** The kind of the answer. */
     readonly Kind: "Contents";
+
+    /** The number of the order. */
+    readonly Order: number;
+}
+
+/** The answer to an order: the state of a control of the app. */
+interface IControlEvent extends IControlState {
+    /** The kind of the answer. */
+    readonly Kind: "Control";
 
     /** The number of the order. */
     readonly Order: number;
@@ -75,14 +85,22 @@ type PageEvent =
         /** The state in words. */
         readonly Text: string;
     }
-    | IContentsEvent;
+    | {
+        /** The kind of the answer to an order to save a text. */
+        readonly Kind: "Saved";
+
+        /** The number of the order. */
+        readonly Order: number;
+    }
+    | IContentsEvent
+    | IControlEvent;
 
 /**
  * Reports to the platform tests what a page of the app sees: each keydown, whether the page canceled it, each keyup,
  * the keyboard focus, that .NET has loaded, that the browser has saved a game file for the next visit, uncaught errors,
  * unhandled rejections, the entries of the app's error log, the state of the contents that the tests brought into the
- * page and that of the page itself. It only watches: it cancels no event, stops none and changes nothing in the page.
- * The tests alone load it, and no host publishes it.
+ * page, that of the controls of the app and that of the page itself. It only watches: it cancels no event, stops none
+ * and changes nothing in the page. The tests alone load it, and no host publishes it.
  */
 export class PageReporter {
     /** The window of the page. */
@@ -155,6 +173,16 @@ export class PageReporter {
     /** Reports the state of the contents that the tests brought into the page, as the answer to the order. */
     public ReportContents(order: number, state: IContentsState): void {
         this.Report({ Kind: "Contents", Order: order, ...state });
+    }
+
+    /** Reports the state of a control of the app, as the answer to the order. */
+    public ReportControl(order: number, state: IControlState): void {
+        this.Report({ Kind: "Control", Order: order, ...state });
+    }
+
+    /** Reports that a text is in the storage of the page, as the answer to the order. */
+    public ReportSavedText(order: number): void {
+        this.Report({ Kind: "Saved", Order: order });
     }
 
     /** Reports the state of the page in words, as the answer to the order. */

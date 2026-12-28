@@ -9,3 +9,7 @@ class OrderKind(Enum):
     READ = "Read"
     # To tell the state of the page itself.
     STATE = "State"
+    # To tell the state of a control of the app.
+    CONTROL = "Control"
+    # To put a text into the local storage of the page.
+    SAVE = "Save"

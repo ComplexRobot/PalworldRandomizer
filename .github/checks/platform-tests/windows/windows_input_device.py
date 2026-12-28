@@ -45,7 +45,7 @@ KEYS = {Key.CONTROL: _KeyCode(0x11), Key.SHIFT: _KeyCode(0x10), Key.ALT: _KeyCod
     Key.COMMAND: _KeyCode(0x5B, is_extended=True), Key.TAB: _KeyCode(0x09),
     Key.F10: _KeyCode(0x79), Key.UP: _KeyCode(0x26, is_extended=True), Key.DOWN: _KeyCode(0x28, is_extended=True),
     Key.LEFT: _KeyCode(0x25, is_extended=True), Key.RIGHT: _KeyCode(0x27, is_extended=True),
-    Key.ESCAPE: _KeyCode(0x1B), Key.ENTER: _KeyCode(0x0D)}
+    Key.UP: _KeyCode(0x26, is_extended=True), Key.ESCAPE: _KeyCode(0x1B), Key.ENTER: _KeyCode(0x0D)}
 
 
 # Sends real input through SendInput, the system's input stream that a mouse and keyboard feed, so that it reaches

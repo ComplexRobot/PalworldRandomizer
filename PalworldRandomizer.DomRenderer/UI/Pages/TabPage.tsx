@@ -73,8 +73,9 @@ function CategoryPanel(categories: PageCategories, properties: ITabPagePropertie
 
 /** The page Randomizer Settings. */
 const _randomizerSettings: IPageDrawing = {
-    Main: ({ Tab: tab, Texts: texts }) =>
-        <RandomizerSettingsPage Category={CurrentCategory(RandomizerCategories, tab.Page.History)} Texts={texts} />,
+    Main: ({ Tab: tab, Services: services, Texts: texts }) => <RandomizerSettingsPage
+        Category={CurrentCategory(RandomizerCategories, tab.Page.History)} Randomizer={services.Randomizer}
+        Texts={texts} />,
     Panels: properties => CategoryPanel(RandomizerCategories, properties),
 };
 
