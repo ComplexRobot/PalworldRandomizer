@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { Activity, type ComponentProps, type ReactNode, useState } from "react";
 import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
@@ -60,6 +60,11 @@ async function Drag(distance: number, user = userEvent.setup()): Promise<typeof 
     return user;
 }
 
+/** The selected text in the box. */
+function Selected(): string {
+    return Box().value.slice(Box().selectionStart ?? 0, Box().selectionEnd ?? 0);
+}
+
 /** Whether the browser still does what it does at a press of the key in the box. */
 function KeepsDefault(press: KeyboardEventInit): boolean {
     return fireEvent.keyDown(Box(), press);
@@ -116,9 +121,9 @@ await test("the browser selects no text from a press on, and a tap on a box with
     Assert.equal(fireEvent.mouseDown(Box()), false);
     Assert.deepEqual([Box().selectionStart, Box().selectionEnd], [0, 2]);
     RunOnTouchScreen(context);
-    Assert.equal(fireEvent.mouseDown(Box()), true);
+    Assert.deepEqual([fireEvent.mouseDown(Box()), fireEvent.mouseUp(Box())], [true, true]);
     Box().blur();
-    Assert.equal(fireEvent.mouseDown(Box()), false);
+    Assert.deepEqual([fireEvent.mouseDown(Box()), fireEvent.mouseUp(Box())], [false, false]);
 });
 
 await test("a drag that ends a few pixels past the reach changes the number by one", async () => {
@@ -167,6 +172,62 @@ await test("the box takes no keys during a drag", async () => {
     Assert.deepEqual(reports(), []);
     await user.pointer("[/MouseLeft]");
     Assert.deepEqual(reports(), [28]);
+});
+
+await test("a drag selects the whole number at its release, and nothing while the button is down", async () => {
+    const reports = DrawBox();
+    const user = await Drag(40);
+    Assert.deepEqual([Box().value, Selected()], ["28", ""]);
+    await user.pointer("[/MouseLeft]");
+    Assert.deepEqual([Box().value, Selected()], ["28", "28"]);
+    await Drag(-40, user);
+    await user.keyboard("{Escape}");
+    Assert.deepEqual([Box().value, Selected()], ["28", ""]);
+    await user.pointer(At(0));
+    Assert.equal(Selected(), "");
+    await user.pointer("[/MouseLeft]");
+    Assert.equal(Selected(), "28");
+    await user.keyboard("55{Enter}");
+    Assert.deepEqual(reports(), [28, 55]);
+});
+
+await test("the whole number is selected after each key that changes it or ends an entry", () => {
+    DrawBox({ Greatest: 50 });
+    Box().focus();
+    const presses: readonly (readonly [string | null, string, string])[] = [
+        ["45", "Enter", "45"], ["12", "Escape", "45"], ["45", "Enter", "45"], ["abc", "Enter", "45"],
+        [null, "ArrowUp", "46"], [null, "ArrowDown", "45"], ["70", "ArrowUp", "50"], [null, "ArrowUp", "50"],
+        [null, "Enter", "50"], [null, "Escape", "50"],
+    ];
+    presses.forEach(([text, key, number]) => {
+        if (text === null) {
+            Box().setSelectionRange(1, 1);
+        } else {
+            Type(text);
+        }
+
+        KeepsDefault({ key });
+        Assert.deepEqual([Box().value, Selected()], [number, number], `${String(text)}, ${key}`);
+    });
+});
+
+await test("a caret and an unfinished entry stay when the window loses the focus and gets it back", () => {
+    DrawBox();
+    Box().focus();
+    Assert.equal(Selected(), "20");
+    Box().setSelectionRange(1, 1);
+    ["20", "345"].forEach(text => {
+        fireEvent.blur(Box());
+        fireEvent.focus(Box());
+        Assert.deepEqual([Box().value, Box().selectionStart, Box().selectionEnd], [text, 1, 1]);
+        Type("345");
+        Box().setSelectionRange(1, 1);
+    });
+    act(() => {
+        Box().blur();
+    });
+    Box().focus();
+    Assert.equal(Selected(), "99");
 });
 
 await test("a typed number shows at once and counts at Enter or when the user leaves the box", () => {

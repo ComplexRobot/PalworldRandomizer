@@ -65,6 +65,18 @@ await test("the Tab key goes to the chance and then to the switch, and leaves ou
     Assert.ok(HasFocus(ChanceBox()));
 });
 
+await test("the numbers of a switch stand together without the switch, and a lone switch has none", () => {
+    render(<SwitchRow Label={_label} Description={_description} IsDisabled={false} IsOn OnSwitch={mock.fn()}
+        Parts={[NumberPart("Rarity 6-7", 18), NumberPart("Rarity 8+", 30)]} />);
+    const parts = Array.from(document.getElementsByClassName("row-parts"));
+    Assert.deepEqual(parts.map(element => element.getElementsByTagName("input").length), [2]);
+    Assert.equal(parts[0]?.contains(SwitchOfRow()), false);
+    cleanup();
+    render(<SwitchRow Label={_label} Description={_description} IsDisabled={false} IsOn OnSwitch={mock.fn()} />);
+    Assert.equal(document.getElementsByClassName("row-parts").length, 0);
+    Assert.equal(SwitchOfRow().checked, true);
+});
+
 await test("nothing in a disabled row reacts, and the switch still shows whether it is on", async () => {
     const onSwitch = mock.fn();
     render(<SwitchRow Label={_label} Description={_description} IsDisabled IsOn OnSwitch={onSwitch}

@@ -8,6 +8,9 @@ export interface IDockedPart {
     /** The title of a panel, or null for the main part, which the user cannot hide and which has no header. */
     readonly Title: string | null;
 
+    /** Whether the main part takes the focus, so that the keys scroll it. It does not when nothing says so. */
+    readonly TakesFocus?: boolean;
+
     /** What the part holds. */
     readonly Content: ReactNode;
 }

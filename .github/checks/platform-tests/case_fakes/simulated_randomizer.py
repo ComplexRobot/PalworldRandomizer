@@ -105,9 +105,12 @@ class SimulatedRandomizer:
         self._values[self.focused] = str(int(before) + int((left - start) / STEP_WIDTH))
         self.selected = self._values[self.focused] if Fault.DRAG_SELECTS_THE_NUMBER in self._faults else ""
 
-    # Ends a drag.
+    # Ends a drag, and selects the number with the keys.
     def release(self) -> None:
         self._drag = None
+
+        if self.focused is not None and Fault.RELEASE_SELECTS_NOTHING not in self._faults:
+            self.selected = self._values[self.focused]
 
     # Clicks the control: turns a switch, chooses an option or opens a dropdown.
     def click(self, name: str) -> None:

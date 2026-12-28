@@ -1,4 +1,4 @@
-import { type ReactNode, useRef, useState } from "react";
+import { type HTMLAttributes, type ReactNode, useRef, useState } from "react";
 import type { Texts } from "../Texts/Texts.ts";
 import { useAreaSize } from "./AreaSize.tsx";
 import type { Arrangement } from "./Arrangement.ts";
@@ -31,6 +31,17 @@ interface IDockedPartsProperties {
 
     /** Makes the change to the arrangement. */
     readonly OnChange: ChangeHandler;
+}
+
+/**
+ * The tabIndex of a main part that takes the focus, which the Tab key reaches in its order. So the keys can scroll it
+ * in every browser, also while it holds no control that takes the focus. A screen reader tells its name there.
+ */
+const _tabStop = 0;
+
+/** The attributes by which a main part with the name takes the focus, or none when it does not take it. */
+function FocusAttributes(name: string, takesFocus = false): HTMLAttributes<HTMLElement> {
+    return takesFocus ? { role: "group", "aria-label": name, tabIndex: _tabStop } : {};
 }
 
 /**
@@ -87,8 +98,9 @@ export function DockedParts(properties: IDockedPartsProperties): ReactNode {
     }
 
     return <div className="docked-parts" ref={area}>
-        {parts.map(({ Name: name, Title: title, Content: content }) => title === null
+        {parts.map(({ Name: name, Title: title, TakesFocus: takesFocus, Content: content }) => title === null
             ? <div key={name} className="docked-part" data-part={covering === null ? name : undefined}
+                {...FocusAttributes(NameOfPart(parts, name, texts), takesFocus)}
                 style={PlaceStyle(PlaceBesideBorders(uncovered, name), covering === null)}>
                 {content}
             </div>

@@ -79,24 +79,30 @@ def each_kind_of_setting_changes(context: CaseContext) -> None:
 
 
 # A drag to the right changes the number, which stays after the release. Escape brings it back during a drag to the
-# left, and it stays there while the button is still held and after its release. No drag selects text.
+# left, and it stays there while the button is still held and after its release. No text is selected while the button is
+# down, and the whole number after each release, so that a typed number replaces it.
 def _drag_a_number(context: CaseContext, page: RandomizerPage) -> None:
     start = page.reach(DRAGGED_LEVEL)
     dragged = _drag(context, page, start, DRAG_DISTANCE, FIRST_LEVEL)
     context.actions.release()
-    _hold_dragged(page, "release the dragged number", dragged)
+    _hold_released(page, "release the dragged number", dragged)
     _drag(context, page, start, -DRAG_DISTANCE, dragged)
     context.actions.press_keys(Key.ESCAPE)
-    page.wait_value("press Escape during the drag", DRAGGED_LEVEL, dragged)
+    page.wait("press Escape during the drag", DRAGGED_LEVEL, f"with {dragged!r} and no selected text",
+        lambda state: (state.value, state.selected) == (dragged, ""))
     context.actions.move(start)
     context.actions.release()
-    _hold_dragged(page, "release the number after Escape", dragged)
+    _hold_released(page, "release the number after Escape", dragged)
+    context.actions.type_text(TYPED_NUMBER)
+    context.actions.press_keys(Key.ENTER)
+    page.wait_value(f"type {TYPED_NUMBER!r} after the drag and press Enter", DRAGGED_LEVEL, TYPED_NUMBER)
 
 
-# Requires that the step left the dragged number with the value and no text selected.
-def _hold_dragged(page: RandomizerPage, step: str, value: str) -> None:
-    page.hold(step, DRAGGED_LEVEL, f"with {value!r} and no selected text",
-        lambda state: (state.value, state.selected) == (value, ""))
+# Waits until the step left the dragged number with the value, all of which is selected, and requires that it stays so.
+def _hold_released(page: RandomizerPage, step: str, value: str) -> None:
+    for require in (page.wait, page.hold):
+        require(step, DRAGGED_LEVEL, f"with {value!r}, all of it selected",
+            lambda state: (state.value, state.selected) == (value, value))
 
 
 # Presses the number at the start and moves the pointer across by the distance, with the button held. Requires another

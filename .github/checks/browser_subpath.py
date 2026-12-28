@@ -22,6 +22,7 @@ from functools import partial
 from browser_app import ERROR_LOG, TOASTS
 from browser_borders import check_borders
 from browser_categories import check_categories
+from browser_category_keys import check_category_keys
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
 from browser_docked_contents import check_docked_contents
@@ -66,9 +67,11 @@ from browser_randomizer_keyboard import check_randomizer_keyboard
 from browser_randomizer_names import check_randomizer_names
 from browser_randomizer_numbers import check_randomizer_numbers
 from browser_randomizer_sizes import check_randomizer_phone, check_randomizer_sizes
+from browser_randomizer_typing import check_randomizer_typing
 from browser_resting_borders import check_resting_borders
 from browser_results import Results
 from browser_scrolled_parts import check_scrolled_parts
+from browser_second_clicks import check_double_click, check_double_tap
 from browser_servers import UI_FILES, Servers
 from browser_settings_panels import check_settings_panels
 from browser_small_text import check_small_text
@@ -149,6 +152,9 @@ def tab_and_panel_cases(chromium, servers):
         Case("Least panels case", check_least_panels, chromium, servers.app),
         Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
         Case("Categories case", check_categories, chromium, servers.app),
+        Case("Category keys case", check_category_keys, chromium, servers.app),
+        Case("Double-click case", check_double_click, chromium, servers.app),
+        Case("Double tap case", check_double_tap, chromium, servers.app),
         Case("Borders case", check_borders, chromium, servers.app),
         Case("Page borders case", check_page_borders, chromium, servers.app),
         Case("Resting borders case", check_resting_borders, chromium, servers.app),
@@ -166,6 +172,7 @@ def randomizer_cases(chromium, servers):
     return [
         Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
         Case("Randomizer numbers case", check_randomizer_numbers, chromium, servers.app),
+        Case("Randomizer typing case", check_randomizer_typing, chromium, servers.app),
         Case("Randomizer sizes case", check_randomizer_sizes, chromium, servers.app),
         Case("Randomizer phone case", check_randomizer_phone, chromium, servers.app),
         Case("Randomizer contrast case", check_randomizer_contrast, chromium, servers.app),

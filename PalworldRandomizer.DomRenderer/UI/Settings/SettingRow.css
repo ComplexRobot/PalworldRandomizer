@@ -1,5 +1,12 @@
-/* The control stands below the texts at the left, because the toasts of a first start lie over the right side. */
+/*
+    The control stands below the texts at the left, because the toasts of a first start lie over the right side. The
+    sizes in cqi go by the width of the row. The variable holds the width in em that the longest
+    choice of the dropdowns on a page needs.
+*/
 .setting-row {
+    --longest-choice: 8.7;
+
+    container-type: inline-size;
     display: flex;
     flex-direction: column;
     align-items: flex-start;
@@ -36,12 +43,17 @@
     max-width: 100%;
 }
 
-/* Several controls stand side by side, each with its caption before it. */
-.row-parts {
+/*
+    Several controls stand side by side, each with its caption before it. A switch for all of them stands after them, or
+    in a line of its own once they need more than one.
+*/
+.row-parts,
+.switched-parts {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
     gap: var(--space-m) var(--space-xl);
+    min-width: 0;
 }
 
 .row-part {
@@ -76,6 +88,8 @@
     which grows with the text size.
 */
 .setting-rows .setting-row {
+    --longest-choice: 10.2;
+
     flex-flow: row wrap;
     align-items: center;
     justify-content: space-between;
@@ -89,16 +103,31 @@
     min-width: 0;
 }
 
-/*
-    On a phone with text at 200 percent, the text of a control stops growing at a share of the width of the rows, before
-    a dropdown cuts its choice.
-*/
-.setting-rows {
-    container-type: inline-size;
-}
-
+/* On a phone with text at 200 percent, a number stops growing at a share of the width of its row. */
 .setting-rows .setting-control {
     font-size: min(1em, 8cqi);
+}
+
+/*
+    The text of a dropdown, which takes over this size, gets smaller where the row has no room for the longest choice.
+    The borders, the paddings and the arrow take up to 45 pixels, those in WebKit, and a few more stay free.
+*/
+.setting-control:has(> .select-box) {
+    font-size: min(1em, (100cqi - 48px) / var(--longest-choice));
+}
+
+/*
+    Group Weight Mode has a much longer choice than the other dropdowns, which so keep a larger text. On a narrow phone,
+    TouchText.css stops the text at 16 pixels, and the paddings give the choice the rest.
+*/
+.setting-control:has(> .select-box > option[value="Rarity Average (Blend Fractions)"]) {
+    --longest-choice: 15.4;
+}
+
+@container (width < 292px) {
+    .select-box:has(> option[value="Rarity Average (Blend Fractions)"]) {
+        padding-inline: var(--space-s) 0;
+    }
 }
 
 /* Where the parts of a row stand below each other, their controls start in one line. */

@@ -1,17 +1,20 @@
 # The checks of the numbers of the Randomizer Settings page under a finger and a pen, in a real browser, for
 # browser_subpath.py. They run on a phone. A finger and a pen change a number by a sideways drag, a finger that moves up
-# or down scrolls the page and changes nothing, and a tap lets the user type. Each check reads the number in its box and
-# the one that the browser keeps for the next start.
+# or down scrolls the page and changes nothing, and a tap lets the user type. A number that the user typed without
+# leaving its box counts before the drag of another one, by a finger and, on the page before it becomes that of a phone,
+# by the mouse. Each check reads the number in its box and the one that the browser keeps for the next start.
 import json
 import time
 
-from browser_app import SETTLE_SECONDS, is_focused, wait_for_start
+from browser_app import IS_VISIBLE, SETTLE_SECONDS, is_focused, wait_for_start
 from browser_page import shown
 from browser_pages import UNZOOMED_TEXT_SIZE
+from browser_panel_parts import strip_of
 from browser_pen import Pen
-from browser_randomizer_parts import (COUNTS, PROBABILITY, SAVED, SPAWNS, control_of, open_category, open_randomizer,
-    saved_value, value_of)
+from browser_randomizer_parts import (COUNTS, PROBABILITY, SAVED, SPAWN_GROUPS, SPAWNS, control_of, open_category,
+    open_randomizer, saved_value, value_of)
 from browser_text_size import PHONE
+from cases.border_cases import PANEL
 from driver.point import Point
 
 # The numbers that the drags change, each with its category, its name, its internal name, its value at first and the
@@ -26,6 +29,18 @@ MIDDLE_NUMBER = "Predator"
 # How far a drag goes sideways, in CSS pixels, and by how much it changes a number.
 DRAG = 40
 DRAG_STEPS = 8
+
+# The two ends of a range, their values at first, and the expression that gives what their boxes show and what the
+# browser keeps.
+MINIMUM = "Randomized Group Size: Minimum"
+MAXIMUM = "Randomized Group Size: Maximum"
+FIRST_RANGE = (1, 3)
+RANGE = f"[{value_of(MINIMUM)}, {value_of(MAXIMUM)}, {saved_value('GroupMin')}, {saved_value('GroupMax')}]"
+
+# A number typed into one end of the range and the drag of the other one right after it: the end with the entry, the
+# text, the dragged end, how far the drag goes in CSS pixels, and the range after it. The first drag has 3 steps and the
+# other one 7.
+TYPED_DRAGS = ((MINIMUM, "10", MAXIMUM, 20, (10, 13)), (MAXIMUM, "20", MINIMUM, 36, (8, 20)))
 
 # How far a finger goes across and down when it scrolls, and the least that the page then moves, in CSS pixels.
 SLANT = 4
@@ -70,9 +85,14 @@ def check_drag(page, results, title, number, distance, tool):
     results.check_value(page, f"{title} changes the number", f"[{value_of(name)}, {saved}]", [str(expected), expected])
 
 
+# The way to press, move and release a finger.
+def finger_of(page):
+    return page.put_finger, page.move_finger, lambda end: page.lift_finger()
+
+
 # Drags each number to the right and back by a finger, which leaves the focus where it was.
 def check_finger_drags(page, results):
-    tool = (page.put_finger, page.move_finger, lambda end: page.lift_finger())
+    tool = finger_of(page)
 
     for number in NUMBERS:
         category, name, *_ = number
@@ -81,6 +101,41 @@ def check_finger_drags(page, results):
         check_drag(page, results, f"Drag of {name} to the left by a finger", number, -DRAG, tool)
         focused = page.value(is_focused(control_of(name)))
         results.check(f"No focus in {name} by the drag of a finger", focused is False, f"the box has it: {focused}")
+
+
+# What RANGE gives for the range once the browser keeps it.
+def shown_range(ends):
+    return [*map(str, ends), *ends]
+
+
+# Types the text into the box of the number in place of its number.
+def type_over(page, name, text):
+    page.value(f"{control_of(name)}.focus()")
+    page.value(f"{control_of(name)}.select()")
+    page.type_text(text)
+
+
+# Types a number into one end of the range and drags the other end right after it, with the way to press, move and
+# release, once for each end. Checks that both numbers count and which box then has the focus: the dragged one after a
+# drag by the mouse, and the one with the entry after a drag by a finger.
+def check_typed_drags(page, results, word, tool, keeps_focus):
+    press, move, release = tool
+
+    for typed, text, dragged, distance, expected in TYPED_DRAGS:
+        for name, number in zip((MINIMUM, MAXIMUM), FIRST_RANGE, strict=True):
+            type_over(page, name, str(number))
+            page.press_key("Enter")
+
+        title = f"{text} typed in {typed} before a drag of {dragged} by {word}"
+        start = middle_of(page, dragged)
+        end = Point(start.left + distance, start.top)
+        type_over(page, typed, text)
+        press(start)
+        move(start, end)
+        release(end)
+        results.check_value(page, title, RANGE, shown_range(expected))
+        results.check_value(page, f"Focus after {title}", is_focused(control_of(typed if keeps_focus else dragged)),
+            True)
 
 
 # Drags a number to the right and back by a pen, and taps it with the pen.
@@ -152,9 +207,15 @@ def check_switch(page, results):
 # Runs every check of this file on the page.
 def check_randomizer_numbers(page, results):
     wait_for_start(page)
+    open_randomizer(page, page.click_element)
+    open_category(page, SPAWN_GROUPS, page.click_element)
+    mouse = (page.press, lambda start, end: page.drag(end), page.release)
+    check_typed_drags(page, results, "the mouse", mouse, keeps_focus=False)
     page.become_phone(*PHONE)
-    open_randomizer(page, page.tap_element)
+    page.wait_for(f"{IS_VISIBLE}({strip_of(PANEL)})", True)
     check_finger_drags(page, results)
+    open_category(page, SPAWN_GROUPS, page.tap_element)
+    check_typed_drags(page, results, "a finger", finger_of(page), keeps_focus=True)
     number = NUMBERS[0]
     open_category(page, number[0], page.tap_element)
     check_scrolling(page, results)

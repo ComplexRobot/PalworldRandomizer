@@ -27,10 +27,11 @@ interface ISwitchRowProperties {
 
 /** The row of a setting that is on or off. The switch comes last, so that the switches of all rows line up. */
 export function SwitchRow(properties: ISwitchRowProperties): ReactNode {
-    const { Parts: parts = [] } = properties;
+    const { Parts: parts } = properties;
     return <SettingRow Label={properties.Label} Description={properties.Description} IsDisabled={properties.IsDisabled}>
-        {attributes => <RowParts Row={attributes} Parts={parts}>
+        {attributes => <div className="switched-parts">
+            {parts !== undefined && <RowParts Row={attributes} Parts={parts} />}
             <Switch {...attributes} IsOn={properties.IsOn} OnSwitch={properties.OnSwitch} />
-        </RowParts>}
+        </div>}
     </SettingRow>;
 }

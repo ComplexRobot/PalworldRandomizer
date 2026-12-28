@@ -18,6 +18,15 @@
     overflow: hidden auto;
 }
 
+/* A main part that takes the focus does so after a click on a text too. Only a key draws the ring. */
+.docked-part {
+    outline: none;
+}
+
+.docked-part[data-shows-focus] {
+    outline: var(--focus-width) solid var(--color-accent);
+}
+
 .docked-panel,
 .panel-strip {
     border: var(--line-width) solid var(--color-line);

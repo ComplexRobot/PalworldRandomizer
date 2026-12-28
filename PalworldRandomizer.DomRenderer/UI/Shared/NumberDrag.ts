@@ -4,6 +4,24 @@ import type { IPoint } from "./IPoint.ts";
 import type { IPointerDrag } from "./IPointerDrag.ts";
 import { NearestNumber } from "./NumberRules.ts";
 
+/** What a drag starts from. */
+interface INumberDragStart {
+    /** The number. */
+    readonly Number: number;
+
+    /** The numbers that the drag can reach. */
+    readonly Range: INumberRange;
+}
+
+/** A drag that goes on. */
+interface IMovedNumber {
+    /** What the drag started from. */
+    readonly Start: INumberDragStart;
+
+    /** The number that the pointer has reached. */
+    readonly Last: number;
+}
+
 /**
  * How far the pointer goes, in pixels, before the number changes. It is twice the reach of any other click, because the
  * user could overlook that a click that slipped changed the number by one.
@@ -52,19 +70,22 @@ function DraggedNumber(start: number, distance: number, range: INumberRange): nu
 }
 
 /**
- * The drag of the number that a press at the point may become. OnDrag gets the number at each move, and null at the
- * end. OnChange then gets the last number, unless it is the one from the start. Escape takes the drag back, and so does
- * a browser that takes the pointer over, as for a finger that scrolls.
+ * The drag of the number that a press at the point may become. Begin gives what the drag starts from, once the pointer
+ * has gone far enough and not at the press. OnDrag gets the number at each move, and null at the end. OnChange then
+ * gets the last number, unless it is the one from the start. Escape takes the drag back, and so does a browser that
+ * takes the pointer over, as for a finger that scrolls.
  */
-export function NumberDrag(press: IPoint, number: number, range: INumberRange,
-    onDrag: (number: number | null) => void, onChange: (number: number) => void): IPointerDrag {
-    let last = number;
+export function NumberDrag(press: IPoint, begin: () => INumberDragStart, onDrag: (number: number | null) => void,
+    onChange: (number: number) => void): IPointerDrag {
+    let moved: IMovedNumber | null = null;
     return {
         Reach: _reach,
 
         /** Changes the number by the way of the pointer across. */
         Move(point) {
-            last = DraggedNumber(number, point.Left - press.Left, range);
+            const start = moved?.Start ?? begin();
+            const last = DraggedNumber(start.Number, point.Left - press.Left, start.Range);
+            moved = { Start: start, Last: last };
             onDrag(last);
         },
 
@@ -72,8 +93,8 @@ export function NumberDrag(press: IPoint, number: number, range: INumberRange,
         End(ending) {
             onDrag(null);
 
-            if (last !== number && (ending === "Released" || ending === "Lost")) {
-                onChange(last);
+            if (moved !== null && moved.Last !== moved.Start.Number && (ending === "Released" || ending === "Lost")) {
+                onChange(moved.Last);
             }
         },
     };

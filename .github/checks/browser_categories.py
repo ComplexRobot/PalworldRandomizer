@@ -72,17 +72,24 @@ def check_top(page, results):
 # changes the language in the dropdown. Each control on the way shows a ring.
 def check_keyboard(page, results):
     page.click_element(LICENSES_TEXT)
+    page.press_key("Tab", SHIFT)
+    results.check_value(page, f"Focus on section {LICENSES_CATEGORY} by Shift+Tab", FOCUS,
+        ["", LICENSES_CATEGORY, BROWSER_RING])
+    page.press_key("Tab", SHIFT)
+    results.check_value(page, "Focus on the main part by Shift+Tab", f"[{is_focused(SCROLLER)}, {FOCUS}[2]]",
+        [True, APP_RING])
 
-    for expected in (["", LICENSES_CATEGORY, BROWSER_RING], ["category", LICENSES_CATEGORY, APP_RING],
-        ["category", SETUP, APP_RING]):
+    for category in (LICENSES_CATEGORY, SETUP):
         page.press_key("Tab", SHIFT)
-        results.check_value(page, f"Focus on {expected[0] or 'section'} {expected[1]} by Shift+Tab", FOCUS, expected)
+        results.check_value(page, f"Focus on category {category} by Shift+Tab", FOCUS, ["category", category, APP_RING])
 
     page.press_key("Enter")
     check_category(page, results, "Category opened by Enter", SETUP)
     results.check_value(page, "Focus kept in the list", FOCUS, ["category", SETUP, APP_RING])
-    page.press_key("Tab")
-    page.press_key("Tab")
+
+    for _ in (LICENSES_CATEGORY, SCROLLER, DROPDOWN):
+        page.press_key("Tab")
+
     results.check_value(page, "Dropdown reached by Tab", f"[{is_focused(DROPDOWN)}, {FOCUS}[2]]",
         [True, APP_RING])
     results.check_value(page, "First language in the dropdown and on the button", LANGUAGES, FIRST_LANGUAGE)

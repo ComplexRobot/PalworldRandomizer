@@ -29,7 +29,7 @@ interface IPagePartsProperties {
 
 /**
  * The main part of a page and its panels, which keep the order of the first arrangement. The main part shows each new
- * entry of the history from its top.
+ * entry of the history from its top, and takes the focus while it shows a category.
  */
 export function PageParts(properties: IPagePartsProperties): ReactNode {
     const { Page: page, Texts: texts } = properties;
@@ -44,7 +44,10 @@ export function PageParts(properties: IPagePartsProperties): ReactNode {
     }, [entry]);
     const contents: Readonly<Record<string, ReactNode>> = properties.Panels;
     const parts = PartNames(FirstArrangement(page.Name)).map((name): IDockedPart => name === MainPartName
-        ? { Name: name, Title: null, Content: <div className="main-part" ref={main}>{properties.children}</div> }
+        ? {
+            Name: name, Title: null, TakesFocus: entry.Category !== undefined,
+            Content: <div className="main-part" ref={main}>{properties.children}</div>,
+        }
         : { Name: name, Title: TextOf(texts, `${name}PanelName`), Content: contents[name] ?? null });
     return <DockedParts Arrangement={page.Arrangement} Parts={parts} MainSubject={entry} Texts={texts}
         OnChange={properties.OnChange} />;

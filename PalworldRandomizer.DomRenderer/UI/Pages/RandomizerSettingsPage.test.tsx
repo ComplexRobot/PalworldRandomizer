@@ -3,10 +3,12 @@ import { afterEach, test } from "node:test";
 import { act, cleanup, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
+import { AddAreaSizes } from "../Docking/TestAreaSize.ts";
 import { TypeAtOnce } from "../GameFiles/TypeAtOnce.ts";
 import { GoBack } from "../History/HistoryRules.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
+import { DoubleClick } from "../Shared/TestClicks.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { BackTitles, CategoryButton, DrawPage, MarkedTitles, OpenTitles, Scroller } from "./TestCategories.tsx";
@@ -90,7 +92,7 @@ await test("the list, the heading and the history name the categories in the lan
 await test("a page or a category that opens gives the focus to no number box", async () => {
     DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ RandomSeedLocked: true }) }));
     Assert.ok(screen.getByRole("spinbutton", { name: "Random Seed: Seed" }).matches(":enabled"));
-    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.ok(HasFocus(Scroller()));
 
     for (const title of _titles) {
         const button = CategoryButton(title);
@@ -115,4 +117,60 @@ await test("an unfinished entry counts for its own setting when the way back ope
     Assert.deepEqual(shown, shown.map(() => "100"));
     const { DungeonLevel: level, FieldCount: count } = services.Randomizer.State.getState().Values;
     Assert.deepEqual([level, count], [77, 100]);
+});
+
+await test("a category has the focus after a click on a text, and the Tab key stops there first", async () => {
+    DrawPage("RandomizerSettings");
+    const description = screen.getByText(/^Affects all spawns outside/);
+
+    for (const text of [screen.getByRole("heading", { name: "Randomize" }), description]) {
+        CategoryButton("Randomize").focus();
+        await userEvent.click(text);
+        Assert.ok(HasFocus(Scroller()));
+    }
+
+    await userEvent.tab();
+    Assert.ok(HasFocus(screen.getByRole("switch", { name: /Lock Seed/ })));
+    await userEvent.tab({ shift: true });
+    Assert.ok(HasFocus(Scroller()));
+    await userEvent.tab({ shift: true });
+    Assert.ok(HasFocus(CategoryButton("Additional Settings")));
+});
+
+await test("the Tab key stops at a category whose controls are all disabled", async () => {
+    DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ MethodNone: true }) }));
+    await userEvent.click(CategoryButton("Probability"));
+    Assert.equal(Scroller().querySelector("input:enabled, select:enabled"), null);
+    CategoryButton("Additional Settings").focus();
+    await userEvent.tab();
+    Assert.ok(HasFocus(screen.getByRole("group", { name: "the main part" })));
+    Assert.ok(HasFocus(Scroller()));
+});
+
+await test("a double-click or a double tap on a category opens no other one", () => {
+    (["mouse", "touch"] as const).forEach(pointer => {
+        DrawPage("RandomizerSettings");
+        DoubleClick(pointer, CategoryButton("Level Adjustment"), () => CategoryButton("Possible Pal Spawns"));
+        RequireShown("Level Adjustment");
+        Assert.ok(screen.getByRole("button", { name: "Back" }));
+        cleanup();
+    });
+});
+
+await test("in a small page, a second click changes no setting and opens no category", () => {
+    const reportSize = AddAreaSizes();
+    (["mouse", "touch"] as const).forEach(pointer => {
+        const texts: string[] = [];
+        DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({}, texts) }));
+        reportSize(30, 50);
+        DoubleClick(pointer, screen.getByRole("button", { name: "Categories" }), () => CategoryButton("Probability"));
+        Assert.equal(MarkedTitles()[0], "Randomize*");
+        Assert.equal(getComputedStyle(Scroller()).visibility, "hidden");
+        DoubleClick(pointer, CategoryButton("Possible Pal Spawns"),
+            () => screen.getByRole("switch", { name: "Humans (Aggressive)" }));
+        Assert.deepEqual(Headings(), ["Possible Pal Spawns"]);
+        Assert.deepEqual(texts, []);
+        cleanup();
+    });
+    AddLayout();
 });

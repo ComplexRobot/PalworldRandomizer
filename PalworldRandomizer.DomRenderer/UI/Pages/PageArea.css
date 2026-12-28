@@ -38,7 +38,7 @@
 
 /*
     Each page scrolls by itself, and in a page with panels each part does. The page takes the focus only so that the
-    keyboard works in it, and shows no ring.
+    keyboard works in it, and shows no ring. In a page with categories, its main part takes the focus instead.
 */
 .page {
     position: relative;

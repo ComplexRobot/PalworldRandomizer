@@ -1,5 +1,6 @@
 import { LastFocus } from "../Shared/LastFocus.ts";
 import { PlusElementId, StripSelector } from "../Tabs/TabElementId.ts";
+import { FocusedPart, PageFocusOptions } from "./PageFocus.ts";
 import { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
@@ -33,15 +34,15 @@ export class PagePlace {
 
     /**
      * Gives the page in use the focus: at the element that had it last, or at the text box of the page when none had it
-     * yet or that element is gone. The page itself gets it when it has no such control, when the control does not take
-     * it, and always on a touch screen. Leaves the focus where it is when the page has it already or the user moves
-     * through the tab strip by keyboard.
+     * yet or that element is gone. The element that FocusedPart tells gets it when the page has no such control, when
+     * the control does not take it, and always on a touch screen. Leaves the focus where it is when the page has it
+     * already or the user moves through the tab strip by keyboard.
      */
     public TakeFocus(page: HTMLElement): void {
         const focused = document.activeElement;
 
         if (!page.contains(focused) && focused?.matches(_focusedInStrip) !== true) {
-            this._focus.Return(page, FirstControl(page));
+            this._focus.Return(FocusedPart(page), FirstControl(page), PageFocusOptions);
         }
     }
 }

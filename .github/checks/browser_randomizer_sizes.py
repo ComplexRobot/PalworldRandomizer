@@ -1,8 +1,8 @@
 # The checks of the Randomizer Settings page in small windows and with large text in a real browser, for
-# browser_subpath.py: in a wide window, and in the least window of the desktop app and on a phone, both at the standard
-# text size and at one of 200 percent. Every category shows each text whole, nothing overlaps, nothing needs scrolling
+# browser_subpath.py: in a wide window, and in the least window of the desktop app and on two phones, these at text
+# sizes of 100, 150 and 200 percent. Every category shows each text whole, nothing overlaps, nothing needs scrolling
 # sideways, and the user reaches each control. The control stands at the right of the texts of its row on a wide page
-# and below them on a narrow one.
+# and below them on a narrow one, and no switch stands beside one of several numbers that it is for.
 from browser_app import SHOWN_PAGE, TOLERANCE, wait_for_start
 from browser_category_parts import CUT_DROPDOWNS, RANDOMIZER_CATEGORIES
 from browser_desktop_window import DRAWN_BUTTONS, show_window
@@ -12,6 +12,13 @@ from browser_randomizer_parts import (CATEGORY, CONTROL_COUNTS, CONTROLS, NAME_O
     open_randomizer)
 from browser_text_size import CUT_TEXTS, LARGE, PHONE, STANDARD
 from desktop.least_window import LEAST_SIZE
+
+# The width and the height of a phone that is larger than PHONE, in CSS pixels.
+LARGER_PHONE = (390, 844)
+
+# The text sizes of the small windows in CSS pixels. MEDIUM is one of 150 percent.
+MEDIUM = 24
+TEXT_SIZES = (STANDARD, MEDIUM, LARGE)
 
 # The seconds in which the page draws an opened category.
 DRAW_SECONDS = 2
@@ -38,6 +45,16 @@ PLACES = f"""[...{CATEGORY}.querySelectorAll('.setting-row')].flatMap(row => {{
     const isBelow = controls.top >= texts.bottom - {TOLERANCE};
     return [[row.querySelector('.setting-label').textContent, isRight ? '{RIGHT}' : isBelow ? '{BELOW}'
         : '{ELSEWHERE}']];
+}})"""
+
+# The names of the switches that stand in the line of a number while another number of their row stands in another line.
+STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('.setting-control')].flatMap(controls => {{
+    const numbers = [...controls.querySelectorAll('[role=spinbutton]')].map(number => number.getBoundingClientRect());
+    return [...controls.querySelectorAll('[role=switch]')].filter(control => {{
+        const {{ top, bottom }} = control.getBoundingClientRect();
+        const beside = numbers.filter(number => number.top < bottom && number.bottom > top);
+        return beside.length > 0 && beside.length < numbers.length;
+    }}).map({NAME_OF});
 }})"""
 
 # Each two texts, controls or bars of the category that overlap.
@@ -91,8 +108,8 @@ WIDE_PARTS = f"""[document.scrollingElement, ...document.querySelectorAll('.wind
     .map(part => part.className || part.localName)"""
 
 
-# Checks the open category: every control in reach, every text, number and choice whole, no overlap and nothing wider
-# than its place. The state names the category and the window.
+# Checks the open category: every control in reach, every text, number and choice whole, no overlap, no switch beside
+# one of its numbers alone and nothing wider than its place. The state names the category and the window.
 def check_whole(page, results, title, state):
     results.check_value(page, f"Number of controls {state}", f"{CONTROLS}.length", CONTROL_COUNTS[title], DRAW_SECONDS)
     results.check_value(page, f"Controls in reach {state}", f"{CONTROL_FAULTS}('.randomizer-category')", [],
@@ -100,6 +117,7 @@ def check_whole(page, results, title, state):
     results.check_value(page, f"Texts, numbers and choices whole {state}",
         f"[{CUT_TEXTS}, {CUT_NUMBERS}, {CUT_DROPDOWNS}]", [[], [], []], DRAW_SECONDS)
     results.check_value(page, f"No overlap {state}", OVERLAPS, [], DRAW_SECONDS)
+    results.check_value(page, f"No switch beside one of its numbers {state}", STRAY_SWITCHES, [], DRAW_SECONDS)
     results.check_value(page, f"Nothing to scroll sideways {state}", WIDE_PARTS, [], DRAW_SECONDS)
 
 
@@ -133,15 +151,20 @@ def check_randomizer_sizes(page, results):
     check_window(page, results, "a wide window", STANDARD, page.click_element, RIGHT)
     show_window(page, DRAWN_BUTTONS)
     page.set_size(*LEAST_SIZE)
-    check_window(page, results, "the least window", STANDARD, page.click_element, None)
-    check_window(page, results, "the least window", LARGE, page.click_element, BELOW)
+
+    for pixels in TEXT_SIZES:
+        check_window(page, results, "the least window", pixels, page.click_element,
+            None if pixels == STANDARD else BELOW)
 
 
-# Runs the checks of a phone on the page once the app runs.
+# Runs the checks of the phones on the page once the app runs.
 def check_randomizer_phone(page, results):
     wait_for_start(page)
     page.become_phone(*PHONE)
     open_randomizer(page, page.tap_element)
 
-    for pixels in (STANDARD, LARGE):
-        check_window(page, results, "a phone", pixels, page.tap_element, BELOW)
+    for size in (PHONE, LARGER_PHONE):
+        page.become_phone(*size)
+
+        for pixels in TEXT_SIZES:
+            check_window(page, results, f"a phone {size[0]} wide", pixels, page.tap_element, BELOW)

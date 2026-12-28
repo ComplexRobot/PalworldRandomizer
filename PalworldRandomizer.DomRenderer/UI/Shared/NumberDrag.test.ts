@@ -23,10 +23,13 @@ const _reach = 8;
 /** How far the pointer goes for each step. */
 const _stepWidth = 4;
 
+/** What a drag from 20 in the small range starts from. */
+const _start = { Number: 20, Range: _small } as const;
+
 /** The number that shows once the pointer has gone from the press on the start by the distance, across and down. */
 function NumberAt(start: number, distance: number, range: INumberRange, down = 0): number | null {
     const onDrag = mock.fn((number: number | null) => number);
-    NumberDrag(_press, start, range, onDrag, mock.fn())
+    NumberDrag(_press, () => ({ Number: start, Range: range }), onDrag, mock.fn())
         .Move({ Left: _press.Left + distance, Top: _press.Top + down });
     return onDrag.mock.calls[0]?.arguments[0] ?? null;
 }
@@ -39,7 +42,7 @@ function NumberAfter(start: number, steps: number, range: INumberRange): number 
 /** The numbers that a drag reports which moves from 20 by the distances and then ends. */
 function Reports(distances: readonly number[], ending: DragEnding): readonly number[] {
     const onChange = mock.fn((number: number) => number);
-    const drag = NumberDrag(_press, 20, _small, mock.fn(), onChange);
+    const drag = NumberDrag(_press, () => _start, mock.fn(), onChange);
     distances.forEach(distance => {
         drag.Move({ Left: _press.Left + distance, Top: _press.Top });
     });
@@ -49,7 +52,7 @@ function Reports(distances: readonly number[], ending: DragEnding): readonly num
 }
 
 await test("a pointer that goes past the reach changes the number by one, and to the left lowers it", () => {
-    Assert.equal(NumberDrag(_press, 20, _small, mock.fn(), mock.fn()).Reach, _reach);
+    Assert.equal(NumberDrag(_press, () => _start, mock.fn(), mock.fn()).Reach, _reach);
     Assert.deepEqual([-13, -12, -9, -8, 0, 8, 9, 12, 13].map(distance => NumberAt(20, distance, _small)),
         [18, 19, 19, 20, 20, 20, 21, 21, 22]);
 });
@@ -98,9 +101,19 @@ await test("Escape, a canceled pointer and a drag back to the start report nothi
     Assert.deepEqual(Reports([20, 0], "Released"), []);
 });
 
+await test("a drag asks once what it starts from, at its first move and not at the press", () => {
+    const begin = mock.fn(() => _start);
+    const drag = NumberDrag(_press, begin, mock.fn(), mock.fn());
+    Assert.equal(begin.mock.callCount(), 0);
+    [20, 40].forEach(distance => {
+        drag.Move({ Left: _press.Left + distance, Top: _press.Top });
+    });
+    Assert.equal(begin.mock.callCount(), 1);
+});
+
 await test("the end of a drag takes its number from the box", () => {
     const onDrag = mock.fn((number: number | null) => number);
-    const drag = NumberDrag(_press, 20, _small, onDrag, mock.fn());
+    const drag = NumberDrag(_press, () => _start, onDrag, mock.fn());
     drag.Move({ Left: _press.Left + 20, Top: _press.Top });
     drag.End("Released");
     Assert.deepEqual(onDrag.mock.calls.map(call => call.arguments[0]), [23, null]);

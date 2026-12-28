@@ -1,5 +1,6 @@
 import { BackButton, ForwardButton } from "../Shared/MouseButtons.ts";
 import { WatchEvents } from "../Shared/WatchEvents.ts";
+import { FocusPage } from "./PageFocus.ts";
 
 /** The values of button of a mouse event for the buttons that go through a history and click nothing. */
 const _historyButtons: readonly number[] = [BackButton, ForwardButton];
@@ -16,7 +17,7 @@ export function WatchUse(page: HTMLElement, use: () => void): () => void {
         if (_historyButtons.includes(event.button)) {
             event.preventDefault();
         } else {
-            page.focus({ preventScroll: true });
+            FocusPage(page);
             use();
         }
     }

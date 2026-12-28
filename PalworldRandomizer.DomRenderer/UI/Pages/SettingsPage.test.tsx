@@ -90,7 +90,7 @@ await test("the page takes the focus when the control that had it goes with its 
     act(() => {
         tabs.ChangeHistory(1, history => ({ ...history, Current: { Text: null, Category: "Licenses" } }));
     });
-    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.ok(HasFocus(Scroller()));
 });
 
 await test("in a small page a category from the list comes out from under it, also the current one", async () => {

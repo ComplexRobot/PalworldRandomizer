@@ -33,7 +33,8 @@ PHONE_SCALE = 2
 # Shift key.
 KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
     "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, ""),
-    "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, ""), "F10": (121, ""), "ArrowUp": (38, "")}
+    "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, ""), "F10": (121, ""), "ArrowUp": (38, ""), "End": (35, ""),
+    "Home": (36, "")}
 ALT = 1
 CONTROL = 2
 SHIFT = 8
@@ -242,6 +243,14 @@ class Page:
         self.press(point, button)
         self.release(point, button)
 
+    # Clicks the point with the left button and, after the seconds, once more as the second click of a double-click.
+    def double_click(self, point, seconds):
+        name, flag = LEFT_BUTTON
+        self.click(point)
+        self._clock.sleep(seconds)
+        self._send_mouse("mousePressed", point, name, flag, 2)
+        self._send_mouse("mouseReleased", point, name, 0, 2)
+
     # Moves the mouse to the point with no button down.
     def hover(self, point):
         self._send_mouse("mouseMoved", point, "none", 0, 0)
@@ -299,6 +308,12 @@ class Page:
         with self.touch_screen():
             self.put_finger(point)
             self._send_touch("touchEnd")
+
+    # Taps the one point with a finger and, after the seconds, the other one.
+    def tap_twice(self, first, second, seconds):
+        self.tap(first)
+        self._clock.sleep(seconds)
+        self.tap(second)
 
     # Puts a finger on the start, moves it to the end, rests it there and lifts it.
     def drag_by_finger(self, start, end):

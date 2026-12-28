@@ -1,11 +1,9 @@
+import { IsLaterClick } from "../../Renderer/PointerClicks.ts";
 import { WatchEvents } from "../Shared/WatchEvents.ts";
 import { WatchWindow } from "../Shared/WatchWindow.ts";
 
 /** The events of a press of a mouse button and of the click that it ends in. */
 const _clickEvents = ["mousedown", "click"] as const;
-
-/** The most clicks that a mouse event counts at the first press of a series. */
-const _firstClick = 1;
 
 /** The button of the strip that holds the target of the event, or null when none does. */
 function ButtonOf(strip: Element, target: EventTarget | null): Element | null {
@@ -32,7 +30,7 @@ export function DropStrayClicks(strip: Element): () => void {
     /** Notes the button of a press, and drops an event that misses the button of the press before it. */
     function Take(event: MouseEvent): void {
         const button = ButtonOf(strip, event.target);
-        const isLater = event.detail > _firstClick;
+        const isLater = IsLaterClick(event);
 
         if (isLater && pressed !== null && pressed.Button !== button && HasLeft(pressed.Button, pressed.Place)) {
             event.preventDefault();

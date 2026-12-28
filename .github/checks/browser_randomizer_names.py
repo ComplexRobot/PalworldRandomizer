@@ -9,6 +9,7 @@ from browser_app import wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES
 from browser_randomizer_parts import (AREA_GROUPS, CONTROL_COUNTS, CONTROLS, COUNTS, LEVELS, PROBABILITY, RANDOMIZE,
     SPAWN_GROUPS, open_category, open_randomizer)
+from cases.border_cases import MAIN_PART
 
 # The roles of the controls in the tree, and those of the groups around some of them.
 NUMBER = "spinbutton"
@@ -16,8 +17,9 @@ DROPDOWN = "combobox"
 CONTROL_ROLES = (NUMBER, "switch", "radio", DROPDOWN)
 GROUP_ROLES = ("group", "radiogroup")
 
-# The group of the tabs in the strip, which the tree holds beside those of the category.
-TAB_GROUP = "Open tabs"
+# The groups that the tree holds beside those of the category: the one of the tabs in the strip, and the main part of
+# the page, which holds the category.
+OUTER_GROUPS = ("Open tabs", MAIN_PART)
 
 # What the page shows of each control: its role, its name from the label of its row, its caption and its unit, the
 # description of its row, its value and whether it is disabled.
@@ -137,7 +139,7 @@ def check_randomizer_names(page, results):
     for title in RANDOMIZER_CATEGORIES:
         open_category(page, title, page.click_element)
         controls = page.nodes_of(*CONTROL_ROLES)
-        groups = [node for node in page.nodes_of(*GROUP_ROLES) if text_of(node, "name") != TAB_GROUP]
+        groups = [node for node in page.nodes_of(*GROUP_ROLES) if text_of(node, "name") not in OUTER_GROUPS]
         check_names(results, title, controls, groups)
         check_contents(page, results, title, controls, groups)
         check_limits(results, title, controls)

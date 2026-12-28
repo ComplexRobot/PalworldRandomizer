@@ -1,17 +1,20 @@
 import { IsTouchScreen } from "./TouchScreen.ts";
 import { WatchEvents } from "./WatchEvents.ts";
 
+/** How the focus comes back unless the caller asks for another way: without a change of what shows. */
+const _inPlace: Readonly<FocusOptions> = { preventScroll: true };
+
 /**
- * Gives the focus to the control. Gives it to the other element instead when no control is given, when the control does
- * not take the focus, as one in a hidden panel, and on a touch screen.
+ * Gives the focus to the control. Gives it to the other element as the options say instead when no control is given,
+ * when the control does not take the focus, as one in a hidden panel, and on a touch screen.
  */
-function FocusControl(control: HTMLElement | null, other: HTMLElement | null): void {
+function FocusControl(control: HTMLElement | null, other: HTMLElement | null, options: Readonly<FocusOptions>): void {
     if (!IsTouchScreen()) {
-        control?.focus({ preventScroll: true });
+        control?.focus(_inPlace);
     }
 
     if (control === null || document.activeElement !== control) {
-        other?.focus({ preventScroll: true });
+        other?.focus(options);
     }
 }
 
@@ -34,9 +37,10 @@ export class LastFocus {
 
     /**
      * Gives the focus back to the element that had it last, or to the first control when none had it or the element is
-     * gone. The other element gets it as FocusControl says.
+     * gone. The other element gets it as FocusControl says, and also when it or an element around it had it last.
      */
-    public Return(other: HTMLElement | null, first: HTMLElement | null = null): void {
-        FocusControl(this._element?.isConnected === true ? this._element : first, other);
+    public Return(other: HTMLElement | null, first: HTMLElement | null = null, options = _inPlace): void {
+        const last = this._element?.isConnected === true ? this._element : first;
+        FocusControl(last?.contains(other) === true ? null : last, other, options);
     }
 }

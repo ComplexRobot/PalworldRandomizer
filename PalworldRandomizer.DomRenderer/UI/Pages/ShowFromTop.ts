@@ -1,6 +1,7 @@
 import { TellNewContent } from "./PageEvents.ts";
+import { FocusPage } from "./PageFocus.ts";
 
-/** The selector of the page around a main part, which can take the focus itself. */
+/** The selector of the page around a main part. */
 const _page = "[role=tabpanel]";
 
 /**
@@ -13,7 +14,9 @@ export function ShowFromTop(mainPart: HTMLElement): void {
         TellNewContent(mainPart.parentElement);
     }
 
-    if (document.activeElement === document.body) {
-        mainPart.closest<HTMLElement>(_page)?.focus({ preventScroll: true });
+    const page = mainPart.closest<HTMLElement>(_page);
+
+    if (document.activeElement === document.body && page !== null) {
+        FocusPage(page);
     }
 }

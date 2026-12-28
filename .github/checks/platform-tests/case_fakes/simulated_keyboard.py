@@ -61,8 +61,8 @@ class SimulatedKeyboard:
             self._parts.dates.type_text(text)
 
     # Presses a key that is no shortcut, which closes a menu, chooses in an open dropdown, moves the keys, marks the
-    # text of the search box, moves the caret, selects in the contents of the page, presses the button of a panel or
-    # goes to _press_character.
+    # text of the search box, moves the caret, selects in the contents of the page, presses the button of a panel,
+    # scrolls the Settings page or goes to _press_character.
     def _press_in_control(self, key: Key | str, modifiers: frozenset[Key]) -> None:
         parts = self._parts
 
@@ -80,6 +80,9 @@ class SimulatedKeyboard:
             parts.typing.move_caret(key, modifiers)
         elif key == SPACE and parts.focus.selected.panel is not None:
             parts.panel_button.press_space()
+        elif (key == Key.DOWN and parts.focus.selected.shows_settings
+            and Fault.DOWN_LEAVES_THE_OPENED_PAGE not in self._faults):
+            parts.focus.selected.scroll_settings(1)
         elif isinstance(key, str):
             self._press_character(key, modifiers)
 

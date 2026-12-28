@@ -12,6 +12,7 @@ from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcut_for
 from cases.tab_menu import pick_in_tab_menu
 from cases.window_edge import DOCK_ROWS, WindowEdge
+from driver.key import Key
 from driver.role import Role
 
 # The two categories of the Settings page.
@@ -44,19 +45,32 @@ def go_back_and_forward(context: CaseContext, after_click: Callable[[str], None]
         _wait_for_category(context, f"click {name!r}", category)
 
 
-# The Settings page opens with Setup. Once the user opened Licenses in the list of the categories, the buttons of the
-# app go back and forward between the two.
+# The Settings page opens with Setup, which a key scrolls at once. Once the user opened Licenses in the list of the
+# categories, the buttons of the app go back and forward between the two.
 def buttons_go_through_the_categories(context: CaseContext) -> None:
-    _open_licenses(context)
+    _open_licenses(context, lambda: _scroll_by_a_key(context))
     go_back_and_forward(context)
 
 
-# Opens the Settings page, which shows Setup, and then Licenses in it.
-def _open_licenses(context: CaseContext) -> None:
+# Opens the Settings page, which shows Setup, and then Licenses in it. Calls in_setup between the two.
+def _open_licenses(context: CaseContext, in_setup: Callable[[], None] = lambda: None) -> None:
     open_settings_page(context)
     _wait_for_category(context, CLICK_SETTINGS_BUTTON, SETUP)
+    in_setup()
     _click(context, LICENSES)
     _wait_for_category(context, f"click {LICENSES!r}", LICENSES)
+
+
+# Presses Down, which moves the first dropdown of Setup up, although the user has clicked nothing on the page.
+def _scroll_by_a_key(context: CaseContext) -> None:
+    # How far down the dropdown is.
+    def top() -> float:
+        return context.locators().dropdown(LANGUAGE_LABEL).bounds.top
+
+    before = top()
+    context.actions.press_keys(Key.DOWN)
+    context.wait("press Down on the opened page", f"the dropdown {LANGUAGE_LABEL!r} further up than before", top,
+        lambda now: now < before)
 
 
 # Clicks the button of the name once it shows.

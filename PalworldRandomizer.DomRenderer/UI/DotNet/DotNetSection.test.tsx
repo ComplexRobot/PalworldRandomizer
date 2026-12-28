@@ -9,6 +9,7 @@ import { TestHost } from "../Host/TestHost.ts";
 import type { LanguageTexts } from "../Languages/LanguageTexts.ts";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { LocalizedApp } from "../LocalizedApp.tsx";
+import { Scroller } from "../Pages/TestCategories.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { NewRandomizer } from "../Randomizer/TestRandomizerStore.ts";
 import { LanguagesOf, NewSettings } from "../Settings/TestSettings.ts";
@@ -201,7 +202,7 @@ await test("the focus goes from a section that goes to the next one or the page,
     setup.Change(_installing);
     Assert.ok(HasFocus(Section()));
     setup.Change({ Kind: "Installed" });
-    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.ok(HasFocus(Scroller()));
     const language = screen.getByRole("combobox", { name: "Language" });
     language.focus();
     setup.Change(_failed);
@@ -222,7 +223,7 @@ await test("a tab that comes back has the focus on the button, or on its page wh
     setup.Change({ Kind: "Installed" });
     SelectAt(tabs, 0);
     Assert.equal(HasSection(), false);
-    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.ok(HasFocus(Scroller()));
 });
 
 await test("only the toast tells a screen reader the state, and the section is named .NET alone", context => {

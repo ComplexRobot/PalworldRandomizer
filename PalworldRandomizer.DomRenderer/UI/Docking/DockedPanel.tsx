@@ -1,5 +1,6 @@
 import { type MouseEvent, type PointerEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import type { IPopUpRow } from "../PopUps/IPopUpRow.ts";
+import { DropSecondClick } from "../Shared/SecondClick.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IPartPlace } from "./IPartPlace.ts";
 import type { IPlace } from "./IPlace.ts";
@@ -60,8 +61,12 @@ export function DockedPanel(properties: IDockedPanelProperties): ReactNode {
         }
     }, [focus, isHidden]);
 
-    /** Hides or opens the panel. The clicked button first takes the focus, which WebKit does not give it. */
+    /**
+     * Hides or opens the panel, which puts something else under the pointer. The clicked button first takes the focus,
+     * which WebKit does not give it.
+     */
     function SetHidden(event: MouseEvent<HTMLButtonElement>, hides: boolean): void {
+        DropSecondClick(event.nativeEvent);
         event.currentTarget.focus({ preventScroll: true });
         onSetHidden(hides);
     }

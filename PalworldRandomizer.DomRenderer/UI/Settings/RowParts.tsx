@@ -16,9 +16,6 @@ interface IRowPartProperties extends IRowProperties {
 
 /** What the controls of a row show. */
 interface IRowPartsProperties extends IRowProperties {
-    /** The control after the parts, if any. */
-    readonly children?: ReactNode;
-
     /** The parts in their order. */
     readonly Parts: readonly IRowPart[];
 }
@@ -40,6 +37,5 @@ function RowPart(properties: IRowPartProperties): ReactNode {
 export function RowParts(properties: IRowPartsProperties): ReactNode {
     return <div className="row-parts">
         {properties.Parts.map(part => <RowPart key={part.Caption} Row={properties.Row} Part={part} />)}
-        {properties.children}
     </div>;
 }

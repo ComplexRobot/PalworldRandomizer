@@ -6,6 +6,7 @@ import { flushSync } from "react-dom";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { OpenCategory } from "../Settings/CategoryRules.ts";
+import { DoubleClick } from "../Shared/TestClicks.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { RunOnTouchScreen } from "../Shared/TestSystem.ts";
@@ -133,6 +134,17 @@ await test("a click on a page button opens its page in the same tab, with no way
     Assert.deepEqual(SelectedTab(state).Page.History.Behind, []);
     Assert.ok(screen.getByRole("region", { name: "Spawn areas" }));
     Assert.ok(screen.queryByRole("textbox") === null);
+});
+
+await test("the second click on a page button does nothing in the page that opened", () => {
+    (["mouse", "touch"] as const).forEach(pointer => {
+        const tabs = DrawPages();
+        DoubleClick(pointer, screen.getByRole("button", { name: "Settings" }),
+            () => screen.getByRole("button", { name: "Licenses" }));
+        const { Name: name, History: history } = SelectedTab(tabs.State.getState()).Page;
+        Assert.deepEqual([name, history.Current.Category, history.Behind], ["Settings", "Setup", []]);
+        cleanup();
+    });
 });
 
 await test("a new page has the focus in its search box or on itself, and a tab where the user left it", async () => {

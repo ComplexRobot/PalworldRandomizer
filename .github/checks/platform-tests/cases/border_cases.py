@@ -11,6 +11,9 @@ from driver.step_failure import StepFailure
 # The title of the panel at the left of the Settings page, which also names the border between it and the main part.
 PANEL = "Categories"
 
+# The name of the main part of a page, beside which its panels stand.
+MAIN_PART = "the main part"
+
 # How far the case drags the border, and by how much a measured place may then miss the expected one, in pixels.
 DISTANCE = 120
 TOLERANCE = 2
@@ -69,7 +72,7 @@ def bring_border_back(context: CaseContext, name: str) -> None:
 
 
 # The width of the panel that ends at the border and that of the main part that starts there. Fails the step when one of
-# them is missing. WebKit lists no control for the main part, so the width of the panel is then the only one.
+# them is missing. In WebKit, the width of the panel is the only one.
 def _neighbor_widths(context: CaseContext) -> list[float]:
     locators = context.locators()
     border = locators.border(PANEL).bounds
@@ -77,8 +80,9 @@ def _neighbor_widths(context: CaseContext) -> list[float]:
         if control.role is Role.OTHER and abs(right(control.bounds) - border.left) <= TOLERANCE]}
 
     if not context.profile.runs_webkit:
-        neighbors["main part that starts at the border"] = [control.bounds.width for control in locators.named("")
-            if control.role is Role.OTHER and abs(control.bounds.left - right(border)) <= TOLERANCE
+        neighbors["main part that starts at the border"] = [control.bounds.width
+            for control in locators.named(MAIN_PART) if control.role is Role.OTHER
+                and abs(control.bounds.left - right(border)) <= TOLERANCE
                 and abs(control.bounds.height - border.height) <= TOLERANCE]
 
     for neighbor, widths in neighbors.items():

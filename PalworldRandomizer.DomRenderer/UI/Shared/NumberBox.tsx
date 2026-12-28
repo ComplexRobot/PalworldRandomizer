@@ -1,4 +1,4 @@
-import type { InputHTMLAttributes, ReactNode } from "react";
+import { type InputHTMLAttributes, type ReactNode, useRef } from "react";
 import type { INumberControl } from "./INumberControl.ts";
 import { useNumberInput } from "./NumberInput.tsx";
 import { LongestLength } from "./NumberRules.ts";
@@ -20,9 +20,10 @@ interface INumberBoxProperties extends INumberControl,
  */
 export function NumberBox(properties: INumberBoxProperties): ReactNode {
     const { "aria-label": name, Unit: unit, IsDecimal: isDecimal = false } = properties;
-    const { Number: number, Attributes: attributes } = useNumberInput(properties);
+    const box = useRef<HTMLInputElement>(null);
+    const { Number: number, Attributes: attributes } = useNumberInput(properties, box);
     return <span className="number-place">
-        <input type="text" role="spinbutton" className="number-box" id={properties.id}
+        <input ref={box} type="text" role="spinbutton" className="number-box" id={properties.id}
             aria-label={unit === undefined ? name : `${name} (${unit})`}
             aria-describedby={properties["aria-describedby"]} aria-valuemin={properties.Least}
             aria-valuemax={properties.Greatest} aria-valuenow={number}

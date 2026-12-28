@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { act, cleanup, screen } from "@testing-library/react";
 import type { GameFileName } from "../Host/GameFileName.js";
+import { Scroller } from "../Pages/TestCategories.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
@@ -68,7 +69,7 @@ await test("the focus goes to the page once the user allows while a box is empty
     await StartOnButton(["Archive"], true);
     await Ask();
     Assert.ok(SetupButton("Test again").disabled);
-    Assert.ok(HasFocus(screen.getByRole("tabpanel")));
+    Assert.ok(HasFocus(Scroller()));
 });
 
 await test("the button for the permission has the focus after the user dismissed the question", async () => {

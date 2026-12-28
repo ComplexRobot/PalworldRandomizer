@@ -1,11 +1,12 @@
 # The check of the Randomizer Settings page with the keyboard alone in a real browser, for browser_subpath.py. In each
-# category, the Tab key gives the focus to each enabled control in the order of the page and passes over the disabled
-# ones. Each shows the focus and changes by its keys.
-from browser_app import IS_INSIDE, start_with_focus
+# category, the Tab key gives the focus to the category itself and then to each enabled control in the order of the
+# page, and passes over the disabled ones. Each shows the focus and changes by its keys.
+from browser_app import IS_INSIDE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_key_presses import press_to_next
 from browser_page import AREA_IN_REACH, SHIFT
+from browser_pages import SCROLLER
 from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR
 from browser_randomizer_parts import CATEGORY, CONTROLS, DISABLED, NAME_OF, open_randomizer
 
@@ -99,9 +100,11 @@ def look_faults(page, name):
         f"{ring} on {behind}, in the window {is_shown}"]
 
 
-# Goes with the Tab key from the last category of the list through the open one. Checks that the focus takes each stop
-# in its order, shows there and leaves the category after the last one, and that the keys change each control.
+# Goes with the Tab key from the last category of the list to the open one and through it. Checks that the focus takes
+# each stop in its order, shows there and leaves the category after the last one, and that the keys change each control.
 def check_stops(page, results, title):
+    press_to_next(page, "Tab")
+    results.check_value(page, f"{title} reached by Tab", is_focused(SCROLLER), True)
     stops = page.value(STOPS)
     reached, hidden, unchanged = [], [], []
 
@@ -124,9 +127,11 @@ def check_stops(page, results, title):
     results.check(f"Controls of {title} changed by keys", not unchanged, f"wrong ones: {unchanged}")
 
 
-# Checks that Shift and Tab go from the first control of the open category back to the list.
+# Checks that Shift and Tab go from the first control of the open category to the category itself and back to the list.
 def check_way_back(page, results, title, last):
     page.value(f"{CONTROLS}.find(control => !control.disabled).focus()")
+    press_to_next(page, "Tab", SHIFT)
+    results.check_value(page, f"{title} reached by Shift+Tab", is_focused(SCROLLER), True)
     press_to_next(page, "Tab", SHIFT)
     results.check_value(page, f"List reached from {title} by Shift+Tab", f"{ACTIVE} === {category_button(last)}", True)
 

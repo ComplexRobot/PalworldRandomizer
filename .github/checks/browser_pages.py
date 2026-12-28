@@ -116,7 +116,8 @@ STATE = """(() => {
 SCROLLER = f"(page => page.querySelector('.docked-part') ?? page)({SHOWN_PAGE})"
 
 # The place of the page of the selected tab: the pixels by which its main part is scrolled down, and the name of the tag
-# of its element with the focus, which is div for the page itself, or null while the focus is elsewhere.
+# of its element with the focus, which is div for the page itself and for its main part, or null while the focus is
+# elsewhere.
 PLACE = f"""(page => [{SCROLLER}.scrollTop, page.contains(document.activeElement) ? document.activeElement.localName
     : null])({SHOWN_PAGE})"""
 

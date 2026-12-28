@@ -5,7 +5,7 @@ from case_fakes.page_border_app import BORDER_WIDTH, PageBorderApp, border_area
 from case_fakes.simulated_layout import PANEL_TOP
 from case_fakes.simulated_tab import SETTINGS_PANEL_WIDTH
 from case_fakes.simulated_window import BOUNDS
-from cases.border_cases import PANEL
+from cases.border_cases import MAIN_PART, PANEL
 from cases.geometry import right
 from driver.control import Control
 from driver.mouse_button import MouseButton
@@ -13,15 +13,15 @@ from driver.rectangle import Rectangle
 from driver.role import Role
 
 
-# The controls of the panel of the Settings page and of its border, which share their name, and of the main part, which
-# has none. Of the faults, one leaves the border out, and one leaves its two neighbors as wide as they were at first.
+# The controls of the panel of the Settings page and of its border, which share their name, and of the main part. Of the
+# faults, one leaves the border out, and one leaves its two neighbors as wide as they were at first.
 def _panel_controls(border: Rectangle, faults: frozenset[Fault]) -> tuple[Control, ...]:
     first = replace(border, left=BOUNDS.left + SETTINGS_PANEL_WIDTH - BORDER_WIDTH)
     between = first if Fault.BORDER_LEAVES_ITS_NEIGHBORS_ALONE in faults else border
     panel = Rectangle(BOUNDS.left, between.top, between.left - BOUNDS.left, between.height)
     main = Rectangle(right(between), between.top, right(BOUNDS) - right(between), between.height)
     borders = () if Fault.SETTINGS_PAGE_HAS_NO_BORDER in faults else (Control(Role.SEPARATOR, PANEL, border),)
-    return Control(Role.OTHER, PANEL, panel), *borders, Control(Role.OTHER, "", main)
+    return Control(Role.OTHER, PANEL, panel), *borders, Control(Role.OTHER, MAIN_PART, main)
 
 
 # The simulated app with the panel of the Settings page and the border between this panel and the main part of the page.

@@ -9,6 +9,15 @@ const _mostDecimals = 4;
 const _typedNumber = /^[+-]?(?:\d+\.?\d*|\.\d+)$/;
 
 /**
+ * A number with a comma or a space between its thousands. It begins with no 0, so that 0,125 stays a number with
+ * decimals.
+ */
+const _groupedNumber = /^[+-]?[1-9]\d{0,2}(?:[, ]\d{3})+(?:\.\d*)?$/;
+
+/** A whole number with a period between its thousands. */
+const _periodGroupedNumber = /^[+-]?[1-9]\d{0,2}(?:\.\d{3})+$/;
+
+/**
  * How far each key changes a number. The names of the keys are also those of the number pad while Num Lock is off.
  */
 const _keySteps: ReadonlyMap<string, number> = new Map([["ArrowUp", 1], ["ArrowDown", -1]]);
@@ -24,13 +33,28 @@ export function NearestNumber(value: number, range: INumberRange): number {
 }
 
 /**
+ * The entry without the separators between its thousands, and with a period before its decimals. A period with three
+ * digits after it separates thousands only in a whole number. A comma that separates no thousands stands before the
+ * decimals, which only a number with decimals can have.
+ */
+function PlainNumber(entry: string, range: INumberRange): string {
+    if (_groupedNumber.test(entry)) {
+        return entry.replaceAll(/[, ]/g, "");
+    }
+
+    if (range.IsDecimal === true) {
+        return entry.replace(",", ".");
+    }
+
+    return _periodGroupedNumber.test(entry) ? entry.replaceAll(".", "") : entry;
+}
+
+/**
  * The number of the range that is nearest to the one that the user typed, or the last number when the text is none. The
- * digits can be the wide ones of a Japanese or Chinese keyboard. Only a number with decimals takes a comma for the
- * period, because the comma in a whole number would be one between thousands.
+ * digits can be the wide ones of a Japanese or Chinese keyboard.
  */
 export function EnteredNumber(text: string, last: number, range: INumberRange): number {
-    const entry = text.normalize("NFKC").trim();
-    const number = range.IsDecimal === true ? entry.replace(",", ".") : entry;
+    const number = PlainNumber(text.normalize("NFKC").trim(), range);
     return _typedNumber.test(number) ? NearestNumber(Number(number), range) : last;
 }
 

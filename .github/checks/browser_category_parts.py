@@ -20,18 +20,22 @@ CATEGORIES = f"""(page => [[...page.querySelectorAll('.category')]
     [...page.querySelector('.main-part').children].filter({IS_VISIBLE})
         .map(content => content.querySelector(':scope > h2')?.textContent ?? content.className)])({SHOWN_PAGE})"""
 
-# The labels of the dropdowns that show and are narrower than their chosen text needs.
+# Each choice of the dropdowns that show that would be cut once it is chosen, after the label of its dropdown. A copy of
+# the dropdown measures it, and keeps the values of the options, by which SettingRow.css finds the longest one.
 CUT_DROPDOWNS = f"""[...document.querySelectorAll('select')]
-    .filter({IS_VISIBLE}).filter(dropdown => {{
-        const whole = dropdown.cloneNode();
-        whole.append(new Option(dropdown.selectedOptions[0].text));
+    .filter({IS_VISIBLE}).flatMap(dropdown => {{
+        const {{ width: room }} = dropdown.getBoundingClientRect();
+        const whole = dropdown.cloneNode(true);
         whole.style.width = 'max-content';
         whole.style.maxWidth = 'none';
         dropdown.after(whole);
-        const {{ width }} = whole.getBoundingClientRect();
+        const cut = [...dropdown.options].filter(({{ text }}) => {{
+            [...whole.options].forEach(option => {{ option.text = text; }});
+            return whole.getBoundingClientRect().width > room + {TOLERANCE};
+        }});
         whole.remove();
-        return width > dropdown.getBoundingClientRect().width + {TOLERANCE};
-    }}).map(dropdown => dropdown.labels[0].textContent)"""
+        return cut.map(({{ text }}) => `${{dropdown.labels[0].textContent}}: ${{text}}`);
+    }})"""
 
 
 # What CATEGORIES gives while the category with the title shows. Those of the Settings page show under their class.

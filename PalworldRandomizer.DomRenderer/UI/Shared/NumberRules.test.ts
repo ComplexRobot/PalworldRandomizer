@@ -37,11 +37,35 @@ await test("a number outside the limits becomes the nearest limit", () => {
 });
 
 await test("an entry that is no number brings back the last value", () => {
-    ["", " ", "abc", "-", ".", "12a", "1e3", "0x10", "1 000", "1,000", "Infinity", "NaN"].forEach(text => {
+    ["", " ", "abc", "-", ".", "12a", "1e3", "0x10", "Infinity", "NaN", "1,5", "20,00", "2,0000", "0,125",
+        "02,000", "1.2.3", "1.234.5", "2.000,5", ",000"].forEach(text => {
         Assert.equal(EnteredNumber(text, _last, _wholeNumbers), _last, text);
     });
-    ["1,000.5", "1.2.3", "1,2,3", ","].forEach(text => {
+    ["1.2.3", "1,2,3", ",", "1.000.000", "1,000,5", "2 5", "20 00"].forEach(text => {
         Assert.equal(EnteredNumber(text, _last, _decimals), _last, text);
+    });
+});
+
+await test("separators between the thousands of a whole number change nothing", () => {
+    const range: INumberRange = { Least: 1, Greatest: 9999999 };
+    const entries: readonly (readonly [string, number])[] = [
+        ["2,000", 2000], ["2.000", 2000], ["2 000", 2000], ["2\u00A0000", 2000], ["2\u202F000", 2000], ["+2,000", 2000],
+        ["1,234,567", 1234567], ["1.234.567", 1234567], ["1 234 567", 1234567], ["2,000.4", 2000], ["-2,000", 1],
+        ["12,345,678", 9999999], ["0.200", 1],
+    ];
+    entries.forEach(([text, number]) => {
+        Assert.equal(EnteredNumber(text, _last, range), number, text);
+    });
+});
+
+await test("a comma or a space separates thousands in a number with decimals, and a period does not", () => {
+    const entries: readonly (readonly [string, number])[] = [
+        ["2,000", 2000], ["10,000", 10000], ["2 000", 2000], ["1,000.5", 1000.5], ["1 000.5", 1000.5],
+        ["1,234,567", 99999], ["2.000", 2], ["0,125", 0.125], ["1,25", 1.25], ["1234,567", 1234.567],
+        ["1,2345", 1.2345],
+    ];
+    entries.forEach(([text, number]) => {
+        Assert.equal(EnteredNumber(text, _last, _decimals), number, text);
     });
 });
 

@@ -10,6 +10,7 @@ import type { LanguageTexts } from "./Languages/LanguageTexts.ts";
 import { NewLicenses } from "./Licenses/TestLicenses.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { AppPages } from "./Pages/AppPage.ts";
+import { Scroller } from "./Pages/TestCategories.tsx";
 import { AddPopovers } from "./PopUps/TestPopovers.ts";
 import { NewRandomizer } from "./Randomizer/TestRandomizerStore.ts";
 import type { ISettingsCommands } from "./Settings/ISettingsCommands.ts";
@@ -138,7 +139,8 @@ await test("the settings button gives its page the focus, and a tab that Enter s
     EndButtons().at(-1)?.focus();
     await userEvent.keyboard("{Enter}");
     Assert.deepEqual(TabNames(), ["New Tab", "Settings*"]);
-    Assert.ok(HasFocus(screen.getByRole("tabpanel", { name: "Settings" })));
+    Assert.ok(screen.getByRole("tabpanel", { name: "Settings" }).contains(Scroller()));
+    Assert.ok(HasFocus(Scroller()));
     const [first] = screen.getAllByRole("tab");
     first?.focus();
     await userEvent.keyboard("{Enter}");
