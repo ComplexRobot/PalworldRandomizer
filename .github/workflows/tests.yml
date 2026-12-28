@@ -130,8 +130,8 @@ jobs:
         id: base-app
         continue-on-error: true
         timeout-minutes: 5
-        run: bash .github/checks/desktop_base_download.sh .build/base-app
-        env:
+        run: bash .github/checks/base_app_download.sh desktop-app .build/base-app
+        env: &token
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
       - name: Publish, lint and drive the desktop app
@@ -152,7 +152,7 @@ jobs:
       - name: Upload the desktop apps for later runs
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: ./.github/actions/desktop-apps
+        uses: ./.github/actions/compared-apps
         with:
           app: ${{ job.status == 'success' && steps.base-app.outputs.app || '' }}
           app-folder: .publish/${{ runner.os }}
@@ -186,15 +186,21 @@ jobs:
   browser-start:
     runs-on: ubuntu-latest
     name: Browser start in Chromium
+    permissions:
+      actions: read
+      contents: read
     steps:
       - *checkout-with-base
+      - name: Download the browser app of the base commit or an earlier one
+        id: base-app
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash .github/checks/base_app_download.sh browser-app .build/base-app
+        env: *token
       - name: Install the WebAssembly build tools
         run: dotnet workload install wasm-tools --skip-manifest-update
       - name: Publish
-        run: dotnet publish PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj -c Release
-        env:
-          # The job build lints the TypeScript files.
-          LintScripts: "false"
+        run: bash .github/checks/browser_publish.sh
       - name: Licenses of everything in the browser app
         run: python3 -B .github/checks/notices.py browser
       - name: Licenses of everything in the browser app, failing cases
@@ -224,11 +230,21 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
+      - name: Look whether the start speed must be compared
+        id: app
+        run: python3 -B .github/checks/app_changes.py browser
+      - name: Provide the browser app to compare the start with
+        if: steps.app.outputs.changed == 'yes'
+        run: bash .github/checks/browser_publish_base.sh .build/base .build/base-app
+      - name: Browser start speed against the base branch
+        if: steps.app.outputs.changed == 'yes'
+        run: python3 -B .github/checks/browser_speed.py .build/base-app/wwwroot "$BASE_COMMIT" .publish/Browser/wwwroot
+        env: &platform-tests
+          PYTHONPATH: .github/checks/platform-tests
       - name: Browser start under a subpath
         if: ${{ !cancelled() }}
         run: python3 -B -u .github/checks/browser_subpath.py
-        env:
-          PYTHONPATH: .github/checks/platform-tests
+        env: *platform-tests
       - name: Upload the screenshots of the browser cases
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -238,6 +254,15 @@ jobs:
           path: ${{ runner.temp }}/browser-screenshots
           if-no-files-found: ignore
           retention-days: 1
+      - name: Upload the browser apps for later runs
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        uses: ./.github/actions/compared-apps
+        with:
+          app: ${{ job.status == 'success' && steps.base-app.outputs.app || '' }}
+          app-folder: .publish/Browser
+          base: ${{ steps.base-app.outputs.found != 'yes' && steps.base-app.outputs.base || '' }}
+          base-folder: .build/base-app
   browser-cases:
     needs: browser-start
     if: ${{ !cancelled() }}

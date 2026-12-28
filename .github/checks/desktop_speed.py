@@ -1,46 +1,37 @@
 # Usage: python3 -B desktop_speed.py <executable of the base> <commit of the base> <executable of the app>
-# Compares how fast the desktop app starts with how fast the base starts on the same computer, which is the app of the
-# base commit or of an earlier one, whose SHA the messages name: the times from the launch until the splash shows and
-# until the whole UI shows, which both apps log as lines "Phase <name> <milliseconds since 1970>". Starts each app once
-# to warm up and then both in turn, PAIRS times, with a pause after each start so that its end takes no processor time
-# from the next. A time is slower in a round when it trails that of the base by more than the margin, the interquartile
-# range of the base's times, with 95 percent confidence, by the one-sided Wilcoxon signed-rank test of SciPy on the
-# differences of the pairs less the margin. When a time is slower, runs a second round of new pairs, and fails when the
-# same time is slower again. On macOS, whose times vary too much to judge, it names such a time and passes. Prints the
-# phases of every start, and then a table with the medians, the margin and the p-value of each time in each round. Fails
-# on every system when a start does not log both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI and the
-# folder platform-tests on the PYTHONPATH.
+# Compares how fast the desktop app starts with how fast the base starts, as start_speed.py says: the times from the
+# launch until the splash shows and until the whole UI shows, which both apps log as lines "Phase <name> <milliseconds
+# since 1970>". Pauses after each start so that its end takes no processor time from the next. Judges the times by the
+# rule MedianStarts, and on macOS, whose times vary more, by FastestStarts with the margins MAC_MARGINS. Fails also when
+# a start does not log both times within LIMIT_SECONDS. Needs SciPy and psutil from PyPI and the folder platform-tests
+# on the PYTHONPATH.
 import statistics
 import subprocess
 import sys
 import tempfile
 import time
-from dataclasses import dataclass
 from pathlib import Path
 
 import psutil
 from scipy import stats
 
 from desktop.kept_files import keep_game_files
-from driver.phases import SPLASH_SHOWN, UI_SHOWN
 from driver.processes import end_processes
 from driver.systems import MAC
-from report import fail, print_error
+from report import fail
+from start_speed import (BASE, CHANGED, PAIRS, PHASE, SPLASH, UI, Comparison, FastestStarts, StartComparison,
+    print_start)
 from text_files import ENCODING
 
-PAIRS = 10
 SIGNIFICANCE = 0.05
 LIMIT_SECONDS = 60
 STOP_SECONDS = 10
 PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
-# The word that starts the line of each phase, and the names of the phases that end the compared times.
-PHASE, SPLASH = SPLASH_SHOWN.split()
-UI = UI_SHOWN.split()[1]
-# What the app shows at the end of each compared time, by the phase that ends then.
-SHOWN = {SPLASH: "splash", UI: "whole UI"}
-BASE = "base"
-CHANGED = "changed"
+COMPARED = (SPLASH, UI)
+# The margins on macOS, in milliseconds. In a million tests of two equal apps, drawn from the starts of 240 comparisons
+# on the Macs of GitHub, fewer than 1 in 1,000 failed with them.
+MAC_MARGINS = {SPLASH: 60, UI: 600}
 
 
 # One of the two compared apps, by the name that the log gives it and the command that starts it.
@@ -64,8 +55,7 @@ class App:
                 stop(process)
                 time.sleep(PAUSE_SECONDS)
 
-        in_order = sorted(phases.items(), key=lambda phase: phase[1])
-        print(f"{label}, {self._name}: " + ", ".join(f"{name} {after:.0f}" for name, after in in_order), flush=True)
+        print_start(label, self._name, phases)
         return phases
 
     # The phases once every compared time is among them. Fails when the process exits first or the limit passes.
@@ -75,7 +65,7 @@ class App:
             waited = time.time() - launched
             text = read(output)
             phases = {name: int(ended) - launched * 1000 for name, ended in phase_lines(text)}
-            missing = [phase for phase in SHOWN if phase not in phases]
+            missing = [phase for phase in COMPARED if phase not in phases]
 
             if not missing:
                 return phases
@@ -109,104 +99,33 @@ def stop(process):
     end_processes(processes, STOP_SECONDS)
 
 
-# One compared time in one round: the medians of both apps, the margin and the p-value.
-@dataclass(frozen=True)
-class _Comparison:
-    base_median: float
-    changed_median: float
-    margin: float
-    p_value: float
+# The rule that measures an app by the median of its starts. A time is slower when it trails that of the base by more
+# than the margin, the interquartile range of the base's times, with 95 percent confidence, by the one-sided Wilcoxon
+# signed-rank test of SciPy on the differences of the pairs less the margin.
+class MedianStarts:
+    measure = f"medians of {PAIRS} starts each"
 
-    # Whether the app with the change trails the base by more than the margin, with the confidence that the check asks.
-    @property
-    def is_slower(self):
-        return self.p_value < SIGNIFICANCE
-
-
-# The comparison of the times of both apps, given in the order of the pairs.
-def compare_times(base_times, changed_times):
-    margin = stats.iqr(base_times)
-    beyond_margin = [changed - base - margin for base, changed in zip(base_times, changed_times)]
-    p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
-    return _Comparison(statistics.median(base_times), statistics.median(changed_times), margin, p_value)
+    # The comparison of the times of both apps, given in the order of the pairs. The margin is the same for each phase.
+    def compare(self, _, base_times, changed_times):
+        margin = stats.iqr(base_times)
+        beyond_margin = [changed - base - margin for base, changed in zip(base_times, changed_times)]
+        p_value = stats.wilcoxon(beyond_margin, alternative="greater").pvalue
+        return Comparison(statistics.median(base_times), statistics.median(changed_times), margin,
+            p_value < SIGNIFICANCE, f"p-value {p_value:.4f}")
 
 
-# Starts both apps in turn, PAIRS times, and returns the phases of the starts of each pair.
-def start_pairs(base, changed):
-    return [(base.start(f"Pair {pair}"), changed.start(f"Pair {pair}")) for pair in range(1, PAIRS + 1)]
+# The comparison of the starts on the system.
+def comparison_on(system):
+    return StartComparison(COMPARED, FastestStarts(MAC_MARGINS) if system == MAC else MedianStarts())
 
 
-# The comparison of each compared time in the pairs of one round, by its phase.
-def compare(pairs):
-    base_starts, changed_starts = zip(*pairs)
-    return {phase: compare_times([start[phase] for start in base_starts], [start[phase] for start in changed_starts])
-        for phase in SHOWN}
-
-
-# The comparisons of each round, whose pairs measure returns: of one round, and of a second one when a time was slower
-# in the first.
-def compare_rounds(measure):
-    rounds = [compare(measure())]
-
-    if any(comparison.is_slower for comparison in rounds[0].values()):
-        rounds.append(compare(measure()))
-
-    return rounds
-
-
-# Prints the comparison of each compared time in each round as a table.
-def print_table(rounds):
-    print("Medians and margins are in milliseconds, and the medians count from the launch.")
-    print(f"{'Round':<7}{'Time':<10}{'Base':>7}{'Changed':>9}{'Margin':>8}{'p-value':>9}  Slower")
-
-    for number, comparisons in enumerate(rounds, 1):
-        for phase, compared in comparisons.items():
-            print(f"{number:<7}{SHOWN[phase]:<10}{compared.base_median:>7.0f}{compared.changed_median:>9.0f}"
-                f"{compared.margin:>8.0f}{compared.p_value:>9.4f}  {'yes' if compared.is_slower else 'no'}")
-
-
-# The sentence that names the time of the phase as slower than that of the base, the app of the commit, and says by how
-# much it trailed it. That commit can be older than the base commit.
-def slower_text(phase, rounds, commit):
-    delays = [comparisons[phase].changed_median - comparisons[phase].base_median for comparisons in rounds]
-    by_round = " and ".join(f"by {delay:.0f} ms in round {number}" for number, delay in enumerate(delays, 1))
-    return (f"The app shows its {SHOWN[phase]} later than the app of commit {commit}: {by_round}, as the difference of "
-        f"the medians of {PAIRS} starts each. Everything that landed after that commit counts too.")
-
-
-# Names each time that was slower than that of the base, the app of the commit, in every round. Then fails unless the
-# system is macOS.
-def judge(rounds, commit, system):
-    slower = [slower_text(phase, rounds, commit) for phase in SHOWN
-        if all(comparisons[phase].is_slower for comparisons in rounds)]
-
-    if not slower:
-        measured = "both rounds" if len(rounds) > 1 else "round 1"
-        print(f"No time was slower than that of commit {commit} in {measured}.")
-    elif system == MAC:
-        print("\n".join(slower))
-        print("The check passes all the same, because the times vary too much on macOS to judge.")
-    else:
-        for text in slower:
-            print_error(text)
-
-        sys.exit(1)
-
-
-# Compares the app of the base, which the commit names, with the changed one, prints their times and judges them. Both
-# start with two game files that the user chose before, and so open the same page.
+# Compares the app of the base, which the commit names, with the changed one. Both start with two game files that the
+# user chose before, and so open the same page.
 def main(base_executable, commit, changed_executable):
     keep_game_files()
     base, changed = (App(name, [Path(executable).resolve()])
         for name, executable in ((BASE, base_executable), (CHANGED, changed_executable)))
-    print("The number after each phase is its end in milliseconds after the launch.")
-
-    for app in (base, changed):
-        app.start("Warm-up")
-
-    rounds = compare_rounds(lambda: start_pairs(base, changed))
-    print_table(rounds)
-    judge(rounds, commit, sys.platform)
+    comparison_on(sys.platform).run(base, changed, commit)
 
 
 if __name__ == "__main__":

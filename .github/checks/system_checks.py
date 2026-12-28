@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
 
+from app_changes import CHECKS, changes_app
 from file_kinds import DESKTOP_HOST
 from report import fail, print_error
 from step_notes import APP_STATE, BASE_APP, BROWSER_CHECKOUT, NOTES_FILE, SCREENSHOTS_FOLDER, Note, write_note
@@ -33,7 +34,6 @@ DESKTOP = "desktop"
 PLATFORM = "platform"
 BUILT = "built"
 
-CHECKS = ".github/checks"
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
 RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
@@ -51,12 +51,6 @@ SAME_UNDER_MUTTER = ("live_dotnet", "live_game_data", "live_program", "live_sett
 
 # Turns the lint of the TypeScript files off, because the job build of tests.yml lints them for the whole run.
 NO_LINT = {"LintScripts": "false"}
-
-# The files on which the start of the desktop app can depend: all but those that never reach it, so that a new one
-# counts until it is listed here, and those of the comparison itself.
-APP_FILES = (".", ":!.github/", ":!PalworldRandomizer.Browser/", ":!*.md", ":!*.test.ts", ":!*.test.tsx",
-    ":!PalworldRandomizer.DomRenderer/Lint/", ":!PalworldRandomizer.DomRenderer/RendererTests/")
-COMPARISON_FILES = (f"{CHECKS}/desktop_*",)
 
 # The classes of C# tests whose result depends on the system, because each system has its own rules for file names.
 FILE_NAME_TESTS = ("GeneratedFileTests", "FileNameDateTests")
@@ -164,7 +158,7 @@ def steps(system: str) -> list[Step]:
         Step("Desktop start speed decision tests", [PYTHON, "-B", f"{CHECKS}/desktop_speed_cases.py"],
             environment=speed),
         Step("Choice of the app to compare with, passing and failing cases",
-            [BASH, f"{CHECKS}/desktop_base_download_cases.sh"], systems=(LINUX,)),
+            [BASH, f"{CHECKS}/base_app_download_cases.sh"], systems=(LINUX,)),
         Step("Desktop start speed against the base branch",
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
             needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
@@ -200,13 +194,6 @@ def handed_variables() -> dict[str, str]:
     return dict(line.split("=", 1) for line in lines)
 
 
-# Whether the pull request changes a file on which the start of the app or its comparison depends. Says so too when git
-# fails, because the steps of the comparison then tell why.
-def changes_app() -> bool:
-    return any(subprocess.run(["git", "diff", "--quiet", "HEAD^1", "HEAD", "--", *files]).returncode
-        for files in (APP_FILES, COMPARISON_FILES))
-
-
 # Runs the steps of the part on the system, and returns the names of those that failed.
 def run_part(system: str, part: str, notes) -> list[str]:
     passed = []
@@ -216,7 +203,7 @@ def run_part(system: str, part: str, notes) -> list[str]:
         if step.part != part or system not in step.systems:
             continue
 
-        if step.needs_app_change and not changes_app():
+        if step.needs_app_change and not changes_app(DESKTOP):
             print(f"{step.name}: left out, because the pull request changes nothing in the app.", flush=True)
             continue
 

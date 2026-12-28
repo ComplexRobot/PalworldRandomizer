@@ -1,8 +1,8 @@
-name: Upload the desktop apps
+name: Upload the apps for the comparison of the start
 description: >-
-  Uploads the desktop app of the tested commit and the one that the run built of its base commit, each when its name is
-  given. Later runs take the app that they compare theirs with from these artifacts, by the names that
-  desktop_base_download.sh gives them.
+  Uploads the desktop or the browser app of the tested commit and the one that the run built of its base commit, each
+  when its name is given. Later runs take the app that they compare theirs with from these artifacts, by the names that
+  base_app_download.sh gives them.
 inputs:
   app:
     description: The name of the artifact for the app of the tested commit

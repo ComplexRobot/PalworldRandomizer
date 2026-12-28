@@ -5,7 +5,7 @@
 # which the Tests run built the browser app, so that no later change of the base branch counts there. Ends the tests
 # with every process of their group after TEST_MINUTES, and as soon as the coordinator takes the head back. Writes the
 # result to RESULT, and the output with the result above it to the log. Without a head it leaves out the rest of the
-# job. Otherwise it sets the outputs of desktop_crates.sh, those of desktop_base_download.sh and these:
+# job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
@@ -104,7 +104,7 @@ class HeadTest:
 
         # The tests compile the crates and build the app of the base commit when these do not give them.
         for script, *arguments in (("desktop_crates.sh", "download", str(folders.CRATES)),
-            ("desktop_base_download.sh", BASE_APP)):
+            ("base_app_download.sh", "desktop-app", BASE_APP)):
             subprocess.run(["bash", str(CHECKS_FOLDER / script), *arguments], cwd=folders.CHECKOUT,
                 timeout=DOWNLOAD_SECONDS)
 

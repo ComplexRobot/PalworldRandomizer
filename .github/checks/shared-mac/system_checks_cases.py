@@ -6,12 +6,31 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from collections.abc import Iterator
 from pathlib import Path
 from unittest import mock
 
 import checkout
 from checks import BROWSER_CHECKOUT, CHECKS_FOLDER
 from git import git
+
+# checks.py puts the folder of this module on the path.
+from app_changes import changes_app
+
+
+# Works in a new repo whose newest commit adds a file at the path to its parent.
+@contextlib.contextmanager
+def changed_repo(path: str) -> Iterator[None]:
+    with tempfile.TemporaryDirectory() as name, contextlib.chdir(name):
+        folder = Path(name)
+        git(folder, "init", "--quiet")
+        git(folder, *checkout.AUTHOR, "commit", "--quiet", "--allow-empty", "-m", "base")
+        changed = folder / path
+        changed.parent.mkdir(parents=True, exist_ok=True)
+        changed.write_text("changed")
+        git(folder, "add", path)
+        git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "head")
+        yield
 
 
 # The rules by which system_checks.py runs its steps.
@@ -83,19 +102,24 @@ class StepCases(unittest.TestCase):
     # out after one of a workflow, a document, a test or the browser version.
     def test_a_step_that_needs_a_change_of_the_app_runs_only_after_one(self) -> None:
         for path, expected in (("PalworldRandomizer.Core/File.cs", ["Speed"]), ("NewFolder/File.txt", ["Speed"]),
-            (".github/checks/desktop_speed.py", ["Speed"]), (".github/workflows/tests.yml", []), ("README.md", []),
+            (".github/checks/desktop_speed.py", ["Speed"]), (".github/checks/start_speed.py", ["Speed"]),
+            (".github/workflows/tests.yml", []), ("README.md", []),
             ("PalworldRandomizer.DomRenderer/UI/App.test.tsx", []), ("PalworldRandomizer.Browser/Program.cs", [])):
-            with self.subTest(path=path), tempfile.TemporaryDirectory() as name, contextlib.chdir(name):
-                folder = Path(name)
-                git(folder, "init", "--quiet")
-                git(folder, *checkout.AUTHOR, "commit", "--quiet", "--allow-empty", "-m", "base")
-                changed = folder / path
-                changed.parent.mkdir(parents=True, exist_ok=True)
-                changed.write_text("changed")
-                git(folder, "add", path)
-                git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "head")
+            with self.subTest(path=path), changed_repo(path):
                 failed, _ = self.run_steps(("Speed", "exit 1", {"needs_app_change": True}))
                 self.assertEqual(expected, failed)
+
+    # The start of the browser app is compared after a change of a file that this app or the comparison may use, and not
+    # after one of a workflow, a document, a test or the desktop version.
+    def test_the_browser_app_is_compared_only_after_a_change_of_it(self) -> None:
+        for path, expected in (("PalworldRandomizer.Core/File.cs", True), ("PalworldRandomizer.Browser/File.cs", True),
+            ("NewFolder/File.txt", True), (".github/checks/browser_speed.py", True),
+            (".github/checks/start_speed.py", True), (".github/checks/desktop_speed.py", False),
+            (".github/workflows/tests.yml", False), ("README.md", False),
+            ("PalworldRandomizer.DomRenderer/UI/App.test.tsx", False), ("PalworldRandomizer.Desktop/main.rs", False),
+            ("PalworldRandomizer.DomRenderer/Tauri/Host.ts", False)):
+            with self.subTest(path=path), changed_repo(path):
+                self.assertEqual(expected, changes_app("browser"))
 
     # A step reads what one before it wrote to GITHUB_ENV.
     def test_a_step_hands_a_variable_to_a_later_one(self) -> None:

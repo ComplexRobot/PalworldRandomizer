@@ -19,7 +19,8 @@ typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer
 libraries=("$checks/cases.sh" "$checks/library_*" "$desktop/deny.toml")
 # The checks in Python import each other, and none of them imports those of the running app.
 python=(.editorconfig .gitattributes "$checks/PythonPackages.txt" ":(glob)$checks/*.py" ":!$checks/browser_*"
-    ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py")
+    ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py" ":!$checks/app_changes.py"
+    ":!$checks/start_speed.py")
 
 case "$1" in
     "C# style") files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp_style_cases.sh" "$checks/build.sh") ;;
@@ -58,8 +59,8 @@ case "$1" in
             "$desktop/SystemDisk.rs")
         ;;
     "Shared Mac")
-        files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/file_kinds.py" "$checks/report.py"
-            "$checks/step_notes.py" "$checks/text_files.py" "$checks/desktop_base_download.sh"
+        files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/app_changes.py" "$checks/file_kinds.py"
+            "$checks/report.py" "$checks/step_notes.py" "$checks/text_files.py" "$checks/base_app_download.sh"
             "$checks/desktop_crates.sh" "$checks/artifact_run.sh" "$checks/CargoFolder.txt")
         ;;
     *)

@@ -1,48 +1,26 @@
 # Usage: bash .github/checks/desktop_publish_base.sh <Windows, Linux or macOS> <worktree folder> <app folder>
-# Provides the desktop app that desktop_speed.py compares the app with, in the app folder. Takes the one that
-# desktop_base_download.sh downloaded there, of the commit that the file <app folder>.commit names. Without it,
-# publishes the app of the base commit in a worktree at the worktree folder, through the desktop_publish.sh of that
-# commit itself, and moves it to the app folder once that passed. The base commit is the first parent of the commit that
-# is checked out. For a pull request, whose checked-out commit is the merge of it into its base branch, that is the
-# commit of the base branch, and for a push the commit before it. Prints the base commit, and fails when the checkout
-# does not hold it or it cannot be published. Hands the path of the published executable to the later steps in the
-# variable BASE_APP, and the SHA of its commit in BASE_COMMIT.
+# Provides the desktop app that desktop_speed.py compares the app with, in the app folder, as provide_base_app of
+# base_app.sh says. Publishes that of the base commit through the desktop_publish.sh of that commit itself. Hands the
+# path of the executable to the later steps in the variable BASE_APP, and the SHA of its commit in BASE_COMMIT.
 set -euo pipefail
+source .github/checks/base_app.sh
+system=$1
 
-# Prints the message as an error annotation and fails.
-fail() {
-    echo "::error::The start speed has no base to compare with: $1"
-    exit 1
-}
-
-base=$(git rev-parse --verify HEAD^1) || fail "the checkout does not hold the parent of its commit."
-echo "The base commit is $(git log -1 --format='%H, %s' "$base")."
-
-if [[ -d "$3" ]]; then
-    echo "An earlier run built the app to compare with."
-else
-    git worktree add --detach "$2" "$base" || fail "the base commit $base could not be checked out."
-    # Cargo finds the crates that it compiled for this checkout and compiles only the app itself.
+# Publishes the desktop app of the worktree in the first argument. Cargo finds the crates that it compiled for this
+# checkout and compiles only the app itself.
+publish_in() {
+    local cargo
     cargo=$(< .github/checks/CargoFolder.txt)
-    mkdir -p "$2/$cargo"
+    mkdir -p "$1/$cargo"
 
-    if ! cp -a "$cargo/." "$2/$cargo"; then
-        rm -rf "$2/$cargo"
+    if ! cp -a "$cargo/." "$1/$cargo"; then
+        rm -rf "${1:?}/$cargo"
         echo "The compiled crates could not be copied, so Cargo compiles them again."
     fi
 
-    (cd "$2" && bash .github/checks/desktop_publish.sh "$1") ||
-        fail "the desktop app of the base commit $base could not be published."
-    mv "$2/.publish/$1" "$3"
-fi
+    (cd "$1" && bash .github/checks/desktop_publish.sh "$system")
+}
 
-commit="$base"
-
-if [[ -f "$3.commit" ]]; then
-    commit=$(< "$3.commit")
-fi
-
-echo "The start is compared with that of the app of commit $commit."
-ls -l "$3"
+provide_base_app "$2" ".publish/$system" "$3"
 app=$(compgen -G "$3/*")
-printf '%s\n' "BASE_APP=$app" "BASE_COMMIT=$commit" >> "$GITHUB_ENV"
+echo "BASE_APP=$app" >> "$GITHUB_ENV"

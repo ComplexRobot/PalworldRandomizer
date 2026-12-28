@@ -64,7 +64,7 @@ runs:
     - name: Upload the desktop apps for later tests
       if: steps.test.outputs.name
       continue-on-error: true
-      uses: ./.github/actions/desktop-apps
+      uses: ./.github/actions/compared-apps
       with:
         app: ${{ steps.test.outputs.mark == 'passed' && steps.test.outputs.app || '' }}
         app-folder: ${{ steps.test.outputs.app-folder }}

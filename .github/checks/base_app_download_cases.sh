@@ -1,11 +1,11 @@
-# Usage: bash .github/checks/desktop_base_download_cases.sh
-# Runs desktop_base_download.sh once for each case below in a repo of the cases' own, with a gh of their own. That gh
+# Usage: bash .github/checks/base_app_download_cases.sh
+# Runs base_app_download.sh once for each case below in a repo of the cases' own, with a gh of their own. That gh
 # knows three commits of the base branch and a run for each commit that the case names, and its download makes the app.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 cases_folder="$RUNNER_TEMP/base-download-cases"
-checked=desktop_base_download.sh
-script="$PWD/.github/checks/desktop_base_download.sh"
+checked=base_app_download.sh
+script="$PWD/.github/checks/base_app_download.sh"
 rm -rf "$cases_folder"
 source .github/checks/cases.sh
 mkdir "$cases_folder/bin" "$cases_folder/repo"
@@ -40,7 +40,7 @@ run_case() {
     shift 3
     folder="$(case_path "$name")"
     export BUILT="$built" GITHUB_OUTPUT="$folder.output"
-    check_command=(bash "$script" "$folder")
+    check_command=(bash "$script" desktop-app "$folder")
     judge_run "$name" pass "$@"
 
     if [[ -f "$folder/App" && -f "$folder.commit" ]] && grep -qx "found=yes" "$GITHUB_OUTPUT"; then
@@ -62,4 +62,4 @@ run_case "No app" "" "" \
     "No run holds the app of commit oldest as $names-oldest-tree." \
     "None of these commits has an app."
 
-end_cases "cases of desktop_base_download.sh" "Every case of desktop_base_download.sh took the app that it must."
+end_cases "cases of base_app_download.sh" "Every case of base_app_download.sh took the app that it must."
