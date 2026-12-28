@@ -2,6 +2,7 @@
 @media (pointer: coarse) {
     .search-box,
     .select-box,
+    .number-box,
     .wrapped-text {
         font-size: max(16px, 1em);
     }

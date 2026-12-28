@@ -1,0 +1,77 @@
+/* The weights stand side by side, and wrap where the page is too narrow or the text too large for all of them. */
+.rarity-weights {
+    --bar-color: var(--color-accent);
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--space-l) var(--space-m);
+}
+
+.rarity-weight {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-s);
+    width: 4.5rem;
+    max-width: 100%;
+}
+
+.rarity-caption {
+    max-width: 100%;
+    color: var(--color-text-dim);
+    font-size: var(--small-text-size);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+/* The track of a bar. */
+.weight-bar {
+    display: flex;
+    align-items: flex-end;
+    width: 1.5rem;
+    height: 3.5rem;
+    border: var(--line-width) solid var(--color-line);
+    border-radius: var(--radius-s);
+    background: var(--color-raised);
+}
+
+/* The bar of the least weight still shows. */
+.weight-bar > div {
+    width: 100%;
+    min-height: var(--space-xs);
+    border-radius: var(--space-xs);
+    background: var(--bar-color);
+}
+
+.rarity-weight > .number-place,
+.rarity-weight .number-box {
+    width: 100%;
+}
+
+.rarity-weight .number-box {
+    text-align: center;
+}
+
+.rarity-weights[data-disabled="true"] {
+    --bar-color: var(--color-text-faint);
+}
+
+.rarity-weights[data-disabled="true"] .rarity-caption {
+    color: var(--color-text-faint);
+}
+
+/* A contrast theme of the system draws no other bar than one of its own colors. */
+@media (forced-colors: active) {
+    .rarity-weights {
+        --bar-color: Highlight;
+    }
+
+    .rarity-weights[data-disabled="true"] {
+        --bar-color: GrayText;
+    }
+
+    .rarity-weights[data-disabled="true"] .rarity-caption {
+        color: GrayText;
+    }
+}

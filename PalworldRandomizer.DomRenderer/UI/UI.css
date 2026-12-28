@@ -5,6 +5,7 @@
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
 @import "./Shared/SelectBox.css";
+@import "./Shared/NumberBox.css";
 @import "./Shared/TouchText.css";
 @import "./Shared/DrawingGuard.css";
 @import "./PopUps/PopUpList.css";
@@ -13,6 +14,7 @@
 @import "./Licenses/LicensesSection.css";
 @import "./Settings/CategoryList.css";
 @import "./Settings/SettingRow.css";
+@import "./Randomizer/RarityWeights.css";
 @import "./Setup/SetupCategory.css";
 @import "./Setup/SetupSection.css";
 @import "./GameFiles/GameFiles.css";

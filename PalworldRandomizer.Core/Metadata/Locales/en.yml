@@ -168,6 +168,7 @@ GameDataFailedText: Both files passed, but the loading failed. Choose Test again
 NewGameVersionTitle: The game has a new version
 TestedGameVersionText: "The game now has the version {0}."
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
+RarityText: "Rarity {0}"
 DatesSectionName: Date and time
 DateOrderName: Order of day, month and year
 DateOrderDescription: Follows the language of the app until you choose an order.
