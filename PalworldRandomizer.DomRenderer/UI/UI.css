@@ -2,6 +2,7 @@
 @import "./Theme.css";
 @import "./App.css";
 @import "./Shared/SymbolText.css";
+@import "./Shared/Switch.css";
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
 @import "./Shared/SelectBox.css";
@@ -12,6 +13,7 @@
 @import "./PopUps/WarningMark.css";
 @import "./Languages/LanguageButton.css";
 @import "./Licenses/LicensesSection.css";
+@import "./Settings/OptionRows.css";
 @import "./Settings/CategoryList.css";
 @import "./Settings/SettingRow.css";
 @import "./Randomizer/RarityWeights.css";

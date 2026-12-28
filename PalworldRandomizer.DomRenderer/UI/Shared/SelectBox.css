@@ -11,3 +11,17 @@
     font: inherit;
     text-overflow: ellipsis;
 }
+
+/* A disabled dropdown is gray, and not faded as the browser draws it, so that its choice stays readable. */
+.select-box:disabled {
+    border-color: var(--color-line);
+    color: var(--color-text-faint);
+    opacity: 1;
+}
+
+@media (forced-colors: active) {
+    .select-box:disabled {
+        border-color: GrayText;
+        color: GrayText;
+    }
+}

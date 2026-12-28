@@ -1,7 +1,6 @@
-import { type HTMLAttributes, type ReactNode, useId } from "react";
-
-/** The attributes that give a control the label and the description of its row. */
-type LabeledControl = Pick<HTMLAttributes<HTMLElement>, "id" | "aria-describedby">;
+import { type ReactNode, useId } from "react";
+import type { LabeledControl } from "./LabeledControl.ts";
+import { RowTexts } from "./RowTexts.tsx";
 
 /** What the row of a setting shows. */
 interface ISettingRowProperties {
@@ -13,19 +12,23 @@ interface ISettingRowProperties {
 
     /** What the setting does. */
     readonly Description: string;
+
+    /** Whether the setting has no effect now, so that the row is gray and its control is disabled. */
+    readonly IsDisabled?: boolean;
 }
 
-/** The row of a setting: its label, its description and its control, one below the other. */
+/** The row of a setting with one control: its label, its description and the control. */
 export function SettingRow(properties: ISettingRowProperties): ReactNode {
+    const { Label: label, IsDisabled: isDisabled = false } = properties;
     const controlId = useId();
     const descriptionId = useId();
-    return <div className="setting-row">
-        <div className="setting-texts">
-            <label className="setting-label" htmlFor={controlId}>{properties.Label}</label>
-            <p className="setting-description" id={descriptionId}>{properties.Description}</p>
-        </div>
+    return <div className="setting-row" data-disabled={isDisabled}>
+        <RowTexts Label={label} ControlId={controlId} Description={properties.Description}
+            DescriptionId={descriptionId} />
         <div className="setting-control">
-            {properties.children({ id: controlId, "aria-describedby": descriptionId })}
+            {properties.children({
+                id: controlId, "aria-label": label, "aria-describedby": descriptionId, disabled: isDisabled,
+            })}
         </div>
     </div>;
 }

@@ -20,6 +20,71 @@
     font-size: var(--small-text-size);
 }
 
+.setting-description > * {
+    margin: 0;
+}
+
+.setting-description > * + * {
+    margin-top: var(--space-m);
+}
+
+.setting-description > ul {
+    padding-inline-start: var(--space-xl);
+}
+
 .setting-control {
     max-width: 100%;
+}
+
+/* Several controls stand side by side, each with its caption before it. */
+.row-parts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-m) var(--space-xl);
+}
+
+.row-part {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-xs) var(--space-m);
+    min-width: 0;
+}
+
+.row-part-caption {
+    color: var(--color-text-dim);
+    font-size: var(--small-text-size);
+}
+
+/* The texts of what is disabled turn gray but stay light enough to read. */
+.setting-row[data-disabled="true"] :is(.setting-label, .setting-description),
+.row-part[data-disabled="true"] > .row-part-caption {
+    color: var(--color-text-faint);
+}
+
+@media (forced-colors: active) {
+    .setting-row[data-disabled="true"] :is(.setting-label, .setting-description),
+    .row-part[data-disabled="true"] > .row-part-caption {
+        color: GrayText;
+    }
+}
+
+/*
+    On a page with many settings, whose rows stand in an element of the class setting-rows, a line ends each row, and
+    the control stands at the right of the texts. It moves below them when it leaves them less than their width here,
+    which grows with the text size.
+*/
+.setting-rows .setting-row {
+    flex-flow: row wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-m) var(--space-2xl);
+    padding: var(--space-l) 0;
+    border-bottom: var(--line-width) solid var(--color-line);
+}
+
+.setting-rows .setting-row > :first-child {
+    flex: 1 1 20rem;
+    min-width: 0;
 }

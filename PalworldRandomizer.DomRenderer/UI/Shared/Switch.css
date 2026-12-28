@@ -1,0 +1,76 @@
+/*
+    A switch: a track with a thumb, which lies at the end of the filled track while the switch is on. The colors of the
+    states stand in variables, which a contrast theme of the system replaces.
+*/
+.switch {
+    --switch-line: var(--color-text-dim);
+    --switch-track: transparent;
+    --switch-thumb: var(--color-text);
+
+    appearance: none;
+    flex: none;
+    display: grid;
+    align-content: center;
+    justify-content: start;
+    width: max(2.75rem, 2 * var(--least-target-size));
+    height: max(1.5rem, var(--least-target-size));
+    padding: 0 0.1875rem;
+    border: var(--line-width) solid var(--switch-line);
+    border-radius: 1.5rem;
+    background: var(--switch-track);
+}
+
+.switch::before {
+    content: "";
+    width: 1rem;
+    height: 1rem;
+    border-radius: 50%;
+    background: var(--switch-thumb);
+}
+
+.switch:checked {
+    --switch-line: var(--color-accent);
+    --switch-track: var(--color-accent);
+    --switch-thumb: var(--color-page);
+
+    justify-content: end;
+}
+
+.switch:disabled {
+    --switch-line: var(--color-text-faint);
+    --switch-thumb: var(--color-text-faint);
+}
+
+.switch:checked:disabled {
+    --switch-track: var(--color-text-faint);
+    --switch-thumb: var(--color-page);
+}
+
+/* The ring stands outside, because a switch that is on has the color of the ring. */
+.switch:focus-visible {
+    outline-offset: var(--focus-width);
+}
+
+@media (forced-colors: active) {
+    .switch,
+    .switch:checked {
+        --switch-line: ButtonText;
+        --switch-track: Canvas;
+        --switch-thumb: ButtonText;
+    }
+
+    .switch:checked {
+        --switch-track: Highlight;
+        --switch-thumb: HighlightText;
+    }
+
+    .switch:disabled {
+        --switch-line: GrayText;
+        --switch-thumb: GrayText;
+    }
+
+    .switch:checked:disabled {
+        --switch-track: GrayText;
+        --switch-thumb: Canvas;
+    }
+}
