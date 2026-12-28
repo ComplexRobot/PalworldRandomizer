@@ -12,7 +12,7 @@ from mac_run import MacRun
 from mark import Mark
 from pull_request import PullRequest
 from result import SCRIPT_ENDED
-from status import ERROR, PENDING, Status
+from status import PENDING, Status
 from tests_state import TestsState
 
 # The seconds between two looks at GitHub. A look takes two requests of the 1,000 that GitHub gives the tokens of all
@@ -28,12 +28,9 @@ ASK_SECONDS = 600
 # does not get it. A repeated request keeps the ID of its run, so its Mac could never test the head without an end.
 LOST_SECONDS = 1800
 
-# The same seconds once that run has ended, so that its Mac cannot get the head again. They keep a short outage from
-# using up the Macs of MOST_ENDED_MACS.
+# The same seconds once that run has ended, so that its Mac cannot get the head again. They keep a lasting fault from
+# taking one Mac right after the other.
 ENDED_SECONDS = 300
-
-# The Macs in a row that may end during the test of a head before no further one gets it.
-MOST_ENDED_MACS = 3
 
 
 # Works through the hub. All that it must know after its end stands in the statuses.
@@ -222,16 +219,10 @@ class Coordinator:
                     print_warning(f"#{pull_request.number} still waits for a Mac without a request: {failure}")
 
 
-# What follows the status of a head whose Mac or script ended during the test: another Mac may test it, or none after
-# MOST_ENDED_MACS in a row, until somebody asks for one or its Tests run ends green again.
+# What follows the status of a head whose Mac or script ended during the test: another Mac may test it, however many
+# ended before. The text counts them, so that everybody sees a head that ends each Mac.
 def without_end(status: Status, address: str) -> Status:
-    count = ended_macs(status) + 1
-
-    if count < MOST_ENDED_MACS:
-        return Status(PENDING, with_ended("", count), address, Mark.LOST)
-
-    text = f"Not tested: {count} Macs in a row ended during its test. Start Mac tests by hand for another try"
-    return Status(ERROR, text, address, Mark.INCOMPLETE)
+    return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
 # Whether the pull request with a result needs a new one: somebody asked for a Mac since, or it lacked something and its

@@ -2,20 +2,15 @@
 # Checks on macOS, and asks for the Macs that are missing. One run works at a time and is the only writer. It ends when
 # no Mac works and no pull request waits for one or is in test, and the start or the end of another run starts the next
 # one, which goes on from the statuses alone. It has no schedule, because GitHub starts scheduled runs hours late or not
-# at all. After a run that failed it starts again by itself, up to five times in a row. Start it by hand when a pull
-# request waits for a lower one that was closed without a result. This job may write to the repo and therefore runs no
-# code of a pull request, which the Mac does.
+# at all. After a run that failed it always starts again by itself, a few minutes later, so that a lasting fault does
+# not start one run right after the other. Start it by hand when a pull request waits for a lower one that was closed
+# without a result. This job may write to the repo and therefore runs no code of a pull request, which the Mac does.
 name: Share the Macs
 on:
   workflow_run:
     workflows: [Tests, Mac tests]
     types: [in_progress, completed]
   workflow_dispatch:
-    inputs:
-      failures:
-        description: The number of the runs in a row that failed right before this one
-        default: "0"
-        type: string
 concurrency:
   group: share-macs
 permissions:
@@ -39,13 +34,13 @@ jobs:
           GH_TOKEN: ${{ github.token }}
   start-again:
     needs: share
-    if: ${{ failure() && fromJSON(inputs.failures || '0') < 5 }}
+    if: ${{ !cancelled() && needs.share.result != 'success' }}
     runs-on: ubuntu-latest
     name: Start again after the failure
     steps:
-      - name: Start the next coordinator
-        run: gh workflow run share-macs.yml -R "$GITHUB_REPOSITORY" -r "$BRANCH" -f failures="$((FAILURES + 1))"
+      - name: Wait and start the next coordinator, until GitHub takes the start
+        run: until sleep "$PAUSE" && gh workflow run share-macs.yml -R "$GITHUB_REPOSITORY" -r "$BRANCH"; do :; done
         env:
           BRANCH: ${{ github.event.repository.default_branch }}
-          FAILURES: ${{ inputs.failures || '0' }}
+          PAUSE: "300"
           GH_TOKEN: ${{ github.token }}

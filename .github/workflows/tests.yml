@@ -500,7 +500,7 @@ jobs:
             run: bash .github/checks/nuget_licenses.sh
             cases: bash .github/checks/nuget_licenses_cases.sh
           - name: Shared Mac
-            packages: psutil
+            packages: psutil PyYAML
             cases: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
     steps:
       - *checkout-with-base

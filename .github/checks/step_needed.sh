@@ -59,9 +59,10 @@ case "$1" in
             "$desktop/SystemDisk.rs")
         ;;
     "Shared Mac")
-        files=("$checks/shared-mac/" "$checks/system_checks.py" "$checks/app_changes.py" "$checks/file_kinds.py"
-            "$checks/report.py" "$checks/step_notes.py" "$checks/text_files.py" "$checks/base_app_download.sh"
-            "$checks/desktop_crates.sh" "$checks/artifact_run.sh" "$checks/CargoFolder.txt")
+        files=("$checks/shared-mac/" .github/workflows/share-macs.yml "$checks/system_checks.py"
+            "$checks/app_changes.py" "$checks/file_kinds.py" "$checks/report.py" "$checks/step_notes.py"
+            "$checks/text_files.py" "$checks/base_app_download.sh" "$checks/desktop_crates.sh"
+            "$checks/artifact_run.sh" "$checks/CargoFolder.txt")
         ;;
     *)
         echo "$1 runs, because step_needed.sh names no files for it."

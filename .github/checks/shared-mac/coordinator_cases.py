@@ -159,24 +159,19 @@ class DeathCases(unittest.TestCase):
                     self.assertEqual([1], work(hub, run))
                     self.assertEqual(GREEN, hub.text(1))
 
-    # Three Macs in a row end during the test of a head, or their script does. The head gets no further Mac until
-    # somebody asks for one.
-    def test_a_head_that_ends_three_macs_gets_no_further_one_until_somebody_asks(self) -> None:
+    # Ten Macs in a row end during the test of a head, or their script does. The status counts them, a new Mac is asked
+    # for each time, and the next one still gets the head and can pass it.
+    def test_a_head_gets_another_mac_however_many_ended_during_its_test(self) -> None:
         for lose in (FakeHub.end, lambda hub, run: hub.hand_over(run, Mark.LOST, text=SCRIPT_ENDED)):
             hub = FakeHub(waiting(1))
 
-            for count in (1, 2, 3):
+            for count in range(1, 11):
                 self.lose(hub, count, lose)
+                self.assertEqual(("pending", f"Waits for a Mac. Macs that ended during its test: {count}"), hub.text(1))
+                self.assertEqual(["head1"] * count, hub.asked)
 
-                if count < 3:
-                    self.assertEqual(("pending", f"Waits for a Mac. Macs that ended during its test: {count}"),
-                        hub.text(1))
-
-            self.assertEqual(("error", "Not tested: 3 Macs in a row ended during its test. Start Mac tests by hand for "
-                "another try"), hub.text(1))
-            self.assertEqual(([], ["head1"] * 2), (work(hub, 4), hub.asked))
-            hub.request(1, is_asked_for=True)
-            self.assertEqual([1], work(hub, 5))
+            self.assertEqual([1], work(hub, 11))
+            self.assertEqual(GREEN, hub.text(1))
 
     # Five Macs in a row lose the head by a fault, and it still waits for a Mac.
     def test_faults_of_github_never_bar_a_head(self) -> None:
