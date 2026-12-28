@@ -243,13 +243,13 @@ PLANTED = (
     (Fault.BAD_DATE_FORMAT_HAS_NO_WARNING, SAFARI_ON_MAC, DATE_CASE_NAME,
         "type 'HH:mm' and press Enter: expected one button 'Not every system allows the character : in a file name."),
     (Fault.BAD_DATE_FORMAT_NAMES_THE_FILES, FIREFOX_ON_LINUX, DATE_CASE_NAME,
-        "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '12-31-26-17-08-09.csv' "
+        "type 'HH:mm' and press Enter: expected the text box 'Example of a file name' with '2026-12-31-17-08-09.csv' "
         "within"),
     (Fault.RELOAD_FORGETS_THE_DATE_ORDER, CHROME_ON_WINDOWS, DATE_CASE_NAME,
         "click the settings button: expected the dropdown 'Order of day, month and year' with 'Day, month, year' "
         "within"),
     (Fault.RELOAD_KEEPS_A_BAD_DATE_FORMAT, LINUX_DESKTOP, DATE_CASE_NAME,
-        "open Setup again: expected the text box 'Date format for file names' with 'MM-dd-yy-HH-mm-ss' within"),
+        "open Setup again: expected the text box 'Date format for file names' with 'yyyy-MM-dd-HH-mm-ss' within"),
     (Fault.RELOAD_FORGETS_THE_DATE_SEPARATOR, FIREFOX_ON_WINDOWS, DATE_CASE_NAME,
         "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
         "observed ('Slash (/)', '24 hours')"),

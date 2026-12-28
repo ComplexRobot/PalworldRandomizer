@@ -3,7 +3,7 @@ import { TextOf, TextWith } from "../Texts/Texts.ts";
 import { FormattedDate } from "./FormattedDate.ts";
 
 /** The date format for the names of generated files until the user chooses another one. */
-export const FirstFileDateFormat = "MM-dd-yy-HH-mm-ss";
+export const FirstFileDateFormat = "yyyy-MM-dd-HH-mm-ss";
 
 /** The characters that Windows refuses in the name of a file, of which macOS and Linux refuse the slash too. */
 const _refusedCharacters = "<>:\"/\\|?*";

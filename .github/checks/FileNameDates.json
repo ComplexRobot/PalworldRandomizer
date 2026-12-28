@@ -1,7 +1,8 @@
 [
-    { "Format": "MM-dd-yy-HH-mm-ss", "Time": "2027-01-02T00:00:00", "Name": "01-02-27-00-00-00" },
-    { "Format": "MM-dd-yy-HH-mm-ss", "Time": "2026-12-26T09:05:07", "Name": "12-26-26-09-05-07" },
-    { "Format": "MM-dd-yy-HH-mm-ss", "Time": "2026-12-26T12:30:45", "Name": "12-26-26-12-30-45" },
+    { "Format": "yyyy-MM-dd-HH-mm-ss", "Time": "2027-01-02T00:00:00", "Name": "2027-01-02-00-00-00" },
+    { "Format": "yyyy-MM-dd-HH-mm-ss", "Time": "2026-12-26T09:05:07", "Name": "2026-12-26-09-05-07" },
+    { "Format": "yyyy-MM-dd-HH-mm-ss", "Time": "2026-12-26T12:30:45", "Name": "2026-12-26-12-30-45" },
+    { "Format": "yyyy-MM-dd-HH-mm-ss", "Time": "2026-07-04T21:08:09", "Name": "2026-07-04-21-08-09" },
     { "Format": "MM-dd-yy-HH-mm-ss", "Time": "2026-07-04T21:08:09", "Name": "07-04-26-21-08-09" },
     { "Format": "yyyy", "Time": "2026-07-04T21:08:09", "Name": "2026" },
     { "Format": "yy", "Time": "2026-07-04T21:08:09", "Name": "26" },

@@ -43,9 +43,9 @@ CHOSEN_EXAMPLE = f"31-12-2026 {CHOSEN_TIME}"
 
 # The label of the date format for file names and that of the example of a name, with their texts at a first start.
 FORMAT_LABEL = "Date format for file names"
-FIRST_FORMAT = "MM-dd-yy-HH-mm-ss"
+FIRST_FORMAT = "yyyy-MM-dd-HH-mm-ss"
 NAME_LABEL = "Example of a file name"
-FIRST_NAME = "12-31-26-17-08-09.csv"
+FIRST_NAME = "2026-12-31-17-08-09.csv"
 
 # A date format that Windows allows in no file name, and the message of its warning.
 BAD_FORMAT = "HH:mm"

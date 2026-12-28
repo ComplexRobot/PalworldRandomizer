@@ -132,10 +132,10 @@ await test("the user can only read the examples, and their labels and descriptio
 await test("the example of a name follows each key, and a format counts on Enter and on leaving the box", async () => {
     const settings = DrawSection();
     const name = Box("Example of a file name");
-    Assert.deepEqual([FormatBox().value, name.value], ["MM-dd-yy-HH-mm-ss", "12-31-26-17-08-09.csv"]);
+    Assert.deepEqual([FormatBox().value, name.value], ["yyyy-MM-dd-HH-mm-ss", "2026-12-31-17-08-09.csv"]);
     await TypeFormat("yyyy.M");
     Assert.equal(name.value, "2026.12.csv");
-    Assert.equal(settings.State.getState().FileDateFormat, "MM-dd-yy-HH-mm-ss");
+    Assert.equal(settings.State.getState().FileDateFormat, "yyyy-MM-dd-HH-mm-ss");
     await userEvent.keyboard("{Enter}");
     Assert.equal(settings.State.getState().FileDateFormat, "yyyy.M");
     await userEvent.type(FormatBox(), " h tt");
@@ -151,12 +151,12 @@ await test("a format that counted does not come back when another tab saves the 
     await userEvent.keyboard("{Enter}");
     Assert.equal(settings.State.getState().FileDateFormat, "yyyy.M");
     act(() => {
-        settings.ChooseDates({ FileDateFormat: "MM-dd-yy-HH-mm-ss" });
+        settings.ChooseDates({ FileDateFormat: "yyyy-MM-dd-HH-mm-ss" });
     });
-    Assert.equal(FormatBox().value, "MM-dd-yy-HH-mm-ss");
+    Assert.equal(FormatBox().value, "yyyy-MM-dd-HH-mm-ss");
     await userEvent.tab();
     cleanup();
-    Assert.equal(settings.State.getState().FileDateFormat, "MM-dd-yy-HH-mm-ss");
+    Assert.equal(settings.State.getState().FileDateFormat, "yyyy-MM-dd-HH-mm-ss");
 });
 
 await test("a format that is not good has a warning, and the last good one stays in use and shows", async () => {
@@ -183,10 +183,10 @@ await test("an emptied box has a warning that names a format, and the last good 
     const settings = DrawSection();
     await userEvent.clear(FormatBox());
     await userEvent.tab();
-    Assert.equal(Warning(), "The date format is empty. Type one, such as MM-dd-yy-HH-mm-ss.");
-    Assert.equal(InUse(), "The date format is empty. Type one, such as MM-dd-yy-HH-mm-ss. "
-    + "The app still uses the last good format: MM-dd-yy-HH-mm-ss");
-    Assert.equal(settings.State.getState().FileDateFormat, "MM-dd-yy-HH-mm-ss");
+    Assert.equal(Warning(), "The date format is empty. Type one, such as yyyy-MM-dd-HH-mm-ss.");
+    Assert.equal(InUse(), "The date format is empty. Type one, such as yyyy-MM-dd-HH-mm-ss. "
+    + "The app still uses the last good format: yyyy-MM-dd-HH-mm-ss");
+    Assert.equal(settings.State.getState().FileDateFormat, "yyyy-MM-dd-HH-mm-ss");
 });
 
 await test("a screen reader hears why a format is not good at the key that makes it so", async () => {
@@ -196,7 +196,7 @@ await test("a screen reader hears why a format is not good at the key that makes
     await userEvent.type(FormatBox(), ":");
     Assert.equal(LiveText(), live);
     Assert.equal(live?.textContent, "Not every system allows the character : in a file name. Use another one, such as "
-    + "a hyphen. The app still uses the last good format: MM-dd-yy-HH-mm-ss");
+    + "a hyphen. The app still uses the last good format: yyyy-MM-dd-HH-mm-ss");
 });
 
 await test("the page explains each group of letters, names those with a leading zero and shows what each gives", () => {
