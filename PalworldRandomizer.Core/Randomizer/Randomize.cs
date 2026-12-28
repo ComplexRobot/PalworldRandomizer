@@ -17,6 +17,10 @@ namespace PalworldRandomizer.Core.Randomizer;
 /// <param name="settings">The randomizer options.</param>
 /// <param name="outputLog">Whether to write the output log to Palworld-Randomizer-Log.txt.</param>
 public sealed class Randomize(Data data, SettingValues settings, bool outputLog) {
+    /// <summary>The largest count of the police pals and of the villagers with vanilla grouping.</summary>
+    private const int _crowdMaxCount = 3;
+    /// <summary>The group of each area and each character, whose setting turns it on or off.</summary>
+    private readonly MemberGroups _groups = new(data);
     /// <summary>
     /// Non-boss spawn groups that randomization can draw from, keyed by species name. Filled by
     /// <see cref="GenerateSpawnLists"/>.
@@ -352,19 +356,15 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
 
         if (settings.Bool(SettingNames.GroupVanilla)) {
             IEnumerable<string> palList = [
-                .. settings.Bool(SettingNames.SpawnPals) || settings.Bool(SettingNames.SpawnAlphas) ? data.PalList : [],
-                .. settings.Bool(SettingNames.SpawnTerraria) || settings.Bool(SettingNames.SpawnTerrariaBosses)
-                    ? data.TerrariaMonsters : []
+                .. _groups.CharactersOf(SettingNames.SpawnPals), .. _groups.CharactersOf(SettingNames.SpawnTerraria)
             ];
 
             foreach (string key in palList) {
-                bool isTerraria = key.Contains(CharacterNames.TerrariaWord);
-                bool spawnBasicPal = settings.Bool(SettingNames.SpawnPals) && !isTerraria
-                    || settings.Bool(SettingNames.SpawnTerraria) && isTerraria;
+                bool spawnBasicPal = IsChosen(key);
 
                 AddBasicEntry(key, spawnBasicPal);
 
-                AddBossEntry(key, isTerraria, spawnBasicPal);
+                AddBossEntry(key, spawnBasicPal);
             }
 
             AddSoloHumans();
@@ -378,6 +378,22 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
 
         AddSpecialAdditions();
     }
+
+    /// <summary>
+    /// Whether the form turns <paramref name="group"/> on. The group <c>SpawnAdditionalSymbols</c> has no setting yet
+    /// and is off.
+    /// </summary>
+    private bool IsOn(string group) => group != SettingNames.SpawnAdditionalSymbols && settings.Bool(group);
+
+    /// <summary>
+    /// Whether the form turns the group of the character <paramref name="name"/> on.
+    /// </summary>
+    private bool IsChosen(string name) => IsOn(_groups.CharacterGroups[name]);
+
+    /// <summary>
+    /// The characters of <paramref name="group"/> when the form turns it on, otherwise none.
+    /// </summary>
+    private IEnumerable<string> ChosenOf(string group) => IsOn(group) ? _groups.CharactersOf(group) : [];
 
     /// <summary>
     /// When <paramref name="spawnBasicPal"/> is set, adds the basic entry of <paramref name="key"/> to
@@ -458,44 +474,41 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// basic entry of <paramref name="key"/> was added and spawns more than one or the species' rarity is below 6.
     /// Skips <c>BlackCentaur</c> and <c>WhiteDeer</c>.
     /// </summary>
-    private void AddBossEntry(string key, bool isTerraria, bool spawnBasicPal) {
-        if (settings.Bool(SettingNames.SpawnAlphas) && !isTerraria || settings.Bool(SettingNames.SpawnTerrariaBosses)
-            && isTerraria) {
-            // TODO: Make this dynamic
-            // Skip Necromus since it is included with Paladius
-            // + Celesdir is included with Celesdir Noct
-            if (key is CharacterNames.BlackCentaur or CharacterNames.WhiteDeer) {
-                return;
+    private void AddBossEntry(string key, bool spawnBasicPal) {
+        // TODO: Make this dynamic
+        // Skip Necromus since it is included with Paladius
+        // + Celesdir is included with Celesdir Noct
+        if (key is CharacterNames.BlackCentaur or CharacterNames.WhiteDeer) {
+            return;
+        }
+
+        // A vanilla boss without a non-boss counterpart, should one ever exist, gets no entry here
+        if (data.BossName.TryGetValue(key, out string? bossKey) && IsChosen(bossKey)) {
+            SpawnEntry bossEntry = new();
+            _bossSpawns.Add(bossKey, bossEntry);
+
+            if (data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
+                bossEntry.SpawnList.AddRange(value
+                    .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
+                    .SpawnList.ConvertAll(x => x.Clone()));
+            } else {
+                SpawnData bossData = new() { Name = bossKey };
+                bossEntry.SpawnList.Add(bossData);
+
+                AddBossFromBase(key, bossKey, bossEntry, bossData);
             }
 
-            // A vanilla boss without a non-boss counterpart, should one ever exist, gets no entry here
-            if (data.BossName.TryGetValue(key, out string? bossKey)) {
-                SpawnEntry bossEntry = new();
-                _bossSpawns.Add(bossKey, bossEntry);
-
-                if (data.BossEntries.TryGetValue(bossKey, out List<SpawnEntry>? value)) {
-                    bossEntry.SpawnList.AddRange(value
-                        .MaxBy(spawnEntry => spawnEntry.SpawnList.Sum(x => x.MinCount + x.MaxCount))!
-                        .SpawnList.ConvertAll(x => x.Clone()));
-                } else {
-                    SpawnData bossData = new() { Name = bossKey };
-                    bossEntry.SpawnList.Add(bossData);
-
-                    AddBossFromBase(key, bossKey, bossEntry, bossData);
-                }
-
-                if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
-                    && (_basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
-                    bossEntry.SpawnList.Add(new() {
-                        Name = key,
-                        MinCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MinCount),
-                        MaxCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MaxCount),
-                        MinLevel = _minAddLevel,
-                        MaxLevel = _maxAddLevel
-                    });
-                    bossEntry.SpawnList[0].MinLevel = _minBossLevel;
-                    bossEntry.SpawnList[0].MaxLevel = _maxBossLevel;
-                }
+            if (bossEntry.SpawnList.Count == 1 && spawnBasicPal
+                && (_basicSpawns[key].SpawnList[0].MaxCount > 1 || data.PalData[key].Rarity < 6)) {
+                bossEntry.SpawnList.Add(new() {
+                    Name = key,
+                    MinCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MinCount),
+                    MaxCount = Math.Max(2, _basicSpawns[key].SpawnList[0].MaxCount),
+                    MinLevel = _minAddLevel,
+                    MaxLevel = _maxAddLevel
+                });
+                bossEntry.SpawnList[0].MinLevel = _minBossLevel;
+                bossEntry.SpawnList[0].MaxLevel = _maxBossLevel;
             }
         }
     }
@@ -524,15 +537,19 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
+    /// Whether <paramref name="name"/> is a human or police species that the form allows. Only these take their groups
+    /// from the vanilla spawn data.
+    /// </summary>
+    private bool IsVanillaGroupedHuman(string name) => ChosenOf(SettingNames.SpawnHumans).Contains(name)
+        || ChosenOf(SettingNames.SpawnPolice).Contains(name);
+
+    /// <summary>
     /// Adds to <see cref="_humanSpawns"/> a single-member group for each human or police species with vanilla solo
     /// entries that the form allows, with the counts of its last solo entry, each at least 1.
     /// </summary>
     private void AddSoloHumans() {
         foreach (KeyValuePair<string, List<SpawnEntry>> keyPair in data.SoloEntries) {
-            if (!data.PalData[keyPair.Key].IsPal
-                && ((settings.Bool(SettingNames.SpawnHumans) && CharacterNames.Humans.Contains(keyPair.Key))
-                || (settings.Bool(SettingNames.SpawnPolice) && CharacterNames.Police.Contains(keyPair.Key)))
-                ) {
+            if (IsVanillaGroupedHuman(keyPair.Key)) {
                 SpawnData spawnData = new() { Name = keyPair.Key };
                 _humanSpawns.Add(new() { SpawnList = [spawnData] });
                 int minCount = 1;
@@ -557,12 +574,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         for (int i = 0; i < groupEntriesCopy.Count; ++i) {
             SpawnEntry spawnEntry = groupEntriesCopy[i];
 
-            if (!data.IsPal(spawnEntry.SpawnList[0])
-                && ((settings.Bool(SettingNames.SpawnHumans)
-                    && CharacterNames.Humans.Contains(spawnEntry.SpawnList[0].Name))
-                || (settings.Bool(SettingNames.SpawnPolice)
-                    && CharacterNames.Police.Contains(spawnEntry.SpawnList[0].Name)))
-                ) {
+            if (IsVanillaGroupedHuman(spawnEntry.SpawnList[0].Name)) {
                 _humanSpawns.Add(spawnEntry); // shallow copy
                 int humanCount = 0;
 
@@ -639,43 +651,15 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// groups the form allows.
     /// </summary>
     private void AddVanillaAdditions() {
-        if (settings.Bool(SettingNames.SpawnPolice)) {
-            AddSimpleHumanSpawns(CharacterNames.Police);
-        }
-
-        if (settings.Bool(SettingNames.SpawnGuards)) {
-            AddSimpleHumanSpawns(CharacterNames.Guards);
-        }
-
-        if (settings.Bool(SettingNames.SpawnHumans)) {
-            AddSimpleHumanSpawns(CharacterNames.Humans);
-        }
-
-        if (settings.Bool(SettingNames.SpawnTraders)) {
-            _humanSpawns.AddRange(CharacterNames.Traders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnPalTraders)) {
-            _humanSpawns.AddRange(CharacterNames.PalTraders.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnSpecial)) {
-            _humanSpawns.AddRange(CharacterNames.SpecialHumans
-                .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnTowerHumans)) {
-            _humanSpawns.AddRange(data.TowerHumanNames.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnPolicePals)) {
-            data.PolicePalNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name, 1, 3)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnVillagers)) {
-            _humanSpawns.AddRange(CharacterNames.Villagers
-                .Select(name => new SpawnEntry { SpawnList = [new(name, 1, 3)] }));
-        }
+        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnPolice));
+        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnGuards));
+        AddSimpleHumanSpawns(ChosenOf(SettingNames.SpawnHumans));
+        AddHumans(SettingNames.SpawnTraders);
+        AddHumans(SettingNames.SpawnPalTraders);
+        AddHumans(SettingNames.SpawnSpecial);
+        AddHumans(SettingNames.SpawnTowerHumans);
+        AddKeyed(_basicSpawns, SettingNames.SpawnPolicePals, _crowdMaxCount);
+        AddHumans(SettingNames.SpawnVillagers, _crowdMaxCount);
     }
 
     /// <summary>
@@ -683,41 +667,19 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// police, guard, trader, pal trader, special, tower human, police pal and villager species the form allows.
     /// </summary>
     private void AddRandomAdditions() {
-        if (settings.Bool(SettingNames.SpawnPals)) {
-            data.PalList.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnAlphas)) {
-            data.PalList.FindAll(data.BossName.ContainsKey).ConvertAll(name => data.BossName[name])
-                .ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnTerraria)) {
-            data.TerrariaMonsters.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnTerrariaBosses)) {
-            data.TerrariaMonstersBosses.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        _humanSpawns.AddRange(((IEnumerable<string>)
-        [
-            .. settings.Bool(SettingNames.SpawnHumans) ? CharacterNames.Humans : [],
-            .. settings.Bool(SettingNames.SpawnPolice) ? CharacterNames.Police : [],
-            .. settings.Bool(SettingNames.SpawnGuards) ? CharacterNames.Guards : [],
-            .. settings.Bool(SettingNames.SpawnTraders) ? CharacterNames.Traders : [],
-            .. settings.Bool(SettingNames.SpawnPalTraders) ? CharacterNames.PalTraders : [],
-            .. settings.Bool(SettingNames.SpawnSpecial) ? CharacterNames.SpecialHumans : [],
-            .. settings.Bool(SettingNames.SpawnTowerHumans) ? data.TowerHumanNames : [],
-        ]).Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-
-        if (settings.Bool(SettingNames.SpawnPolicePals)) {
-            data.PolicePalNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnVillagers)) {
-            _humanSpawns.AddRange(CharacterNames.Villagers.Select(name => new SpawnEntry { SpawnList = [new(name)] }));
-        }
+        AddKeyed(_basicSpawns, SettingNames.SpawnPals);
+        AddKeyed(_bossSpawns, SettingNames.SpawnAlphas);
+        AddKeyed(_basicSpawns, SettingNames.SpawnTerraria);
+        AddKeyed(_bossSpawns, SettingNames.SpawnTerrariaBosses);
+        AddHumans(SettingNames.SpawnHumans);
+        AddHumans(SettingNames.SpawnPolice);
+        AddHumans(SettingNames.SpawnGuards);
+        AddHumans(SettingNames.SpawnTraders);
+        AddHumans(SettingNames.SpawnPalTraders);
+        AddHumans(SettingNames.SpawnSpecial);
+        AddHumans(SettingNames.SpawnTowerHumans);
+        AddKeyed(_basicSpawns, SettingNames.SpawnPolicePals);
+        AddHumans(SettingNames.SpawnVillagers);
     }
 
     /// <summary>
@@ -725,53 +687,45 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     /// human that the form allows, with either grouping.
     /// </summary>
     private void AddSpecialAdditions() {
-        if (settings.Bool(SettingNames.SpawnTowerBosses)) {
-            data.TowerBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-            data.TowerNonBossNames.ForEach(name => _basicSpawns.Add(name, new() { SpawnList = [new(name)] }));
+        foreach (string name in ChosenOf(SettingNames.SpawnTowerBosses)) {
+            (data.TowerNonBossNames.Contains(name) ? _basicSpawns : _bossSpawns).Add(name, SoloEntry(name));
         }
 
-        if (settings.Bool(SettingNames.SpawnRaidBosses)) {
-            data.RaidBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
+        AddKeyed(_bossSpawns, SettingNames.SpawnRaidBosses);
+        AddKeyed(_bossSpawns, SettingNames.SpawnPredators);
+        AddKeyed(_bossSpawns, SettingNames.SpawnHumanBosses);
+        AddHumans(SettingNames.SpawnUselessHumans);
+    }
 
-        if (settings.Bool(SettingNames.SpawnPredators)) {
-            data.PredatorNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnHumanBosses)) {
-            data.HumanBossNames.ForEach(name => _bossSpawns.Add(name, new() { SpawnList = [new(name)] }));
-        }
-
-        if (settings.Bool(SettingNames.SpawnUselessHumans)) {
-            _humanSpawns.AddRange(CharacterNames.UselessHumans
-                .Select(name => new SpawnEntry { SpawnList = [new(name)] }));
+    /// <summary>
+    /// Adds to <paramref name="pool"/>, under its name, a single-member group for each character of
+    /// <paramref name="group"/> that the form allows, with a count of 1 to <paramref name="maxCount"/>.
+    /// </summary>
+    private void AddKeyed(Dictionary<string, SpawnEntry> pool, string group, int maxCount = 1) {
+        foreach (string name in ChosenOf(group)) {
+            pool.Add(name, SoloEntry(name, maxCount));
         }
     }
+
+    /// <summary>
+    /// Adds to <see cref="_humanSpawns"/> a single-member group for each character of <paramref name="group"/> that the
+    /// form allows, with a count of 1 to <paramref name="maxCount"/>.
+    /// </summary>
+    private void AddHumans(string group, int maxCount = 1) =>
+        _humanSpawns.AddRange(ChosenOf(group).Select(name => SoloEntry(name, maxCount)));
+
+    /// <summary>
+    /// A new spawn group that holds only the character <paramref name="name"/>, with a count of 1 to
+    /// <paramref name="maxCount"/>.
+    /// </summary>
+    private static SpawnEntry SoloEntry(string name, int maxCount = 1) =>
+        new() { SpawnList = [new(name, 1, maxCount)] };
+
     /// <summary>
     /// Returns every species name the form's spawn options allow, plus the placeholder name <c>RowName</c>.
     /// </summary>
-    private ICollection<string> GetAllowedNames(SettingValues settings) => [
-        .. settings.Bool(SettingNames.SpawnPals) ? data.PalList : [],
-        .. settings.Bool(SettingNames.SpawnAlphas)
-            ? data.PalList.FindAll(data.BossName.ContainsKey).ConvertAll(name => data.BossName[name])
-            : [],
-        .. settings.Bool(SettingNames.SpawnTowerBosses) ? data.TowerBossNames : [],
-        .. settings.Bool(SettingNames.SpawnRaidBosses) ? data.RaidBossNames : [],
-        .. settings.Bool(SettingNames.SpawnPredators) ? data.PredatorNames : [],
-        .. settings.Bool(SettingNames.SpawnHumanBosses) ? data.HumanBossNames : [],
-        .. settings.Bool(SettingNames.SpawnHumans) ? CharacterNames.Humans : [],
-        .. settings.Bool(SettingNames.SpawnPolice) ? CharacterNames.Police : [],
-        .. settings.Bool(SettingNames.SpawnGuards) ? CharacterNames.Guards : [],
-        .. settings.Bool(SettingNames.SpawnTraders) ? CharacterNames.Traders : [],
-        .. settings.Bool(SettingNames.SpawnPalTraders) ? CharacterNames.PalTraders : [],
-        .. settings.Bool(SettingNames.SpawnSpecial) ? CharacterNames.SpecialHumans : [],
-        .. settings.Bool(SettingNames.SpawnTerraria) ? data.TerrariaMonsters : [],
-        .. settings.Bool(SettingNames.SpawnTerrariaBosses) ? data.TerrariaMonstersBosses : [],
-        .. settings.Bool(SettingNames.SpawnTowerHumans) ? data.TowerHumanNames : [],
-        .. settings.Bool(SettingNames.SpawnPolicePals) ? data.PolicePalNames : [],
-        .. settings.Bool(SettingNames.SpawnUselessHumans) ? CharacterNames.UselessHumans : [],
-        .. settings.Bool(SettingNames.SpawnVillagers) ? CharacterNames.Villagers : [],
-        UnrealNames.RowName
+    private ICollection<string> GetAllowedNames() => [
+        .. _groups.CharacterGroups.Keys.Where(IsChosen), UnrealNames.RowName
     ];
 
     /// <summary>
@@ -904,7 +858,7 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
         _bossSpawnsCurrent = [.. _bossSpawnsOriginal];
         _basicSpawnsOriginalBackup = [.. _basicSpawnsOriginal];
         _bossSpawnsOriginalBackup = [.. _bossSpawnsOriginal];
-        _allowedNames = [.. GetAllowedNames(settings)];
+        _allowedNames = [.. GetAllowedNames()];
 
         foreach (string name in data.PalData.Keys) {
             Match questNameMatch = NamePatterns.QuestNameRegex().Match(name);
@@ -998,33 +952,17 @@ public sealed class Randomize(Data data, SettingValues settings, bool outputLog)
     }
 
     /// <summary>
-    /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to those of them whose kind
-    /// the form selects for randomization. An all-area area is selected by the form's all-area option alone, and
-    /// another single spawn area by its single spawn option alone. The sheep ball spawner is not selected when the
-    /// form's start sheep ball option is on. Unless the form's method is no randomization, <see cref="_subList"/> then
-    /// gets a clone of each selected area that is no boss and no cage and passes <see cref="BossesEverywhere"/>, marked
-    /// as a boss area and with a <c>~</c> in front of its file name. The clone keeps the field or dungeon flag of its
-    /// area and gets no field boss or dungeon boss flag.
+    /// Sets <see cref="_areaList"/> to a copy of all areas and <see cref="_subList"/> to those of them whose group
+    /// the form turns on. The sheep ball spawner is not selected when the form's start sheep ball option is on. Unless
+    /// the form's method is no randomization, <see cref="_subList"/> then gets a clone of each selected area that is no
+    /// boss and no cage and passes <see cref="BossesEverywhere"/>, marked as a boss area and with a <c>~</c> in front
+    /// of its file name. The clone keeps the field or dungeon flag of its area and gets no field boss or dungeon boss
+    /// flag.
     /// </summary>
     private void SelectAreas() {
         _areaList = data.AreaDataCopy();
-        _subList = _areaList.FindAll(area =>
-            (
-                (settings.Bool(SettingNames.RandomizeField) || !area.IsField)
-                && (settings.Bool(SettingNames.RandomizeDungeons) || !area.IsDungeon)
-                && (settings.Bool(SettingNames.RandomizeDungeonBosses) || !area.IsDungeonBoss)
-                && (settings.Bool(SettingNames.RandomizeFieldBosses) || !area.IsFieldBoss)
-                && (settings.Bool(SettingNames.RandomizeCages) || !area.IsCage)
-                && (settings.Bool(SettingNames.RandomizeEggs) || !area.IsEgg)
-                && (settings.Bool(SettingNames.RandomizeAllArea) || !area.IsAllArea)
-                && (settings.Bool(SettingNames.RandomizeSingleSpawns) || !area.IsSingleSpawn)
-                // Make global spawn setting take priority
-                || (settings.Bool(SettingNames.RandomizeAllArea) || !area.IsAllArea)
-                && (settings.Bool(SettingNames.RandomizeAllArea) && area.IsAllArea
-                    || settings.Bool(SettingNames.RandomizeSingleSpawns) && area.IsSingleSpawn)
-            )
-            && (!settings.Bool(SettingNames.StartSheepBall)
-                || area.Filename != AssetPaths.SheepBallSpawner));
+        _subList = _areaList.FindAll(area => IsOn(MemberGroups.GroupOf(area))
+            && (!settings.Bool(SettingNames.StartSheepBall) || area.Filename != AssetPaths.SheepBallSpawner));
 
         if (!settings.Bool(SettingNames.MethodNone)) {
             List<AreaData> addedBosses = _subList.FindAll(area => !area.IsBoss && !area.IsCage

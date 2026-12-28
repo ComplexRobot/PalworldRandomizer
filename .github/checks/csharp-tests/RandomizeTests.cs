@@ -7,7 +7,8 @@ namespace CSharpTests;
 
 /// <summary>
 /// Tests of generations, whose areas follow the rules of version 2.16.6. Every group has one character, and the only
-/// humans of the generations are the tower human and the human boss, because the made-up game files lack the others.
+/// humans of the generations are the tower human and the human boss, because the made-up game files lack the humans of
+/// the other groups.
 /// </summary>
 public sealed class RandomizeTests : GameAreaTests {
     /// <summary>
@@ -110,41 +111,10 @@ public sealed class RandomizeTests : GameAreaTests {
     }
 
     /// <summary>
-    /// Generates the areas with <see cref="Settings"/> and <paramref name="changes"/>.
-    /// </summary>
-    private List<AreaData> Generate(params (string Name, object Value)[] changes) =>
-        Randomize.GeneratePalSpawns(Game, Settings(changes), false);
-
-    /// <summary>
     /// The text of a CSV file for a generation with <paramref name="settings"/>.
     /// </summary>
     private string GeneratedCsv(SettingValues settings) =>
         FileModify.GenerateCsv(Game, Randomize.GeneratePalSpawns(Game, settings, false));
-
-    /// <summary>
-    /// The default settings with groups of one character and <paramref name="changes"/>.
-    /// </summary>
-    private static SettingValues Settings(params (string Name, object Value)[] changes) {
-        SettingValues settings = new SettingsMetadata().Defaults();
-        string[] missingHumans = [SettingNames.SpawnHumans, SettingNames.SpawnPolice, SettingNames.SpawnGuards,
-            SettingNames.SpawnTraders, SettingNames.SpawnPalTraders, SettingNames.SpawnSpecial,
-            SettingNames.SpawnUselessHumans, SettingNames.SpawnVillagers];
-        string[] groupSizes = [SettingNames.GroupMax, SettingNames.GroupMinBoss, SettingNames.GroupMaxBoss];
-
-        foreach (string name in missingHumans) {
-            settings.Set(name, false);
-        }
-
-        foreach (string name in groupSizes) {
-            settings.Set(name, 1);
-        }
-
-        foreach ((string name, object value) in changes) {
-            settings.Set(name, value);
-        }
-
-        return settings;
-    }
 
     /// <summary>
     /// Whether each group of <paramref name="area"/> that starts with <paramref name="character"/> is limited to the

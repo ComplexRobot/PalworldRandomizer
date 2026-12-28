@@ -70,10 +70,22 @@ PLAIN_PAL = "MadeUpPlainPal"
 WHALE = "KingWhale"
 BOSS_HUMAN = f"{BOSS_PREFIX}{HUMAN}"
 TOWER_HUMAN = "MadeUpTowerBoss"
+UNLISTED_PAL = "MadeUpUnlistedPal"
 LONE_BOSS_SPAWNER = "BP_MonoNPCSpawnerBossBase_MadeUp"
 BOSS_SQUAD_SPAWNER = "BP_SquadNPCSpawnerBossBase_MadeUp"
 SQUAD_POINT = "MadeUpSquadPoint"
 SQUAD_POINTS = ("BP_NPCSpawnPointComponent", "BP_NPCSpawnPointComponent1", "BP_NPCSpawnPointComponent2")
+
+# The characters that only the archive for the tests of the groups holds. Each group that the archive for the tests of
+# the areas leaves empty gets one. BOSS_PREFIX with TOWER_HUMAN is a human boss, although it also has the ending of the
+# humans of the tower bosses. The last four bosses and Pals and the last human are in no group of version 2.16.6.
+GROUP_BOSSES = (f"{BOSS_PREFIX}YakushimaMadeUp", f"GYM_{PAL}", f"RAID_{PAL}", f"PREDATOR_{PAL}",
+    f"{BOSS_PREFIX}{UNLISTED_PAL}", f"GYM_{PAL}_2", f"RAID_{PAL}_2", f"PREDATOR_{PAL}_Quest")
+GROUP_PALS = ("YakushimaMadeUp", f"{PAL}_Otomo", "WorldTreeDragon", f"POLICE_{PAL}", UNLISTED_PAL, f"SUMMON_{PAL}",
+    f"{PAL}_Oilrig", f"{PAL}_Quest")
+GROUP_HUMANS = ("Hunter_Bat", "Police_Rifle", "Guard_Rifle", "SalesPerson", "PalDealer", "PalPassive_Doctor",
+    "Female_Presenter01", "MobuVillager", f"{BOSS_PREFIX}{TOWER_HUMAN}", "Visitor_Recruiter")
+LONE_PAL_SPAWNERS = ("allarea", "solo", "dungeon_solo", "dungeon_boss")
 
 # The number of settings without a meaning, which make the settings file long enough for a compression.
 SETTING_COUNT = 200
@@ -321,8 +333,9 @@ def spawners():
 
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
 # and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2. HUMAN deals more damage than the cap that a
-# preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more.
-def areas_archive():
+# preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more. The archive
+# also gets the rows of more Pals and humans and more spawners.
+def areas_archive(more_pals=None, more_humans=None, more_spawners=None):
     columns = character_columns()
     types = structs(columns)
     pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
@@ -331,15 +344,27 @@ def areas_archive():
     normal[PLAIN_PAL]["Rarity"] = 2
     bosses = {f"{BOSS_PREFIX}{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
     humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}
-    placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in spawners()}
+    all_spawners = spawners() | (more_spawners or {})
+    placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in all_spawners}
     return archive(made_up_files(GAME_VERSION, columns, {}) | dict([
-        table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, normal | bosses),
-        table_at(types, ARCHIVE["HumanTable"], CHARACTER_ROW, humans),
+        table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, normal | bosses | (more_pals or {})),
+        table_at(types, ARCHIVE["HumanTable"], CHARACTER_ROW, humans | (more_humans or {})),
         table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {name: cage(name) for name in (PAL, NIGHT_PAL)}),
         table_at(types, ASSETS["SpawnerPlacementTable"], PATH_ROW, placed),
-        *((package_path(placed[path]["Path"]), blueprint(types, *spawner)) for path, spawner in spawners().items()),
+        *((package_path(placed[path]["Path"]), blueprint(types, *spawner)) for path, spawner in all_spawners.items()),
         egg_spawner(types, PAL, NIGHT_PAL),
     ]))
+
+
+# The archive for the tests of the groups: what the one for the tests of the areas holds, the characters of
+# GROUP_BOSSES, GROUP_PALS and GROUP_HUMANS, and a spawner with one Pal for each of LONE_PAL_SPAWNERS. Their names hold
+# the word for spawn points all over the map, no word, the word for a dungeon, and the words for a dungeon and a boss.
+def groups_archive():
+    lone_pal = (class_of(SPAWNER), groups((10, [spawn(PAL)])))
+    pal, boss = {"IsPal": 1, "Rarity": 1}, {"IsBoss": 1}
+    return areas_archive(dict.fromkeys(GROUP_BOSSES, pal | boss) | dict.fromkeys(GROUP_PALS, pal),
+        dict.fromkeys(GROUP_HUMANS, {}) | {f"{BOSS_PREFIX}{TOWER_HUMAN}": boss},
+        {f"Spawner/BP_PalSpawner_Sheets_{name}": lone_pal for name in LONE_PAL_SPAWNERS})
 
 
 # An archive in which the file at the path has the content, or without that file when the content is none.
@@ -384,6 +409,8 @@ FILES = {
         {"MadeUpLaterPal": {"IsPal": 1, NEW_COLUMN: 1}}),
     # Passes the test and the loading, and has areas of every kind.
     "archive_areas.pak": areas_archive,
+    # Passes the test and the loading, and has a member for each group of areas and of characters.
+    "archive_groups.pak": groups_archive,
     # Lacks its last byte.
     CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.
