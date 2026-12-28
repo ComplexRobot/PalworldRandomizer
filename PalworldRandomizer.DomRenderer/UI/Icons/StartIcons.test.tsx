@@ -4,6 +4,7 @@ import { setImmediate as NextTurn } from "node:timers/promises";
 import { GameFilesCommands } from "../GameFiles/GameFilesCommands.ts";
 import type { GameDataState } from "../Host/GameDataState.js";
 import { TestGameData, TestGameFiles, TestHost } from "../Host/TestHost.ts";
+import { SmallGame } from "../Randomizer/TestGameLists.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
 import { StartIcons } from "./StartIcons.ts";
@@ -23,7 +24,7 @@ const _states: readonly (readonly [GameDataState, boolean])[] = [
     [{ Kind: "Waiting" }, false],
     [{ Kind: "Testing" }, false],
     [{ Kind: "Loading", GameVersion: _version }, false],
-    [{ Kind: "Ready", GameVersion: _version }, true],
+    [{ Kind: "Ready", GameVersion: _version, Lists: SmallGame }, true],
     [{ Kind: "LoadingFailed", GameVersion: _version, Error: "planted" }, true],
     [{ Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null, Error: null }, true],
     [{ Kind: "Stopped" }, true],

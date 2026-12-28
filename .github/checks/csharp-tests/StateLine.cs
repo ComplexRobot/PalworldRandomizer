@@ -22,10 +22,10 @@ internal static class StateLine {
         $$"""{"Kind":"Loading","Request":{{request}},"GameVersion":{{_gameVersion}}}""";
 
     /// <summary>
-    /// The state Ready of an archive with <see cref="MadeUpGameFiles.GameVersion"/>.
+    /// The state Ready of an archive with <see cref="MadeUpGameFiles.GameVersion"/>, up to the lists of the game.
     /// </summary>
-    public static string Ready(int request) =>
-        $$"""{"Kind":"Ready","Request":{{request}},"GameVersion":{{_gameVersion}}}""";
+    public static string ReadyStart(int request) =>
+        $$"""{"Kind":"Ready","Request":{{request}},"GameVersion":{{_gameVersion}},"Lists":""";
 
     /// <summary>
     /// The state LoadingFailed of an archive with <see cref="MadeUpGameFiles.GameVersion"/>, up to the error.

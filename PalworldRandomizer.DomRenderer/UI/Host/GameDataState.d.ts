@@ -1,4 +1,5 @@
 import type { GameFileState } from "./GameFileState.js";
+import type { IGameLists } from "./IGameLists.js";
 
 /** How far the test of the game files and the loading of their data are. */
 export type GameDataState = {
@@ -37,6 +38,9 @@ export type GameDataState = {
 
     /** The version of the game. */
     readonly GameVersion: string;
+
+    /** The areas and the characters of the game. */
+    readonly Lists: IGameLists;
 } | {
     /** The loading ended with an error. */
     readonly Kind: "LoadingFailed";

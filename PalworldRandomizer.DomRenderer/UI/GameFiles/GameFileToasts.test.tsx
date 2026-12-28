@@ -4,6 +4,7 @@ import { act, cleanup, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import type { GameDataState } from "../Host/GameDataState.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { SmallGame } from "../Randomizer/TestGameLists.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { CloseToast, Marked, Status, TabTitles, ToastText, ToastTitles, TypePath, Warning } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
@@ -60,7 +61,7 @@ await test("files that the user chose pass with a toast and highlight the New ta
     tell(_loading);
     Assert.deepEqual([IsPlusNext(), ...ToastTitles()], [true, "The game files work"]);
     Assert.equal(ToastText("The game files work"), "Both files passed the test. Open a new tab to go on.");
-    tell({ Kind: "Ready", GameVersion: "1.1" });
+    tell({ Kind: "Ready", GameVersion: "1.1", Lists: SmallGame });
     Assert.match(Status() ?? "", /the game data is loaded\. The game has the version 1\.1\./);
     Assert.equal(settings.State.getState().GameVersion, "1.1");
     Assert.equal(IsPlusNext(), true);
@@ -76,7 +77,7 @@ await test("another test of files that passed highlights nothing, and a failure 
     tell({ Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null, Error: "short" });
     Assert.equal(IsPlusNext(), false);
     tell(_loading);
-    tell({ Kind: "Ready", GameVersion: "1.1" });
+    tell({ Kind: "Ready", GameVersion: "1.1", Lists: SmallGame });
     await userEvent.click(Plus());
     act(() => {
         tabs.SelectAt(0);
@@ -113,7 +114,7 @@ await test("a start tells of a new game version and an old mapping file at once,
     for (const version of ["1.1", ""]) {
         const { Tell: tellAgain } = await StartWithKept(version);
         tellAgain(_loading);
-        tellAgain({ Kind: "Ready", GameVersion: "1.1" });
+        tellAgain({ Kind: "Ready", GameVersion: "1.1", Lists: SmallGame });
         Assert.deepEqual([IsPlusNext(), ...TabTitles(), ...ToastTitles()], [false, "New Tab*"]);
         cleanup();
     }

@@ -20,6 +20,9 @@ export class RandomizerCommands implements IRandomizerCommands {
     /** The settings. */
     private readonly _store: StoreApi<IRandomizerState>;
 
+    /** The areas and the characters of the loaded game, or null while none is loaded. */
+    private readonly _lists: StoreApi<IGameLists | null> = createStore<IGameLists | null>(() => null);
+
     /** The members of each group in the loaded game, or null while none is loaded. */
     private readonly _members: StoreApi<GroupMembers | null> = createStore<GroupMembers | null>(() => null);
 
@@ -52,6 +55,11 @@ export class RandomizerCommands implements IRandomizerCommands {
         return this._store;
     }
 
+    /** The areas and the characters of the loaded game in the order of the page, or null while none is loaded. */
+    public get Lists(): IRandomizerCommands["Lists"] {
+        return this._lists;
+    }
+
     /** The members of each group in the loaded game, or null while none is loaded. */
     public get Members(): IRandomizerCommands["Members"] {
         return this._members;
@@ -59,6 +67,7 @@ export class RandomizerCommands implements IRandomizerCommands {
 
     /** Takes the lists of the loaded game, or null once it is no longer loaded. This changes no setting. */
     public UseGameLists(lists: IGameLists | null): void {
+        this._lists.setState(lists, true);
         this._members.setState(lists === null ? null : MembersIn(lists), true);
     }
 

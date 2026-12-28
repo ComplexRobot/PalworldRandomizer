@@ -4,6 +4,7 @@ import { act, cleanup } from "@testing-library/react";
 import type { GameFileObstacle } from "../Host/GameFileObstacle.js";
 import type { IGameFile } from "../Host/IGameFile.js";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
+import { SmallGame } from "../Randomizer/TestGameLists.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { Status, TextBox, ToastTitles, TypePath, Warning } from "./TestBoxes.ts";
 import { Settle } from "./TestSettle.ts";
@@ -24,7 +25,7 @@ await test("a choice tests nothing when the file in the other box has changed si
     await TypePath("Archive", "/a.pak");
     await TypePath("Mappings", "/m.usmap");
     tell({ Kind: "Loading", GameVersion: "1.0" });
-    tell({ Kind: "Ready", GameVersion: "1.0" });
+    tell({ Kind: "Ready", GameVersion: "1.0", Lists: SmallGame });
     obstacle = "Changed";
     await TypePath("Mappings", "/new.usmap");
     Assert.deepEqual(requests.map(request => request.IsEnded), [true]);

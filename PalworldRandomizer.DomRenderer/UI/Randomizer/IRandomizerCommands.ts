@@ -10,6 +10,9 @@ export interface IRandomizerCommands {
     /** The settings, which only the commands change. */
     readonly State: FollowedState<IRandomizerState>;
 
+    /** The areas and the characters of the loaded game in the order of the page, or null while none is loaded. */
+    readonly Lists: FollowedState<IGameLists | null>;
+
     /** The members of each group in the loaded game, or null while none is loaded. */
     readonly Members: FollowedState<GroupMembers | null>;
 

@@ -42,6 +42,7 @@ from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START
     check_long_loading, check_newest_files, check_other_files, check_stopped_files, check_updated_game,
     check_waiting_files)
 from browser_game_files import check_game_files
+from browser_game_lists import check_game_lists
 from browser_history import check_history
 from browser_kept_contents import check_kept_contents
 from browser_kept_focus import check_kept_focus
@@ -92,6 +93,7 @@ from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
+from desktop.told_game import RECORD_GAMES
 from driver.step_failure import StepFailure
 from text_files import ENCODING
 
@@ -251,6 +253,7 @@ def game_data_cases(chromium, failing_chromium, servers):
         # that plants the files writes to the database, so after it the limit of this case would come too late.
         Case("Full database case", check_full_database, chromium, servers.app, path=FIRST_VISIT),
         Case("Calls of .NET case", check_game_files, chromium, servers.app, path=FIRST_VISIT),
+        Case("Game lists case", check_game_lists, chromium, servers.app, RECORD_TOLD + RECORD_GAMES, path=FIRST_VISIT),
     ]
 
 

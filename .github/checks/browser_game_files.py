@@ -16,7 +16,7 @@ from browsers.database_requests import RESULT_OF
 from browsers.loaded_game_data import ICON_DATABASE
 from browsers.start_limits import DOTNET_SECONDS, LOAD_WITH_DOTNET_SECONDS
 from driver.refused_files import GameFileState
-from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, MAPPINGS_FILE, write_files
+from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, HUMAN, MAPPINGS_FILE, PAL, write_files
 
 # The milliseconds between two looks at the clock by the script of the check, and the time between two looks at which
 # the check fails, because a page that stands still for a second no longer feels usable.
@@ -76,8 +76,10 @@ CONNECT = f"""(async () => {{
     }});
 }})()"""
 
-# The states that .NET told since the last look. In place of the text of an error stands whether it has one.
-STATES = f"""{CHECK}.states.map(state => 'Error' in state ? {{ ...state, Error: state.Error !== '' }} : state)"""
+# The states that .NET told since the last look. In place of the text of an error stands whether it has one, and in
+# place of the lists of the game the number of their characters.
+STATES = f"""{CHECK}.states.map(state => ({{ ...state, ...'Error' in state && {{ Error: state.Error !== '' }},
+    ...'Lists' in state && {{ Lists: state.Lists.Characters.length }} }}))"""
 FORGET_STATES = f"{CHECK}.states.length = 0"
 
 # Waits until .NET has let go of the files of every request.
@@ -119,7 +121,7 @@ def state(kind, request, **fields):
 # The states of a request whose files pass and load.
 def loaded(request):
     return [state("Testing", request), state("Loading", request, GameVersion=GAME_VERSION),
-        state("Ready", request, GameVersion=GAME_VERSION)]
+        state("Ready", request, GameVersion=GAME_VERSION, Lists=len((PAL, HUMAN)))]
 
 
 # The states of a request at which a file does not pass, the last one with an error.

@@ -1,3 +1,5 @@
+import type { IGameArea } from "../Host/IGameArea.js";
+import type { IGameCharacter } from "../Host/IGameCharacter.js";
 import type { IGameLists } from "../Host/IGameLists.js";
 import type { MemberKind } from "./MemberKind.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
@@ -5,21 +7,34 @@ import { RandomizerSettings } from "./RandomizerSettings.ts";
 /** The key of the area that Lamball At Start leaves as it is in the game. */
 export const LamballArea = "BP_PalSpawner_Sheets_green_A_SheepBall.uasset";
 
+/** The area of the key and the group, whose short name is its key. */
+function AreaOf(key: string, group: string): IGameArea {
+    return { Key: key, Name: key, Group: group };
+}
+
+/** The character of the symbol and the group, which is no boss and has a name in English and none in German. */
+function CharacterOf(symbol: string, group: string): IGameCharacter {
+    return {
+        Symbol: symbol, Group: group, IsBoss: false, Icon: `PalIcon/${symbol}.png`,
+        Names: new Map([["en", `Name of ${symbol}`], ["de", null]]),
+    };
+}
+
 /** The lists of a made-up game, in which most groups have no member. */
 export const SmallGame: IGameLists = {
     Areas: [
-        { Key: LamballArea, Group: "RandomizeField" },
-        { Key: "FieldA", Group: "RandomizeField" },
-        { Key: "FieldB", Group: "RandomizeField" },
-        { Key: "Cage:A", Group: "RandomizeCages" },
-        { Key: "Cage:B", Group: "RandomizeCages" },
+        AreaOf(LamballArea, "RandomizeField"),
+        AreaOf("FieldA", "RandomizeField"),
+        AreaOf("FieldB", "RandomizeField"),
+        AreaOf("Cage:A", "RandomizeCages"),
+        AreaOf("Cage:B", "RandomizeCages"),
     ],
     Characters: [
-        { Symbol: "PalA", Group: "SpawnPals" },
-        { Symbol: "PalB", Group: "SpawnPals" },
-        { Symbol: "AlphaA", Group: "SpawnAlphas" },
-        { Symbol: "OtherA", Group: "SpawnAdditionalSymbols" },
-        { Symbol: "OtherB", Group: "SpawnAdditionalSymbols" },
+        CharacterOf("PalA", "SpawnPals"),
+        CharacterOf("PalB", "SpawnPals"),
+        CharacterOf("AlphaA", "SpawnAlphas"),
+        CharacterOf("OtherA", "SpawnAdditionalSymbols"),
+        CharacterOf("OtherB", "SpawnAdditionalSymbols"),
     ],
 };
 
@@ -39,7 +54,7 @@ function NamesOf(kind: MemberKind, count: number): readonly (readonly [string, s
 /** The lists of a made-up game with as many areas and characters as the real one. */
 export function LargeGame(): IGameLists {
     return {
-        Areas: NamesOf("areas", _areaCount).map(([name, group]) => ({ Key: name, Group: group })),
-        Characters: NamesOf("characters", _characterCount).map(([name, group]) => ({ Symbol: name, Group: group })),
+        Areas: NamesOf("areas", _areaCount).map(([key, group]) => AreaOf(key, group)),
+        Characters: NamesOf("characters", _characterCount).map(([symbol, group]) => CharacterOf(symbol, group)),
     };
 }

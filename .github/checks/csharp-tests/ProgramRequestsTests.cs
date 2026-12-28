@@ -53,7 +53,7 @@ public sealed class ProgramRequestsTests : MadeUpGameFileTests {
         AssertTesting(app, 1);
         AssertLoading(app, 1);
         Assert.That(app.ReadLine(), Does.StartWith($"The app could not save the icon {app.ImagesFolder}"));
-        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(1)));
+        Assert.That(app.ReadLine(), Does.StartWith(StateLine.ReadyStart(1)));
     }
 
     /// <summary>
@@ -67,7 +67,7 @@ public sealed class ProgramRequestsTests : MadeUpGameFileTests {
         AssertTesting(app, 1);
         AssertLoading(app, 1);
         Assert.That(app.ReadLine(), Does.Contain("Characters concerned: 6. Characters that need"));
-        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(1)));
+        Assert.That(app.ReadLine(), Does.StartWith(StateLine.ReadyStart(1)));
     }
 
     /// <summary>
@@ -254,7 +254,7 @@ public sealed class ProgramRequestsTests : MadeUpGameFileTests {
     private static void AssertReady(AppProcess app, int request) {
         AssertTesting(app, request);
         AssertLoading(app, request);
-        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(request)));
+        Assert.That(app.ReadLine(), Does.StartWith(StateLine.ReadyStart(request)));
     }
 
     /// <summary>

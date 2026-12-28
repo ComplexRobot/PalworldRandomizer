@@ -528,6 +528,26 @@ def missing_pictures_archive():
     return archive_of({**files, **dict([table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)])})
 
 
+# The folder of each language of the app in an archive, or none for Japanese, as GameLanguages.cs finds them.
+def language_folders():
+    codes = re.findall(r"^- \{code: ([\w-]+),", read(CORE / "Metadata" / "Languages.yml"), re.MULTILINE)
+    return [{"ja": None, "es-ES": "es"}.get(code, code) for code in codes]
+
+
+# An archive that passes the test and the loading and has as many areas and characters as the counts say. Each Pal has a
+# name of its own in each language of the app. Most areas are cages, beside which stand one spawner and one egg. FILES
+# leaves the archive out for the same reason as archive_with_icons.
+def large_archive(area_count, character_count):
+    pals = [PAL, *(f"{PAL}{number}" for number in range(2, character_count))]
+    cages = {f"{number}": {**cage(PAL), "FieldName": f"MadeUpField{number}"} for number in range(2, area_count)}
+    files = made_up_files(GAME_VERSION, character_columns(), {pal: {"IsPal": 1} for pal in pals[1:]})
+    return archive(files | dict([
+        table_at(structs({}), ASSETS["CapturedCageTable"], CAGE_ROW, cages),
+        *(table_at(structs({}), localized_path("PalNameTextTable", folder), TEXT_ROW,
+            {f"PAL_NAME_{pal}": {"TextData": f"{pal} in {folder}"} for pal in pals}) for folder in language_folders()),
+    ]))
+
+
 # A mapping file that lacks the last columns of the character tables, as many as the number says.
 def made_up_mappings(missing=0):
     columns = list(character_columns().items())

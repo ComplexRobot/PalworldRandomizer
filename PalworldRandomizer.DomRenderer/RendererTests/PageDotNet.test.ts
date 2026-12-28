@@ -11,6 +11,7 @@ import type { DotNetStartState } from "../UI/Host/DotNetStartState.js";
 import type { GameDataState } from "../UI/Host/GameDataState.js";
 import type { GameFilePair } from "../UI/Host/GameFilePair.js";
 import { ToastCommands } from "../UI/Toasts/ToastCommands.ts";
+import { ReadLists, SentLists } from "./TestLists.ts";
 import { UnreadableError } from "./UnreadableError.ts";
 
 /** The game version in the messages of .NET. */
@@ -63,7 +64,9 @@ function NewCalls(): readonly [IGameDataExports, string[]] {
                 logInPage?.(_iconText);
             }
 
-            tellPage?.(JSON.stringify({ Kind: "Ready", Request: request, GameVersion: _version }));
+            tellPage?.(JSON.stringify({
+                Kind: "Ready", Request: request, GameVersion: _version, Lists: SentLists(),
+            }));
         },
 
         /** Fails at once, as each call does after the end of .NET. */
@@ -205,7 +208,7 @@ await test("the files wait until the entry point of .NET has ended, and then loa
     await connected;
     await page.Wait("Ready");
     Assert.deepEqual(page.Calls, ["Program", "Listen", "Load archive mappings 1.0"]);
-    Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version });
+    Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version, Lists: ReadLists() });
     Assert.deepEqual(page.Starts.at(-1), { Kind: "Running" });
     Assert.deepEqual([page.Log, ShownTexts(page.Toasts)], [[], []]);
 });
@@ -227,7 +230,7 @@ await test("a failed start stops the files, which go on when .NET runs after all
     Assert.match(page.Log.join(), /Out of memory/);
     await page.Run();
     await page.Wait("Ready");
-    Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version });
+    Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version, Lists: ReadLists() });
 });
 
 await test("an error of C# whose stack .NET refuses fails the start and stands in the log", () => {

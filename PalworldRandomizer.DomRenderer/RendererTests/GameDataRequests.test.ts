@@ -7,6 +7,7 @@ import type { GameDataState } from "../UI/Host/GameDataState.js";
 import type { GameFilePair } from "../UI/Host/GameFilePair.js";
 import type { IGameFile } from "../UI/Host/IGameFile.js";
 import { CollectErrors } from "./CollectErrors.ts";
+import { ReadLists, SentLists } from "./TestLists.ts";
 
 /** The game version of the last loading in the tests. */
 const _lastVersion = "1.2.3.4";
@@ -66,7 +67,8 @@ function Ask(requests: GameDataRequests<string>): readonly [readonly GameDataSta
 
 /** The message in which .NET tells a state of the request. */
 function Message(request: number, state: GameDataState): string {
-    return JSON.stringify({ ...state, Request: request });
+    const lists = state.Kind === "Ready" ? { Lists: SentLists() } : {};
+    return JSON.stringify({ ...state, ...lists, Request: request });
 }
 
 await test("a request waits for .NET, goes to it once it runs and gets each state", async () => {
@@ -83,7 +85,7 @@ await test("a request waits for .NET, goes to it once it runs and gets each stat
         { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.2.4.5", Error: "old" },
         { Kind: "Refused", Archive: "Unreadable", Mappings: "NotTested", GameVersion: null, Error: "short" },
         { Kind: "Loading", GameVersion: "1.2.4.5" },
-        { Kind: "Ready", GameVersion: "1.2.4.5" },
+        { Kind: "Ready", GameVersion: "1.2.4.5", Lists: ReadLists() },
         { Kind: "LoadingFailed", GameVersion: "1.2.4.5", Error: "planted" },
     ];
     told.forEach(state => {
@@ -107,7 +109,7 @@ await test("a new request and the end of one stop the work of .NET, and no older
     requests.Take(Message(secondNumber, { Kind: "Testing" }));
     endSecond();
     endSecond();
-    requests.Take(Message(secondNumber, { Kind: "Ready", GameVersion: _lastVersion }));
+    requests.Take(Message(secondNumber, { Kind: "Ready", GameVersion: _lastVersion, Lists: ReadLists() }));
     requests.NoteDotNet("Stopped");
     Assert.deepEqual([first, second], [[], [{ Kind: "Testing" }]]);
     Assert.deepEqual(dotNet.Calls.map(call => call.split(" ").slice(0, 2).join(" ")), [
@@ -123,7 +125,7 @@ await test("the newest request goes on when .NET runs again, also after its last
     const [states] = Ask(requests);
     requests.NoteDotNet(before);
     await NextTurn();
-    const ready: GameDataState = { Kind: "Ready", GameVersion: _lastVersion };
+    const ready: GameDataState = { Kind: "Ready", GameVersion: _lastVersion, Lists: ReadLists() };
     requests.Take(Message(before.Request, ready));
     requests.NoteDotNet("Stopped");
     requests.Take(Message(before.Request, { Kind: "Testing" }));
@@ -196,6 +198,8 @@ await test("a message that is no state is logged with its text and changes nothi
         "{\"Kind\":\"Testing\"}",
         `{"Kind":"Waiting",${request}}`,
         `{"Kind":"Ready",${request}}`,
+        `{"Kind":"Ready","GameVersion":"1",${request}}`,
+        `{"Kind":"Ready","GameVersion":"1","Lists":{"Areas":[]},${request}}`,
         `{"Kind":"Loading","GameVersion":null,${request}}`,
         `{"Kind":"LoadingFailed","GameVersion":"1",${request}}`,
         `{"Kind":"Refused","Archive":"toString","Mappings":"Passed","GameVersion":null,"Error":"",${request}}`,

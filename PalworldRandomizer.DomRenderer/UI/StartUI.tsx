@@ -16,6 +16,7 @@ import { LicensesCommands } from "./Licenses/LicensesCommands.ts";
 import { LoadNotices } from "./Licenses/LoadNotices.ts";
 import { LocalizedApp } from "./LocalizedApp.tsx";
 import { TellFreeFocus } from "./Pages/PageEvents.ts";
+import { FollowLoadedGame } from "./Randomizer/FollowLoadedGame.ts";
 import { RandomizerRules } from "./Randomizer/RandomizerRules.ts";
 import { StartRandomizer } from "./Randomizer/StartRandomizer.ts";
 import { StartSettings } from "./Settings/StartSettings.ts";
@@ -71,10 +72,11 @@ function ReportErrors(host: IUIHost, toasts: IToastCommands): void {
 }
 
 /**
- * Draws the UI into the page, shows how an installation of .NET goes, brings back the game files, does what the
- * shortcuts ask, cancels drops that no part of the UI takes and the repeats of a held Enter on a button, opens context
- * menus by the keyboard of a Mac, closes the splash once the UI is loaded, and then gives the page the focus and tests
- * the game files. From then on tells the user when the start of .NET in the page fails or takes too long.
+ * Draws the UI into the page, shows how an installation of .NET goes, brings back the game files, hands the settings of
+ * the randomizer the lists of the loaded game, does what the shortcuts ask, cancels drops that no part of the UI takes
+ * and the repeats of a held Enter on a button, opens context menus by the keyboard of a Mac, closes the splash once the
+ * UI is loaded, and then gives the page the focus and tests the game files. From then on tells the user when the start
+ * of .NET in the page fails or takes too long.
  */
 export const StartUI: UIStart = async host => {
     const toasts = new ToastCommands();
@@ -104,6 +106,11 @@ export const StartUI: UIStart = async host => {
             ReportError(host, toasts, error);
         },
     });
+
+    if (gameFiles !== null) {
+        FollowLoadedGame(gameFiles, randomizer);
+    }
+
     const icons = StartIcons(host, gameFiles);
     const isMac = IsMac();
     const tabShortcuts = TabShortcuts(tabs, isMac, IsFirefox());

@@ -66,6 +66,19 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     }
 
     /// <summary>
+    /// The state Ready is one line that ends with the lists of the game that was loaded.
+    /// </summary>
+    [Test]
+    public void TheLastStateHoldsTheListsOfTheGame() {
+        LoadPassing(1);
+        AssertTesting(1);
+        AssertLoading(1);
+        string state = NextState();
+        string lists = JsonSerializer.Serialize(new GameLists(_requests.GameData!));
+        Assert.That(state, Is.EqualTo($"{StateLine.ReadyStart(1)}{lists}}}").And.Not.Contain('\n'));
+    }
+
+    /// <summary>
     /// A pair that does not pass gives the state of each file, the game version, or null for a version that the archive
     /// did not give, and the text of the exception with its cause.
     /// </summary>
@@ -257,7 +270,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         AssertLoading(2);
         _requests.Stop(1);
         release.SetResult();
-        Assert.That(NextState(), Is.EqualTo(StateLine.Ready(2)));
+        Assert.That(NextState(), Does.StartWith(StateLine.ReadyStart(2)));
     }
 
     /// <summary>
@@ -346,7 +359,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     private void AssertReady(int request) {
         AssertTesting(request);
         AssertLoading(request);
-        Assert.That(NextState(), Is.EqualTo(StateLine.Ready(request)));
+        Assert.That(NextState(), Does.StartWith(StateLine.ReadyStart(request)));
     }
 
     /// <summary>

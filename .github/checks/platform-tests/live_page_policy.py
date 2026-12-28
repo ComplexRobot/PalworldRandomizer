@@ -4,8 +4,9 @@
 # Content Security Policy of tauri.conf.json blocked. The policy must block all of that code, a picture in an address
 # and nothing else. The script also draws the icons that the app saved from the made-up game files, and tries what the
 # capabilities of the page have to refuse in the data folder. It loses one answer of the page to the host, which must
-# ask again. The tests need the publish of the desktop app before them, and on Linux the session that linux_session.sh
-# starts. They send no input, because Windows gives the foreground to no app that a second run of Python starts.
+# ask again, and tells which names of the characters .NET handed the page. The tests need the publish of the desktop
+# app before them, and on Linux the session that linux_session.sh starts. They send no input, because Windows gives the
+# foreground to no app that a second run of Python starts.
 import json
 import os
 import shutil
@@ -18,6 +19,7 @@ from browsers.drawn_icons import DRAWN_NAMES, SHOWN_ICONS, bundle_script
 from browsers.loaded_game_data import ready
 from desktop.kept_files import keep_game_files
 from desktop.live_run import run_live_tests
+from desktop.told_game import EXPECTED_NAMES, RECORD_GAMES, TOLD_GAMES, TOLD_NAMES
 from driver.app_data import images_folder
 from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
@@ -48,7 +50,8 @@ ICON_SCRIPT = "DesktopIcons"
 
 # What the lines of the script in the output start with, and the lines of code that ran, of a blocked address or code
 # with its directive, of the refused call of eval, of what shows for the icons, of a file that the host refused or did
-# not refuse, of the end, once the page shows the licenses, and of the first answer of the page after the lost one.
+# not refuse, of the names of the characters, of the end, once the page shows the licenses, and of the first answer of
+# the page after the lost one.
 PLANTED = "Planted "
 RAN = "ran "
 BLOCKED = "blocked "
@@ -56,6 +59,7 @@ REFUSED = "refused eval"
 DREW = "drew "
 FORBIDDEN = "forbidden "
 PERMITTED = "permitted "
+NAMED = "named "
 DONE = "done"
 ANSWERED = "answered again"
 
@@ -98,6 +102,18 @@ const tryIcons = async () => {{
             log(`${{String(error).includes("forbidden path") ? "{FORBIDDEN}" : "{PERMITTED}"}}${{command}} ${{path}}`);
         }}
     }}
+}};
+"""
+
+# The part of the script that writes the names of the characters once the game is loaded. The output of the app does not
+# keep every letter on Windows, so the line holds the code of each one outside ASCII.
+NAMES_CODE = f"""
+const tellNames = async () => {{
+    while ({TOLD_GAMES}.length === 0) {{
+        await new Promise(resolve => setTimeout(resolve, lookPause));
+    }}
+    log(`{NAMED}${{JSON.stringify({TOLD_NAMES}).replace(/[^ -~]/g,
+        letter => `\\\\u${{letter.charCodeAt(0).toString(16).padStart(4, "0")}}`)}}`);
 }};
 """
 
@@ -156,6 +172,7 @@ addEventListener("load", async () => {
     (await find("li:last-child > .category")).click();
     (await find("details.licenses summary")).click();
     await find(".licenses-text", box => box.value.includes("\\ntauri 2."));
+    await tellNames();
     setTimeout(() => log("done"), lateReports);
 });
 """
@@ -165,7 +182,7 @@ addEventListener("load", async () => {
 def build_planted_host() -> None:
     shutil.rmtree(PLANTED_PAGE, ignore_errors=True)
     shutil.copytree(BUILT / "page", PLANTED_PAGE)
-    (PLANTED_PAGE / SCRIPT).write_text(PLANTED_CODE + ICON_CODE, encoding=ENCODING)
+    (PLANTED_PAGE / SCRIPT).write_text(RECORD_GAMES + PLANTED_CODE + ICON_CODE + NAMES_CODE, encoding=ENCODING)
     bundle_script(ICON_SCRIPT, PLANTED_PAGE)
     text = (PLANTED_PAGE / PAGE).read_text(encoding=ENCODING)
 
@@ -227,6 +244,11 @@ class PlantedPageTests(unittest.TestCase):
     def test_the_page_gets_nothing_else_from_the_data_folder(self) -> None:
         tried = [line for line in self.lines if line.startswith((FORBIDDEN, PERMITTED))]
         self.assertCountEqual([f"{FORBIDDEN}{command} {path}" for command, path in FORBIDDEN_WORK], tried)
+
+    # .NET hands the page the names of the characters in the languages of the app.
+    def test_the_page_gets_the_names_of_the_characters(self) -> None:
+        named, = [line.removeprefix(NAMED) for line in self.lines if line.startswith(NAMED)]
+        self.assertEqual(EXPECTED_NAMES, json.loads(named))
 
     # The host asks a page again whose answer got lost, long before it would tell the user that the app does not
     # respond.
