@@ -20,6 +20,7 @@ from desktop.box_look import box_look
 from desktop.file_dialog import FileDialog
 from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.type_list_dialog import TypeListDialog
 from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
 from driver.app_data import CLOSE_MESSAGE, settings_path
@@ -342,6 +343,7 @@ class GameFilesTests(WindowTestCase):
         with self.session() as session:
             self.open_setup_with_files(session)
             dialog = self.open_dialog(session, ARCHIVE)
+            self.assertIsInstance(dialog, TypeListDialog)
             files = {*NAMES, OTHER_FILE}
             session.waits.wait_until("open the dialog", f"{NAMES[ARCHIVE]} alone of {files}",
                 lambda: files & dialog.names(), lambda found: found == {NAMES[ARCHIVE]}, DIALOG_SECONDS)

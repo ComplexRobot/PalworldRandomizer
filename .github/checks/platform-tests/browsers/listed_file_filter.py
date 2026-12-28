@@ -2,7 +2,7 @@ from collections.abc import Callable, Collection
 
 from browsers.file_dialog import FileDialog
 from browsers.file_filter import ARCHIVE, FILTERED_FILES, FileFilter
-from desktop.file_dialog import FileDialog as ReadableDialog
+from desktop.type_list_dialog import TypeListDialog
 from driver.clock import Clock
 from driver.limits import DIALOG_SECONDS
 from driver.session import Session
@@ -18,7 +18,7 @@ NO_TYPE_NAME = ""
 # The filter of a dialog that lists only the files which it offers, as that of Windows, whose names the driver reads.
 class ListedFileFilter(FileFilter):
     # Reads and steers the dialog through readable and opens it through the dialog.
-    def __init__(self, readable: ReadableDialog, dialog: FileDialog, clock: Clock) -> None:
+    def __init__(self, readable: TypeListDialog, dialog: FileDialog, clock: Clock) -> None:
         super().__init__(readable.is_open, readable.cancel, clock)
         self._readable = readable
         self._dialog = dialog

@@ -14,7 +14,7 @@ from windows import win32
 from windows.display_scale import LARGE_SCALE_STEP, NEXT_SCALE, NEXT_SCALE_STEP, set_display_scale
 from windows.display_size import set_display_size
 from windows.windows_app_process import WindowsAppProcess
-from windows.windows_file_dialog import WindowsFileDialog
+from windows.windows_file_dialog import WindowsFileDialog, windows_file_dialog
 from windows.windows_other_window import WindowsOtherWindow
 from windows.windows_target import windows_target
 
@@ -40,7 +40,7 @@ class WindowsSystem(DesktopSystem[WindowsAppProcess]):
 
     # DesktopSystem: the dialog of Windows, which the process of the app opens.
     def file_dialog(self, target: DesktopTarget[WindowsAppProcess]) -> WindowsFileDialog:
-        return WindowsFileDialog(lambda handle: win32.window_process_id(handle) == target.app.process_id,
+        return windows_file_dialog(lambda handle: win32.window_process_id(handle) == target.app.process_id,
             target.input_device, self._clock)
 
     # DesktopSystem: a pop-up window of the test process.

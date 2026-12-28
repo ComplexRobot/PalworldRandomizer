@@ -55,5 +55,5 @@ class LinuxBrowserSystem(BrowserSystem):
         return linux_browser_driver(self._server, program, TAB_NUMBER_MODIFIERS[browser], clock, camera)
 
     # BrowserSystem: a plain window of the test process.
-    def other_window(self) -> OtherWindow:
+    def other_window(self, clock: Clock) -> OtherWindow:
         return LinuxOtherWindow(self._server)

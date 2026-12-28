@@ -39,7 +39,7 @@ class BrowserSystem(ABC):
     def free_input_device(self, driver: BrowserDriver, clock: Clock) -> InputDevice:
         return driver.input_device
 
-    # A window of another app, not open yet.
+    # A window of another app, not open yet, which waits on the clock.
     @abstractmethod
-    def other_window(self) -> OtherWindow:
+    def other_window(self, clock: Clock) -> OtherWindow:
         pass

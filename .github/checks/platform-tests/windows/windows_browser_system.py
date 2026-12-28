@@ -33,5 +33,5 @@ class WindowsBrowserSystem(BrowserSystem):
         return windows_browser_driver(program_of(browser, installed_executable(browser), blocks_storage), clock, camera)
 
     # BrowserSystem: a pop-up window of the test process.
-    def other_window(self) -> OtherWindow:
+    def other_window(self, clock: Clock) -> OtherWindow:
         return WindowsOtherWindow()

@@ -10,6 +10,7 @@ from driver.clock import Clock
 from driver.driver_error import DriverError
 from driver.input_device import InputDevice
 from driver.screen_camera import ScreenCamera
+from macos.accessibility import Accessibility
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
 from macos.mac_browser_driver import mac_browser_driver
@@ -53,5 +54,5 @@ class MacBrowserSystem(BrowserSystem):
         return QuartzInputDevice(CoreGraphics(CoreFoundation()), clock)
 
     # BrowserSystem: a window of the script runner of macOS, not open yet.
-    def other_window(self) -> OtherWindow:
-        return MacOtherWindow()
+    def other_window(self, clock: Clock) -> OtherWindow:
+        return MacOtherWindow(clock, Accessibility(CoreFoundation(), clock))

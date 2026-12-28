@@ -1,10 +1,11 @@
 from dataclasses import replace
 from pathlib import Path
 
-from desktop.file_dialog import FileDialog
 from desktop.limits import WAIT_SECONDS
+from desktop.type_list_dialog import TypeListDialog
 from driver.clock import Clock
 from driver.control import Control
+from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.synchronizer import wait_until
@@ -22,18 +23,21 @@ OWNER = "WM_TRANSIENT_FOR"
 
 # The dialog of GTK, a window of its own beside the one of the app. Its list of files has the keys at first, and a slash
 # typed there opens a box for a path.
-class LinuxFileDialog(FileDialog):
-    # Finds the dialog among the windows of the app's process, and waits on the clock.
-    def __init__(self, server: XServer, app_windows: AppWindows, app: WindowOwner, device: InputDevice,
+class LinuxFileDialog(TypeListDialog):
+    # Finds the dialog of the app among app_windows on the server and among windows on the accessibility bus, where the
+    # reader reads it, and its open list of types among lists, where list_reader does. Sends the input through the
+    # device and waits on the clock.
+    def __init__(self, app: WindowOwner, server: XServer, app_windows: AppWindows, windows: AccessibleWindows,
+        reader: ControlReader, lists: AccessibleWindows, list_reader: ControlReader, device: InputDevice,
         clock: Clock) -> None:
+        super().__init__(reader, device)
+        self._app = app
         self._server = server
         self._app_windows = app_windows
+        self._windows = windows
+        self._lists = lists
+        self._list_reader = list_reader
         self._clock = clock
-        self._windows = AccessibleWindows(Atspi.Role.FILE_CHOOSER)
-        self._app = app
-        self._lists = AccessibleWindows(Atspi.Role.WINDOW)
-        self._list_reader = AtspiControlReader(self._lists, app)
-        super().__init__(AtspiControlReader(self._windows, app), device)
 
     # FileDialog: whether the process has a dialog on the accessibility bus, and one of its windows belongs to another.
     def is_open(self) -> bool:
@@ -67,8 +71,8 @@ class LinuxFileDialog(FileDialog):
             lambda: [control.name for control in self.read_controls().walk() if control.focused],
             lambda names: expected in names, WAIT_SECONDS)
 
-    # FileDialog: opens the list of the types, which has the name of the present one, and clicks the row below that one.
-    # GTK loses a key that comes before the list is open.
+    # TypeListDialog: opens the list of the types, which has the name of the present one, and clicks the row below that
+    # one. GTK loses a key that comes before the list is open.
     def show_all_files(self, type_name: str) -> None:
         types = next(control for control in self.read_controls().walk() if control.name == type_name)
         self.actions.click(types.bounds.center)
@@ -83,3 +87,12 @@ class LinuxFileDialog(FileDialog):
             return []
 
         return [control for control in self._list_reader.read_controls().walk() if control.name]
+
+
+# The dialog of the app, whose windows it finds through the server and on the accessibility bus. Sends the input through
+# the device and waits on the clock.
+def linux_file_dialog(server: XServer, app: WindowOwner, device: InputDevice, clock: Clock) -> LinuxFileDialog:
+    windows = AccessibleWindows(Atspi.Role.FILE_CHOOSER)
+    lists = AccessibleWindows(Atspi.Role.WINDOW)
+    return LinuxFileDialog(app, server, AppWindows(server), windows, AtspiControlReader(windows, app), lists,
+        AtspiControlReader(lists, app), device, clock)

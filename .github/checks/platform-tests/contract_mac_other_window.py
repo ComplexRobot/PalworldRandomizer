@@ -22,7 +22,8 @@ SILENCE = "the app gave no answer when asked to set AXFrontmost"
 
 # The other window on a macOS that loses the first requests.
 class MacOtherWindowTests(unittest.TestCase):
-    # Puts the stand-ins in place of the program, which shows its window at once, and of the calls.
+    # Hands the window stand-ins for the clock and the calls, and puts one in place of the program, which shows its
+    # window at once.
     def setUp(self) -> None:
         self.clock = FakeClock()
         self.requests = LostMacRequests(SILENCE)
@@ -33,12 +34,8 @@ class MacOtherWindowTests(unittest.TestCase):
         accessibility.set_boolean.side_effect = self.set_boolean
         program = mock.Mock(pid=7)
         program.stdout.readline.return_value = f"{mac_other_window.READY}\n"
-
-        for name, stand_in in (("Clock", self.clock), ("CoreFoundation", mock.Mock()),
-            ("Accessibility", accessibility), ("subprocess.Popen", program)):
-            patch = mock.patch(f"macos.mac_other_window.{name}", return_value=stand_in)
-            self.addCleanup(patch.stop)
-            patch.start()
+        self.enterContext(mock.patch("macos.mac_other_window.subprocess.Popen", return_value=program))
+        self.window = mac_other_window.MacOtherWindow(self.clock, accessibility)
 
     # Whether the app is in front.
     @contextmanager
@@ -55,7 +52,7 @@ class MacOtherWindowTests(unittest.TestCase):
 
     # A request that arrives goes out once.
     def test_a_request_that_arrives_goes_out_once(self) -> None:
-        mac_other_window.MacOtherWindow().open_over(AREA)
+        self.window.open_over(AREA)
 
         self.assertEqual((True, 1), (self.is_in_front, self.requests.sent))
 
@@ -69,7 +66,7 @@ class MacOtherWindowTests(unittest.TestCase):
                 self.requests.sent = 0
                 self.is_in_front = False
 
-                mac_other_window.MacOtherWindow().open_over(AREA)
+                self.window.open_over(AREA)
 
                 self.assertEqual((True, 2), (self.is_in_front, self.requests.sent))
 
@@ -78,7 +75,7 @@ class MacOtherWindowTests(unittest.TestCase):
         self.requests.lost = inf
 
         with self.assertRaisesRegex((StepFailure, DriverError), f"{SILENCE}$"):
-            mac_other_window.MacOtherWindow().open_over(AREA)
+            self.window.open_over(AREA)
 
         self.assertGreater(self.requests.sent, 1)
         self.assertLessEqual(self.requests.sent,

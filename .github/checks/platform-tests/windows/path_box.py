@@ -18,27 +18,25 @@ GUARD_SECONDS = 3
 # The box for the name of the file in a file dialog of Windows, by which the steps know when the dialog takes the keys,
 # what has arrived in it and when it has closed.
 class PathBox:
-    # Reads the box, whose name is its text, with read, which gives None while no dialog is open. Sends the keys through
-    # the actions and waits on the clock.
-    def __init__(self, read: Callable[[], Control | None], actions: InputActions, clock: Clock) -> None:
+    # Reads the box, whose name is its text, with read, which gives None while no dialog is open. Waits on the clock.
+    def __init__(self, read: Callable[[], Control | None], clock: Clock) -> None:
         self._read = read
-        self._actions = actions
         self._clock = clock
 
-    # Puts the path into the box once that has the keys, and presses Enter once the box holds all of it. Pastes the
-    # path in one piece, because the dialog completes a path while the user types it, which can garble one that comes
-    # fast.
-    def enter(self, path: Path) -> None:
+    # Puts the path into the box once that has the keys, and presses Enter once the box holds all of it, both through
+    # the actions. Pastes the path in one piece, because the dialog completes a path while the user types it, which can
+    # garble one that comes fast.
+    def enter(self, path: Path, actions: InputActions) -> None:
         text = str(path)
         quoted = text.replace("'", "''")
         run_command([*POWERSHELL, f"Set-Clipboard -Value '{quoted}'"], DIALOG_SECONDS)
         self._wait("open the file dialog", "a box for the name with the keys",
             lambda box: box is not None and box.focused)
-        self._actions.press_keys(Key.CONTROL, "v")
+        actions.press_keys(Key.CONTROL, "v")
         self._wait(f"enter {text} in the file dialog", f"a box for the name with {text!r}",
             lambda box: box is not None and box.name == text)
         self._clock.sleep(GUARD_SECONDS)
-        self._actions.press_keys(Key.ENTER)
+        actions.press_keys(Key.ENTER)
 
     # Waits until no dialog is open after the choice of the file at the path.
     def wait_for_close(self, path: Path) -> None:

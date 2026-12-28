@@ -11,6 +11,7 @@ from cases.drag_kind import DragKind
 from driver.driver_error import DriverError
 from driver.point import Point
 from driver.systems import LINUX, MAC, WINDOWS
+from macos.script_runner import SCRIPT_RUNNER
 
 # The width and the height of the window, and how far from one of its lower corners a drag starts. The first step of a
 # drag up or to the other side ends in the window, because Mutter breaks a drag off when the pointer has left the window
@@ -168,7 +169,7 @@ Gtk.main()
 
 COMMANDS = {
     WINDOWS: ["powershell", "-NoProfile", "-Command", WINDOWS_PROGRAM],
-    MAC: ["osascript", "-l", "JavaScript", "-e", MAC_PROGRAM],
+    MAC: [*SCRIPT_RUNNER, MAC_PROGRAM],
     LINUX: [sys.executable, "-B", "-c", LINUX_PROGRAM],
 }
 

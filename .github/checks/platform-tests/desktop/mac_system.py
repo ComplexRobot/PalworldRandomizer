@@ -9,10 +9,12 @@ from desktop.system_traits import REMOVED_LIBRARY, SystemTraits
 from driver.desktop_target import DesktopTarget
 from driver.input_device import InputDevice
 from driver.rectangle import Rectangle
+from macos.accessibility import Accessibility
+from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
 from macos.mac_app_process import MacAppProcess
-from macos.mac_file_dialog import MacFileDialog
+from macos.mac_file_dialog import MacFileDialog, mac_file_dialog
 from macos.mac_other_window import MacOtherWindow
 from macos.mac_target import mac_target
 from macos.quartz_input_device import QuartzInputDevice
@@ -43,11 +45,14 @@ class MacSystem(DesktopSystem[MacAppProcess]):
 
     # DesktopSystem: the sheet of macOS.
     def file_dialog(self, target: DesktopTarget[MacAppProcess]) -> MacFileDialog:
-        return MacFileDialog(target.app, self.free_input_device(target), self._clock)
+        core = CoreFoundation()
+        accessibility = Accessibility(core, self._clock)
+        return mac_file_dialog(accessibility, core, AppWindow(accessibility, core, target.app),
+            self.free_input_device(target), self._clock)
 
     # DesktopSystem: a window of the script runner of macOS.
     def other_window(self) -> OtherWindow:
-        return MacOtherWindow()
+        return MacOtherWindow(self._clock, Accessibility(CoreFoundation(), self._clock))
 
     # DesktopSystem: all but the menu bar and the Dock.
     def free_area(self) -> Rectangle:

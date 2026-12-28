@@ -1,9 +1,11 @@
+from functools import partial
 from pathlib import Path
 
 from cases.geometry import contains
 from desktop.file_dialog import FileDialog, place_of
 from desktop.limits import WAIT_SECONDS
 from driver.clock import Clock
+from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.key import Key
 from driver.point import Point
@@ -14,7 +16,7 @@ from macos.accessibility_attributes import VALUE
 from macos.accessibility_control_reader import AccessibilityControlReader
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
-from macos.running_owner import RunningOwner
+from macos.path_entry import enter_path
 from macos.sheet_window import SheetWindow
 
 # The seconds in which the dialog opens its box for a path and goes to the file of the path.
@@ -29,15 +31,15 @@ MOST_TURNS = 12
 # The dialog of macOS, a sheet over the window of the app. It has no list with types of files. It shows each folder of
 # the path in a column of its own, and the column of the last one can lie beside the dialog.
 class MacFileDialog(FileDialog):
-    # Finds the dialog over the window of the app's process, and waits on the clock.
-    def __init__(self, app: RunningOwner, device: InputDevice, clock: Clock) -> None:
-        core = CoreFoundation()
-        accessibility = Accessibility(core, clock)
+    # Finds the dialog as the sheet, whose controls the reader reads, looks for the files on the screen through the
+    # accessibility calls, sends the input through the device and waits on the clock.
+    def __init__(self, accessibility: Accessibility, sheet: SheetWindow, reader: ControlReader, device: InputDevice,
+        clock: Clock) -> None:
+        super().__init__(reader, device)
         self._accessibility = accessibility
-        self._sheet = SheetWindow(accessibility, AppWindow(accessibility, core, app))
+        self._sheet = sheet
         self._device = device
         self._clock = clock
-        super().__init__(AccessibilityControlReader(accessibility, core, self._sheet), device)
 
     # FileDialog: whether a sheet lies over the window.
     def is_open(self) -> bool:
@@ -49,13 +51,7 @@ class MacFileDialog(FileDialog):
 
     # FileDialog: opens the box for a path with its shortcut, types the path, goes there and takes the file.
     def choose(self, path: Path) -> None:
-        self.actions.press_keys(Key.COMMAND, Key.SHIFT, "g")
-        self._clock.sleep(GO_SECONDS)
-        self.actions.type_text(str(path))
-        self._clock.sleep(GO_SECONDS)
-        self.actions.press_keys(Key.ENTER)
-        self._clock.sleep(GO_SECONDS)
-        self.actions.press_keys(Key.ENTER)
+        enter_path(path, self.actions.press_keys, self.actions.type_text, partial(self._clock.sleep, GO_SECONDS))
 
     # FileDialog: scrolls the columns until the file shows. Fails with its place after MOST_TURNS.
     def show_file(self, name: str) -> Point:
@@ -95,6 +91,10 @@ class MacFileDialog(FileDialog):
             self._accessibility.attributes(element, (VALUE,)) as values):
             return values is not None and values[VALUE] == name
 
-    # FileDialog: fails, because Setup has the switch.
-    def show_all_files(self, type_name: str) -> None:
-        raise StepFailure("switch the dialog to all files", f"a list with the type {type_name!r}", "a dialog of macOS")
+
+# The dialog over the window, both of which it reads through the accessibility calls and core. Sends the input through
+# the device and waits on the clock.
+def mac_file_dialog(accessibility: Accessibility, core: CoreFoundation, window: AppWindow, device: InputDevice,
+    clock: Clock) -> MacFileDialog:
+    sheet = SheetWindow(accessibility, window)
+    return MacFileDialog(accessibility, sheet, AccessibilityControlReader(accessibility, core, sheet), device, clock)

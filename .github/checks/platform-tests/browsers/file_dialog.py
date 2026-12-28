@@ -13,12 +13,10 @@ from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
 from driver.systems import MAC
 from driver.window_reader import WindowReader
+from macos.path_entry import enter_path
 
 # The seconds that an open dialog gets until its text box takes the keys, which this step does not read.
 READY_SECONDS = 3
-
-# The keys with which a dialog of macOS asks for a path.
-PATH_KEYS = (Key.COMMAND, Key.SHIFT, "g")
 
 
 # The dialog of the system in which the user of a browser chooses a file. The page loses the focus to it.
@@ -51,19 +49,18 @@ class FileDialog:
     # Enters the path of the file into the text box of the dialog, which the page has lost the focus to, and has the
     # dialog take it.
     def _enter(self, file: Path) -> None:
-        self._clock.sleep(READY_SECONDS)
+        self._pause()
 
         if sys.platform == MAC:
-            self.press(*PATH_KEYS)
-            self._clock.sleep(READY_SECONDS)
-
-        self._device.type_text(str(file))
-        self._clock.sleep(READY_SECONDS)
-        self.press(Key.ENTER)
-
-        if sys.platform == MAC:
-            self._clock.sleep(READY_SECONDS)
+            enter_path(file, self.press, self._device.type_text, self._pause)
+        else:
+            self._device.type_text(str(file))
+            self._pause()
             self.press(Key.ENTER)
+
+    # Waits the seconds after which the dialog takes the next input.
+    def _pause(self) -> None:
+        self._clock.sleep(READY_SECONDS)
 
     # Waits until the dialog has closed.
     def _wait_for_close(self, file: Path) -> None:

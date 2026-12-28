@@ -15,7 +15,7 @@ from windows.file_holders import file_holders
 from windows.windows_browser_file_dialog import WindowsBrowserFileDialog
 from windows.windows_browser_window import WindowsBrowserWindow
 from windows.windows_control_reader import WindowsControlReader
-from windows.windows_file_dialog import WindowsFileDialog
+from windows.windows_file_dialog import windows_file_dialog
 from windows.windows_input_device import WindowsInputDevice
 from windows.windows_window_reader import WindowsWindowReader
 
@@ -28,7 +28,7 @@ def windows_browser_driver(program: BrowserProgram, clock: Clock, camera: Screen
     processes = ProfileProcesses(program, clock, file_holders)
     window = WindowsBrowserWindow(processes)
     device = WindowsInputDevice(clock)
-    dialog = WindowsFileDialog(lambda handle: win32.owner_of(handle) in window.handles(), device, clock,
+    dialog = windows_file_dialog(lambda handle: win32.owner_of(handle) in window.handles(), device, clock,
         program.all_files_key)
     driver = tabbed_browser_driver(OperatingSystem.WINDOWS, processes, WindowsControlReader(window.handle),
         WindowsWindowReader(window.handle), device, TAB_MODIFIERS[OperatingSystem.WINDOWS], window.activate,

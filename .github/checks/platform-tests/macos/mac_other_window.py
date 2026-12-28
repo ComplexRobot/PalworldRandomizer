@@ -8,7 +8,7 @@ from driver.rectangle import Rectangle
 from driver.synchronizer import wait_until
 from macos.accessibility import Accessibility
 from macos.accessibility_attributes import FRONTMOST
-from macos.core_foundation import CoreFoundation
+from macos.script_runner import SCRIPT_RUNNER
 
 START_SECONDS = 30
 # The seconds after which macOS is asked again to bring the app of the window to the front.
@@ -44,17 +44,18 @@ function run(place) {
 # Another app's window for the cases: one of the script runner of macOS, opened over the area and then brought to the
 # foreground.
 class MacOtherWindow(OtherWindow):
-    # Starts with no window open.
-    def __init__(self) -> None:
+    # Starts with no window open. Waits on the clock and brings the window to the front through the accessibility calls.
+    def __init__(self, clock: Clock, accessibility: Accessibility) -> None:
+        self._clock = clock
+        self._accessibility = accessibility
         self._process: subprocess.Popen[str] | None = None
 
     # OtherWindow: fails with DriverError when the window does not show within START_SECONDS, and fails the step when
     # its app is not in front by then.
     def open_over(self, area: Rectangle) -> None:
-        clock = Clock()
-        started = clock.now()
+        started = self._clock.now()
         place = [str(round(number)) for number in (area.left, area.top, area.width, area.height)]
-        self._process = subprocess.Popen(["osascript", "-l", "JavaScript", "-e", PROGRAM, *place], text=True,
+        self._process = subprocess.Popen([*SCRIPT_RUNNER, PROGRAM, *place], text=True,
             stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
         limit = threading.Timer(START_SECONDS, self._process.kill)
         limit.start()
@@ -65,7 +66,7 @@ class MacOtherWindow(OtherWindow):
             self.close()
             raise DriverError(f"the other window did not show: {written}")
 
-        _bring_to_front(self._process.pid, clock, round(START_SECONDS - (clock.now() - started), 1))
+        self._bring_to_front(self._process.pid, round(START_SECONDS - (self._clock.now() - started), 1))
 
     # OtherWindow: ends the program with its window.
     def close(self) -> None:
@@ -76,22 +77,19 @@ class MacOtherWindow(OtherWindow):
             process.kill()
             process.communicate()
 
+    # Asks macOS to bring the app of the process to the front, and again while it is not there, because an app that has
+    # just started may give no answer yet. Fails the step when it is not in front after limit_seconds.
+    def _bring_to_front(self, process_id: int, limit_seconds: float) -> None:
+        wait_until(self._clock, "bring the other window to the foreground", "its app in front",
+            lambda: self._is_in_front(process_id), bool, limit_seconds, pause_seconds=FRONT_REPEAT_SECONDS)
 
-# Asks macOS to bring the app of the process to the front, and again while it is not there, because an app that has just
-# started may give no answer yet. Fails the step when it is not in front after limit_seconds.
-def _bring_to_front(process_id: int, clock: Clock, limit_seconds: float) -> None:
-    accessibility = Accessibility(CoreFoundation(), clock)
-
-    # Whether the app is in front. Asks for that when it is not.
-    def is_in_front() -> bool:
-        with accessibility.application(process_id) as application:
-            with accessibility.attributes(application, (FRONTMOST,)) as values:
+    # Whether the app of the process is in front. Asks for that when it is not.
+    def _is_in_front(self, process_id: int) -> bool:
+        with self._accessibility.application(process_id) as application:
+            with self._accessibility.attributes(application, (FRONTMOST,)) as values:
                 in_front = (values or {}).get(FRONTMOST) is True
 
             if not in_front:
-                accessibility.set_boolean(application, FRONTMOST, True)
+                self._accessibility.set_boolean(application, FRONTMOST, True)
 
         return in_front
-
-    wait_until(clock, "bring the other window to the foreground", "its app in front", is_in_front, bool, limit_seconds,
-        pause_seconds=FRONT_REPEAT_SECONDS)

@@ -1,6 +1,7 @@
 # Contract tests of the dialog of Windows in which the user of a browser chooses a file, on fakes. They run on every
 # system.
 import unittest
+from functools import partial
 from math import inf
 from unittest import mock
 
@@ -36,7 +37,8 @@ class _FakeWindowsDialog:
         self.closes = True
         self._press_key = self.fake.input_device.press_key
         self.fake.input_device.press_key = self._press
-        self.box = PathBox(self.read, InputActions(self.fake.input_device, self.fake.window_reader), self.fake.clock)
+        self.box = PathBox(self.read, self.fake.clock)
+        self.actions = InputActions(self.fake.input_device, self.fake.window_reader)
 
     # The box with its text, None while no dialog is open.
     def read(self) -> Control | None:
@@ -66,8 +68,9 @@ class WindowsBrowserFileDialogTests(unittest.TestCase):
         self.messages = PageMessages()
         self.shown = _FakeWindowsDialog()
         self.fake = self.shown.fake
-        self.dialog = WindowsBrowserFileDialog(self.shown.box.enter, self.shown.box.wait_for_close,
-            self.fake.input_device, self.reports, self.fake.window_reader, self.fake.clock)
+        self.dialog = WindowsBrowserFileDialog(partial(self.shown.box.enter, actions=self.shown.actions),
+            self.shown.box.wait_for_close, self.fake.input_device, self.reports, self.fake.window_reader,
+            self.fake.clock)
         self.run_command = self.enterContext(mock.patch("windows.path_box.run_command"))
 
     # Opens the dialog, which takes the focus from the page.

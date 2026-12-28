@@ -32,11 +32,6 @@ class FileDialog(WindowReader):
     def choose(self, path: Path) -> None:
         pass
 
-    # Switches the dialog from the type of files with the name to all files.
-    @abstractmethod
-    def show_all_files(self, type_name: str) -> None:
-        pass
-
     # WindowReader: the dialog, which has the keys when one of its controls does.
     def read_window(self) -> WindowState:
         controls = self.read_controls()
