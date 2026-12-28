@@ -48,7 +48,13 @@ class AppMessages:
     # Clicks the button of the message.
     def click(self, button: Control) -> None:
         self._device.move_pointer(button.bounds.center)
+        self._uncover(button)
         self._device.click(MouseButton.LEFT, 1)
+
+    # Brings the message to the front while the pointer is on the button, on a system that opens messages behind other
+    # windows. Does nothing on the others.
+    def _uncover(self, button: Control) -> None:
+        pass
 
     # The controls of the message once it stands still, and none before that. A read that fails for another reason than
     # a refused permission fails its step, so that a wait reads again.
