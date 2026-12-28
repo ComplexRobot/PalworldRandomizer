@@ -292,6 +292,23 @@ def changed_archive(path, content=None):
     return archive({path: content for path, content in files.items() if content is not None})
 
 
+# An archive that passes the test and has as many more Pals as the count says, each with an icon of its own, so that the
+# loading lasts until the app has saved them all. FILES leaves it out, because most checks write every file of that
+# table, and this one is large.
+def archive_with_icons(version, count):
+    folder = PAL_ICON.rpartition("/")[0]
+    icons = {name: f"{folder}/{name}.{name}" for name in (f"{PAL}{number}" for number in range(count))}
+    files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in icons}), **loaded_files()}
+    files[ASSETS["CharacterIconTable"]] = table(structs({}), object_name(ASSETS["CharacterIconTable"]), PATH_ROW,
+        {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()})
+
+    for name, icon in icons.items():
+        path = package_path(icon)
+        files[path], files[path.replace(".uasset", ".ubulk")] = texture(name, RED)
+
+    return archive(files)
+
+
 # A mapping file that lacks the last columns of the character tables, as many as the number says.
 def made_up_mappings(missing=0):
     columns = list(character_columns().items())

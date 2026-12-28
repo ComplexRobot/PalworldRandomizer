@@ -49,8 +49,8 @@ def stored(file, offset):
 
 # The bytes of an archive with the files, which a dict gives by their paths, each as its bytes or a Packed.
 def archive(files):
-    content = b""
-    entries = b""
+    content = bytearray()
+    entries = bytearray()
     folders = {}
 
     for path, file in files.items():
@@ -67,4 +67,4 @@ def archive(files):
     footer = (NO_ENCRYPTION
         + struct.pack("<Ii2q", ARCHIVE_MARK, ARCHIVE_VERSION, len(content) + len(listing), len(index))
         + NO_HASH + METHOD_NAMES)
-    return content + listing + index + footer
+    return bytes(content + listing + index + footer)

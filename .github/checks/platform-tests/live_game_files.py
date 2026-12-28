@@ -13,6 +13,7 @@ from cases.case_context import CaseContext
 from cases.drag_kind import DragKind
 from cases.drag_look import DragLook
 from cases.locators import Locators
+from cases.messages import close_messages
 from cases.new_tab_page import SETTINGS_PAGE
 from cases.settings_page import CLICK_SETTINGS_BUTTON, scroll_back_to_text_box, shows_whole
 from desktop.box_look import box_look
@@ -114,7 +115,7 @@ class GameFilesTests(WindowTestCase):
             self.wait_for_shown(session)
             self.wait_for_boxes(session, step, values, warnings)
             self.wait_for_buttons(session, "look for the messages", CLOSE_MESSAGE, len(warnings))
-            self.close_messages(session)
+            close_messages(session, WAIT_SECONDS)
             session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
             yield session
 

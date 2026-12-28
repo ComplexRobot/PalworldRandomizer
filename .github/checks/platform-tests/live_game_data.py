@@ -1,6 +1,7 @@
 # Live tests of the test and the loading of the two game files in the published desktop app, on made-up files: a new
-# user, a later version of the game, damaged files, an archive that another program replaces during the loading and the
-# end of .NET. live_dotnet.py tests what Setup says while .NET is missing. live_desktop.py runs them.
+# user, a later version of the game, damaged files, another choice during a loading, an archive that another program
+# replaces during the loading and the end of .NET. live_dotnet.py tests what Setup says while .NET is missing.
+# live_desktop.py runs them.
 import json
 import sys
 import tempfile
@@ -10,18 +11,25 @@ from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
-from PIL import Image, ImageGrab
+from PIL import Image
 
 from cases.locators import Locators
+from cases.messages import close_messages
+from cases.plus_highlight import wait_for_highlight
 from desktop.app_processes import dotnet_programs
 from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM_ENDED
-from desktop.kept_files import FILE_NAMES, MADE_UP_NAMES, keep_game_files, paths_in
+from desktop.kept_files import (ARCHIVE_WITHOUT_TABLE, FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE,
+    keep_game_files, paths_in)
 from desktop.limits import START_SECONDS, WAIT_SECONDS
-from desktop.setup_texts import (EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS,
-    OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, STOPPED, TEST_AGAIN, other_texts)
+from desktop.newest_files import SECOND_CHOICE, NewestFiles, write_archives
+from desktop.setup_texts import (EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE, MAPPINGS_ADVICE,
+    OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, STOPPED, TEST_AGAIN, VERSION_TEXT, VERSION_TITLE,
+    other_texts)
 from driver.app_data import CLOSE_MESSAGE, images_folder, settings_path
+from driver.key import Key
 from driver.refused_files import GameFileState, refusal_of
+from driver.screen_picture import take_picture
 from driver.session import Session
 from driver.systems import WINDOWS
 from made_up_game_files import ASSETS, FILES, GAME_VERSION, LATER_VERSION, PAL_ICON, WEAPON_ICON, made_up_archive
@@ -30,20 +38,12 @@ from text_files import ENCODING
 # The names of the two files on the disk.
 ARCHIVE, MAPPINGS = FILE_NAMES.values()
 
-# The titles of the messages about files that did not pass and about a new version.
+# The title of the message about files that did not pass, and what a message and Setup say about a damaged file of each
+# kind and about one that works.
 REFUSED_TITLE = "The game files did not pass the test"
-VERSION_TITLE = "The game has a new version"
-
-# What the message about a new version says, and what a message and Setup say about a damaged file of each kind and
-# about one that works.
-VERSION_TEXT = "The game now has the version {0}."
 ARCHIVE_DAMAGED = f"{ARCHIVE} is damaged or not the game's archive."
 MAPPINGS_DAMAGED = f"{MAPPINGS} is damaged or no mapping file."
 WORKS = "{0} works."
-
-# The made-up archive that passes the test and fails at the loading, and the table that it lacks, which the error names.
-ARCHIVE_WITHOUT_TABLE = "archive_without_cages.pak"
-MISSING_TABLE = Path(ASSETS["CapturedCageTable"]).stem
 
 # The made-up archive of a later version of the game.
 LATER_ARCHIVE = "archive_later_version.pak"
@@ -60,9 +60,14 @@ KEPT_FOLDER = "Spiele für 游戏"
 ICONS = {f"{Path(icon).stem}.png"
     for icon in (ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, PAL_ICON)}
 
-# The places across the New tab button, from 0 to 1, at which the ring of a highlighted one lies and at which only its
-# background does. A button that is not highlighted has one color at both, also under the pointer.
-RING, BACKGROUND = 0.025, 0.15
+# The icons of each archive in the test of the newest files. On the machines of GitHub their loading lasted 4 seconds on
+# Linux and 10 on Windows, and the second choice came within half a second.
+ICON_COUNT = 6000
+
+# What the path of the newest archive has after that of the first. The test types only this end into the box, which
+# still has the keys, because each read of the window takes up to half a second on Linux, and each typed character a
+# tenth of a second on macOS.
+NEWEST_ENDING = ".new"
 
 # The seconds for which no message may come up.
 HOLD_SECONDS = 1
@@ -125,13 +130,14 @@ class GameDataTests(DesktopTestCase):
 
     # Closes the messages and tests the files again.
     def try_again(self, session: Session) -> None:
-        self.close_messages(session)
+        close_messages(session, WAIT_SECONDS)
         session.actions.click(Locators(session.read_controls()).button(TEST_AGAIN).bounds.center)
 
-    # Waits until the New tab button is highlighted or no longer is.
-    def wait_for_highlight(self, session: Session, step: str, highlighted: bool) -> None:
-        session.waits.wait_until(step, f"a New tab button that is {'' if highlighted else 'not '}highlighted",
-            lambda: is_ringed(plus_picture(session)), lambda ringed: ringed == highlighted, WAIT_SECONDS)
+    # Opens Setup in an app that started with both files, and waits until it says that their data is loaded.
+    def open_loaded_setup(self, session: Session, step: str) -> None:
+        self.wait_for_ui(session)
+        self.open_settings_page(session)
+        self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
 
     # Requires exactly the icons of the made-up game in the folder of the app, each a whole PNG file.
     def check_icons(self) -> None:
@@ -161,9 +167,7 @@ class GameDataTests(DesktopTestCase):
         step = "start with the files"
 
         with self.session() as session:
-            self.wait_for_ui(session)
-            self.open_settings_page(session)
-            self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
+            self.open_loaded_setup(session, step)
             session.waits.hold(step, "no message",
                 lambda: other_texts(session.read_controls()).count(CLOSE_MESSAGE), lambda count: count == 0,
                 HOLD_SECONDS)
@@ -195,13 +199,57 @@ class GameDataTests(DesktopTestCase):
             self.try_again(session)
             self.wait_for_setup(session, "test the later archive", START_SECONDS, READY.format(LATER_VERSION))
 
+    # The user types the path of an archive whose loading lasts, and that of a later version during the loading. Setup
+    # and the settings then tell of the later version alone.
+    def test_only_the_newest_files_count(self) -> None:
+        first = self.folder / ARCHIVE
+        write_archives(first, first.with_name(f"{ARCHIVE}{NEWEST_ENDING}"), ICON_COUNT)
+        self.remove_folder(images_folder())
+        settings_path().write_text(json.dumps({"Mappings": paths_in(FOLDER)["Mappings"]}), ENCODING)
+
+        with self.session() as session:
+            setup = NewestFiles(session, self.clock, START_SECONDS)
+            self.wait_for_shown(session)
+            self.wait_for_messages(session, "start without an archive", (EMPTY_TITLE.format(ARCHIVE),))
+            close_messages(session, WAIT_SECONDS)
+            self.enter_path(session, ARCHIVE, str(first))
+            setup.wait_for_loading()
+            session.actions.type_text(NEWEST_ENDING)
+            setup.require_loading()
+            session.actions.press_keys(Key.ENTER)
+            print(setup.wait_for_newest(lambda: saved_version() == GAME_VERSION))
+            session.waits.wait_until(SECOND_CHOICE, f"the version {LATER_VERSION} in the settings", saved_version,
+                lambda version: version == LATER_VERSION, WAIT_SECONDS)
+
+    # The user has a pair that works, chooses a mapping file from before an update of the game and closes the message.
+    # The archive from after the update then brings two messages at once, of which that about the new version advises a
+    # new mapping file.
+    def test_an_update_of_the_game_shows_both_messages(self) -> None:
+        old_mappings, updated_archive = self.folder / MAPPINGS, self.folder / ARCHIVE
+        self.replace_file(old_mappings, "mappings_old.usmap")
+        self.replace_file(updated_archive, "archive_updated.pak")
+        refusal = refusal_of(GameFileState.PASSED, GameFileState.OUT_OF_DATE)
+
+        with self.session() as session:
+            self.open_loaded_setup(session, "start with the files")
+            session.waits.expect_error(refusal)
+            self.enter_path(session, MAPPINGS, str(old_mappings))
+            self.check_failure(session, "choose an old mapping file", OLD_MAPPINGS_TITLE, OLD_MAPPINGS)
+            close_messages(session, WAIT_SECONDS)
+            step = "choose the archive of an updated game"
+            session.waits.expect_error(refusal)
+            self.enter_path(session, ARCHIVE, str(updated_archive))
+            self.wait_for_messages(session, step, (OLD_MAPPINGS_TITLE, VERSION_TITLE), OLD_MAPPINGS,
+                f"{VERSION_TEXT.format(LATER_VERSION)}{MAPPINGS_ADVICE}")
+            session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
+
     # Chooses both files in the folder as a new user, and checks what the app shows and saves.
     def check_first_files(self, session: Session, folder: Path) -> None:
         start, click = "start without files", "click the New tab button"
         self.wait_for_shown(session)
         self.wait_for_messages(session, start, (EMPTY_TITLE.format(ARCHIVE), EMPTY_TITLE.format(MAPPINGS)))
-        self.close_messages(session)
-        self.wait_for_highlight(session, start, False)
+        close_messages(session, WAIT_SECONDS)
+        wait_for_highlight(session, take_picture, start, False)
         self.enter_path(session, ARCHIVE, str(folder / ARCHIVE))
         self.enter_path(session, MAPPINGS, str(folder / MAPPINGS))
         self.check_new_files(session, "type both paths")
@@ -211,25 +259,25 @@ class GameDataTests(DesktopTestCase):
         self.check_new_files(session, "type the path of the first archive again")
         session.actions.click(Locators(session.read_controls()).strip().plus.bounds.center)
         self.wait_for_tab_count(session, click, 2)
-        self.wait_for_highlight(session, click, False)
+        wait_for_highlight(session, take_picture, click, False)
 
     # Requires a message, Setup and the New tab button to tell that the files that the user chose work.
     def check_new_files(self, session: Session, step: str) -> None:
         self.wait_for_messages(session, step, (PASSED_TITLE,))
         self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
-        self.wait_for_highlight(session, step, True)
+        wait_for_highlight(session, take_picture, step, True)
 
     # Replaces the archive in its box by one in the folder whose loading fails, while the New tab button is highlighted.
     # Requires the app to tell of the failure and the button to lose the highlight, and closes the message.
     def check_failed_loading(self, session: Session, folder: Path) -> None:
         step = "replace the archive by one whose loading fails"
         self.replace_file(folder / ARCHIVE_WITHOUT_TABLE, ARCHIVE_WITHOUT_TABLE)
-        self.close_messages(session)
+        close_messages(session, WAIT_SECONDS)
         session.waits.expect_error(MISSING_TABLE)
         self.enter_path(session, ARCHIVE, str(folder / ARCHIVE_WITHOUT_TABLE))
         self.check_failure(session, step, LOADING_FAILED_TITLE, LOADING_FAILED)
-        self.wait_for_highlight(session, step, False)
-        self.close_messages(session)
+        wait_for_highlight(session, take_picture, step, False)
+        close_messages(session, WAIT_SECONDS)
 
     # Replaces the files in the folder while the app shows Setup, and tests them again after each time.
     def check_changes(self, session: Session, folder: Path) -> None:
@@ -272,15 +320,6 @@ class GameDataTests(DesktopTestCase):
         session.waits.wait_for_expected_errors(step, WAIT_SECONDS)
 
 
-# A picture of the New tab button as the screen shows it.
-def plus_picture(session: Session) -> Image.Image:
-    bounds = Locators(session.read_controls()).strip().plus.bounds
-    left, top = round(bounds.left), round(bounds.top)
-    return ImageGrab.grab((left, top, left + round(bounds.width), top + round(bounds.height)))
-
-
-# Whether the button in the picture has a ring in another color than its background.
-def is_ringed(picture: Image.Image) -> bool:
-    ring, background = (picture.convert("RGB").getpixel((int(picture.width * place), picture.height // 2))
-        for place in (RING, BACKGROUND))
-    return ring != background
+# The game version in the settings of the app, None while they hold none.
+def saved_version() -> str | None:
+    return json.loads(settings_path().read_text(ENCODING)).get("GameVersion")

@@ -7,7 +7,6 @@ from pathlib import Path
 
 from cases.case_context import CaseContext
 from cases.locators import Locators
-from cases.messages import close_messages
 from cases.shortcuts import MARK_ALL
 from cases.supplies import Supplies
 from desktop.app_state import save_app_state
@@ -157,10 +156,6 @@ class DesktopTestCase(unittest.TestCase):
         session.waits.wait_until(step, f"{len(titles)} messages with {(*titles, *texts)}",
             lambda: other_texts(session.read_controls()),
             lambda names: names.count(CLOSE_MESSAGE) == len(titles) and holds_each(names, listed), START_SECONDS)
-
-    # Closes each message, because messages can cover the buttons of Setup.
-    def close_messages(self, session: Session) -> None:
-        close_messages(session, WAIT_SECONDS)
 
     # Clicks the settings button, which shows the Settings page, with Setup as its first category.
     def open_settings_page(self, session: Session) -> None:

@@ -6,8 +6,8 @@ from driver.control import Control
 GAME_FILES_SECTION = "Game files"
 TEST_AGAIN = "Test again"
 
-# What the section says while .NET is still to come, once it did not start or ended, while the game data loads, and once
-# the data of a game of the version is loaded.
+# What the section says while .NET is still to come, once it did not start or ended, during a loading, and once the data
+# of a game of the version is loaded.
 WAITING = "Waiting for .NET, which tests the files."
 STOPPED = "The files cannot be tested, because .NET does not run."
 LOADING = "Both files passed the test. Loading the game data."
@@ -23,6 +23,12 @@ OLD_MAPPINGS_TITLE = "Mappings.usmap looks out of date"
 OLD_MAPPINGS = "Mappings.usmap does not fit the game. Get a newer one, or repair the game if that does not help."
 LOADING_FAILED_TITLE = "The game data could not be loaded"
 LOADING_FAILED = "Both files passed, but the loading failed. Choose Test again on Setup or get a newer Mappings.usmap."
+
+# The title and the text of the message about a new version of the game, and what the text adds while the files have not
+# passed.
+VERSION_TITLE = "The game has a new version"
+VERSION_TEXT = "The game now has the version {0}."
+MAPPINGS_ADVICE = " A new version can need a new Mappings.usmap."
 
 
 # The names of the controls in the section about the game files, among which is what the section says. None while the

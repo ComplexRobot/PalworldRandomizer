@@ -49,15 +49,13 @@ def text(value):
 
 # The list of names of a file, whose other parts name each by its place in the list.
 class _Names:
-    # Starts without a name.
+    # Starts without a name. The dict holds the place of each name, in the order of the list.
     def __init__(self):
-        self.texts = []
+        self.texts = {}
 
     # The place of the name, which joins the list when it is new.
     def place(self, name):
-        if name not in self.texts:
-            self.texts.append(name)
-        return self.texts.index(name)
+        return self.texts.setdefault(name, len(self.texts))
 
 
 # The header before the values of an object, which tells for each value whether it is zero and therefore left out.

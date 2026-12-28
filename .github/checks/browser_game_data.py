@@ -20,8 +20,8 @@ from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, read
 from browsers.planted_files import PLANTED_FILES, constant
 from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS
-from desktop.setup_texts import (LOADING_FAILED, LOADING_FAILED_TITLE, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, STOPPED,
-    WAITING)
+from desktop.setup_texts import (LOADING, LOADING_FAILED, LOADING_FAILED_TITLE, MAPPINGS_ADVICE, OLD_MAPPINGS,
+    OLD_MAPPINGS_TITLE, STOPPED, VERSION_TEXT, VERSION_TITLE, WAITING)
 from driver.refused_files import refusal_of
 from game_file_state import GameFileState
 from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, GAME_VERSION,
@@ -35,7 +35,6 @@ FIRST_LOAD_SECONDS = DOTNET_SECONDS + LOAD_SECONDS
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
 TESTING = "Testing the files."
-LOADING = "Both files passed the test. Loading the game data."
 BROKEN_ARCHIVE = f"{ARCHIVE} is damaged or not the game's archive. Repair the game, or choose another file."
 BROKEN_MAPPINGS = f"{MAPPINGS} is damaged or no mapping file. Download it again, or choose another file."
 UNOPENED = "The app is not allowed to read {}, or another program blocks it. Close the game, or choose a copy."
@@ -47,9 +46,7 @@ PASSED_TOAST = ["The game files work", "Both files passed the test. Open a new t
 REFUSED_TITLE = "The game files did not pass the test"
 OLD_MAPPINGS_TOAST = [OLD_MAPPINGS_TITLE, OLD_MAPPINGS]
 FAILED_TOAST = [LOADING_FAILED_TITLE, LOADING_FAILED]
-VERSION_TITLE = "The game has a new version"
-MAPPINGS_ADVICE = " A new version can need a new Mappings.usmap."
-VERSION_TOAST = [VERSION_TITLE, f"The game now has the version {LATER_VERSION}."]
+VERSION_TOAST = [VERSION_TITLE, VERSION_TEXT.format(LATER_VERSION)]
 ENDED_TOAST = ["The app cannot work on the game files",
     "The part of the app for this work has stopped. Reload the page to start it again."]
 
