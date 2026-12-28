@@ -44,9 +44,6 @@ declare module "*/Metadata/Settings.yaml" {
         /** The group of options to which the setting belongs. */
         readonly group?: string;
 
-        /** The category of the page. */
-        readonly category?: string;
-
         /** The setting whose row this one shares. */
         readonly row?: string;
 
@@ -75,7 +72,16 @@ declare module "*/Metadata/Settings.yaml" {
         readonly noEffect?: SettingCondition;
     }
 
-    /** The settings in the order in which the page shows them. */
-    const settings: readonly ISettingEntry[];
-    export default settings;
+    /** The group of the settings of one category. */
+    export interface ISettingGroup {
+        /** The name of the category, with spaces. */
+        readonly category: string;
+
+        /** The entries of its settings, in the order in which the page shows them. */
+        readonly settings: readonly ISettingEntry[];
+    }
+
+    /** The groups in the order in which the page lists their categories. */
+    const groups: readonly [ISettingGroup, ...ISettingGroup[]];
+    export default groups;
 }

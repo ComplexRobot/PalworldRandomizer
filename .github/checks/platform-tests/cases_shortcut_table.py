@@ -17,8 +17,8 @@ from driver.key import Key
 
 # The headless tests of the app's key handling, which a key a browser keeps falls back on.
 UI_FOLDER = Path(__file__).resolve().parents[3].joinpath("PalworldRandomizer.DomRenderer", "UI")
-SHORTCUT_TESTS = (UI_FOLDER.joinpath("Tabs", "TabShortcuts.test.ts"),
-    UI_FOLDER.joinpath("History", "HistoryShortcuts.test.ts"))
+SHORTCUT_TESTS = (UI_FOLDER.joinpath("Tabs", "TabShortcuts.test.tsx"),
+    UI_FOLDER.joinpath("History", "HistoryShortcuts.test.tsx"))
 
 
 # The texts of the system's shortcuts of the action, in the table's order.

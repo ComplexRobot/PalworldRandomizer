@@ -17,7 +17,7 @@ const _valueTypes: ReadonlyMap<SettingType, string> = new Map<SettingType, strin
 ]);
 
 /** The categories in the order of the first setting of each. */
-const _categories: readonly RandomizerCategory[] = ["Randomize", "Probability", "AreaGroupType", "SpawnGroupSettings",
+const _categories: readonly RandomizerCategory[] = ["Randomize", "AreaGroupType", "SpawnGroupSettings", "Probability",
     "PossiblePalSpawns", "LevelAdjustment", "IndividualCountMultiplier", "AdditionalSettings"];
 
 /**
@@ -29,9 +29,9 @@ const _numbers: readonly (readonly [string, number, number, string | null])[] = 
     ["GroupMin", 1, 99, null], ["GroupMax", 1, 99, "GroupMin"], ["GroupMinBoss", 1, 99, null],
     ["GroupMaxBoss", 1, 99, "GroupMinBoss"], ["Rarity67MinLevel", 1, 999, null], ["Rarity8UpMinLevel", 1, 999, null],
     ["BossesEverywhereChance", 1, 100, null], ["BossesEverywhereDungeonsChance", 1, 100, null],
-    ["BossEggsChance", 1, 100, null], ["WeightUniformMin", 1, 9999, null],
+    ["BossEggsChance", 1, 100, null], ["MaxCageRarity", 1, 20, null], ["WeightUniformMin", 1, 9999, null],
     ["WeightUniformMax", 1, 9999, "WeightUniformMin"], ["WeightCustom", 0, 9999, null], ["HumanRarity", 1, 20, null],
-    ["HumanBossRarity", 1, 20, null], ["MaxCageRarity", 1, 20, null], ["HumanWeight", 0, 99_999, null],
+    ["HumanBossRarity", 1, 20, null], ["HumanWeight", 0, 99_999, null],
     ["HumanWeightAggro", 0, 99_999, null], ["WeightNightOnly", 0, 99_999, null], ["FieldLevel", 0, 9999, null],
     ["DungeonLevel", 0, 9999, null], ["FieldBossLevel", 0, 9999, null], ["DungeonBossLevel", 0, 9999, null],
     ["PredatorLevel", 0, 9999, null], ["CageLevel", 0, 9999, null], ["LevelCap", 1, 999, null],

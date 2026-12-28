@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { parse } from "yaml";
-import type { ISettingEntry } from "../../../PalworldRandomizer.Core/Metadata/Settings.yaml";
+import type { ISettingEntry, ISettingGroup } from "../../../PalworldRandomizer.Core/Metadata/Settings.yaml";
 import { ReleasedSettings } from "./ReleasedSettings.ts";
 import { SameJson } from "./SameJson.ts";
 import type { SettingValues } from "./SettingValues.ts";
@@ -28,10 +28,16 @@ const _settings = new URL("../../../PalworldRandomizer.Core/Metadata/Settings.ya
 /** The address of the file with the cases. */
 const _cases = new URL("ReleasedSettingsCases.json", import.meta.url).href;
 
-/** Whether the item of the file is the entry of a setting, by the fields that the tests need. */
+/** Whether the item of a group is the entry of a setting, by the fields that the tests need. */
 function IsEntry(item: unknown): item is ISettingEntry {
     return typeof item === "object" && item !== null && "name" in item && typeof item.name === "string"
         && "type" in item && typeof item.type === "string" && "default" in item;
+}
+
+/** Whether the item of the file is a group with the entries of its settings. */
+function IsGroup(item: unknown): item is ISettingGroup {
+    return typeof item === "object" && item !== null && "category" in item && typeof item.category === "string"
+        && "settings" in item && Array.isArray(item.settings) && item.settings.every(IsEntry);
 }
 
 /** Whether the item of the file is a case. */
@@ -51,8 +57,9 @@ async function ReadList<Item>(address: string, parseText: (text: string) => unkn
 }
 
 /** The settings of the randomizer. */
-function ReadEntries(): Promise<readonly ISettingEntry[]> {
-    return ReadList(_settings, text => parse(text), IsEntry);
+async function ReadEntries(): Promise<readonly ISettingEntry[]> {
+    const groups = await ReadList(_settings, text => parse(text), IsGroup);
+    return groups.flatMap(group => group.settings);
 }
 
 /** The files of version 2.x, of which version 2.16.6 wrote the first one. */

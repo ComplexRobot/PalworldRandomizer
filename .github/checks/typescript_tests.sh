@@ -2,10 +2,10 @@
 # installs the npm packages of PalworldRandomizer.DomRenderer. The folder is a folder of PalworldRandomizer.DomRenderer.
 # Runs the tests of the files *.test.ts in the folder and the folders in it with the test runner of Node.js, which loads
 # them through jiti, the version that package-lock.json locks. Then runs those of the files *.test.tsx, if the
-# folder holds any, in a page of jsdom, from bundles that the bundler of the project makes, since jiti cannot load the
-# JSX of React's present runtime. RendererTests/FailOnLoggedErrors.ts, which is loaded before each test file, fails a
-# test that logs an error. Writes the TAP summary of each kind to <folder>.<ts or tsx>.tap in the runner's
-# temporary folder, which typescript_summaries.py judges. Fails when a test fails.
+# folder holds any, in a page of jsdom, from bundles that the bundler of the project makes, since jiti loads neither
+# the JSX of React's present runtime nor a YAML file. RendererTests/FailOnLoggedErrors.ts, which is loaded before each
+# test file, fails a test that logs an error. Writes the TAP summary of each kind to <folder>.<ts or tsx>.tap in the
+# runner's temporary folder, which typescript_summaries.py judges. Fails when a test fails.
 set -euo pipefail
 folder="$1"
 bundles="node_modules/.cache/component-tests"

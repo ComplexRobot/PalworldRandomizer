@@ -5,9 +5,9 @@ using SharpYaml.Model;
 namespace PalworldRandomizer.Core.Randomizer;
 
 /// <summary>
-/// Reads <c>Metadata/Settings.yaml</c>, which the build embeds in the assembly. The file is a list with one entry per
-/// randomizer setting, and each entry holds the setting's internal name, type and default value next to what a page
-/// needs to show and change it.
+/// Reads <c>Metadata/Settings.yaml</c>, which the build embeds in the assembly. The file is a list of groups, one
+/// per category of the page with the settings. Each group lists the entries of its settings, and each entry holds the
+/// setting's internal name, type and default value next to what the page needs to show and change it.
 /// </summary>
 public sealed class SettingsMetadata : ISettingsMetadata {
     /// <summary>The name of the embedded resource that holds <c>Metadata/Settings.yaml</c>.</summary>
@@ -17,6 +17,8 @@ public sealed class SettingsMetadata : ISettingsMetadata {
     public SettingValues Defaults() {
         using StreamReader reader = new(typeof(SettingsMetadata).Assembly.GetManifestResourceStream(_resourceName)!);
         return new(((YamlSequence)YamlStream.Load(reader)[0].Contents!)
+            .Cast<YamlMapping>()
+            .SelectMany(group => (YamlSequence)group["settings"]!)
             .Cast<YamlMapping>()
             .ToDictionary(entry => Text(entry["name"]), entry => Value(Text(entry["type"]), entry["default"]!)));
     }

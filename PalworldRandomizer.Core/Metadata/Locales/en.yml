@@ -111,9 +111,6 @@ RandomizeSingleSpawnsSettingName: Solo Spawns
 RandomizeSingleSpawnsSettingDescription: >-
     Spawn tables that contain only one possible spawn group or species of which many exist as of 1.0. The level 55 Dupin
     spawn is also a solo spawn, but the Global Spawns setting will take priority.
-EqualizeAreaRaritySettingName: Equalize Global Rarity
-EqualizeAreaRaritySettingDescription: >-
-    Will shuffle the global list of spawn groups of all areas to have consistent rarity composition between them.
 MethodFullSettingName: All Species Everywhere
 MethodFullSettingDescription: >-
     All possible spawns will have a chance to appear in all areas. Random groups will be added until all species are in
@@ -213,6 +210,11 @@ StartSheepBallSettingName: Lamball At Start
 StartSheepBallSettingDescription: >-
     Guarantees Lamball spawns at the Plateau of Beginnings so the tutorial quest is completable. Note: This just makes
     it so the spawn table "green_A_SheepBall" remains untouched.
+MaxCageRaritySettingName: Max Cage Rarity
+MaxCageRaritySettingDescription: Will prevent Pals of a higher rarity than the number chosen from appearing in cages.
+EqualizeAreaRaritySettingName: Equalize Global Rarity
+EqualizeAreaRaritySettingDescription: >-
+    Will shuffle the global list of spawn groups of all areas to have consistent rarity composition between them.
 WeightTypeUniformSettingName: Random Weight Range
 WeightTypeUniformSettingDescription: >-
     All pals will be given a random weight between the two chosen numbers. This makes complete chaos with no balance to
@@ -239,8 +241,6 @@ HumanRaritySettingName: Human Rarity
 HumanRaritySettingDescription: Set the rarity of humans which are normally all 1 in the game's data.
 HumanBossRaritySettingName: Human Boss Rarity
 HumanBossRaritySettingDescription: Set the rarity of human bosses which are normally all 1.
-MaxCageRaritySettingName: Max Cage Rarity
-MaxCageRaritySettingDescription: Will prevent Pals of a higher rarity than the number chosen from appearing in cages.
 WeightAdjustProbabilitySettingName: Convert Weights To Percentages
 WeightAdjustProbabilitySettingDescription: >-
     Will make groups of a given weight have that weight as a percent chance to spawn. For example, a group with a weight

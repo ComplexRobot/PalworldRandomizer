@@ -17,8 +17,9 @@ _REPO = Path(__file__).resolve().parents[4]
 _SETTINGS = _REPO / "PalworldRandomizer.Core" / "Metadata" / "Settings.yaml"
 _RELEASED_TEXTS = _REPO / "PalworldRandomizer.DomRenderer" / "UI" / "Randomizer" / "ReleasedSettingsCases.json"
 
-# The start of the entry of a setting with its name, and the line ending of the files that .NET writes on Windows.
-_SETTING_NAME = re.compile(r"^-   name: (\w+)$", re.MULTILINE)
+# The start of the entry of a setting with its name, in the list of its group, and the line ending of the files that
+# .NET writes on Windows.
+_SETTING_NAME = re.compile(r"^ {8}-   name: (\w+)$", re.MULTILINE)
 _LINE_ENDING = "\r\n"
 
 

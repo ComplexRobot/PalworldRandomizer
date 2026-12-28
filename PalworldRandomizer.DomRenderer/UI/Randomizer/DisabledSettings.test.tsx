@@ -6,9 +6,9 @@ import type { SettingValues } from "./SettingValues.ts";
 import { ValuesWith } from "./TestRandomizerValues.ts";
 
 /** The settings that have no effect with the default values, in the order of the page. */
-const _disabledAtFirst: readonly string[] = ["RandomSeed", "EqualizeAreaRarity", "SpawnListSize", "VanillaPlusChance",
-    "VanillaPlusFilter", "VanillaMergeFilter", "Rarity8UpSanity", "WeightUniformMin", "WeightUniformMax", "LevelCap",
-    "ForceAddLevel", "RandomLevelMin", "RandomLevelMax"];
+const _disabledAtFirst: readonly string[] = ["RandomSeed", "SpawnListSize", "VanillaPlusChance", "VanillaPlusFilter",
+    "VanillaMergeFilter", "Rarity8UpSanity", "EqualizeAreaRarity", "WeightUniformMin", "WeightUniformMax",
+    "LevelCap", "ForceAddLevel", "RandomLevelMin", "RandomLevelMax"];
 
 /** The changes that turn off all eight switches of the areas. */
 const _noAreas: SettingValues = {

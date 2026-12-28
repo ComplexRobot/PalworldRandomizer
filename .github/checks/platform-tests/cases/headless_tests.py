@@ -3,7 +3,7 @@ from cases.shortcut import Shortcut
 from cases.shortcut_action import ShortcutAction
 from driver.key import Key
 
-# The headless tests in PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.ts of the keys of back and
+# The headless tests in PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.tsx of the keys of back and
 # forward: with nowhere to go, and with an entry to go to on Windows and Linux and on the Mac.
 NOWHERE_TO_GO = "the keys of back and forward keep their default while the history leads nowhere"
 CONTROL_HISTORY_TESTS = (
@@ -11,7 +11,7 @@ CONTROL_HISTORY_TESTS = (
 MAC_HISTORY_TESTS = (
     "Command and a bracket, the Back and Forward keys and the side buttons go back and forward on a Mac", NOWHERE_TO_GO)
 
-# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.ts of the keys of the tabs on Windows
+# The headless tests in PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.tsx of the keys of the tabs on Windows
 # and Linux and on the Mac, and of the keys for the next and the previous tab that every system shares.
 CONTROL_TAB_TESTS = ("Control keys add, close and bring back tabs",)
 MAC_TAB_TESTS = ("Command keys add, close and bring back tabs on a Mac",)
