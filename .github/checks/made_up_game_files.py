@@ -47,9 +47,21 @@ EGG_CHANCE = "MadeUpEggChance"
 NEW_COLUMN = "MadeUpNewColumn"
 SPAWNER_FOLDER = "/Pal/Blueprint/Spawner/"
 EGG_SPAWNER = "bp_palmapobjectspawner_palegg_madeup"
+# The ID of the text with the name of PAL.
+PAL_TEXT = f"PAL_NAME_{PAL}"
 PAL_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpPal.T_MadeUpPal"
 WEAPON_ICON = "Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_Bat.uasset"
 RED = 0xF800
+
+# The names of PAL and HUMAN by the folder of their language in the archive. The one without a folder is Japanese, as in
+# the archive of the game. In German, HUMAN has a placeholder of the game in place of a name. The archive lacks every
+# other language.
+NAMES = {
+    None: ("架空のパル", "架空の人間"),
+    "en": ("Made-up Pal", "Made-up Human"),
+    "de": ("Erfundenes Pal", "de_Text"),
+    "es": ("Pal inventado", "Humano inventado"),
+}
 
 # The names in the archive for the tests of the areas. The tower human has the ending of the humans of the tower bosses.
 BOSS_PAL = f"{BOSS_PREFIX}{PAL}"
@@ -172,6 +184,15 @@ def table_at(types, path, row_struct, rows):
     return path, table(types, object_name(path), row_struct, rows)
 
 
+# The path in an archive of the table in the folder of a language, or in none for Japanese. The name is that of the
+# constant of AssetPaths.cs with the path of the Japanese table.
+def localized_path(name, folder):
+    return ASSETS[name].replace("/Content/", f"/Content/L10N/{folder}/") if folder else ASSETS[name]
+
+
+SPANISH_PAL_NAMES = localized_path("PalNameTextTable", "es")
+
+
 # The path in an archive of the egg spawner with its package, which holds an egg of each Pal.
 def egg_spawner(types, *pals):
     eggs = [{"PalEggData": {"PalMonsterId": {"Key": pal}}, "Weight": 1} for pal in pals]
@@ -224,13 +245,28 @@ def cage_table(has_new_column=False):
     return table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, cages)
 
 
+# The paths of the tables of the names in every language of NAMES with their packages.
+def name_tables():
+    types = structs({})
+    return [table_at(types, localized_path(name, folder), TEXT_ROW, {text_id: {"TextData": text}})
+        for folder, (pal, human) in NAMES.items()
+        for name, text_id, text in (("PalNameTextTable", PAL_TEXT, pal), ("HumanNameTextTable", HUMAN, human))]
+
+
+# The path of the table of the Spanish names of the Pals with its package, whose second row uses a column that the
+# mapping file lacks.
+def damaged_name_table():
+    types = structs({})
+    types[TEXT_ROW][NEW_COLUMN] = NUMBER
+    name = {"TextData": NAMES["es"][0]}
+    return table_at(types, SPANISH_PAL_NAMES, TEXT_ROW, {PAL_TEXT: name, "Later": {**name, NEW_COLUMN: 1}})
+
+
 # The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
 def loaded_files():
     types = structs({})
     spawner = f"/Game{SPAWNER_FOLDER}{SPAWNER}.{class_of(SPAWNER)}"
     tables = {
-        "PalNameTextTable": (TEXT_ROW, {f"PAL_NAME_{PAL}": {"TextData": "Made-up Pal"}}),
-        "HumanNameTextTable": (TEXT_ROW, {HUMAN: {"TextData": "Made-up Human"}}),
         "BossNpcIconTable": (PATH_ROW, {HUMAN: {"Path": PAL_ICON}}),
         "CharacterIconTable": (PATH_ROW, {PAL: {"Path": PAL_ICON}}),
         "SpawnerPlacementTable": (PATH_ROW, {"First": {"Path": spawner}}),
@@ -239,6 +275,7 @@ def loaded_files():
     icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
     textures = {path: texture(object_name(path), RED) for path in icons}
     return dict([
+        *name_tables(),
         *(table_at(types, ASSETS[name], *rows) for name, rows in tables.items()),
         cage_table(),
         (package_path(spawner), blueprint(types, class_of(SPAWNER), groups(first_group()))),
@@ -359,6 +396,10 @@ FILES = {
     # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
     # because the row of a cage uses a column that the mapping file lacks.
     "archive_updated_cages.pak": lambda: changed_archive(*cage_table(has_new_column=True)),
+    # Pass the test and the loading, although the table of the Spanish names of the Pals cannot be read to its end or
+    # has no rows.
+    "archive_damaged_names.pak": lambda: changed_archive(*damaged_name_table()),
+    "archive_empty_names.pak": lambda: changed_archive(*table_at(structs({}), SPANISH_PAL_NAMES, TEXT_ROW, {})),
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.

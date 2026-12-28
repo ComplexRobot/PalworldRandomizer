@@ -12,6 +12,7 @@
         <PackageReference Include="SharpYaml" />
         <PackageReference Include="System.IO.Hashing" />
         <PackageReference Include="ZstdSharp.Port" />
+        <EmbeddedResource Include="Metadata\Languages.yml" />
         <EmbeddedResource Include="Metadata\Settings.yaml" />
         <Using Remove="System.IO" />
     </ItemGroup>

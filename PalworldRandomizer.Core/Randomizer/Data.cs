@@ -16,6 +16,10 @@ namespace PalworldRandomizer.Core.Randomizer;
 public class Data {
     /// <summary>Dictionary of data for all characters.</summary>
     public Dictionary<string, CharacterData> PalData { get; private set; } = [];
+    /// <summary>
+    /// The texts with the names of the characters in every language of the app, by the code of the language.
+    /// </summary>
+    public IReadOnlyDictionary<string, NameTexts> Names { get; private set; } = null!;
     /// <summary>Dictionary of internal name to English text name.</summary>
     public Dictionary<string, string> PalName { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>Dictionary of internal name to name used in the spawn editor UI.</summary>
@@ -78,15 +82,17 @@ public class Data {
 
         data.ReadCharacters(fileProvider);
 
-        ReadNameTables(fileProvider, out var palNames, out var humanNames, out var bossNpcIcons, out var palIcons,
-            out string unknownIconPath, out string commonHumanIconPath, out var weapons);
+        data.Names = NameTextReader.Read(fileProvider);
+
+        ReadIconTables(fileProvider, out var bossNpcIcons, out var palIcons, out string unknownIconPath,
+            out string commonHumanIconPath, out var weapons);
 
         foreach ((string key, var value) in data.PalData) {
             if (value.IsPal) {
-                data.ClassifyPal(key, value, fileProvider, palNames, palIcons, unknownIconPath);
+                data.ClassifyPal(key, value, fileProvider, palIcons, unknownIconPath);
             } else {
-                data.ClassifyHuman(key, value, fileProvider, humanNames, bossNpcIcons, palIcons, unknownIconPath,
-                    weapons, commonHumanIconPath);
+                data.ClassifyHuman(key, value, fileProvider, bossNpcIcons, palIcons, unknownIconPath, weapons,
+                    commonHumanIconPath);
             }
         }
 
@@ -155,15 +161,12 @@ public class Data {
             $"{keyValuePair.Key.Text}", new(keyValuePair.Value.Properties)));
 
     /// <summary>
-    /// Reads the English pal and human name tables and the boss NPC and character icon tables, saves the unknown icon
-    /// and the common human icon as PNG files, and sets up the weapon icon path of each weapon type.
+    /// Reads the boss NPC and character icon tables, saves the unknown icon and the common human icon as PNG files, and
+    /// sets up the weapon icon path of each weapon type.
     /// </summary>
-    private static void ReadNameTables(VfsFileProvider fileProvider, out Dictionary<string, string?> palNames,
-        out Dictionary<string, string?> humanNames, out Dictionary<string, string?> bossNpcIcons,
+    private static void ReadIconTables(VfsFileProvider fileProvider, out Dictionary<string, string?> bossNpcIcons,
         out Dictionary<string, string?> palIcons, out string unknownIconPath, out string commonHumanIconPath,
         out Dictionary<string, string> weapons) {
-        palNames = fileProvider.LoadDataTableText(AssetPaths.PalNameTextTable);
-        humanNames = fileProvider.LoadDataTableText(AssetPaths.HumanNameTextTable);
         bossNpcIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.BossNpcIconTable);
         palIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.CharacterIconTable);
 
@@ -182,7 +185,7 @@ public class Data {
     /// boss, and adds its icon.
     /// </summary>
     private void ClassifyPal(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> palNames, Dictionary<string, string?> palIcons, string unknownIconPath) {
+        Dictionary<string, string?> palIcons, string unknownIconPath) {
         bool isTowerBoss = key.StartsWith(NameAffixes.TowerBossPrefix, StringComparison.OrdinalIgnoreCase);
         bool isRaidBoss = key.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase);
         bool isPredator = key.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase);
@@ -197,7 +200,7 @@ public class Data {
         bool isTower = key.EndsWith(NameAffixes.TowerSuffix, StringComparison.OrdinalIgnoreCase);
         bool isPolice = key.StartsWith(NameAffixes.PolicePrefix, StringComparison.OrdinalIgnoreCase);
 
-        PalDisplayName(key, value, isBoss, palNames);
+        PalDisplayName(key, isBoss);
 
         if (value.ZukanIndex > 0 && !isSummon && !isOilrig && !isQuest && !isTower
             && key != CharacterNames.WorldTreeDragon) {
@@ -225,36 +228,17 @@ public class Data {
     }
 
     /// <summary>
-    /// Adds the display name of the pal <paramref name="key"/> to <see cref="PalName"/>: its name text, found by
-    /// <see cref="CharacterData.OverrideNameTextId"/> or else by <c>PAL_NAME_</c> and the key, with double spaces made
-    /// single and trimmed. A missing name, <c>-</c> or <c>Unidentified Pal</c> gives the key, for a boss without the
-    /// part up to its first <c>_</c>.
+    /// Adds the display name of the pal <paramref name="key"/> to <see cref="PalName"/>: its English name with double
+    /// spaces made single, or the key when it has none, for a boss without the part up to its first <c>_</c>.
     /// </summary>
-    private void PalDisplayName(string key, CharacterData value, bool isBoss,
-        Dictionary<string, string?> palNames) {
-        string nameString;
+    private void PalDisplayName(string key, bool isBoss) {
+        string displayName = NameIn(GameLanguages.English, key) ?? (isBoss ? key[(key.IndexOf('_') + 1)..] : key);
 
-        if (value.OverrideNameTextId is string textId && palNames.TryGetValue(textId, out string? name)
-            && name is not null) {
-            nameString = name;
-        } else if (palNames.TryGetValue($"{NameAffixes.PalNameTextPrefix}{key}", out string? nameFallback)
-            && nameFallback is not null) {
-            nameString = nameFallback;
-        } else {
-            nameString = UnrealNames.PlaceholderText;
+        while (displayName.Contains("  ")) {
+            displayName = displayName.Replace("  ", " ");
         }
 
-        if (nameString is "-" or "Unidentified Pal") {
-            nameString = UnrealNames.PlaceholderText;
-        }
-
-        while (nameString.Contains("  ")) {
-            nameString = nameString.Replace("  ", " ");
-        }
-
-        PalName.Add(key,
-            (nameString == UnrealNames.PlaceholderText ? (isBoss ? key[(key.IndexOf('_') + 1)..] : key) : nameString)
-                .Trim());
+        PalName.Add(key, displayName);
     }
 
     /// <summary>
@@ -305,28 +289,18 @@ public class Data {
     }
 
     /// <summary>
-    /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its name text, a fixed name
-    /// from <see cref="CharacterNames.HumanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to
+    /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its English name, a fixed
+    /// name from <see cref="CharacterNames.HumanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to
     /// <see cref="HumanBossNames"/> with its NPC icon and gives any other human its icon by <see cref="PalIconCheck"/>,
     /// gives a human still without an icon its weapon's icon or the common human icon, and adds a name that ends in
     /// <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
     private void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> humanNames, Dictionary<string, string?> bossNpcIcons,
-        Dictionary<string, string?> palIcons, string unknownIconPath, Dictionary<string, string> weapons,
-        string commonHumanIconPath) {
+        Dictionary<string, string?> bossNpcIcons, Dictionary<string, string?> palIcons, string unknownIconPath,
+        Dictionary<string, string> weapons, string commonHumanIconPath) {
         SimpleName.Add(key, key);
-
-        if (value.OverrideNameTextId is string textId && humanNames.TryGetValue(textId, out string? name)
-            && name is not null) {
-            PalName.Add(key, name.Trim());
-        } else {
-            if (CharacterNames.HumanNameFixes.TryGetValue(key, out string? nameFix)) {
-                PalName.Add(key, nameFix);
-            } else {
-                PalName.Add(key, "-");
-            }
-        }
+        PalName.Add(key, NameIn(GameLanguages.English, key) ?? CharacterNames.HumanNameFixes.GetValueOrDefault(key)
+            ?? "-");
 
         if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             HumanBossNames.Add(key);
@@ -665,6 +639,12 @@ public class Data {
     /// is a human, as recorded in <see cref="Data.PalData"/>.
     /// </summary>
     public bool IsPal(SpawnData spawnData) => PalData[spawnData.Name].IsPal;
+
+    /// <summary>
+    /// The name of the character with the internal name <paramref name="key"/> in the language with the code
+    /// <paramref name="language"/>, as <see cref="NameTexts.NameOf"/> gives it, or null when the game has none.
+    /// </summary>
+    public string? NameIn(string language, string key) => Names[language].NameOf(key, PalData[key]);
 
     /// <summary>
     /// The English display name of <paramref name="spawnData"/> from <see cref="Data.PalName"/>. For a pal it adds a

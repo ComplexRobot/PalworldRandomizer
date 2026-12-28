@@ -206,12 +206,13 @@ public class VfsFileProvider(IIconStore icons)
     }
 
     /// <summary>
-    /// Loads a data table asset containing text data.
+    /// Loads a data table asset containing text data. Throws <see cref="InvalidDataException"/> when the first column
+    /// of the first row holds no text and when the table has no rows.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableText(string path) {
         Dictionary<FName, FStructFallback> rows = LoadDataTable(path);
 
-        if (rows.First().Value.Properties[0].PropertyType.Text != GameArchive.TextValueType) {
+        if (rows.Values.FirstOrDefault()?.Properties is not [{ PropertyType.Text: GameArchive.TextValueType }, ..]) {
             throw new InvalidDataException($"'{path}' is not a Text data table.");
         }
 

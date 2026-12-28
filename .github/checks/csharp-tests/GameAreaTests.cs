@@ -1,7 +1,6 @@
 using NUnit.Framework;
 using PalworldRandomizer.Core.Randomizer;
 using PalworldRandomizer.Core.Randomizer.PalSpawn;
-using PalworldRandomizer.Core.Serializer;
 
 namespace CSharpTests;
 
@@ -32,15 +31,10 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
     protected Data Game { get; private set; } = null!;
 
     /// <summary>
-    /// Loads the game data, with the icons in the folder of the made-up game files.
+    /// Loads the game data.
     /// </summary>
     [OneTimeSetUp]
-    public void LoadGame() {
-        GameFileLoader loader = new(new FileIconStore(Files.PathOf("Icons")));
-        using VfsFileProvider files = loader.Open(() => Files.Open(MadeUpGameFiles.AreasArchive),
-            () => Files.Open(MadeUpGameFiles.Mappings), "", CancellationToken.None);
-        Game = loader.Load(files);
-    }
+    public void LoadGame() => Game = LoadArchive(MadeUpGameFiles.AreasArchive);
 
     /// <summary>
     /// The area of <paramref name="areas"/> with that file name.

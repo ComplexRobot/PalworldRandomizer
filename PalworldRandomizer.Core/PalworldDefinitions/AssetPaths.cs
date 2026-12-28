@@ -10,10 +10,16 @@ public static class AssetPaths {
     /// <summary>The path of the table of the spawners in dungeons.</summary>
     public const string DungeonSpawnerTable =
         "Pal/Content/Pal/DataTable/Dungeon/DT_DungeonEnemySpawnDataTable.uasset";
-    /// <summary>The path of the English table of the pal names.</summary>
-    public const string PalNameTextTable = "Pal/Content/L10N/en/Pal/DataTable/Text/DT_PalNameText_Common.uasset";
-    /// <summary>The path of the English table of the human names.</summary>
-    public const string HumanNameTextTable = "Pal/Content/L10N/en/Pal/DataTable/Text/DT_HumanNameText_Common.uasset";
+    /// <summary>
+    /// The path of the Japanese table of the pal names. <see cref="GameLanguages.PathIn"/> gives that of another
+    /// language.
+    /// </summary>
+    public const string PalNameTextTable = "Pal/Content/Pal/DataTable/Text/DT_PalNameText_Common.uasset";
+    /// <summary>
+    /// The path of the Japanese table of the human names. <see cref="GameLanguages.PathIn"/> gives that of another
+    /// language.
+    /// </summary>
+    public const string HumanNameTextTable = "Pal/Content/Pal/DataTable/Text/DT_HumanNameText_Common.uasset";
     /// <summary>The path of the table of the boss NPC icons.</summary>
     public const string BossNpcIconTable = "Pal/Content/Pal/DataTable/Character/DT_PalBossNPCIcon.uasset";
     /// <summary>The path of the table of the character icons.</summary>

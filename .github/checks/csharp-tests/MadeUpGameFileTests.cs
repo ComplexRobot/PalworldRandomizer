@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using PalworldRandomizer.Core.Randomizer;
+using PalworldRandomizer.Core.Serializer;
 
 namespace CSharpTests;
 
@@ -35,4 +37,15 @@ public abstract class MadeUpGameFileTests {
     /// </summary>
     [OneTimeTearDown]
     public void DeleteFiles() => Files.Dispose();
+
+    /// <summary>
+    /// Loads the game data of the archive with that file name and closes the archive. The icons go to the folder of the
+    /// made-up game files.
+    /// </summary>
+    protected Data LoadArchive(string name) {
+        GameFileLoader loader = new(new FileIconStore(Files.PathOf("Icons")));
+        using VfsFileProvider files = loader.Open(() => Files.Open(name), () => Files.Open(MadeUpGameFiles.Mappings),
+            "", CancellationToken.None);
+        return loader.Load(files);
+    }
 }

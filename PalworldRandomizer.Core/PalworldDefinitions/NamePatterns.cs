@@ -49,6 +49,14 @@ public static partial class NamePatterns {
     public static partial Regex BaseNameRegex();
 
     /// <summary>
+    /// Matches a text that a name table holds in place of a name: <c>-</c>, <c>Unidentified Pal</c>, or the code of a
+    /// language and <c>_text</c>, such as <c>en_text</c>, <c>pt-BR_Text</c> and <c>zh_Hans_Text</c>.
+    /// </summary>
+    [GeneratedRegex("^(-|Unidentified Pal|[a-z]{2}([-_][a-z]+)?_text)$",
+        RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    public static partial Regex PlaceholderNameRegex();
+
+    /// <summary>
     /// Matches a species name and splits it into an optional <c>Quest_</c> or <c>Quest_X_</c> prefix (group
     /// <c>prefix</c>) and the rest (group <c>name</c>). Case-insensitive.
     /// </summary>

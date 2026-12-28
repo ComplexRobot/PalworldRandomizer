@@ -1,5 +1,4 @@
 using System.IO;
-using CUE4Parse.UE4.Exceptions;
 using IniParser.Exceptions;
 using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
@@ -167,35 +166,10 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
 
     /// <summary>
     /// Runs <paramref name="read"/>, which lets CUE4Parse read content that can hold any bytes, and gives the file the
-    /// state <paramref name="failed"/> when the content is wrong. CUE4Parse hardly checks what it reads, so wrong
-    /// content shows as one of many exceptions.
+    /// state <paramref name="failed"/> when the content is wrong.
     /// </summary>
-    private static FileCheck Check(Action read, GameFileState failed) {
-        try {
-            read();
-            return _passedCheck;
-        } catch (ParserException failure) {
-            return new(failed, failure);
-        } catch (InvalidDataException failure) {
-            return new(failed, failure);
-        } catch (IOException failure) {
-            return new(failed, failure);
-        } catch (KeyNotFoundException failure) {
-            return new(failed, failure);
-        } catch (InvalidCastException failure) {
-            return new(failed, failure);
-        } catch (ArgumentException failure) {
-            return new(failed, failure);
-        } catch (IndexOutOfRangeException failure) {
-            return new(failed, failure);
-        } catch (NullReferenceException failure) {
-            return new(failed, failure);
-        } catch (ArithmeticException failure) {
-            return new(failed, failure);
-        } catch (OutOfMemoryException failure) {
-            return new(failed, failure);
-        }
-    }
+    private static FileCheck Check(Action read, GameFileState failed) =>
+        ContentCheck.FailureOf(read) is Exception failure ? new(failed, failure) : _passedCheck;
 
     /// <summary>
     /// Builds a <see cref="CharacterData"/> from every row of the two character tables. Throws when a table cannot be

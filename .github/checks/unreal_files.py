@@ -41,10 +41,15 @@ def numbers(*values):
     return struct.pack(f"<{len(values)}i", *values)
 
 
-# The bytes of a text: its length with the zero that ends it, and its characters.
+# The bytes of a text: its length with the zero that ends it, and its characters. A text with a character outside ASCII
+# takes two bytes for each unit of UTF-16 and gives its length in these units as a negative number.
 def text(value):
-    content = value.encode("ascii") + b"\0"
-    return numbers(len(content)) + content
+    if value.isascii():
+        content = value.encode("ascii") + b"\0"
+        return numbers(len(content)) + content
+
+    content = f"{value}\0".encode("utf-16-le")
+    return numbers(-(len(content) // 2)) + content
 
 
 # The list of names of a file, whose other parts name each by its place in the list.
