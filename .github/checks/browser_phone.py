@@ -173,12 +173,13 @@ def check_message(page, results, hold):
     check_state(page, results, f"Message closed by a finger, {hold}", toasts=[])
 
 
-# Checks the list of the letters of a date format on an upright phone at a text size of 200 percent. Comes last, because
-# the page moves for a while after a change of the text size, and a tap could then miss.
+# Checks the dropdowns of Setup and the list of the letters of a date format on an upright phone at a text size of 200
+# percent. Comes last, because the page moves for a while after a change of the text size, and a tap could then miss.
 def check_large_text(page, results):
     page.become_phone(*UPRIGHT_SIZE)
     tap_in_strip(page, SETTINGS_BUTTON)
     page.set_text_size(LARGE)
+    results.check_value(page, "Dropdowns whole on a phone at the large text size", CUT_DROPDOWNS, [])
     check_letters(page, results, "on a phone at the large text size", NARROW_COLUMNS)
 
 

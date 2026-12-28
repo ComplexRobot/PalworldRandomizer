@@ -545,6 +545,7 @@ RarityText: "Rarity {0}"
 DatesSectionName: Date and time
 DateOrderName: Order of day, month and year
 DateOrderDescription: Follows the language of the app until you choose an order.
+SameAsLanguageName: Same as language
 MonthDayYearName: Month, day, year
 DayMonthYearName: Day, month, year
 YearMonthDayName: Year, month, day

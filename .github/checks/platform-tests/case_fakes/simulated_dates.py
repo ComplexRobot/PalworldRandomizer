@@ -5,12 +5,12 @@ from collections.abc import Mapping
 from case_fakes.fault import Fault
 from case_fakes.marked_place import marked_place
 from cases.date_cases import (CHOSEN_CLOCK, CHOSEN_ORDER, CHOSEN_SEPARATOR, CHOSEN_TIME, CLOCK_LABEL, EXAMPLE_LABEL,
-    EXAMPLES, FIRST_CLOCK, FIRST_FORMAT, FIRST_NAME, FIRST_ORDER, FIRST_SEPARATOR, FIRST_TIME, FORMAT_LABEL, NAME_LABEL,
-    ORDER_LABEL, SEPARATOR_LABEL)
+    EXAMPLES, FIRST_FORMAT, FIRST_NAME, FIRST_SEPARATOR, FIRST_TIME, FORMAT_LABEL, NAME_LABEL, ORDER_LABEL,
+    SAME_AS_LANGUAGE, SEPARATOR_LABEL)
 
 # The choices of each dropdown as it lists them, the first one chosen at a first start.
-CHOICES = {ORDER_LABEL: (FIRST_ORDER, CHOSEN_ORDER), SEPARATOR_LABEL: (FIRST_SEPARATOR, CHOSEN_SEPARATOR),
-    CLOCK_LABEL: (FIRST_CLOCK, CHOSEN_CLOCK)}
+CHOICES = {ORDER_LABEL: (SAME_AS_LANGUAGE, CHOSEN_ORDER), SEPARATOR_LABEL: (FIRST_SEPARATOR, CHOSEN_SEPARATOR),
+    CLOCK_LABEL: (SAME_AS_LANGUAGE, CHOSEN_CLOCK)}
 
 # The faults that leave the first choice of each dropdown in the example, and those that forget the chosen one at a
 # reload.
@@ -21,7 +21,7 @@ FORGOTTEN_CHOICES = {ORDER_LABEL: Fault.RELOAD_FORGETS_THE_DATE_ORDER,
 
 # What each separator puts between the parts of a date, and the time of the example on each clock.
 SEPARATORS = {FIRST_SEPARATOR: "/", CHOSEN_SEPARATOR: "-"}
-TIMES = {FIRST_CLOCK: FIRST_TIME, CHOSEN_CLOCK: CHOSEN_TIME}
+TIMES = {SAME_AS_LANGUAGE: FIRST_TIME, CHOSEN_CLOCK: CHOSEN_TIME}
 
 # The text boxes in the order in which the Tab key goes through them.
 TEXT_BOXES = (EXAMPLE_LABEL, FORMAT_LABEL, NAME_LABEL)
@@ -74,11 +74,14 @@ class SimulatedDates:
             self.marked = label, choices[marked_place(letter, choices, choices.index(marked))]
 
     # Takes the Enter key: chooses the marked choice of the open dropdown and closes it, and takes the date format.
+    # The matching fault closes the dropdown without the choice when this would follow the language again.
     def press_enter(self) -> None:
         if self.marked is not None:
             label, choice = self.marked
-            self._chosen[label] = choice
             self.marked = None
+
+            if choice != SAME_AS_LANGUAGE or Fault.RETURN_TO_THE_LANGUAGE_CHANGES_NOTHING not in self._faults:
+                self._chosen[label] = choice
 
         self._entered_format = self._format
 

@@ -25,9 +25,16 @@ await test("settings that are not saved have their first values, and saved ones 
     Assert.deepEqual(Read(_chosen), [_chosen, []]);
 });
 
+await test("a saved null lets the order or the clock follow the language, and is not reported", () => {
+    for (const name of ["DateOrder", "Clock"] as const) {
+        const following = { ..._chosen, [name]: null };
+        Assert.deepEqual(Read(following), [following, []]);
+    }
+});
+
 await test("each value that the app does not know gives the first one and is reported alone", () => {
     const unknown = [["DateOrder", "DayYearMonth"], ["Clock", 24], ["DateSeparator", "."], ["FileDateFormat", "MM/dd"],
-        ["FileDateFormat", ""], ["FileDateFormat", 1], ["Clock", null]] as const;
+        ["FileDateFormat", ""], ["FileDateFormat", 1], ["DateSeparator", null], ["FileDateFormat", null]] as const;
 
     for (const [name, value] of unknown) {
         Assert.deepEqual(Read({ ..._chosen, [name]: value }), [{ ..._chosen, [name]: FirstDateSettings[name] },

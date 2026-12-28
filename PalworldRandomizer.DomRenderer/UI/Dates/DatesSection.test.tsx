@@ -41,6 +41,11 @@ function Chosen(): readonly (string | undefined)[] {
         .map(label => Dropdown(label).selectedOptions[0]?.textContent);
 }
 
+/** The texts of all choices of the dropdown with the label, in its order. */
+function ChoicesOf(label: string): readonly string[] {
+    return Array.from(Dropdown(label).options, option => option.text);
+}
+
 /** The text box with the label. */
 function Box(label: string): HTMLTextAreaElement {
     return screen.getByRole("textbox", { name: label });
@@ -89,11 +94,19 @@ await test("at first dates have slashes, and the order and the clock follow each
         return [...Chosen(), Box("Example").value];
     });
     Assert.deepEqual(shown, [
-        ["Month, day, year", "Slash (/)", "12 hours", "12/31/2026 5:08 PM"],
-        ["Day, month, year", "Slash (/)", "24 hours", "31/12/2026 17:08"],
-        ["Year, month, day", "Slash (/)", "24 hours", "2026/12/31 17:08"],
-        ["Year, month, day", "Slash (/)", "12 hours", "2026/12/31 5:08 PM"],
+        ["Same as language", "Slash (/)", "Same as language", "12/31/2026 5:08 PM"],
+        ["Same as language", "Slash (/)", "Same as language", "31/12/2026 17:08"],
+        ["Same as language", "Slash (/)", "Same as language", "2026/12/31 17:08"],
+        ["Same as language", "Slash (/)", "Same as language", "2026/12/31 5:08 PM"],
     ]);
+});
+
+await test("the language is the first choice for the order and the clock, and no choice for the separator", () => {
+    DrawSection();
+    Assert.deepEqual(ChoicesOf("Order of day, month and year"),
+        ["Same as language", "Month, day, year", "Day, month, year", "Year, month, day"]);
+    Assert.deepEqual(ChoicesOf("Clock"), ["Same as language", "12 hours", "24 hours"]);
+    Assert.deepEqual(ChoicesOf("Separator in dates"), ["Slash (/)", "Hyphen (-)"]);
 });
 
 await test("a chosen order stays in another language, whose clock the times still follow", async () => {
@@ -111,6 +124,21 @@ await test("a chosen clock stays in another language, whose order the dates stil
     ChangeLanguage(settings, "de");
     ChangeLanguage(settings, "ko");
     Assert.equal(Box("Example").value, "2026/12/31 17:08");
+});
+
+await test("the clock and the order each follow the language again, and leave the other as it is", async () => {
+    const settings = DrawSection({ DateOrder: "YearMonthDay", Clock: "TwentyFourHours" });
+    Assert.deepEqual(Chosen(), ["Year, month, day", "Slash (/)", "24 hours"]);
+    await userEvent.selectOptions(Dropdown("Clock"), "Same as language");
+    Assert.deepEqual(Chosen(), ["Year, month, day", "Slash (/)", "Same as language"]);
+    Assert.equal(Box("Example").value, "2026/12/31 5:08 PM");
+    ChangeLanguage(settings, "de");
+    Assert.equal(Box("Example").value, "2026/12/31 17:08");
+    await userEvent.selectOptions(Dropdown("Order of day, month and year"), "Same as language");
+    Assert.deepEqual(Chosen(), ["Same as language", "Slash (/)", "Same as language"]);
+    Assert.equal(Box("Example").value, "31/12/2026 17:08");
+    ChangeLanguage(settings, "en");
+    Assert.equal(Box("Example").value, "12/31/2026 5:08 PM");
 });
 
 await test("the user can put hyphens into dates and slashes back", async () => {

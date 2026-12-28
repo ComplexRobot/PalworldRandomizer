@@ -141,6 +141,18 @@ await test("chosen settings about dates are saved, and the next start reads them
     Assert.deepEqual(errors, []);
 });
 
+await test("a clock that follows the language again does so at the next start, which reports nothing", async () => {
+    const storage = MemoryStorage();
+    const [settings] = await Start(storage);
+    settings.ChooseDates({ DateOrder: "DayMonthYear", Clock: "TwentyFourHours" });
+    settings.ChooseDates({ Clock: null });
+    await WaitForStorage();
+    const [restarted, errors] = await Start(storage);
+    const { DateOrder: order, Clock: clock } = restarted.State.getState();
+    Assert.deepEqual([order, clock], ["DayMonthYear", null]);
+    Assert.deepEqual(errors, []);
+});
+
 await test("a date format that is not good cannot be chosen, and nothing changes", async () => {
     const texts: string[] = [];
     const [settings] = await Start(MemoryStorage(texts));

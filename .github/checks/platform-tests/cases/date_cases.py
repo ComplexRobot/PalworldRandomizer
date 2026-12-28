@@ -13,10 +13,12 @@ from driver.role import Role
 # The name of the case.
 DATE_CASE_NAME = "A reload keeps the order of dates and drops a bad date format"
 
-# The label of the dropdown for the order of dates on Setup, the order of English, in which the app starts, and another
-# one that a test chooses.
+# The first choice of the dropdown for the order of dates and of that for the clock, with which the setting follows the
+# language of the app. Both dropdowns have it at a first start, and the language is English then.
+SAME_AS_LANGUAGE = "Same as language"
+
+# The label of the dropdown for the order of dates on Setup, and an order that a test chooses.
 ORDER_LABEL = "Order of day, month and year"
-FIRST_ORDER = "Month, day, year"
 CHOSEN_ORDER = "Day, month, year"
 
 # The label of the dropdown for the separator in dates, the first separator and another one that a test chooses.
@@ -24,19 +26,18 @@ SEPARATOR_LABEL = "Separator in dates"
 FIRST_SEPARATOR = "Slash (/)"
 CHOSEN_SEPARATOR = "Hyphen (-)"
 
-# The label of the dropdown for the clock, the clock of English and the other one, which a test chooses.
+# The label of the dropdown for the clock, and the clock that English does not have, which a test chooses.
 CLOCK_LABEL = "Clock"
-FIRST_CLOCK = "12 hours"
 CHOSEN_CLOCK = "24 hours"
 
 # The time in the examples of a date on the clock of English and on the other one.
 FIRST_TIME = "5:08 PM"
 CHOSEN_TIME = "17:08"
 
-# The label of the example of a date, and the example in each of the two orders. Below them, the example in CHOSEN_ORDER
-# with CHOSEN_SEPARATOR, and the one with CHOSEN_CLOCK as well.
+# The label of the example of a date, and the example in the order of English and in CHOSEN_ORDER. Below them, the
+# example in CHOSEN_ORDER with CHOSEN_SEPARATOR, and the one with CHOSEN_CLOCK as well.
 EXAMPLE_LABEL = "Example"
-EXAMPLES: Mapping[str, str] = MappingProxyType({FIRST_ORDER: f"12/31/2026 {FIRST_TIME}",
+EXAMPLES: Mapping[str, str] = MappingProxyType({SAME_AS_LANGUAGE: f"12/31/2026 {FIRST_TIME}",
     CHOSEN_ORDER: f"31/12/2026 {FIRST_TIME}"})
 HYPHEN_EXAMPLE = f"31-12-2026 {FIRST_TIME}"
 CHOSEN_EXAMPLE = f"31-12-2026 {CHOSEN_TIME}"
@@ -59,8 +60,8 @@ MOST_PRESSES = 40
 # example of a date shows each choice at once.
 def choose_date_form(context: CaseContext) -> None:
     open_settings_page(context)
-    wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, ORDER_LABEL, FIRST_ORDER)
-    _wait_for_text(context, "open Setup", EXAMPLE_LABEL, EXAMPLES[FIRST_ORDER])
+    wait_for_dropdown(context, CLICK_SETTINGS_BUTTON, ORDER_LABEL, SAME_AS_LANGUAGE)
+    _wait_for_text(context, "open Setup", EXAMPLE_LABEL, EXAMPLES[SAME_AS_LANGUAGE])
     _choose(context, ORDER_LABEL, CHOSEN_ORDER, EXAMPLES[CHOSEN_ORDER])
     _choose(context, SEPARATOR_LABEL, CHOSEN_SEPARATOR, HYPHEN_EXAMPLE)
     _choose(context, CLOCK_LABEL, CHOSEN_CLOCK, CHOSEN_EXAMPLE)
@@ -93,14 +94,21 @@ def require_date_form(context: CaseContext) -> None:
     _wait_for_text(context, step, FORMAT_LABEL, FIRST_FORMAT)
 
 
+# Has the clock follow the language again, in the open Setup with the choices of choose_date_form. The example of a date
+# shows this at once and keeps the chosen order and separator.
+def return_to_the_clock_of_the_language(context: CaseContext) -> None:
+    _choose(context, CLOCK_LABEL, SAME_AS_LANGUAGE, HYPHEN_EXAMPLE)
+
+
 # The user chooses an order, a separator and a clock for dates, each of which changes the example, and types a date
 # format that is not good, which gets a warning. The three are still chosen after the browser loaded the page again, and
-# the format is not.
+# the format is not. In the end the clock follows the language again.
 def chosen_date_form_survives_a_reload(context: CaseContext) -> None:
     choose_date_form(context)
     type_bad_format(context)
     context.reload()
     require_date_form(context)
+    return_to_the_clock_of_the_language(context)
 
 
 # Chooses the choice in the dropdown with the label, and requires that the example of a date changes to the text.

@@ -3,10 +3,12 @@ from pathlib import Path
 
 from cases.case_context import CaseContext
 from cases.damaged_settings import DAMAGED_FILE, DAMAGED_SETTINGS, DAMAGED_TEXT, DAMAGED_TITLE
-from cases.date_cases import CHOSEN_CLOCK, choose_date_form, require_date_form, type_bad_format
+from cases.date_cases import (CHOSEN_CLOCK, CLOCK_LABEL, SAME_AS_LANGUAGE, choose_date_form, require_date_form,
+    return_to_the_clock_of_the_language, type_bad_format)
 from cases.language_cases import (LANGUAGE, choose_language, dropdown_and_button_show_the_same_language,
     open_language_list, require_language)
 from cases.randomizer_cases import AUTO_RESTORE
+from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page, wait_for_dropdown
 from desktop.kept_files import FILE_NAMES
 from desktop.limits import START_SECONDS
 from desktop.randomizer_steps import require_switch
@@ -22,6 +24,9 @@ LANGUAGE_CODE = '"de"'
 
 # The names that the file gives the order, the separator and the clock that the tests choose for dates.
 DATE_FORM_NAMES = ('"DayMonthYear"', '"Hyphen"', '"TwentyFourHours"')
+
+# What the file holds for a clock that follows the language again.
+LANGUAGE_CLOCK = '"Clock": null'
 
 
 # The settings. Each test starts with the paths of the two game files alone in them, with which the app opens the New
@@ -66,6 +71,11 @@ class SettingsTests(RandomizerTestCase):
 
         type_bad_format(steps)
 
+    # Has the clock follow the language again, and waits until the file holds this.
+    def return_to_the_clock_of_the_language(self, steps: CaseContext) -> None:
+        return_to_the_clock_of_the_language(steps)
+        self.wait_until_saved(steps, f"choose {SAME_AS_LANGUAGE!r}", settings_path(), LANGUAGE_CLOCK)
+
     # Turns the switch beside the number on in a start with the default values, and then the switch for bringing back
     # the values, which has to be off still. That saves what the page shows.
     def turn_auto_restore_on(self, session: Session, steps: CaseContext) -> None:
@@ -76,8 +86,9 @@ class SettingsTests(RandomizerTestCase):
 
     # An app that is killed has the changed settings of the randomizer and the chosen form of dates at the next start,
     # with the last good date format. Without the bringing back of the values, the start after that has the default
-    # ones, and with it the last start has what the page showed. One test holds all of this, because each start takes
-    # seconds.
+    # ones, and with it the last start has what the page showed. The user returns to the clock of the language at the
+    # second start, and the third one still has it and logs no error. One test holds all of this, because each start
+    # takes seconds.
     def test_the_next_starts_have_the_form_of_dates_and_the_settings_of_the_randomizer(self) -> None:
         self.start_without_settings()
         others = settings_path().read_bytes()
@@ -92,10 +103,13 @@ class SettingsTests(RandomizerTestCase):
             steps = self.open_randomizer(session, CHOSEN_SEED, True)
             self.save_auto_restore(session, steps, False)
             require_date_form(steps)
+            self.return_to_the_clock_of_the_language(steps)
 
         with self.session() as session:
             steps = self.open_randomizer(session, FIRST_SEED, False)
             self.turn_auto_restore_on(session, steps)
+            open_settings_page(steps)
+            wait_for_dropdown(steps, CLICK_SETTINGS_BUTTON, CLOCK_LABEL, SAME_AS_LANGUAGE)
 
         with self.session() as session:
             self.open_randomizer(session, FIRST_SEED, True)

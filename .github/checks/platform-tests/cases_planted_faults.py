@@ -255,7 +255,9 @@ PLANTED = (
         "observed ('Slash (/)', '24 hours')"),
     (Fault.RELOAD_FORGETS_THE_CLOCK, SAFARI_ON_MAC, DATE_CASE_NAME,
         "open Setup again: expected the separator 'Hyphen (-)' and the clock '24 hours' within 10.0 seconds; last "
-        "observed ('Hyphen (-)', '12 hours')"),
+        "observed ('Hyphen (-)', 'Same as language')"),
+    (Fault.RETURN_TO_THE_LANGUAGE_CHANGES_NOTHING, WINDOWS_DESKTOP, DATE_CASE_NAME,
+        "choose 'Same as language' in the dropdown: expected the dropdown 'Clock' with 'Same as language' within"),
     (Fault.STRIP_END_FOLLOWS_WRAPPED_TABS, FIREFOX_ON_WINDOWS,
         "Wrapped tabs leave the language and the settings button at the end of the first row",
         "read the strip with the tabs in two rows: expected the first row ending with the language button and the "

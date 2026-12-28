@@ -19,12 +19,15 @@ function IsFileDateFormat(value: unknown): value is string {
     return typeof value === "string" && FileDateFormatFault(value) === null;
 }
 
-/** The saved value of the setting, or the first one when none is saved. Reports a value that the app does not know. */
+/**
+ * The saved value of the setting, or the first one when none is saved. Reports a value that the app does not know. It
+ * knows the first one, which is null for a setting that follows the language.
+ */
 function ValueIn<Name extends keyof IDateSettings>(saved: object, name: Name,
     isKnown: KnownValue<NonNullable<IDateSettings[Name]>>, report: (error: unknown) => void): IDateSettings[Name] {
     const value: unknown = Reflect.get(saved, name);
 
-    if (value === undefined) {
+    if (value === undefined || value === FirstDateSettings[name]) {
         return FirstDateSettings[name];
     }
 

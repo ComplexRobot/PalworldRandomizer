@@ -1,10 +1,11 @@
 import { type ReactNode, useId } from "react";
 import { useStore } from "zustand";
 import { ChoiceRow } from "../Settings/ChoiceRow.tsx";
+import type { IRowLook } from "../Settings/IRowLook.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import { Clocks } from "./Clock.ts";
-import { ClockOf, DateOrderOf, DateTimeFormat } from "./DateForm.ts";
+import { DateTimeFormat } from "./DateForm.ts";
 import { DateOrders } from "./DateOrder.ts";
 import { DateSeparators } from "./DateSeparator.ts";
 import { ExampleDate } from "./ExampleDate.ts";
@@ -20,6 +21,33 @@ interface IDatesSectionProperties {
     readonly Texts: Texts;
 }
 
+/** What the row of a setting that can follow the language shows and does. */
+interface ILanguageChoiceRowProperties<Choice extends string> extends IRowLook {
+    /** The choices behind that of the language, in the order of the dropdown. */
+    readonly Choices: readonly Choice[];
+
+    /** The choice of the user, or null while the setting follows the language. */
+    readonly Chosen: Choice | null;
+
+    /** The name of a choice, as the user reads it. */
+    readonly NameOf: (choice: string) => string;
+
+    /** Takes the choice of the user, or null when the setting is to follow the language. */
+    readonly OnChoose: (choice: Choice | null) => void;
+}
+
+/** The choice of a dropdown with which its setting follows the language. */
+const _sameAsLanguage = "SameAsLanguage";
+
+/** The row of a setting that follows the language of the app until the user picks another choice than the first one. */
+function LanguageChoiceRow<Choice extends string>(properties: ILanguageChoiceRowProperties<Choice>): ReactNode {
+    const { Choices: choices, Chosen: chosen, OnChoose: onChoose, ...row } = properties;
+    return <ChoiceRow {...row} Choices={[_sameAsLanguage, ...choices]} Current={chosen ?? _sameAsLanguage}
+        OnChoose={choice => {
+            onChoose(choice === _sameAsLanguage ? null : choice);
+        }} />;
+}
+
 /** The section of Setup with the form of the dates that the app shows and the date format for file names. */
 export function DatesSection(properties: IDatesSectionProperties): ReactNode {
     const { Settings: settings, Texts: texts } = properties;
@@ -33,16 +61,16 @@ export function DatesSection(properties: IDatesSectionProperties): ReactNode {
 
     return <section className="setup-section dates" aria-labelledby={titleId}>
         <h2 id={titleId}>{TextOf(texts, "DatesSectionName")}</h2>
-        <ChoiceRow Label={TextOf(texts, "DateOrderName")} Description={TextOf(texts, "DateOrderDescription")}
-            Choices={DateOrders} Current={DateOrderOf(state, state.Language)} NameOf={NameOf} OnChoose={order => {
+        <LanguageChoiceRow Label={TextOf(texts, "DateOrderName")} Description={TextOf(texts, "DateOrderDescription")}
+            Choices={DateOrders} Chosen={state.DateOrder} NameOf={NameOf} OnChoose={order => {
                 settings.ChooseDates({ DateOrder: order });
             }} />
         <ChoiceRow Label={TextOf(texts, "DateSeparatorName")} Description={TextOf(texts, "DateSeparatorDescription")}
             Choices={DateSeparators} Current={state.DateSeparator} NameOf={NameOf} OnChoose={separator => {
                 settings.ChooseDates({ DateSeparator: separator });
             }} />
-        <ChoiceRow Label={TextOf(texts, "ClockName")} Description={TextOf(texts, "ClockDescription")}
-            Choices={Clocks} Current={ClockOf(state, state.Language)} NameOf={NameOf} OnChoose={clock => {
+        <LanguageChoiceRow Label={TextOf(texts, "ClockName")} Description={TextOf(texts, "ClockDescription")}
+            Choices={Clocks} Chosen={state.Clock} NameOf={NameOf} OnChoose={clock => {
                 settings.ChooseDates({ Clock: clock });
             }} />
         <ExampleRow Label={TextOf(texts, "DateExampleName")} Description={TextOf(texts, "DateExampleDescription")}
