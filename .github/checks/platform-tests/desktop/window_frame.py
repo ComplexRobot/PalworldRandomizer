@@ -46,6 +46,11 @@ class WindowFrame(ABC):
     def wait_for_layout(self, session: Session, scale: float, rounding: float) -> None:
         pass
 
+    # Waits after the step, a drag of the window, until the next press can reach the app. Does nothing on a system that
+    # loses no press then.
+    def wait_for_press(self, session: Session, step: str) -> None:
+        pass
+
     # Has the user's way of maximizing the window maximize it, or restore the maximized one.
     @abstractmethod
     def toggle_maximized(self, session: Session, scale: float) -> None:

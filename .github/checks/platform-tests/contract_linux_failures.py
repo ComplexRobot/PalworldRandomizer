@@ -1,6 +1,6 @@
 # Contract tests of the Linux driver on a system that fails: an error of the X server or of the session bus, a key that
-# the keyboard does not offer, and a pointer that Mutter would not see move. They run the driver's own code on every
-# system, on stand-ins for PyGObject and Xlib.
+# the keyboard does not offer, a mouse that another program holds, and a pointer that Mutter would not see move. They
+# run the driver's own code on every system, on stand-ins for PyGObject and Xlib.
 import importlib
 import sys
 import unittest
@@ -38,6 +38,7 @@ class LinuxFailureTests(unittest.TestCase):
             self.other_window = importlib.import_module("linux.linux_other_window")
             self.mutter = importlib.import_module("linux.mutter_input_device")
             self.keys = importlib.import_module("linux.xtest_input_device")
+            self.x_server = importlib.import_module("linux.x_server")
 
     # A fault: the X server ends the connection of the other window as it opens. The step fails as a driver does.
     def test_an_error_of_the_x_server_at_the_other_window_fails_as_a_driver_does(self) -> None:
@@ -66,6 +67,16 @@ class LinuxFailureTests(unittest.TestCase):
 
         self.assertEqual([mock.call("(dd)", place) for place in (corner, beside, corner, beside, corner, target)],
             self.mutter.GLib.Variant.call_args_list)
+
+    # The X server refuses the mouse to a window that does not show only while no program holds the mouse.
+    def test_a_held_mouse_is_told_from_a_free_one(self) -> None:
+        server = self.x_server.XServer()
+        window = self.x_server.Display().screen().root.create_window()
+
+        for answer, is_held in ((self.x_server.X.AlreadyGrabbed, True), (self.x_server.X.GrabNotViewable, False)):
+            with self.subTest(is_held=is_held):
+                window.grab_pointer.return_value = answer
+                self.assertEqual(is_held, server.is_mouse_held())
 
     # A character that its key types only with Shift is refused, as on the other systems, and no key is sent.
     def test_a_key_that_needs_shift_is_refused(self) -> None:

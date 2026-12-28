@@ -5,6 +5,7 @@ from pathlib import Path
 from cases.operating_system import OperatingSystem
 from cases.other_window import OtherWindow
 from desktop.desktop_system import DesktopSystem
+from desktop.linux_frame import LinuxFrame
 from desktop.system_traits import SystemTraits
 from driver.clock import Clock
 from driver.desktop_target import DesktopTarget
@@ -41,6 +42,10 @@ class LinuxSystem(DesktopSystem[LinuxAppProcess]):
     def traits(self) -> SystemTraits:
         return SystemTraits(OperatingSystem.LINUX, "linux-x64", edge_hold=0.05, top_inset=1, move_error=1,
             lists_messages=False)
+
+    # DesktopSystem: the frame on which the window manager holds the mouse during a drag.
+    def frame(self, target: DesktopTarget[LinuxAppProcess]) -> LinuxFrame:
+        return LinuxFrame(self.free_area, self._server.is_mouse_held)
 
     # DesktopSystem: the Linux driver.
     def new_target(self, executable: Path) -> DesktopTarget[LinuxAppProcess]:

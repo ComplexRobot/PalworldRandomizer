@@ -121,6 +121,17 @@ class XServer:
 
         return pointer.root_x, pointer.root_y
 
+    # Whether a program holds the mouse, so that each press goes to that program alone. Asks for the mouse with a window
+    # that does not show. The X server never gives it to such a window, and says so only while no program holds it.
+    def is_mouse_held(self) -> bool:
+        with x_call("ask whether a program holds the mouse"):
+            window = self._root.create_window(0, 0, 1, 1, 0, X.CopyFromParent)
+            answer = window.grab_pointer(False, X.NoEventMask, X.GrabModeAsync, X.GrabModeAsync, X.NONE, X.NONE,
+                X.CurrentTime)
+            window.destroy()
+
+        return answer != X.GrabNotViewable
+
     # Sends one input event through XTEST and waits until the X server handled it: a button or key by its number,
     # or a pointer move to the point on the screen.
     def fake_input(self, event_type: int, detail: int = 0, left: int = 0, top: int = 0) -> None:

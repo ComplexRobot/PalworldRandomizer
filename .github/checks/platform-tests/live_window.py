@@ -160,7 +160,9 @@ class WindowTests(WindowTestCase):
         session.actions.release()
         session.actions.move(Point(point.left + 2 * DRAG, point.top))
         self.clock.sleep(REST_SECONDS)
-        wait_for_place(session, f"drag the strip quickly by {distance}", (left + way, top + way, width, height))
+        step = f"drag the strip quickly by {distance}"
+        wait_for_place(session, step, (left + way, top + way, width, height))
+        self.frame.wait_for_press(session, step)
 
     # Drags the empty space of the strip by the distance in fast steps. The window goes exactly as far.
     def check_fast_drag(self, session: Session, distance: int) -> None:
@@ -175,7 +177,9 @@ class WindowTests(WindowTestCase):
 
         self.clock.sleep(REST_SECONDS)
         session.actions.release()
-        wait_for_place(session, f"drag the strip fast by {distance}", (left + distance, top + distance, width, height))
+        step = f"drag the strip fast by {distance}"
+        wait_for_place(session, step, (left + distance, top + distance, width, height))
+        self.frame.wait_for_press(session, step)
 
     # A click on the empty space of the strip leaves the window in its place, also when the pointer moves a little. A
     # quick drag there, a fast one and two slow ones move the window by their exact distances and leave no language list
@@ -208,9 +212,11 @@ class WindowTests(WindowTestCase):
             before = place(self.wait_for_ui(session))
             area = self.system.free_area()
             self.drag_window_to(session, self.empty_strip_point(session), Point(area.left, area.center.top))
-            session.waits.wait_until("drag to the left edge", "the window at the left half of the free area",
+            step = "drag to the left edge"
+            session.waits.wait_until(step, "the window at the left half of the free area",
                 lambda: self.places(session), lambda places: all(abs(now - goal) <= self.system.traits.half_error
                     for now, goal in zip(*places, strict=True)), WAIT_SECONDS)
+            self.frame.wait_for_press(session, step)
             self.wait_for_layout(session)
             self.drag_window_to(session, self.move_area(session), area.center)
             wait_for_window(session, "drag away from the edge", f"a window of the size {before[2:]}",

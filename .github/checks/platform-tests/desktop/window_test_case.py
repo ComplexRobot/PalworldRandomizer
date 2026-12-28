@@ -123,7 +123,8 @@ class WindowTestCase(DesktopTestCase):
             (distance, distance, 0, 0), self.system.traits.edge_hold, rounding or self.system.traits.move_error)
 
     # Drags the point, on the named part of the window, by the distances, and waits until the window's left, top, width
-    # and height changed by those of the change, to within the rounding. The step tells which drag of the test it is.
+    # and height changed by those of the change, to within the rounding, and until the next press can reach the app. The
+    # step tells which drag of the test it is.
     def check_drag(self, session: Session, part: str, start: Point, right: float, down: float,
         change: tuple[float, float, float, float], hold: float = 0, rounding: int = 0) -> None:
         self.drags += 1
@@ -134,6 +135,7 @@ class WindowTestCase(DesktopTestCase):
         self.drag_by(session, start, right, down, hold)
         wait_for_window(session, step, f"the window at {expected}, to within {rounding}", lambda window: all(
             abs(now - then) <= rounding for now, then in zip(place(window), expected, strict=True)))
+        self.frame.wait_for_press(session, step)
 
     # Drags the edges on the side by the distance, and waits until the window changed by it.
     def check_edge_drag(self, session: Session, side: Side, distance: int) -> None:
