@@ -26,8 +26,16 @@ public class Data {
     public Dictionary<string, string> SimpleName { get; private set; } = [];
     /// <summary>List of possible keys used in the spawn editor UI.</summary>
     public List<string> SimpleNameValues { get; private set; } = [];
-    /// <summary>Dictionary of icon file paths.</summary>
+    /// <summary>
+    /// Dictionary of internal name to the name of the icon in the icon store. A character has none when the game files
+    /// lack even the general icon.
+    /// </summary>
     public Dictionary<string, string> PalIcon { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
+    /// <summary>
+    /// The text for the error log about the tables and pictures for icons that the game files lack or that cannot be
+    /// read, with the number of characters that need them, or null when no character needs such a one.
+    /// </summary>
+    public string? IconFaultText { get; private set; }
     /// <summary>List of valid non-boss pals.</summary>
     public List<string> PalList { get; private set; } = [];
     /// <summary>Dictionary of non-boss to boss names.</summary>
@@ -78,18 +86,17 @@ public class Data {
 
         data.Names = NameTextReader.Read(fileProvider);
 
-        ReadIconTables(fileProvider, out var bossNpcIcons, out var palIcons, out string unknownIconPath,
-            out string commonHumanIconPath, out var weapons);
+        CharacterIconReader icons = new(fileProvider);
 
         foreach ((string key, var value) in data.PalData) {
             if (value.IsPal) {
-                data.ClassifyPal(key, value, fileProvider, palIcons, unknownIconPath);
+                data.ClassifyPal(key, value, icons);
             } else {
-                data.ClassifyHuman(key, value, fileProvider, bossNpcIcons, palIcons, unknownIconPath, weapons,
-                    commonHumanIconPath);
+                data.ClassifyHuman(key, value, icons);
             }
         }
 
+        data.IconFaultText = icons.Faults.ToText();
         data.PalName[UnrealNames.RowName] = "<None>";
         data.SimpleName["<None>"] = UnrealNames.RowName;
         data.SimpleName.Remove(UnrealNames.RowName);
@@ -153,31 +160,11 @@ public class Data {
             $"{keyValuePair.Key.Text}", new(keyValuePair.Value.Properties)));
 
     /// <summary>
-    /// Reads the boss NPC and character icon tables, saves the unknown icon and the common human icon as PNG files, and
-    /// sets up the weapon icon path of each weapon type.
-    /// </summary>
-    private static void ReadIconTables(VfsFileProvider fileProvider, out Dictionary<string, string?> bossNpcIcons,
-        out Dictionary<string, string?> palIcons, out string unknownIconPath, out string commonHumanIconPath,
-        out Dictionary<string, string> weapons) {
-        bossNpcIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.BossNpcIconTable);
-        palIcons = fileProvider.LoadDataTableSoftObject(AssetPaths.CharacterIconTable);
-
-        unknownIconPath = fileProvider.SaveTexturePng(AssetPaths.UnknownIcon, UAssetData.PalIconPath(),
-            fileProvider.GameVersionUpdated);
-
-        commonHumanIconPath = fileProvider.SaveTexturePng(AssetPaths.CommonHumanIcon, UAssetData.PalIconPath("Human"),
-            fileProvider.GameVersionUpdated);
-
-        weapons = AssetPaths.WeaponIcons.ToDictionary(pair => pair.Key, pair => UAssetData.WeaponIconPath(pair.Value));
-    }
-
-    /// <summary>
     /// Sorts the pal <paramref name="key"/> by the prefix and suffix of its name: adds its display name, adds it to
     /// the pal, Terraria, tower, police, boss and flying lists that fit it, adds its simple name unless it is a plain
-    /// boss, and adds its icon.
+    /// boss, and adds its icon from <paramref name="icons"/> unless the key is <c>RowName</c>.
     /// </summary>
-    private void ClassifyPal(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> palIcons, string unknownIconPath) {
+    private void ClassifyPal(string key, CharacterData value, CharacterIconReader icons) {
         bool isTowerBoss = key.StartsWith(NameAffixes.TowerBossPrefix, StringComparison.OrdinalIgnoreCase);
         bool isRaidBoss = key.StartsWith(NameAffixes.RaidBossPrefix, StringComparison.OrdinalIgnoreCase);
         bool isPredator = key.StartsWith(NameAffixes.PredatorPrefix, StringComparison.OrdinalIgnoreCase);
@@ -211,8 +198,10 @@ public class Data {
 
         AddBossNames(key, isBoss, isTowerBoss, isRaidBoss, isPredator, isQuest);
 
-        PalIconCheck(key, value, fileProvider, palIcons, unknownIconPath,
-            (isBoss || isSummon) && !key.EndsWith(NameAffixes.OtomoSuffix));
+        if (key != UnrealNames.RowName) {
+            AddIcon(key, icons.PalIcon(key, value,
+                (isBoss || isSummon) && !key.EndsWith(NameAffixes.OtomoSuffix)));
+        }
 
         if (NamePatterns.FlyingPalNameRegex().IsMatch(key)) {
             FlyingNames.Add(key);
@@ -283,38 +272,19 @@ public class Data {
     /// <summary>
     /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its English name, a fixed
     /// name from <see cref="CharacterNames.HumanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to
-    /// <see cref="HumanBossNames"/> with its NPC icon and gives any other human its icon by <see cref="PalIconCheck"/>,
-    /// gives a human still without an icon its weapon's icon or the common human icon, and adds a name that ends in
-    /// <c>Boss</c> to <see cref="TowerHumanNames"/>.
+    /// <see cref="HumanBossNames"/>, adds the icon of the human from <paramref name="icons"/>, and adds a name that
+    /// ends in <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
-    private void ClassifyHuman(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> bossNpcIcons, Dictionary<string, string?> palIcons, string unknownIconPath,
-        Dictionary<string, string> weapons, string commonHumanIconPath) {
+    private void ClassifyHuman(string key, CharacterData value, CharacterIconReader icons) {
         SimpleName.Add(key, key);
         PalName.Add(key, NameIn(GameLanguages.English, key) ?? CharacterNames.HumanNameFixes.GetValueOrDefault(key)
             ?? "-");
 
         if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             HumanBossNames.Add(key);
-
-            if (bossNpcIcons.TryGetValue(key, out string? foundPath) && foundPath != null) {
-                string resourcePath = fileProvider.SaveTexturePng(
-                    VfsFileProvider.SoftPathToHardPath(foundPath), UAssetData.NpcIconPath(),
-                    fileProvider.GameVersionUpdated);
-                PalIcon.Add(key, resourcePath);
-            }
-        } else {
-            PalIconCheck(key, value, fileProvider, palIcons, unknownIconPath);
         }
 
-        if (!PalIcon.ContainsKey(key)) {
-            if (PalData[key].Weapon != null
-                && weapons.TryGetValue(PalData[key].Weapon!, out string? weaponName)) {
-                PalIcon.Add(key, weaponName);
-            } else {
-                PalIcon.Add(key, commonHumanIconPath);
-            }
-        }
+        AddIcon(key, icons.HumanIcon(key, value));
 
         if (key.EndsWith(NameAffixes.TowerHumanSuffix)) {
             TowerHumanNames.Add(key);
@@ -322,31 +292,11 @@ public class Data {
     }
 
     /// <summary>
-    /// Adds the icon of <paramref name="key"/> to <see cref="PalIcon"/>. The icon is looked up in
-    /// <paramref name="palIcons"/> by the key's resource name, without the part up to its first <c>_</c> when
-    /// <paramref name="skipPrefix"/> is set. A found icon is saved as a PNG file when the game files hold it, and
-    /// otherwise the unknown icon is used. A pal with no icon in the table gets the unknown icon, and a human gets
-    /// none.
+    /// Adds <paramref name="icon"/> as that of <paramref name="key"/> to <see cref="PalIcon"/> unless it is null.
     /// </summary>
-    private void PalIconCheck(string key, CharacterData value, VfsFileProvider fileProvider,
-        Dictionary<string, string?> palIcons, string unknownIconPath, bool skipPrefix = false) {
-        string resourceKey = NamePatterns.ResourceKeyRegex().Match(key).Groups[1].Value;
-        resourceKey = skipPrefix ? resourceKey[(resourceKey.IndexOf('_') + 1)..] : resourceKey;
-
-        if (palIcons.TryGetValue(resourceKey, out string? foundPath) && foundPath != null
-            && foundPath != AssetPaths.DummyIcon) {
-            string hardPath = VfsFileProvider.SoftPathToHardPath(foundPath);
-
-            if (fileProvider.Files.ContainsKey(hardPath)) {
-                string resourcePath = fileProvider.SaveTexturePng(hardPath,
-                    UAssetData.PalIconPath(value.IsPal ? "" : "Human"),
-                    fileProvider.GameVersionUpdated);
-                PalIcon.Add(key, resourcePath);
-            } else {
-                PalIcon.Add(key, unknownIconPath);
-            }
-        } else if (value.IsPal) {
-            PalIcon.Add(key, unknownIconPath);
+    private void AddIcon(string key, string? icon) {
+        if (icon is not null) {
+            PalIcon.Add(key, icon);
         }
     }
 

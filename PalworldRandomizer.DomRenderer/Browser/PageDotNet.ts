@@ -87,6 +87,8 @@ export class PageDotNet {
         const calls = program.PalworldRandomizer.Browser.GameDataCalls;
         await calls.Listen(state => {
             this._requests.Take(state);
+        }, text => {
+            this._errors.AddError(text);
         });
         this._takeEnd = error => {
             this._errors.AddError(error);

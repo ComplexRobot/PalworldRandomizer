@@ -57,6 +57,20 @@ public sealed class ProgramRequestsTests : MadeUpGameFileTests {
     }
 
     /// <summary>
+    /// A loading of an archive whose pictures cannot all be read tells so once, on a line that is no state, and goes
+    /// on.
+    /// </summary>
+    [Test]
+    public void PicturesThatCannotBeReadGetOneLine() {
+        using AppProcess app = new();
+        SendLoad(app, 1, MadeUpGameFiles.BrokenIconsArchive, MadeUpGameFiles.Mappings);
+        AssertTesting(app, 1);
+        AssertLoading(app, 1);
+        Assert.That(app.ReadLine(), Does.Contain("Characters concerned: 6. Characters that need"));
+        Assert.That(app.ReadLine(), Is.EqualTo(StateLine.Ready(1)));
+    }
+
+    /// <summary>
     /// A loading that fails gives its error.
     /// </summary>
     [Test]

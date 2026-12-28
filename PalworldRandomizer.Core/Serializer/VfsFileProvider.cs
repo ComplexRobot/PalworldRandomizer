@@ -187,22 +187,22 @@ public class VfsFileProvider(IIconStore icons)
 
     /// <summary>
     /// Loads a data table asset containing SoftObject data.<br/>
-    /// i.e., name to asset path mappings.
+    /// i.e., name to asset path mappings. A row without a path has null. Throws <see cref="InvalidDataException"/> when
+    /// no row has a column of that type.
     /// </summary>
     public Dictionary<string, string?> LoadDataTableSoftObject(string path) {
         Dictionary<FName, FStructFallback> rows = LoadDataTable(path);
 
-        if (!rows.First().Value.Properties.Exists(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)) {
+        if (!rows.Values.Any(row => PathIn(row) is not null)) {
             throw new InvalidDataException($"'{path}' is not a SoftObject data table.");
         }
 
         return rows.ToDictionary(kvp => kvp.Key.Text,
-            kvp => NoneCheck(((SoftObjectProperty)kvp.Value.Properties
-                .First(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)
-                .Tag!).Value.AssetPathName),
+            kvp => PathIn(kvp.Value) is { IsNone: false } name ? name.Text : null,
             StringComparer.OrdinalIgnoreCase);
 
-        static string? NoneCheck(FName fName) => fName.IsNone ? null : fName.Text;
+        static FName? PathIn(FStructFallback row) => ((SoftObjectProperty?)row.Properties
+            .Find(x => x.PropertyType.Text == GameArchive.SoftObjectValueType)?.Tag)?.Value.AssetPathName;
     }
 
     /// <summary>

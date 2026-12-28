@@ -26,6 +26,15 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The archive that has areas of every kind.</summary>
     public const string AreasArchive = "archive_areas.pak";
 
+    /// <summary>The archive whose pictures of single characters and weapons are missing or cannot be read.</summary>
+    public const string BrokenIconsArchive = "archive_broken_icons.pak";
+
+    /// <summary>The archive in whose table of the icons some rows lack the column with the path.</summary>
+    public const string IconRowsWithoutColumnArchive = "archive_icon_rows_without_column.pak";
+
+    /// <summary>The archive whose table of the icons has no column with paths.</summary>
+    public const string IconTableWithoutPathsArchive = "archive_icon_table_without_paths.pak";
+
     /// <summary>The archive that has a member for each group of areas and of characters.</summary>
     public const string GroupsArchive = "archive_groups.pak";
 

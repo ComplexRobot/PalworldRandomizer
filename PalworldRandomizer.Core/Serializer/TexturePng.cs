@@ -11,11 +11,12 @@ namespace PalworldRandomizer.Core.Serializer;
 public static class TexturePng {
     /// <summary>
     /// Decodes the mip that <see cref="UTexture.GetFirstMip"/> returns for <paramref name="texture"/> and encodes its
-    /// pixels as a PNG file. Throws when the texture is not DXT5 or that mip is missing.
+    /// pixels as a PNG file. Throws <see cref="InvalidDataException"/> when the texture is not DXT5 or that mip is
+    /// missing.
     /// </summary>
     public static byte[] Encode(UTexture texture) {
         if (texture.Format != EPixelFormat.PF_DXT5) {
-            throw new NotSupportedException($"The texture '{texture.Name}' has the format {texture.Format}.");
+            throw new InvalidDataException($"The texture '{texture.Name}' has the format {texture.Format}.");
         }
 
         FTexture2DMipMap mip = texture.GetFirstMip()

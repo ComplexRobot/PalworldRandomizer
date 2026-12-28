@@ -20,12 +20,14 @@ internal static partial class GameDataCalls {
 
     /// <summary>
     /// Hands each state of a request to <paramref name="tell"/> from now on, as the JSON text that
-    /// <see cref="IGameDataRequests.StateChanged"/> describes. The function must not throw. The page calls this once,
-    /// before its first request.
+    /// <see cref="IGameDataRequests.StateChanged"/> describes, and each text for the error log to
+    /// <paramref name="log"/>. The functions must not throw. The page calls this once, before its first request.
     /// </summary>
     [JSExport]
-    public static Task Listen([JSMarshalAs<JSType.Function<JSType.String>>] Action<string> tell) {
+    public static Task Listen([JSMarshalAs<JSType.Function<JSType.String>>] Action<string> tell,
+        [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> log) {
         _requests.StateChanged += tell;
+        _requests.IconsUnreadable += log;
         return Task.CompletedTask;
     }
 

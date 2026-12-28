@@ -5,7 +5,8 @@ namespace PalworldRandomizer.Desktop;
 
 /// <summary>
 /// Hands the requests of the page to <see cref="IGameDataRequests"/> with the files at their paths, and writes each
-/// state to the page as one line. The first icon of a loading that cannot be saved gets a line for the error log.
+/// state to the page as one line. The first icon of a loading that cannot be saved gets a line for the error log, and
+/// so do all icons that the game files lack.
 /// </summary>
 public sealed class GameDataAnswers {
     /// <summary>
@@ -26,7 +27,8 @@ public sealed class GameDataAnswers {
     public GameDataAnswers(IGameDataRequests requests, TextWriter toPage) {
         _requests = requests;
         _requests.StateChanged += state => _lines.Writer.TryWrite(state);
-        _requests.IconLost += failure => _lines.Writer.TryWrite(failure.Message.ReplaceLineEndings(" "));
+        _requests.IconLost += failure => WriteLogEntry(failure.Message);
+        _requests.IconsUnreadable += WriteLogEntry;
         _ = Task.Run(() => WriteLines(toPage));
     }
 
@@ -44,6 +46,11 @@ public sealed class GameDataAnswers {
                 break;
         }
     }
+
+    /// <summary>
+    /// Has <paramref name="text"/> written on one line, which the page adds to the error log because it is no state.
+    /// </summary>
+    private void WriteLogEntry(string text) => _lines.Writer.TryWrite(text.ReplaceLineEndings(" "));
 
     /// <summary>
     /// Opens the file at <paramref name="path"/> for reading. Other programs can read, write, rename and delete it

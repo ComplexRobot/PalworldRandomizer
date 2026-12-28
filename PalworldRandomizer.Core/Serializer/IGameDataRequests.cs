@@ -1,4 +1,5 @@
 using System.IO;
+using PalworldRandomizer.Core.Randomizer;
 
 namespace PalworldRandomizer.Core.Serializer;
 
@@ -21,6 +22,12 @@ public interface IGameDataRequests {
     /// nothing.
     /// </summary>
     event Action<Exception>? IconLost;
+
+    /// <summary>
+    /// Raised at most once for each loading, before the state <c>Ready</c>, with <see cref="Data.IconFaultText"/> when
+    /// that is not null. The event comes on a thread of the thread pool, and a handler throws nothing.
+    /// </summary>
+    event Action<string>? IconsUnreadable;
 
     /// <summary>
     /// Ends the work on the request before and tests both files in the background, then loads the game data from them

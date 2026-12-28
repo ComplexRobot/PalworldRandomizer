@@ -140,6 +140,29 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     }
 
     /// <summary>
+    /// Each loading of an archive whose icons cannot all be read tells so once and still ends well, and a loading of
+    /// one with every icon tells nothing.
+    /// </summary>
+    [TestCase(MadeUpGameFiles.BrokenIconsArchive)]
+    [TestCase(MadeUpGameFiles.IconRowsWithoutColumnArchive)]
+    [TestCase(MadeUpGameFiles.IconTableWithoutPathsArchive)]
+    public void EachLoadingTellsOnceOfIconsThatCannotBeRead(string archive) {
+        List<string> texts = [];
+        _requests.IconsUnreadable += texts.Add;
+        LoadPassing(1);
+        AssertReady(1);
+        Assert.That(texts, Is.Empty);
+
+        for (int request = 2; request <= 3; request++) {
+            _requests.Load(request, "", () => Files.Open(archive),
+                () => Files.Open(MadeUpGameFiles.Mappings));
+            AssertReady(request);
+            Assert.That(texts, Has.Count.EqualTo(request - 1));
+            Assert.That(texts[^1], Is.EqualTo(_requests.GameData!.IconFaultText));
+        }
+    }
+
+    /// <summary>
     /// A loading that meets a missing table or a table with a row that it cannot read tells its error on one line,
     /// closes both files and leaves the game data of the loading before it.
     /// </summary>

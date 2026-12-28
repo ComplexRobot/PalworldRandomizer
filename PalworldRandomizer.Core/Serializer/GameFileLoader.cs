@@ -41,7 +41,6 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
 
     /// <inheritdoc/>
     public Data Load(VfsFileProvider files) {
-        SaveWeaponIcons(files);
         var data = Data.Load(files);
 
         // CUE4Parse drops the exception of a failed read, so the data can lack what the read had to give.
@@ -191,22 +190,6 @@ public sealed class GameFileLoader(IIconStore icons) : IGameFileLoader {
         if (characters.Count == 0) {
             throw new InvalidDataException($"The table '{table}' has no rows.");
         }
-    }
-
-    /// <summary>
-    /// Saves each weapon icon texture of <paramref name="files"/> as a PNG file in the weapon icon folder of the icon
-    /// store, one at a time.
-    /// </summary>
-    private static void SaveWeaponIcons(VfsFileProvider files) {
-        Lock saveLock = new();
-
-        Parallel.ForEach(files.Files.Keys, key => {
-            if (GameArchive.WeaponIconRegex().IsMatch(key)) {
-                lock (saveLock) {
-                    files.SaveTexturePng(key, UAssetData.WeaponIconPath(), files.GameVersionUpdated);
-                }
-            }
-        });
     }
 
     /// <summary>

@@ -96,7 +96,11 @@ class _Package:
         return -len(self._imports)
 
     # The bytes of the values of a struct or class, which a dict gives by their names. A value that it lacks is zero.
+    # None in place of the dict leaves out every value, so that a reader finds none of the properties.
     def values(self, struct_name, given):
+        if given is None:
+            return values_header([])
+
         properties = self._structs[struct_name]
         present = [(value_type, given[name]) for name, value_type in properties.items() if name in given]
         return values_header([name not in given for name in properties]) + b"".join(

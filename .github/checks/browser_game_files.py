@@ -37,6 +37,7 @@ CONNECT = f"""(async () => {{
     const check = {{
         calls: program.PalworldRandomizer.Browser.GameDataCalls,
         states: [],
+        logged: [],
         picker,
         loads: [],
         handed: [],
@@ -70,6 +71,8 @@ CONNECT = f"""(async () => {{
     {CHECK} = check;
     await check.calls.Listen(text => {{
         check.states.push(JSON.parse(text));
+    }}, text => {{
+        check.logged.push(text);
     }});
 }})()"""
 

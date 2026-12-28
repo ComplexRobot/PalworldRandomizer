@@ -31,15 +31,26 @@ const _files: GameFilePair = {
     Mappings: new BrowserFile("Mappings.usmap", new File(["mappings"], "Mappings.usmap")),
 };
 
-/** The calls of a program that tells at once that the game data is loaded, and what came in. */
+/** The text for the error log that the program of the tests tells for the version _faultyVersion. */
+const _iconText = "Characters concerned: 6.";
+
+/** The saved version of the game at which the program of the tests tells _iconText. */
+const _faultyVersion = "0.9";
+
+/**
+ * The calls of a program that tells at once that the game data is loaded, and what came in. At the saved version
+ * _faultyVersion it tells _iconText for the error log before that.
+ */
 function NewCalls(): readonly [IGameDataExports, string[]] {
     const came: string[] = [];
     let tellPage: ((state: string) => void) | null = null;
+    let logInPage: ((text: string) => void) | null = null;
     return [{
-        /** Keeps the function. */
-        Listen(tell) {
+        /** Keeps the functions. */
+        Listen(tell, log) {
             came.push("Listen");
             tellPage = tell;
+            logInPage = log;
             return Promise.resolve();
         },
 
@@ -47,6 +58,11 @@ function NewCalls(): readonly [IGameDataExports, string[]] {
         async Load(request, savedGameVersion, files) {
             const contents = await Promise.all([files.Archive.text(), files.Mappings.text()]);
             came.push(`Load ${contents.join(" ")} ${savedGameVersion}`);
+
+            if (savedGameVersion === _faultyVersion) {
+                logInPage?.(_iconText);
+            }
+
             tellPage?.(JSON.stringify({ Kind: "Ready", Request: request, GameVersion: _version }));
         },
 
@@ -111,8 +127,8 @@ interface ITestDotNet {
     /** Waits for an entry in the error log or for a state of a request by its kind. */
     readonly Wait: (name: string) => Promise<void>;
 
-    /** Asks for the game data of the files, and returns what ends the request. */
-    readonly Load: (files?: GameFilePair) => () => void;
+    /** Asks for the game data of the files at the saved version of the game, and returns what ends the request. */
+    readonly Load: (files?: GameFilePair, savedGameVersion?: string) => () => void;
 }
 
 /** A runtime whose entry point ends with the promise, and which offers the calls and notes who asks for them. */
@@ -167,7 +183,7 @@ function NewDotNet(): ITestDotNet {
             return Connect();
         },
         Wait: name => events.Wait(name),
-        Load: (files = _files) => dotNet.GameData.Load(files, "1.0", state => {
+        Load: (files = _files, savedGameVersion = "1.0") => dotNet.GameData.Load(files, savedGameVersion, state => {
             states.push(state);
             events.Tell(state.Kind);
         }),
@@ -192,6 +208,14 @@ await test("the files wait until the entry point of .NET has ended, and then loa
     Assert.deepEqual(page.States.at(-1), { Kind: "Ready", GameVersion: _version });
     Assert.deepEqual(page.Starts.at(-1), { Kind: "Running" });
     Assert.deepEqual([page.Log, ShownTexts(page.Toasts)], [[], []]);
+});
+
+await test("a text of .NET for the error log goes there, and the files still load", async () => {
+    const page = NewDotNet();
+    await page.Run();
+    page.Load(_files, _faultyVersion);
+    await page.Wait("Ready");
+    Assert.deepEqual(page.Log, [_iconText]);
 });
 
 await test("a failed start stops the files, which go on when .NET runs after all", async () => {

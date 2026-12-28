@@ -24,6 +24,7 @@ LATER_ARCHIVE_FILE = "archive_later_version.pak"
 UPDATED_ARCHIVE_FILE = "archive_updated.pak"
 CUT_ARCHIVE_FILE = "archive_cut_short.pak"
 ARCHIVE_WITHOUT_CAGES_FILE = "archive_without_cages.pak"
+BROKEN_ICONS_ARCHIVE_FILE = "archive_broken_icons.pak"
 MAPPINGS_FILE = "mappings.usmap"
 OLD_MAPPINGS_FILE = "mappings_old.usmap"
 DAMAGED_MAPPINGS_FILE = "mappings_damaged.usmap"
@@ -36,6 +37,9 @@ PAL = "MadeUpPal"
 BOSS_PREFIX = "BOSS_"
 HUMAN = "MadeUpHuman"
 CHOICES = "MadeUpChoice"
+# The names of the choices of CHOICES. The second one is also a species with an icon, and the last two are weapons that
+# the app knows.
+CHOICE_NAMES = ["First", "Second", "MeleeWeapon", "Katana"]
 CHARACTER_ROW = "MadeUpCharacter"
 TEXT_ROW = "MadeUpText"
 PATH_ROW = "MadeUpPath"
@@ -292,6 +296,16 @@ def damaged_name_table():
     return table_at(types, SPANISH_PAL_NAMES, TEXT_ROW, {PAL_TEXT: name, "Later": {**name, NEW_COLUMN: 1}})
 
 
+# The files of a red picture at each of the paths in an archive.
+def picture_files(*paths):
+    files = {}
+
+    for path in paths:
+        files[path], files[path.replace(".uasset", ".ubulk")] = texture(object_name(path), RED)
+
+    return files
+
+
 # The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
 def loaded_files():
     types = structs({})
@@ -303,16 +317,13 @@ def loaded_files():
         "DungeonSpawnerTable": (PATH_ROW, {"First": {"Path": spawner}}),
     }
     icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
-    textures = {path: texture(object_name(path), RED) for path in icons}
     return dict([
         *name_tables(),
         *(table_at(types, ASSETS[name], *rows) for name, rows in tables.items()),
         cage_table(),
         (package_path(spawner), blueprint(types, class_of(SPAWNER), groups(first_group()))),
         egg_spawner(types, PAL),
-        *((path, package) for path, (package, larger) in textures.items()),
-        *((path.replace(".uasset", ".ubulk"), larger) for path, (package, larger) in textures.items()),
-    ])
+    ]) | picture_files(*icons)
 
 
 # Every file of an archive by its path.
@@ -425,10 +436,14 @@ def choices_archive():
         ]))
 
 
+# An archive of the files, without those whose content is none.
+def archive_of(files):
+    return archive({path: content for path, content in files.items() if content is not None})
+
+
 # An archive in which the file at the path has the content, or without that file when the content is none.
 def changed_archive(path, content=None):
-    files = {**made_up_files(GAME_VERSION, character_columns(), {}), path: content}
-    return archive({path: content for path, content in files.items() if content is not None})
+    return archive_of({**made_up_files(GAME_VERSION, character_columns(), {}), path: content})
 
 
 # An archive that passes the test and has as many more Pals as the count says, each with an icon of its own, so that the
@@ -440,18 +455,83 @@ def archive_with_icons(version, count):
     files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in icons}), **loaded_files()}
     paths = {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()}
     files |= [table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)]
+    return archive(files | picture_files(*map(package_path, icons.values())))
 
-    for name, icon in icons.items():
-        path = package_path(icon)
-        files[path], files[path.replace(".uasset", ".ubulk")] = texture(name, RED)
 
-    return archive(files)
+# The pictures that only the archives for the tests of the icons hold: that of the species that the second choice names,
+# that of a human, that of a human boss and that of the last weapon among the choices.
+SPECIES_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpSpecies.T_MadeUpSpecies"
+HUMAN_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpHuman.T_MadeUpHuman"
+BOSS_ICON = "/Game/Pal/Texture/PalIcon/NPC/T_BOSS_MadeUpHuman.T_BOSS_MadeUpHuman"
+KATANA_ICON = WEAPON_ICON.replace("_Bat.", "_Katana.")
+
+# The rows of the table of the icons that have no path in some archives: that of the first Pal, one of a Pal whose
+# species also has an icon, and that of a human.
+ROWS_WITHOUT_PATH = (PAL, f"{BOSS_PREFIX}{PAL}_Rush", f"{HUMAN}_01")
+
+# How many characters of one archive have an icon whose picture is missing, more than an entry of the error log names.
+MISSING_PICTURES = 12
+
+
+# An archive for the tests of the icons, with the changed files, or without them where the content is none. It has a
+# character for each way in which the app finds an icon: by a row of its own, without the additions to its name, by its
+# species, by the table of the human bosses and by its weapon. One Pal and one human have none of these. The table of
+# the icons also gets the rows of more icons, which replace those there.
+def icons_archive(changes=(), more_icon_rows=None):
+    columns = character_columns()
+    types = structs(columns)
+    pal, species, bat, katana = {"IsPal": 1}, *({column: CHOICE_NAMES.index(name)} for column, name in (
+        ("Tribe", "Second"), ("Weapon", "MeleeWeapon"), ("Weapon", "Katana")))
+    pals = {PAL: pal, f"RAID_{PAL}_2": pal, f"{BOSS_PREFIX}{PAL}_Rush": pal | species, PLAIN_PAL: pal}
+    own_rows = [f"{HUMAN}_01", BOSS_HUMAN, f"{BOSS_HUMAN}_Quest"]
+    humans = {**dict.fromkeys([HUMAN, *own_rows], {}), "MadeUpFighter": bat, "MadeUpSwordsman": katana}
+    icons = {PAL: PAL_ICON, "Second": SPECIES_ICON, **dict.fromkeys(own_rows, HUMAN_ICON)}
+    icon_rows = {name: {"Path": icon} for name, icon in icons.items()} | (more_icon_rows or {})
+    tables = [
+        (ARCHIVE["MonsterTable"], CHARACTER_ROW, pals),
+        (ARCHIVE["HumanTable"], CHARACTER_ROW, humans),
+        (ASSETS["CharacterIconTable"], PATH_ROW, icon_rows),
+        (ASSETS["BossNpcIconTable"], PATH_ROW, {BOSS_HUMAN: {"Path": BOSS_ICON}}),
+    ]
+    pictures = picture_files(KATANA_ICON, *map(package_path, (SPECIES_ICON, HUMAN_ICON, BOSS_ICON)))
+    return archive_of({**made_up_files(GAME_VERSION, columns, {}), **pictures,
+        **dict(table_at(types, *rows) for rows in tables), **dict(changes)})
+
+
+# The path of the table of the icons with its package, whose second row uses a column that the mapping file lacks.
+def damaged_icon_table():
+    types = structs({})
+    types[PATH_ROW][NEW_COLUMN] = NUMBER
+    icon = {"Path": PAL_ICON}
+    return table_at(types, ASSETS["CharacterIconTable"], PATH_ROW, {PAL: icon, "Later": {**icon, NEW_COLUMN: 1}})
+
+
+# The changes that break the pictures of the archive for the tests of the icons: two are missing, one ends too early,
+# one is no package, and one has a pixel format that the app does not read.
+def broken_pictures():
+    species, boss = package_path(SPECIES_ICON), package_path(BOSS_ICON)
+    (whole, _), (other, _) = texture(object_name(species), RED), texture(object_name(boss), RED)
+    return {
+        package_path(HUMAN_ICON): None,
+        KATANA_ICON: None,
+        species: whole[:len(whole) // 2],
+        WEAPON_ICON: b"no package",
+        boss: other.replace(b"PF_DXT5", b"PF_DXT1"),
+    }
+
+
+# An archive with MISSING_PICTURES more Pals, whose rows in the table of the icons each lead to another missing picture.
+def missing_pictures_archive():
+    names = [f"{PAL}{number}" for number in range(MISSING_PICTURES)]
+    paths = {name: {"Path": f"/Game/MadeUp/{name}.{name}"} for name in names}
+    files = made_up_files(GAME_VERSION, character_columns(), dict.fromkeys(names, {"IsPal": 1}))
+    return archive_of({**files, **dict([table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)])})
 
 
 # A mapping file that lacks the last columns of the character tables, as many as the number says.
 def made_up_mappings(missing=0):
     columns = list(character_columns().items())
-    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: ["First", "Second"]})
+    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES})
 
 
 # The function that gives the bytes of each file, by the name of the file.
@@ -489,6 +569,26 @@ FILES = {
     # has no rows.
     "archive_damaged_names.pak": lambda: changed_archive(*damaged_name_table()),
     "archive_empty_names.pak": lambda: changed_archive(*table_at(structs({}), SPANISH_PAL_NAMES, TEXT_ROW, {})),
+    # Passes the test and the loading, and its characters find their icons in every way.
+    "archive_icons.pak": icons_archive,
+    # The same as after an update of the game: the table of the icons is missing, cannot be read to its end, has no rows
+    # or has no column with paths.
+    "archive_without_icon_table.pak": lambda: icons_archive({ASSETS["CharacterIconTable"]: None}),
+    "archive_damaged_icon_table.pak": lambda: icons_archive([damaged_icon_table()]),
+    "archive_empty_icon_table.pak": lambda: icons_archive(
+        [table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, {})]),
+    "archive_icon_table_without_paths.pak": lambda: icons_archive(
+        [table_at(structs({}), ASSETS["CharacterIconTable"], TEXT_ROW, {PAL: {"TextData": "none"}})]),
+    # In the table of the icons, some rows have an empty path, or lack the column with the path.
+    "archive_empty_icon_paths.pak": lambda: icons_archive(more_icon_rows=dict.fromkeys(ROWS_WITHOUT_PATH, {})),
+    "archive_icon_rows_without_column.pak": lambda: icons_archive(more_icon_rows=dict.fromkeys(ROWS_WITHOUT_PATH)),
+    # The table of the human bosses is missing.
+    "archive_without_boss_icon_table.pak": lambda: icons_archive({ASSETS["BossNpcIconTable"]: None}),
+    # Pictures are missing or cannot be read, first those of single characters and weapons, then the general ones.
+    BROKEN_ICONS_ARCHIVE_FILE: lambda: icons_archive(broken_pictures()),
+    "archive_without_general_icons.pak": lambda: icons_archive(
+        dict.fromkeys([ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"]])),
+    "archive_missing_pictures.pak": missing_pictures_archive,
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.
