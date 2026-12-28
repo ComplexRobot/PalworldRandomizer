@@ -29,4 +29,42 @@ public sealed class TexturePngTests {
         Assert.That(codec.GetPixels(layout, out byte[] pixels), Is.EqualTo(SKCodecResult.Success));
         Assert.That(pixels, Is.EqualTo(texture.Pixels));
     }
+
+    /// <summary>
+    /// The visible part of a symbol leaves out its empty edge and a glow around it with less than half of its opacity.
+    /// It keeps a hole in the symbol, and a corner that only one block reaches.
+    /// </summary>
+    [Test]
+    public void TheVisiblePartHasNoEmptyEdge() {
+        SymbolTexture texture = new(5,
+            0, 40, 40, 0, 0,
+            0, 90, 200, 40, 0,
+            0, 180, 0, 160, 0,
+            0, 40, 100, 90, 0,
+            0, 0, 0, 0, 0);
+        using var part = SKBitmap.Decode(TexturePng.EncodeVisible(texture));
+        using var whole = SKBitmap.Decode(TexturePng.Encode(texture));
+        SKRectI visible = new(SymbolTexture.Side, SymbolTexture.Side, 4 * SymbolTexture.Side, 4 * SymbolTexture.Side);
+        Assert.That(part.Info.Size, Is.EqualTo(visible.Size));
+        Assert.That(PixelsOf(part, SKRectI.Create(visible.Size)), Is.EqualTo(PixelsOf(whole, visible)));
+    }
+
+    /// <summary>
+    /// A picture without an empty edge stays whole, also when nothing of it is fully opaque.
+    /// </summary>
+    [TestCase((byte)255)]
+    [TestCase((byte)60)]
+    [TestCase((byte)0)]
+    public void APictureWithoutAnEdgeStaysWhole(byte opacity) {
+        SymbolTexture texture = new(2, opacity, opacity);
+        Assert.That(TexturePng.EncodeVisible(texture), Is.EqualTo(TexturePng.Encode(texture)));
+    }
+
+    /// <summary>
+    /// The pixels of the <paramref name="part"/> of the <paramref name="picture"/>, row by row.
+    /// </summary>
+    private static IEnumerable<SKColor> PixelsOf(SKBitmap picture, SKRectI part) =>
+        from row in Enumerable.Range(part.Top, part.Height)
+        from column in Enumerable.Range(part.Left, part.Width)
+        select picture.GetPixel(column, row);
 }

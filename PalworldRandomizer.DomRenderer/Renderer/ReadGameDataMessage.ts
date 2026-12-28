@@ -46,7 +46,7 @@ function StateIn(fields: MessageFields): GameDataState {
             return {
                 Kind: "Ready",
                 GameVersion: ValueOf(fields, "GameVersion", IsText),
-                Lists: ReadGameLists(fields.get("Lists")),
+                Lists: ReadGameLists(fields.Lists),
             };
         case "LoadingFailed":
             return {

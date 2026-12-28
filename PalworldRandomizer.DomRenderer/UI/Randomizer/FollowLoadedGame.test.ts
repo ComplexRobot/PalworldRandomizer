@@ -9,7 +9,10 @@ import { StartFollowedGame } from "./TestFollowedGame.ts";
 function LoadedGame(key: string): GameDataState & { readonly Kind: "Ready" } {
     return {
         Kind: "Ready", GameVersion: "1.0",
-        Lists: { Areas: [{ Key: key, Name: key, Group: "RandomizeField" }], Characters: [] },
+        Lists: {
+            Areas: [{ Key: key, Name: key, Group: "RandomizeField", MinLevel: 1, MaxLevel: 2, Characters: [] }],
+            Characters: [], ElementTypes: [], AlphaIcon: null, Words: new Map(),
+        },
     };
 }
 

@@ -126,7 +126,7 @@ public sealed class GameListsTests : GameAreaTests {
         var humans = lists.Characters.Index().Where(character =>
             character.Item.Group == SettingNames.SpawnTowerHumans).ToList();
         Assert.That(humans.Select(human => human.Item.Symbol), Is.EqualTo(["MadeUpTowerBoss", "SnowBoss"]));
-        var names = lists.Names.Keys.Select(language =>
+        var names = lists.Languages.Select(language =>
             humans.Select(human => NamesIn(lists, language)[human.Index]));
         Assert.That(names, Is.All.EqualTo((string?[])[null, "Victor"]));
     }
@@ -139,14 +139,25 @@ public sealed class GameListsTests : GameAreaTests {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
         GameLists lists = new(game);
         Assert.That(lists.Characters.Select(character => character.Symbol), Is.EqualTo([Pal, Human]));
-        Assert.That(lists.Names.Keys, Is.EqualTo(GameLanguages.ReadCodes()));
+        Assert.That(lists.Languages, Is.EqualTo(GameLanguages.ReadCodes()));
         Assert.That(lists.Texts, Is.Unique);
         Assert.That(NamesIn(lists, "en"), Is.EqualTo(["Made-up Pal", "Made-up Human"]));
         Assert.That(NamesIn(lists, "de"), Is.EqualTo(["Erfundenes Pal", null]));
         Assert.That(NamesIn(lists, "ja"), Is.EqualTo(["架空のパル", "架空の人間"]));
-        Assert.That(lists.Names.Keys.Select(language => NamesIn(lists, language)),
-            Is.EqualTo(lists.Names.Keys.Select(language =>
+        Assert.That(lists.Languages.Select(language => NamesIn(lists, language)),
+            Is.EqualTo(lists.Languages.Select(language =>
                 (string?[])[game.NameIn(language, Pal), game.NameIn(language, Human)])));
+    }
+
+    /// <summary>
+    /// Characters with the same names in every language refer to one list of names.
+    /// </summary>
+    [Test]
+    public void CharactersWithTheSameNamesShareAList() {
+        GameLists lists = new(Game);
+        var unnamed = lists.Characters.Where(character => character.Symbol != Pal).Select(character => character.Names);
+        Assert.That(lists.Names, Has.Count.EqualTo(2));
+        Assert.That(unnamed.Distinct().Count(), Is.EqualTo(1));
     }
 
     /// <summary>
@@ -176,5 +187,6 @@ public sealed class GameListsTests : GameAreaTests {
     /// The names of all characters of <paramref name="lists"/> in <paramref name="language"/>.
     /// </summary>
     private static string?[] NamesIn(GameLists lists, string language) =>
-        [.. lists.Names[language].Select(place => place is int text ? lists.Texts[text] : null)];
+        [.. lists.Characters.Select(character => lists.Names[character.Names][lists.Languages.Index()
+            .Single(item => item.Item == language).Index] is int text ? lists.Texts[text] : null)];
 }

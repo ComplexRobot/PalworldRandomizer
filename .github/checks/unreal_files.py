@@ -180,11 +180,12 @@ def picture(place, content, side):
 
 # The bytes of a package with a texture, whose pixels all have the color of 16 bits, and the bytes of the file with the
 # ending .ubulk beside it. That file holds the larger picture of the texture, and the package holds the smaller one, to
-# which CUE4Parse turns without an error when it cannot read the larger one.
-def texture(name, color):
+# which CUE4Parse turns without an error when it cannot read the larger one. With an empty edge, only the first quarter
+# of the larger picture shows, and the rest is transparent.
+def texture(name, color, has_empty_edge=False):
     package = _Package({})
     tile = b"\xff\xff" + bytes(6) + struct.pack("<2H", color, color) + bytes(4)
-    larger = 4 * tile
+    larger = tile + 3 * (bytes(len(tile)) if has_empty_edge else tile)
     side = 2 * TILE_SIDE
     pixels = bytes(16) + numbers(side, side, 1) + text(PIXEL_FORMAT) + numbers(0, 2)
     pixels += picture(SEPARATE_DATA, larger, side) + picture(INLINE_DATA, tile, TILE_SIDE) + numbers(0)

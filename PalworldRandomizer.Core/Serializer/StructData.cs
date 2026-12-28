@@ -1,6 +1,8 @@
 using System.IO;
 using CUE4Parse.UE4.Assets.Objects;
+using CUE4Parse.UE4.Assets.Objects.Properties;
 using CUE4Parse.UE4.Objects.UObject;
+using CUE4Parse.Utils;
 
 namespace PalworldRandomizer.Core.Serializer;
 
@@ -14,8 +16,7 @@ public abstract class StructData {
     /// the column has no value, each naming the column.
     /// </summary>
     protected static FPropertyTag FindProp(List<FPropertyTag> properties, string name) {
-        FPropertyTag property = properties.Find(
-                p => string.Equals(p.Name.Text, name, StringComparison.OrdinalIgnoreCase))
+        FPropertyTag property = FindPropOrNull(properties, name)
             ?? throw new KeyNotFoundException($"The row has no column '{name}'.");
 
         if (property.Tag is null) {
@@ -24,6 +25,26 @@ public abstract class StructData {
 
         return property;
     }
+
+    /// <summary>
+    /// Returns the enum value in the column <paramref name="name"/>, ignoring case and without the enum type prefix, or
+    /// null when the row has no such column or no enum value there.
+    /// </summary>
+    protected static string? FindEnumText(List<FPropertyTag> properties, string name) =>
+        (FindPropOrNull(properties, name)?.Tag as EnumProperty)?.Value.Text.SubstringAfterLast(':');
+
+    /// <summary>
+    /// Returns the whole number in the column <paramref name="name"/>, ignoring case, or null when the row has no such
+    /// column or no whole number there.
+    /// </summary>
+    protected static int? FindNumber(List<FPropertyTag> properties, string name) =>
+        (FindPropOrNull(properties, name)?.Tag as IntProperty)?.Value;
+
+    /// <summary>
+    /// Returns the property whose name equals <paramref name="name"/>, ignoring case, or null when the row has none.
+    /// </summary>
+    private static FPropertyTag? FindPropOrNull(List<FPropertyTag> properties, string name) =>
+        properties.Find(property => string.Equals(property.Name.Text, name, StringComparison.OrdinalIgnoreCase));
 
     /// <summary>
     /// Returns the text of <paramref name="fName"/>, or null when it is None.

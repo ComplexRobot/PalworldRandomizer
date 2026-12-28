@@ -1,5 +1,7 @@
 import type { IGameArea } from "./IGameArea.js";
 import type { IGameCharacter } from "./IGameCharacter.js";
+import type { IGameElement } from "./IGameElement.js";
+import type { IGameWords } from "./IGameWords.js";
 
 /** The areas and the characters of the loaded game that the user can choose, in the order for the page. */
 export interface IGameLists {
@@ -11,4 +13,13 @@ export interface IGameLists {
      * of its Pal. The characters without a place there follow by their symbols.
      */
     readonly Characters: readonly IGameCharacter[];
+
+    /** Every element type, in the order of the game. */
+    readonly ElementTypes: readonly IGameElement[];
+
+    /** The name under which .NET saved the symbol of the game for an alpha, or null when it has none. */
+    readonly AlphaIcon: string | null;
+
+    /** The words of the game in each language of the app by the code of the language. */
+    readonly Words: ReadonlyMap<string, IGameWords>;
 }

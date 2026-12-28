@@ -30,7 +30,7 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
     public event Action<Exception>? IconLost;
 
     /// <inheritdoc/>
-    public event Action<string>? IconsUnreadable;
+    public event Action<string>? ContentMissing;
 
     /// <summary>
     /// The game data of the last loading that ended with the state <c>Ready</c>, or null before the first.
@@ -73,8 +73,8 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
 
     /// <summary>
     /// Tests both files and returns the game data from them. Raises <see cref="IconLost"/> after a loading that could
-    /// not save an icon, also when it failed, and <see cref="IconsUnreadable"/> after one whose game data has faults of
-    /// the icons. The archive is closed when the method ends.
+    /// not save an icon, also when it failed, and <see cref="ContentMissing"/> after one whose game files lack
+    /// something. The archive is closed when the method ends.
     /// </summary>
     private Data LoadData(Request request, Func<Stream> archive, Func<Stream> mappings) {
         using VfsFileProvider files = loader.Open(archive, mappings, request.SavedGameVersion, request.Stop.Token);
@@ -84,8 +84,8 @@ public sealed class GameDataRequests(IGameFileLoader loader) : IGameDataRequests
         try {
             Data data = loader.Load(files);
 
-            if (data.IconFaultText is string faults) {
-                IconsUnreadable?.Invoke(faults);
+            if (data.FaultText is string faults) {
+                ContentMissing?.Invoke(faults);
             }
 
             return data;

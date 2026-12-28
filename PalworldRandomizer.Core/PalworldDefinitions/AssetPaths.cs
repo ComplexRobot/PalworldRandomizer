@@ -20,6 +20,16 @@ public static class AssetPaths {
     /// language.
     /// </summary>
     public const string HumanNameTextTable = "Pal/Content/Pal/DataTable/Text/DT_HumanNameText_Common.uasset";
+    /// <summary>
+    /// The path of the Japanese table of the words of the user interface. <see cref="GameLanguages.PathIn"/> gives that
+    /// of another language.
+    /// </summary>
+    public const string WordTable = "Pal/Content/Pal/DataTable/Text/DT_UI_Common_Text_Common.uasset";
+    /// <summary>
+    /// The path of the Japanese table of the words before the names of characters. <see cref="GameLanguages.PathIn"/>
+    /// gives that of another language.
+    /// </summary>
+    public const string NamePrefixTextTable = "Pal/Content/Pal/DataTable/Text/DT_NamePrefixText_Common.uasset";
     /// <summary>The path of the table of the boss NPC icons.</summary>
     public const string BossNpcIconTable = "Pal/Content/Pal/DataTable/Character/DT_PalBossNPCIcon.uasset";
     /// <summary>The path of the table of the character icons.</summary>
@@ -30,6 +40,8 @@ public static class AssetPaths {
     public const string UnknownIcon = "Pal/Content/Pal/Texture/UI/Main_Menu/T_icon_unknown.uasset";
     /// <summary>The path of the texture of the common human icon.</summary>
     public const string CommonHumanIcon = "Pal/Content/Pal/Texture/PalIcon/Normal/T_CommonHuman_icon_normal.uasset";
+    /// <summary>The path of the texture of the symbol for an alpha, a red head with horns.</summary>
+    public const string AlphaSymbol = "Pal/Content/Pal/Texture/UI/InGame/T_icon_enemy_strong.uasset";
     /// <summary>The soft object path of the placeholder icon that the character icon table holds for no icon.</summary>
     public const string DummyIcon = "/Game/Pal/Texture/PalIcon/Normal/T_dummy_icon.T_dummy_icon";
     /// <summary>The file name of the pal spawner whose first spawn gives the level range of its area.</summary>

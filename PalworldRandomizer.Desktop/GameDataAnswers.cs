@@ -6,7 +6,7 @@ namespace PalworldRandomizer.Desktop;
 /// <summary>
 /// Hands the requests of the page to <see cref="IGameDataRequests"/> with the files at their paths, and writes each
 /// state to the page as one line. The first icon of a loading that cannot be saved gets a line for the error log, and
-/// so do all icons that the game files lack.
+/// so does what the game files lack.
 /// </summary>
 public sealed class GameDataAnswers {
     /// <summary>
@@ -28,7 +28,7 @@ public sealed class GameDataAnswers {
         _requests = requests;
         _requests.StateChanged += state => _lines.Writer.TryWrite(state);
         _requests.IconLost += failure => WriteLogEntry(failure.Message);
-        _requests.IconsUnreadable += WriteLogEntry;
+        _requests.ContentMissing += WriteLogEntry;
         _ = Task.Run(() => WriteLines(toPage));
     }
 

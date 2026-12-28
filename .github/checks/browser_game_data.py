@@ -28,9 +28,9 @@ from desktop.setup_texts import (ARCHIVE_DAMAGED, ENDED_TITLE, LOADING, LOADING_
     MAPPINGS_ADVICE, MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TOAST, PASSED_TITLE, REFUSED_TITLE, STOPPED, UNOPENED,
     VERSION_TEXT, VERSION_TITLE, WAITING, WORKS)
 from driver.refused_files import GameFileState, refusal_of
-from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, BROKEN_ICONS_ARCHIVE_FILE, CUT_ARCHIVE_FILE,
-    DAMAGED_MAPPINGS_FILE, GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE,
-    write_files)
+from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, BROKEN_ICONS_ARCHIVE_FILE, BROKEN_LISTS_ARCHIVE_FILE,
+    CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE,
+    UPDATED_ARCHIVE_FILE, write_files)
 
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
@@ -38,6 +38,9 @@ TESTING = "Testing the files."
 BROKEN_ARCHIVE = f"{ARCHIVE_DAMAGED.format(ARCHIVE)} Repair the game, or choose another file."
 BROKEN_MAPPINGS = f"{MAPPINGS_DAMAGED.format(MAPPINGS)} Download it again, or choose another file."
 UNTESTED = "{} could not be tested yet, because the test needs the other file."
+
+# What the error log says of things for the lists of the page that .NET cannot read.
+LISTS_UNREADABLE = "Words, symbols or columns for the lists are missing in the game files or cannot be read."
 
 # What the error log says of tables and pictures for the icons that .NET cannot read.
 ICONS_UNREADABLE = "Characters concerned: "
@@ -354,6 +357,10 @@ def check_other_files(page, results):
         # Setup and the toast can say the same before the loading ends, and the text comes at its end.
         check_logged(page, results, "Error log entry of broken pictures", ICONS_UNREADABLE)
         check_log_entries(page, results, "One log entry of broken pictures", ICONS_UNREADABLE, 1)
+        check_drop(page, results, "an archive with broken lists", (ARCHIVE, folder / BROKEN_LISTS_ARCHIVE_FILE),
+            ready(), [PASSED_TOAST], True)
+        check_logged(page, results, "Error log entry of broken lists", LISTS_UNREADABLE)
+        check_log_entries(page, results, "One log entry of broken lists", LISTS_UNREADABLE, 1)
         broken = f"{WORKS.format(ARCHIVE)}\n{BROKEN_MAPPINGS}"
         check_drop(page, results, "a damaged mapping file", (MAPPINGS, folder / DAMAGED_MAPPINGS_FILE), broken,
             [[REFUSED_TITLE, broken]], False)

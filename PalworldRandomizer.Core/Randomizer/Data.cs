@@ -32,10 +32,23 @@ public class Data {
     /// </summary>
     public Dictionary<string, string> PalIcon { get; private set; } = [with(StringComparer.OrdinalIgnoreCase)];
     /// <summary>
-    /// The text for the error log about the tables and pictures for icons that the game files lack or that cannot be
-    /// read, with the number of characters that need them, or null when no character needs such a one.
+    /// The words of the game that the page shows, in every language of the app, by the code of the language.
     /// </summary>
-    public string? IconFaultText { get; private set; }
+    public IReadOnlyDictionary<string, GameWords> Words { get; private set; } = null!;
+    /// <summary>
+    /// The name in the icon store of the picture of each of <see cref="ElementType.All"/>, in their order, or null for
+    /// one that the game files lack.
+    /// </summary>
+    public IReadOnlyList<string?> ElementIcons { get; private set; } = [];
+    /// <summary>
+    /// The name in the icon store of the game's symbol for an alpha, or null when the game files lack it.
+    /// </summary>
+    public string? AlphaIcon { get; private set; }
+    /// <summary>
+    /// The text for the error log about what the game files lack, or what cannot be read, for the icons and for
+    /// the lists of the page, or null when they hold it all.
+    /// </summary>
+    public string? FaultText { get; private set; }
     /// <summary>List of valid non-boss pals.</summary>
     public List<string> PalList { get; private set; } = [];
     /// <summary>Dictionary of non-boss to boss names.</summary>
@@ -96,7 +109,15 @@ public class Data {
             }
         }
 
-        data.IconFaultText = icons.Faults.ToText();
+        ListFaults faults = new();
+        data.Words = new GameWordReader(fileProvider, faults).Read();
+        SymbolReader symbols = new(fileProvider, faults);
+        data.ElementIcons = symbols.SaveElements();
+        data.AlphaIcon = symbols.SaveAlpha();
+        ListColumns.Check([.. data.PalData.Where(character => character.Key != UnrealNames.RowName)
+            .Select(character => character.Value)], faults);
+        string[] faultTexts = [.. ((string?[])[icons.Faults.ToText(), faults.ToText()]).OfType<string>()];
+        data.FaultText = faultTexts.Length > 0 ? string.Join('\n', faultTexts) : null;
         data.PalName[UnrealNames.RowName] = "<None>";
         data.SimpleName["<None>"] = UnrealNames.RowName;
         data.SimpleName.Remove(UnrealNames.RowName);

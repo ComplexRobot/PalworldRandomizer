@@ -19,7 +19,7 @@ from browsers.drawn_icons import DRAWN_NAMES, SHOWN_ICONS, bundle_script
 from browsers.loaded_game_data import ready
 from desktop.kept_files import keep_game_files
 from desktop.live_run import run_live_tests
-from desktop.told_game import EXPECTED_NAMES, RECORD_GAMES, TOLD_GAMES, TOLD_NAMES
+from desktop.told_game import EXPECTED_FACTS, EXPECTED_NAMES, RECORD_GAMES, TOLD_FACTS, TOLD_GAMES, TOLD_NAMES
 from driver.app_data import images_folder
 from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
@@ -50,8 +50,8 @@ ICON_SCRIPT = "DesktopIcons"
 
 # What the lines of the script in the output start with, and the lines of code that ran, of a blocked address or code
 # with its directive, of the refused call of eval, of what shows for the icons, of a file that the host refused or did
-# not refuse, of the names of the characters, of the end, once the page shows the licenses, and of the first answer of
-# the page after the lost one.
+# not refuse, of the names of the characters, of what else the lists of the game tell, of the end, once the page shows
+# the licenses, and of the first answer of the page after the lost one.
 PLANTED = "Planted "
 RAN = "ran "
 BLOCKED = "blocked "
@@ -60,6 +60,7 @@ DREW = "drew "
 FORBIDDEN = "forbidden "
 PERMITTED = "permitted "
 NAMED = "named "
+TOLD = "told "
 DONE = "done"
 ANSWERED = "answered again"
 
@@ -105,15 +106,17 @@ const tryIcons = async () => {{
 }};
 """
 
-# The part of the script that writes the names of the characters once the game is loaded. The output of the app does not
-# keep every letter on Windows, so the line holds the code of each one outside ASCII.
+# The part of the script that writes the names of the characters and the facts of the lists once the game is loaded. The
+# output of the app does not keep every letter on Windows, so the lines hold the code of each one outside ASCII.
 NAMES_CODE = f"""
+const logValue = (start, value) => log(start + JSON.stringify(value).replace(/[^ -~]/g,
+    letter => `\\\\u${{letter.charCodeAt(0).toString(16).padStart(4, "0")}}`));
 const tellNames = async () => {{
     while ({TOLD_GAMES}.length === 0) {{
         await new Promise(resolve => setTimeout(resolve, lookPause));
     }}
-    log(`{NAMED}${{JSON.stringify({TOLD_NAMES}).replace(/[^ -~]/g,
-        letter => `\\\\u${{letter.charCodeAt(0).toString(16).padStart(4, "0")}}`)}}`);
+    logValue("{NAMED}", {TOLD_NAMES});
+    logValue("{TOLD}", {TOLD_FACTS});
 }};
 """
 
@@ -249,6 +252,11 @@ class PlantedPageTests(unittest.TestCase):
     def test_the_page_gets_the_names_of_the_characters(self) -> None:
         named, = [line.removeprefix(NAMED) for line in self.lines if line.startswith(NAMED)]
         self.assertEqual(EXPECTED_NAMES, json.loads(named))
+
+    # .NET hands the page the words of the game, the element types, the levels and the symbols.
+    def test_the_page_gets_the_facts_of_the_lists(self) -> None:
+        told, = [line.removeprefix(TOLD) for line in self.lines if line.startswith(TOLD)]
+        self.assertEqual(EXPECTED_FACTS, json.loads(told))
 
     # The host asks a page again whose answer got lost, long before it would tell the user that the app does not
     # respond.

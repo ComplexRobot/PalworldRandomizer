@@ -7,7 +7,7 @@ from browser_files import ARCHIVE, drop_on
 from browser_game_data import check_status, drop_pair, made_up_folder, start_without_files
 from browsers.loaded_game_data import ICON_NAMES, ready
 from browsers.start_limits import LOAD_SECONDS
-from desktop.told_game import EXPECTED_NAMES, TOLD_GAMES, TOLD_NAMES
+from desktop.told_game import EXPECTED_FACTS, EXPECTED_NAMES, TOLD_FACTS, TOLD_GAMES, TOLD_NAMES
 from made_up_game_files import large_archive
 
 # The key and the short name of each area of the made-up archive, in the order of the short names.
@@ -48,6 +48,7 @@ def check_game_lists(page, results):
         check_status(page, results, "Setup with the lists of the game", ready())
         wait_for_games(page, 1)
         results.check_value(page, "Names of the characters in three languages", TOLD_NAMES, EXPECTED_NAMES)
+        results.check_value(page, "Words, element types and levels of the game", TOLD_FACTS, EXPECTED_FACTS)
         results.check_value(page, "Keys and short names of the areas", TOLD_AREAS, AREAS)
         results.check_value(page, "Icons of the characters in the database", HAVE_ICONS, True)
         (folder / ARCHIVE).write_bytes(large_archive(AREA_COUNT, CHARACTER_COUNT))

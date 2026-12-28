@@ -1,13 +1,15 @@
 using System.Text.RegularExpressions;
 using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
+using PalworldRandomizer.Core.Randomizer.PalSpawn;
 
 namespace PalworldRandomizer.Core.Serializer;
 
 /// <summary>
 /// The areas and the characters of a loaded game, as the page gets them once with the end of a loading.
 /// ReadGameLists.ts of the page reads the JSON text of this object. Most characters share their name with another one,
-/// and many languages share theirs, so the object holds each name once and refers to it by its place.
+/// and many languages share theirs, so the object holds each name once and refers to it by its place. The page stands
+/// still while it reads the text, so whatever makes the text shorter helps.
 /// </summary>
 public sealed partial class GameLists {
     /// <summary>The digits to which <see cref="SortKey"/> fills up a number.</summary>
@@ -28,37 +30,121 @@ public sealed partial class GameLists {
     /// <summary>Every name that a character has in any language, each once.</summary>
     public IReadOnlyList<string> Texts { get; }
 
+    /// <summary>The codes of the languages of the app, in the order of each of <see cref="Names"/>.</summary>
+    public IReadOnlyList<string> Languages { get; }
+
     /// <summary>
-    /// The names in each language, by the code of the language: for each of <see cref="Characters"/> in their order,
-    /// the place of its name in <see cref="Texts"/>, or null when it has no usable name.
+    /// Every combination of names that a character has, each once: for each of <see cref="Languages"/> the place of the
+    /// name in <see cref="Texts"/>, or null without a usable name. A form shares the combination of its pal.
     /// </summary>
-    public IReadOnlyDictionary<string, IReadOnlyList<int?>> Names { get; }
+    public IReadOnlyList<IReadOnlyList<int?>> Names { get; }
+
+    /// <summary>Every element type, to whose places the characters and the words refer.</summary>
+    public IReadOnlyList<Element> ElementTypes { get; }
+
+    /// <summary>
+    /// The name of every kind of work suitability, to whose places the characters and the words refer.
+    /// </summary>
+    public IReadOnlyList<string> WorkKinds { get; } = PalworldDefinitions.WorkKinds.All;
+
+    /// <summary>
+    /// The name under which the icon store has the game's symbol for an alpha, or null when it has none.
+    /// </summary>
+    public string? AlphaIcon { get; }
+
+    /// <summary>The words of the game that the page shows, by the code of the language.</summary>
+    public IReadOnlyDictionary<string, GameWords> Words { get; }
 
     /// <summary>
     /// Lists the areas and the characters of <paramref name="data"/>, without the placeholder <c>RowName</c>.
     /// </summary>
     public GameLists(Data data) {
-        Areas = [.. data.AreaData
-            .Select(area => new Area(area.Key, area.Value.SimpleName, MemberGroups.GroupOf(area.Value)))
-            .OrderBy(area => SortKey(area.Name), StringComparer.OrdinalIgnoreCase)
-            .ThenBy(area => area.Key, StringComparer.Ordinal)];
         IReadOnlyDictionary<string, string> groups = new MemberGroups(data).CharacterGroups;
-        Characters = [.. data.PalData
+        (string Symbol, CharacterData Row, CharacterData? Numbered)[] rows = [.. data.PalData
             .Where(character => character.Key != UnrealNames.RowName)
-            .Select(character => (Symbol: character.Key, character.Value.IsBoss,
+            .Select(character => (Symbol: character.Key, Row: character.Value,
                 Numbered: NumberedRow(data, character.Value)))
             .OrderBy(character => character.Numbered?.ZukanIndex ?? int.MaxValue)
             .ThenBy(character => character.Numbered?.ZukanIndexSuffix, StringComparer.OrdinalIgnoreCase)
-            .ThenBy(character => SortKey(character.Symbol), StringComparer.OrdinalIgnoreCase)
-            .Select(character => new Character(character.Symbol, groups[character.Symbol], character.IsBoss,
-                data.PalIcon.GetValueOrDefault(character.Symbol)))];
-        var names = data.Names.Keys.ToDictionary(language => language,
-            language => Characters.Select(character => data.NameIn(language, character.Symbol)).ToList());
-        Texts = [.. names.Values.SelectMany(texts => texts).OfType<string>().Distinct()];
-        var places = Texts.Index().ToDictionary(text => text.Item, text => text.Index);
-        Names = names.ToDictionary(language => language.Key, language => (IReadOnlyList<int?>)
-            [.. language.Value.Select(name => name is null ? (int?)null : places[name])]);
+            .ThenBy(character => SortKey(character.Symbol), StringComparer.OrdinalIgnoreCase)];
+        Languages = [.. data.Names.Keys];
+        string?[][] names = [.. rows.Select(character => Languages
+            .Select(language => data.NameIn(language, character.Symbol)).ToArray())];
+        Texts = [.. names.SelectMany(texts => texts).OfType<string>().Distinct()];
+        Dictionary<string, int> textPlaces = PlacesOf(Texts);
+        IReadOnlyList<int?>[] nameLists = [.. names.Select(texts => (IReadOnlyList<int?>)
+            [.. texts.Select(text => text is null ? (int?)null : textPlaces[text])])];
+        Names = [.. nameLists.DistinctBy(NamesKey)];
+        Dictionary<string, int> namePlaces = PlacesOf(Names.Select(NamesKey));
+        Characters = [.. rows.Zip(nameLists, (character, places) => new Character(character.Symbol,
+            groups[character.Symbol], character.Row.IsBoss, KindOf(character.Symbol, character.Row)?.ToString(),
+            data.PalIcon.GetValueOrDefault(character.Symbol), ElementsOf(character.Row), character.Row.Nocturnal,
+            (character.Numbered ?? character.Row).Rarity, WorkOf(character.Row), namePlaces[NamesKey(places)]))];
+        Dictionary<string, int> characterPlaces = PlacesOf(Characters.Select(character => character.Symbol),
+            StringComparer.OrdinalIgnoreCase);
+        Areas = [.. data.AreaData
+            .Select(area => AreaOf(area.Key, area.Value, characterPlaces))
+            .OrderBy(area => SortKey(area.Name), StringComparer.OrdinalIgnoreCase)
+            .ThenBy(area => area.Key, StringComparer.Ordinal)];
+        ElementTypes = [.. ElementType.All.Zip(data.ElementIcons, (element, icon) => new Element(element.Name, icon))];
+        AlphaIcon = data.AlphaIcon;
+        Words = data.Words;
+
+        static string NamesKey(IReadOnlyList<int?> places) => string.Join(' ', places);
     }
+
+    /// <summary>
+    /// The place of each of <paramref name="items"/>, by the item as the <paramref name="comparer"/> compares it, or
+    /// with regard to case without one.
+    /// </summary>
+    private static Dictionary<string, int> PlacesOf(IEnumerable<string> items, StringComparer? comparer = null) =>
+        items.Index().ToDictionary(item => item.Item, item => item.Index, comparer);
+
+    /// <summary>
+    /// The area with the <paramref name="key"/> and the <paramref name="data"/>. It gets the lowest and the highest
+    /// level of all its spawns, by day and by night, and not the averages that <see cref="AreaData"/> holds. Its
+    /// characters have the places in <paramref name="characterPlaces"/>, each once and in ascending order.
+    /// </summary>
+    private static Area AreaOf(string key, AreaData data, Dictionary<string, int> characterPlaces) {
+        List<SpawnData> spawns = [.. data.SpawnEntries.SelectMany(entry => entry.SpawnList)
+            .Where(spawn => characterPlaces.ContainsKey(spawn.Name))];
+        IEnumerable<SpawnData> levels = data.IsEgg ? [] : spawns;
+        return new(key, data.SimpleName, MemberGroups.GroupOf(data), levels.Min(spawn => (int?)spawn.MinLevel),
+            levels.Max(spawn => (int?)spawn.MaxLevel),
+            [.. spawns.Select(spawn => characterPlaces[spawn.Name]).Distinct().Order()]);
+    }
+
+    /// <summary>
+    /// The kind of the boss with that <paramref name="symbol"/> and <paramref name="row"/>, or null for a boss without
+    /// a word of its own in the game and for a character that is no boss. The symbol decides, because
+    /// <c>IsTowerBoss</c> is also true for <c>BOSS_KingWhale</c>, which is no boss of a tower.
+    /// </summary>
+    private static CharacterKind? KindOf(string symbol, CharacterData row) {
+        return !row.IsBoss ? null
+            : HasPrefix(NameAffixes.PredatorPrefix) ? CharacterKind.Predator
+            : HasPrefix(NameAffixes.BossPrefix) && !row.IsPal ? CharacterKind.HumanBoss
+            : HasPrefix(NameAffixes.TowerBossPrefix)
+                || symbol.EndsWith(NameAffixes.TowerSuffix, StringComparison.OrdinalIgnoreCase)
+                ? CharacterKind.TowerBoss
+            : null;
+
+        bool HasPrefix(string prefix) => symbol.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
+    /// The places in <see cref="ElementType.All"/> of the element types of the character with that
+    /// <paramref name="row"/>, each once. A value that is no known element type is left out.
+    /// </summary>
+    private static IReadOnlyList<int> ElementsOf(CharacterData row) =>
+        [.. ((string?[])[row.ElementType1, row.ElementType2]).Distinct().SelectMany(value => ElementType.All.Index()
+            .Where(element => element.Item.Name == value).Select(element => element.Index))];
+
+    /// <summary>
+    /// The kinds of work suitability of the character with that <paramref name="row"/>, as a number with the bit of the
+    /// place of each in <see cref="WorkKinds"/>. That keeps the lists short, because most characters have several.
+    /// </summary>
+    private static int WorkOf(CharacterData row) =>
+        row.WorkSuitabilities.Index().Where(work => work.Item > 0).Sum(work => 1 << work.Index);
 
     /// <summary>
     /// The row whose number in the Paldeck gives <paramref name="character"/> its place: its own, or else that of its
@@ -88,14 +174,45 @@ public sealed partial class GameLists {
     /// <param name="Key">The key of the area in <see cref="Data.AreaData"/>.</param>
     /// <param name="Name">The short name that the app shows.</param>
     /// <param name="Group">The name of the setting that switches the area.</param>
-    public sealed record Area(string Key, string Name, string Group);
+    /// <param name="MinLevel">
+    /// The lowest level of a character there, or null for an egg, which has no level, and for an area without a
+    /// character.
+    /// </param>
+    /// <param name="MaxLevel">The highest level of a character there, or null like the lowest.</param>
+    /// <param name="Characters">
+    /// The places in <see cref="Characters"/> of those that spawn there in the original game, in ascending order.
+    /// </param>
+    public sealed record Area(string Key, string Name, string Group, int? MinLevel, int? MaxLevel,
+        IReadOnlyList<int> Characters);
 
     /// <summary>
     /// A character of the game.
     /// </summary>
     /// <param name="Symbol">The name of its row in the game files.</param>
     /// <param name="Group">The name of the setting that switches the character.</param>
-    /// <param name="IsBoss">Whether the game data calls it a boss.</param>
+    /// <param name="IsBoss">Whether the game data calls it a boss, for which the word of the game is alpha.</param>
+    /// <param name="Kind">
+    /// The name of its <see cref="CharacterKind"/>, or null when the game has no word for its kind.
+    /// </param>
     /// <param name="Icon">The name under which the icon store has its icon, or null when it has none.</param>
-    public sealed record Character(string Symbol, string Group, bool IsBoss, string? Icon);
+    /// <param name="Elements">The places of its element types in <see cref="ElementTypes"/>, at most two.</param>
+    /// <param name="IsNocturnal">Whether it is active at night.</param>
+    /// <param name="Rarity">
+    /// The rarity of the pal whose place in the Paldeck it has, or its own when it has no such place, because a boss
+    /// form has another number than its pal.
+    /// </param>
+    /// <param name="Work">
+    /// Its kinds of work suitability, as a number in which the lowest bit stands for the first of
+    /// <see cref="WorkKinds"/>.
+    /// </param>
+    /// <param name="Names">The place of its names in <see cref="GameLists.Names"/>.</param>
+    public sealed record Character(string Symbol, string Group, bool IsBoss, string? Kind, string? Icon,
+        IReadOnlyList<int> Elements, bool IsNocturnal, int Rarity, int Work, int Names);
+
+    /// <summary>
+    /// An element type of the game.
+    /// </summary>
+    /// <param name="Name">Its name in the game data.</param>
+    /// <param name="Icon">The name under which the icon store has its picture, or null when it has none.</param>
+    public sealed record Element(string Name, string? Icon);
 }

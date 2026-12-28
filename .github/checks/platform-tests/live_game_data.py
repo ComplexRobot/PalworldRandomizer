@@ -13,6 +13,7 @@ from pathlib import Path
 import psutil
 from PIL import Image
 
+from browsers.loaded_game_data import ICON_NAMES
 from cases.locators import Locators
 from cases.messages import close_messages
 from cases.plus_highlight import wait_for_highlight
@@ -33,9 +34,8 @@ from driver.refused_files import GameFileState, refusal_of
 from driver.screen_picture import take_picture
 from driver.session import Session
 from driver.systems import WINDOWS
-from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, ASSETS, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, FILES,
-    GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, PAL_ICON, UPDATED_ARCHIVE_FILE, WEAPON_ICON,
-    made_up_archive)
+from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, FILES,
+    GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE, made_up_archive)
 from text_files import ENCODING
 
 # The names of the two files on the disk.
@@ -50,8 +50,7 @@ TYPED_FOLDER = "Game files"
 KEPT_FOLDER = "Spiele für 游戏"
 
 # The names of the icon files that the app saves from the made-up archive.
-ICONS = {f"{Path(icon).stem}.png"
-    for icon in (ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, PAL_ICON)}
+ICONS = [Path(name).name for name in ICON_NAMES]
 
 # The icons of each archive in the test of the newest files. On the machines of GitHub their loading lasted 4 seconds on
 # Linux and 10 on Windows, and the second choice came within half a second.

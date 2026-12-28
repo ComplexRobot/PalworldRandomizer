@@ -54,18 +54,24 @@ async function EndEarlierProcess(): Promise<void> {
     }
 }
 
-/** Settles with null once the command wrote its first line, and hands take each line after that. */
+/**
+ * Settles with null once the command wrote its first line, and hands take each line after that. The line with the lists
+ * of a game comes in many parts, so only the new part is searched for the end of the line.
+ */
 function FirstLine(command: Command<Uint8Array>, take: (line: string) => void): Promise<null> {
     const decoder = new TextDecoder();
     let hasAnswered = false;
-    let rest = "";
+    let parts: readonly string[] = [];
     return new Promise(resolve => {
         command.stdout.on("data", bytes => {
-            const lines = `${rest}${decoder.decode(new Uint8Array(bytes), { stream: true })}`.split(/\r?\n/);
-            rest = lines.pop() ?? "";
-            lines.slice(hasAnswered ? 0 : 1).forEach(take);
+            const [end = "", ...starts] = decoder.decode(new Uint8Array(bytes), { stream: true }).split("\n");
+            parts = [...parts, end];
+            const rest = starts.pop();
 
-            if (lines.length > 0) {
+            if (rest !== undefined) {
+                const lines = [parts.join(""), ...starts].map(line => line.replace(/\r$/, ""));
+                parts = [rest];
+                lines.slice(hasAnswered ? 0 : 1).forEach(take);
                 hasAnswered = true;
                 resolve(null);
             }

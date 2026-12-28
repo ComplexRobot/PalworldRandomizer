@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { ReadGameDataMessage } from "../Renderer/ReadGameDataMessage.ts";
 import { ReadGameLists } from "../Renderer/ReadGameLists.ts";
-import { ReadLists, SentLists } from "./TestLists.ts";
+import { ReadLists, SentArea, SentLists, SentPal, SentWords } from "./TestLists.ts";
 
 /** The number of areas of the real game. */
 const _areaCount = 400;
@@ -22,37 +22,65 @@ const _limit = 50;
 /** How often the test of the speed reads the message. The fastest time counts, because the machine can be busy. */
 const _reads = 5;
 
-/** An area without a fault. */
-const _area: Readonly<Record<string, string>> = { Key: "A", Name: "A", Group: "RandomizeField" };
-
-/** A character without a fault. */
-const _character: Readonly<Record<string, string | boolean>> = {
-    Symbol: "A", Group: "SpawnPals", IsBoss: false, Icon: "A.png",
-};
+/** The number of characters in an area of the real game, on average. */
+const _areaCharacters = 7;
 
 /** Parts of the lists with a fault, by what the error has to say about them. */
 function Faults(): readonly (readonly [Readonly<Record<string, unknown>>, RegExp])[] {
     return [
         [{ Areas: null }, /field Areas/],
-        [{ Areas: _area }, /field Areas/],
+        [{ Areas: SentArea }, /field Areas/],
         [{ Areas: [null] }, /no object/],
-        [{ Areas: [{ ..._area, Key: 1 }] }, /field Key/],
-        [{ Areas: [{ ..._area, Name: undefined }] }, /field Name/],
-        [{ Areas: [{ ..._area, Group: null }] }, /field Group/],
         [{ Characters: "PalA" }, /field Characters/],
-        [{ Characters: [{ ..._character, Symbol: null }] }, /field Symbol/],
-        [{ Characters: [{ ..._character, Group: 1 }] }, /field Group/],
-        [{ Characters: [{ ..._character, IsBoss: "true" }] }, /field IsBoss/],
-        [{ Characters: [{ ..._character, Icon: 1 }] }, /field Icon/],
-        [{ Characters: [{ ..._character, Icon: undefined }] }, /field Icon/],
+        [{ Characters: [null] }, /no object/],
         [{ Texts: ["Pal A", null, "Human A"] }, /field Texts/],
-        [{ Names: null }, /no object/],
-        [{ Names: Object.fromEntries([["en", null]]) }, /language en/],
-        [{ Names: Object.fromEntries([["en", [0, 0, 1]], ["ja", [2, 2]]]) }, /language ja/],
-        [{ Names: Object.fromEntries([["en", [0, 0, 3]]]) }, /place 3/],
-        [{ Names: Object.fromEntries([["en", [0, 0, -1]]]) }, /place -1/],
-        [{ Names: Object.fromEntries([["en", [0, 0, "1"]]]) }, /place "1"/],
+        [{ Languages: null }, /field Languages/],
+        [{ Names: null }, /field Names/],
+        [{ Names: [[0, 2], [1]] }, /one place for each language/],
+        [{ Names: [[0, 2], [1, "1"]] }, /one place for each language/],
+        [{ Names: [[0, 2], [1, 3]] }, /Texts has no place 3/],
+        [{ Names: [[0, 2], [1, -1]] }, /Texts has no place -1/],
+        [{ Names: [[0, 2]] }, /Names has no place 1/],
+        [{ ElementTypes: null }, /field ElementTypes/],
+        [{ ElementTypes: [{ Name: null, Icon: null }] }, /field Name/],
+        [{ ElementTypes: [{ Name: "Fire" }] }, /field Icon/],
+        [{ WorkKinds: [1] }, /field WorkKinds/],
+        [{ AlphaIcon: undefined }, /field AlphaIcon/],
+        [{ Words: null }, /no object/],
     ];
+}
+
+/** Wrong values by the name of their field. */
+type FieldFaults = Readonly<Record<string, readonly unknown[]>>;
+
+/** Wrong values of the fields of an area. */
+const _areaFaults: FieldFaults = {
+    Key: [1], Name: [undefined], Group: [null], MinLevel: [undefined, "3"], MaxLevel: [undefined, "3"],
+    Characters: [null, ["0"]],
+};
+
+/** Wrong values of the fields of a character. */
+const _characterFaults: FieldFaults = {
+    Symbol: [null], Group: [1], IsBoss: ["true"], Kind: [undefined, "Alpha", "toString"], Icon: [1, undefined],
+    Elements: [null, [null]], IsNocturnal: [undefined, 1], Rarity: [null], Work: [null], Names: [null],
+};
+
+/** Wrong values of the words of a language. */
+const _wordFaults: FieldFaults = {
+    Alpha: [undefined, 1], Predator: [undefined], HumanBoss: [undefined], TowerBoss: [undefined], Element: [undefined],
+    WorkSuitability: [undefined], Level: [undefined], PalpediaNumber: [undefined],
+    Elements: [null, ["Fire"], ["Fire", 1]], WorkKinds: [null, ["Kindling"]],
+};
+
+/** Asserts that each of the faults gives an error with the name of its field, in lists that hold the changed part. */
+function AssertFieldFaults(part: Readonly<Record<string, unknown>>, faults: FieldFaults,
+    listsWith: (changed: Readonly<Record<string, unknown>>) => Readonly<Record<string, unknown>>): void {
+    Object.entries(faults).forEach(([field, values]) => {
+        values.forEach(value => {
+            Assert.throws(() => ReadGameLists({ ...SentLists(), ...listsWith({ ...part, [field]: value }) }),
+                new RegExp(`field ${field} `), `${field}: ${String(value)}`);
+        });
+    });
 }
 
 /** The JSON text of the message that hands over the lists. */
@@ -71,13 +99,20 @@ function NumbersTo(count: number): readonly number[] {
  */
 function LargeLists(): unknown {
     const characters = NumbersTo(_characterCount);
+    const languages = NumbersTo(_languageCount);
     return {
-        Areas: NumbersTo(_areaCount).map(number => ({ ..._area, Key: `Area ${String(number)}` })),
-        Characters: characters.map(number => ({ ..._character, Symbol: `Character ${String(number)}` })),
+        ...SentLists(),
+        Areas: NumbersTo(_areaCount).map(number => ({
+            ...SentArea, Key: `Area ${String(number)}`,
+            Characters: NumbersTo(_areaCharacters).map(place => number + place),
+        })),
+        Characters: characters.map(number => ({
+            ...SentPal, Symbol: `Character ${String(number)}`, Names: number, Work: number % 8,
+        })),
         Texts: NumbersTo(_characterCount * _languageCount).map(number => `Made-up name ${String(number)}`),
-        Names: Object.fromEntries(NumbersTo(_languageCount).map(language => [
-            `language-${String(language)}`, characters.map(number => (language * _characterCount) + number),
-        ] as const)),
+        Languages: languages.map(language => `language-${String(language)}`),
+        Names: characters.map(number => languages.map(language => (language * _characterCount) + number)),
+        Words: Object.fromEntries(languages.map(language => [`language-${String(language)}`, SentWords] as const)),
     };
 }
 
@@ -91,6 +126,24 @@ await test("lists with a missing or a wrong part give an error that names it", (
     });
     [null, "Lists", 1].forEach(value => {
         Assert.throws(() => ReadGameLists(value), /no object/);
+    });
+});
+
+await test("a missing or a wrong field of an area, a character or the words gives an error that names it", () => {
+    AssertFieldFaults(SentArea, _areaFaults, area => ({ Areas: [area] }));
+    AssertFieldFaults(SentPal, _characterFaults, character => ({ Characters: [character] }));
+    AssertFieldFaults(SentWords, _wordFaults, words => ({ Words: Object.fromEntries([["en", words]]) }));
+});
+
+await test("a place or a number that no list has gives an error", () => {
+    ([
+        [{ Areas: [{ ...SentArea, Characters: [3] }] }, /Characters has no place 3/],
+        [{ Characters: [{ ...SentPal, Elements: [2] }] }, /ElementTypes has no place 2/],
+        [{ Characters: [{ ...SentPal, Work: 8 }] }, /no number 8/],
+        [{ Characters: [{ ...SentPal, Work: -1 }] }, /no number -1/],
+        [{ Characters: [{ ...SentPal, Work: 0.5 }] }, /no number 0.5/],
+    ] as const).forEach(([change, told]) => {
+        Assert.throws(() => ReadGameLists({ ...SentLists(), ...change }), told);
     });
 });
 

@@ -147,32 +147,6 @@ public static class CharacterColumns {
     public const string MeshCapsuleRadius = "MeshCapsuleRadius";
     /// <summary>The name of the column <c>BestWorkSuitability</c>.</summary>
     public const string BestWorkSuitability = "BestWorkSuitability";
-    /// <summary>The name of the column <c>WorkSuitability_EmitFlame</c>.</summary>
-    public const string WorkSuitability_EmitFlame = "WorkSuitability_EmitFlame";
-    /// <summary>The name of the column <c>WorkSuitability_Watering</c>.</summary>
-    public const string WorkSuitability_Watering = "WorkSuitability_Watering";
-    /// <summary>The name of the column <c>WorkSuitability_Seeding</c>.</summary>
-    public const string WorkSuitability_Seeding = "WorkSuitability_Seeding";
-    /// <summary>The name of the column <c>WorkSuitability_GenerateElectricity</c>.</summary>
-    public const string WorkSuitability_GenerateElectricity = "WorkSuitability_GenerateElectricity";
-    /// <summary>The name of the column <c>WorkSuitability_Handcraft</c>.</summary>
-    public const string WorkSuitability_Handcraft = "WorkSuitability_Handcraft";
-    /// <summary>The name of the column <c>WorkSuitability_Collection</c>.</summary>
-    public const string WorkSuitability_Collection = "WorkSuitability_Collection";
-    /// <summary>The name of the column <c>WorkSuitability_Deforest</c>.</summary>
-    public const string WorkSuitability_Deforest = "WorkSuitability_Deforest";
-    /// <summary>The name of the column <c>WorkSuitability_Mining</c>.</summary>
-    public const string WorkSuitability_Mining = "WorkSuitability_Mining";
-    /// <summary>The name of the column <c>WorkSuitability_OilExtraction</c>.</summary>
-    public const string WorkSuitability_OilExtraction = "WorkSuitability_OilExtraction";
-    /// <summary>The name of the column <c>WorkSuitability_ProductMedicine</c>.</summary>
-    public const string WorkSuitability_ProductMedicine = "WorkSuitability_ProductMedicine";
-    /// <summary>The name of the column <c>WorkSuitability_Cool</c>.</summary>
-    public const string WorkSuitability_Cool = "WorkSuitability_Cool";
-    /// <summary>The name of the column <c>WorkSuitability_Transport</c>.</summary>
-    public const string WorkSuitability_Transport = "WorkSuitability_Transport";
-    /// <summary>The name of the column <c>WorkSuitability_MonsterFarm</c>.</summary>
-    public const string WorkSuitability_MonsterFarm = "WorkSuitability_MonsterFarm";
     /// <summary>The name of the column <c>PassiveSkill1</c>.</summary>
     public const string PassiveSkill1 = "PassiveSkill1";
     /// <summary>The name of the column <c>PassiveSkill2</c>.</summary>
@@ -183,4 +157,10 @@ public static class CharacterColumns {
     public const string PassiveSkill4 = "PassiveSkill4";
     /// <summary>The name of the column <c>FirstDefeatRewardItemID</c>.</summary>
     public const string FirstDefeatRewardItemId = "FirstDefeatRewardItemID";
+
+    /// <summary>
+    /// The name of the column with the level of the <paramref name="kind"/> of work suitability, one of
+    /// <see cref="WorkKinds.All"/>.
+    /// </summary>
+    public static string WorkSuitabilityOf(string kind) => $"WorkSuitability_{kind}";
 }

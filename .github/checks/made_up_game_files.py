@@ -25,6 +25,7 @@ UPDATED_ARCHIVE_FILE = "archive_updated.pak"
 CUT_ARCHIVE_FILE = "archive_cut_short.pak"
 ARCHIVE_WITHOUT_CAGES_FILE = "archive_without_cages.pak"
 BROKEN_ICONS_ARCHIVE_FILE = "archive_broken_icons.pak"
+BROKEN_LISTS_ARCHIVE_FILE = "archive_broken_lists.pak"
 MAPPINGS_FILE = "mappings.usmap"
 OLD_MAPPINGS_FILE = "mappings_old.usmap"
 DAMAGED_MAPPINGS_FILE = "mappings_damaged.usmap"
@@ -40,6 +41,7 @@ CHOICES = "MadeUpChoice"
 # The names of the choices of CHOICES. The second one is also a species with an icon, and the last two are weapons that
 # the app knows.
 CHOICE_NAMES = ["First", "Second", "MeleeWeapon", "Katana"]
+ELEMENTS = "MadeUpElement"
 CHARACTER_ROW = "MadeUpCharacter"
 TEXT_ROW = "MadeUpText"
 PATH_ROW = "MadeUpPath"
@@ -66,6 +68,15 @@ NAMES = {
     "de": ("Erfundenes Pal", "de_Text"),
     "es": ("Pal inventado", "Humano inventado"),
 }
+
+# The places in ELEMENT_NAMES of the element types of PAL, and the kinds of work suitability that it has with their
+# levels. HUMAN has none of both.
+PAL_ELEMENTS = {"ElementType1": 4, "ElementType2": 9}
+PAL_WORK = {"Watering": 1, "MonsterFarm": 3}
+
+# The rows whose word is missing in a language, by the folder of the language, with the placeholder in its place. The
+# word for a tower is thus the English one in German. English and German have no heading of the level at all.
+PLACEHOLDERS = {"en": {"Level": "en Text"}, "de": {"Level": "-", "TowerBoss": "de Text"}}
 
 # The names in the archive for the tests of the areas. The tower human has the ending of the humans of the tower bosses.
 BOSS_PAL = f"{BOSS_PREFIX}{PAL}"
@@ -149,7 +160,23 @@ def constants(name):
 
 ARCHIVE = constants("GameArchive")
 ASSETS = constants("AssetPaths")
+WORDS = constants("WordRows")
 SPAWNER = ASSETS["FirstFieldSpawner"].removesuffix(".uasset")
+
+
+# The names of the element types with the names of their pictures, and the names of the kinds of work suitability.
+ELEMENT_PICTURES = dict(re.findall(r'new\("(\w+)", "(\w+)"\)',
+    read(CORE / "PalworldDefinitions" / "ElementType.cs")))
+WORK_KINDS = re.findall(r'"(\w+)"', read(CORE / "PalworldDefinitions" / "WorkKinds.cs"))
+
+# The choices of ELEMENTS. The app does not know the last one.
+ELEMENT_NAMES = ["None", *ELEMENT_PICTURES, "MadeUpNewElement"]
+
+
+# The type of each column that only the lists of the page need, by the name of the column.
+def list_columns():
+    return {**dict.fromkeys(PAL_ELEMENTS, Type(PropertyKind.ENUM, ELEMENTS)),
+        **{f"WorkSuitability_{kind}": NUMBER for kind in WORK_KINDS}}
 
 
 # The type of each column that CharacterData.cs reads from the character tables, by the name of the column.
@@ -158,7 +185,8 @@ def character_columns():
     source = read(CORE / "Serializer" / "CharacterData.cs")
     found = re.findall(r"\((\w+)Property\)FindProp\(properties, CharacterColumns\.(\w+)\)", source)
     kinds = [(names[column], PropertyKind[word.upper()]) for word, column in found]
-    return {column: Type(kind, CHOICES if kind == PropertyKind.ENUM else None) for column, kind in kinds}
+    return {**list_columns(),
+        **{column: Type(kind, CHOICES if kind == PropertyKind.ENUM else None) for column, kind in kinds}}
 
 
 # The name of the class of the blueprint with that name.
@@ -259,7 +287,8 @@ def first_group():
 # The character tables and the settings file, which are what the test of the app reads.
 def tested_files(version, columns, later_pals):
     types = structs(columns)
-    pals = {PAL: {"IsPal": 1, "ZukanIndex": 1, "Hp": 70}, **later_pals}
+    work = {f"WorkSuitability_{kind}": level for kind, level in PAL_WORK.items()}
+    pals = {PAL: {"IsPal": 1, "ZukanIndex": 1, "Hp": 70, **PAL_ELEMENTS, **work}, **later_pals}
     humans = {HUMAN: {"OverrideNameTextID": HUMAN, "Hp": 80}}
     return dict([
         (ARCHIVE["ConfigPath"], stored_settings(version)),
@@ -297,17 +326,45 @@ def damaged_name_table():
     return table_at(types, SPANISH_PAL_NAMES, TEXT_ROW, {PAL_TEXT: name, "Later": {**name, NEW_COLUMN: 1}})
 
 
-# The files of a red picture at each of the paths in an archive.
-def picture_files(*paths):
+# The made-up word in the row of WORD_ROWS in the folder of a language, or its placeholder.
+def word(row, folder):
+    return PLACEHOLDERS.get(folder, {}).get(row) or f"Made-up {row} in {folder or 'ja'}"
+
+
+# The rows of the table of the words, by the name of the constant of WordRows.cs with the name of the row, or by the
+# name of the element type or the kind of work suitability.
+WORD_ROWS = {**{name: row for name, row in WORDS.items() if name not in ("Predator", "_elementStart", "_workStart")},
+    **{name: f"{WORDS['_elementStart']}{name}" for name in ELEMENT_PICTURES},
+    **{name: f"{WORDS['_workStart']}{name}" for name in WORK_KINDS}}
+
+
+# The paths of both tables with the words that the page shows, in the folder of a language, with their packages. The
+# first one also has a row that the app does not need, and lacks the rows that are left out.
+def word_tables(folder, left_out=()):
+    types = structs({})
+    rows = {"MadeUpOther": {"TextData": "none"},
+        **{row: {"TextData": word(name, folder)} for name, row in WORD_ROWS.items() if name not in left_out}}
+    return [table_at(types, localized_path("WordTable", folder), TEXT_ROW, rows),
+        table_at(types, localized_path("NamePrefixTextTable", folder), TEXT_ROW,
+            {WORDS["Predator"]: {"TextData": word("Predator", folder)}})]
+
+
+# The path in an archive of the picture of the element type.
+def element_picture(name):
+    return f"{constants('ElementType')['_pictureFolder']}{ELEMENT_PICTURES[name]}.uasset"
+
+
+# The files of a red picture at each of the paths in an archive, which can have an empty edge.
+def picture_files(*paths, has_empty_edge=False):
     files = {}
 
     for path in paths:
-        files[path], files[path.replace(".uasset", ".ubulk")] = texture(object_name(path), RED)
+        files[path], files[path.replace(".uasset", ".ubulk")] = texture(object_name(path), RED, has_empty_edge)
 
     return files
 
 
-# The files that only the loading of the app reads: names, icons, a spawner, a cage and an egg.
+# The files that only the loading of the app reads: names, words, icons, a spawner, a cage and an egg.
 def loaded_files():
     types = structs({})
     spawner = f"/Game{SPAWNER_FOLDER}{SPAWNER}.{class_of(SPAWNER)}"
@@ -317,14 +374,16 @@ def loaded_files():
         "SpawnerPlacementTable": (PATH_ROW, {"First": {"Path": spawner}}),
         "DungeonSpawnerTable": (PATH_ROW, {"First": {"Path": spawner}}),
     }
-    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON)]
+    icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON),
+        *map(element_picture, ELEMENT_PICTURES)]
     return dict([
         *name_tables(),
+        *(table for folder in NAMES for table in word_tables(folder)),
         *(table_at(types, ASSETS[name], *rows) for name, rows in tables.items()),
         cage_table(),
         (package_path(spawner), blueprint(types, class_of(SPAWNER), groups(first_group()))),
         egg_spawner(types, PAL),
-    ]) | picture_files(*icons)
+    ]) | picture_files(*icons) | picture_files(ASSETS["AlphaSymbol"], has_empty_edge=True)
 
 
 # Every file of an archive by its path.
@@ -448,7 +507,12 @@ def archive_of(files):
 
 # An archive in which the file at the path has the content, or without that file when the content is none.
 def changed_archive(path, content=None):
-    return archive_of({**made_up_files(GAME_VERSION, character_columns(), {}), path: content})
+    return changed_archive_with({path: content})
+
+
+# The same for several files, whose contents a dict gives by their paths.
+def changed_archive_with(changes):
+    return archive_of({**made_up_files(GAME_VERSION, character_columns(), {}), **changes})
 
 
 # The files that give each Pal of the names an icon of its own.
@@ -539,30 +603,79 @@ def missing_pictures_archive():
     return archive_of({**files, **dict([table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)])})
 
 
+# The changes that break what only the lists of the page need. The German table of the words cannot be read to its end,
+# and the Japanese one is missing. The Spanish one lacks the word for an alpha, and the English table with the word for
+# a predator is missing. The picture of water is missing, that of fire ends too early, and the symbol for an alpha is no
+# package.
+def broken_lists():
+    types = structs({})
+    types[TEXT_ROW][NEW_COLUMN] = NUMBER
+    alpha = {"TextData": "none"}
+    fire = element_picture("Fire")
+    (whole, _) = texture(object_name(fire), RED)
+    return {
+        **dict([table_at(types, localized_path("WordTable", "de"), TEXT_ROW,
+            {WORDS["Alpha"]: alpha, "Later": {**alpha, NEW_COLUMN: 1}})]),
+        ASSETS["WordTable"]: None,
+        **dict(word_tables("es", left_out=("Alpha",))),
+        localized_path("NamePrefixTextTable", "en"): None,
+        element_picture("Water"): None,
+        fire: whole[:len(whole) // 2],
+        ASSETS["AlphaSymbol"]: b"no package",
+    }
+
+
+# The columns of the character tables without two of those that only the lists need.
+def columns_without_list_columns():
+    left_out = ("ElementType2", "WorkSuitability_Watering")
+    return {name: kind for name, kind in character_columns().items() if name not in left_out}
+
+
+# An archive whose character tables lack these two columns, as its mapping file does. The app does not know the element
+# type of its only Pal.
+def archive_without_list_columns():
+    columns = columns_without_list_columns()
+    pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index("MadeUpNewElement"), "WorkSuitability_MonsterFarm": 1}
+    return archive({**made_up_files(GAME_VERSION, character_columns(), {}), **dict([
+        table_at(structs(columns), ARCHIVE["MonsterTable"], CHARACTER_ROW, {PAL: pal}),
+        table_at(structs(columns), ARCHIVE["HumanTable"], CHARACTER_ROW, {HUMAN: {}}),
+    ])})
+
+
 # The folder of each language of the app in an archive, or none for Japanese, as GameLanguages.cs finds them.
 def language_folders():
     codes = re.findall(r"^- \{code: ([\w-]+),", read(CORE / "Metadata" / "Languages.yml"), re.MULTILINE)
     return [{"ja": None, "es-ES": "es"}.get(code, code) for code in codes]
 
 
+# The number of Pals in each cage of the large archive, about the mean of the areas of the real game.
+LARGE_CAGE_PALS = 7
+
+
 # An archive that passes the test and the loading and has as many areas and characters as the counts say. Each Pal has a
-# name of its own in each language of the app. Most areas are cages, beside which stand one spawner and one egg. FILES
-# leaves the archive out for the same reason as archive_with_icons.
+# name of its own in each language of the app, two element types and several kinds of work suitability. Most areas are
+# cages with LARGE_CAGE_PALS Pals each, beside which stand one spawner and one egg. FILES leaves the archive out for the
+# same reason as archive_with_icons.
 def large_archive(area_count, character_count):
     pals = [PAL, *(f"{PAL}{number}" for number in range(2, character_count))]
-    cages = {f"{number}": {**cage(PAL), "FieldName": f"MadeUpField{number}"} for number in range(2, area_count)}
-    files = made_up_files(GAME_VERSION, character_columns(), {pal: {"IsPal": 1} for pal in pals[1:]})
+    cages = {f"{number}_{place}": cage(pals[(number + place) % len(pals)], f"MadeUpField{number}")
+        for number in range(2, area_count) for place in range(LARGE_CAGE_PALS)}
+    files = made_up_files(GAME_VERSION, character_columns(), {pal: {"IsPal": 1, "ElementType1": 1 + number % 9,
+        "ElementType2": 1 + (number + 1) % 9, **{f"WorkSuitability_{kind}": number >> place & 1
+            for place, kind in enumerate(WORK_KINDS)}} for number, pal in enumerate(pals[1:])})
     return archive(files | dict([
         table_at(structs({}), ASSETS["CapturedCageTable"], CAGE_ROW, cages),
         *(table_at(structs({}), localized_path("PalNameTextTable", folder), TEXT_ROW,
             {f"PAL_NAME_{pal}": {"TextData": f"{pal} in {folder}"} for pal in pals}) for folder in language_folders()),
+        *(table for folder in language_folders() for table in word_tables(folder)),
     ]))
 
 
-# A mapping file that lacks the last columns of the character tables, as many as the number says.
-def made_up_mappings(missing=0):
-    columns = list(character_columns().items())
-    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES})
+# A mapping file with the columns of the character tables, or with all of them. It lacks the last ones, as many as the
+# number says.
+def made_up_mappings(missing=0, columns=None):
+    columns = list((columns or character_columns()).items())
+    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES, ELEMENTS: ELEMENT_NAMES})
 
 
 # The function that gives the bytes of each file, by the name of the file.
@@ -620,6 +733,11 @@ FILES = {
     "archive_without_general_icons.pak": lambda: icons_archive(
         dict.fromkeys([ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"]])),
     "archive_missing_pictures.pak": missing_pictures_archive,
+    # Passes the test and the loading, although much of what only the lists of the page need is missing or damaged.
+    BROKEN_LISTS_ARCHIVE_FILE: lambda: changed_archive_with(broken_lists()),
+    # Pass the test and the loading with each other, although columns for the lists of the page are missing.
+    "archive_without_list_columns.pak": archive_without_list_columns,
+    "mappings_without_list_columns.usmap": lambda: made_up_mappings(columns=columns_without_list_columns()),
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.

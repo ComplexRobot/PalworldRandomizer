@@ -7,8 +7,8 @@ namespace PalworldRandomizer.Core.Serializer;
 
 /// <summary>
 /// One row of the DT_PalMonsterParameter or DT_PalHumanParameter data table. Each property is read from the column of
-/// the same name when the object is built. Name columns that hold None become null, and enum values lose their enum
-/// type prefix.
+/// the same name when the object is built, which throws when a column is missing, except for the element types and the
+/// levels of work suitability. Name columns that hold None become null, and enum values lose their enum type prefix.
 /// </summary>
 public class CharacterData(List<FPropertyTag> properties) : StructData {
     /// <summary>ID of the text that replaces the character's default name; null when the column is None.</summary>
@@ -41,14 +41,16 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
         = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.Size).Tag!).Value)?.SubstringAfterLast(':');
     /// <summary>Rarity value of the character.</summary>
     public int Rarity { get; set; } = ((IntProperty)FindProp(properties, CharacterColumns.Rarity).Tag!).Value;
-    /// <summary>First element type enum value, without the enum type prefix.</summary>
-    public string? ElementType1 { get; set; }
-        = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.ElementType1).Tag!).Value)
-            ?.SubstringAfterLast(':');
-    /// <summary>Second element type enum value, without the enum type prefix.</summary>
-    public string? ElementType2 { get; set; }
-        = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.ElementType2).Tag!).Value)
-            ?.SubstringAfterLast(':');
+    /// <summary>
+    /// First element type enum value, without the enum type prefix. It is None for no element type, and null when the
+    /// row has no such column with an enum value.
+    /// </summary>
+    public string? ElementType1 { get; set; } = FindEnumText(properties, CharacterColumns.ElementType1);
+    /// <summary>
+    /// Second element type enum value, without the enum type prefix. It is None for no element type, and null when the
+    /// row has no such column with an enum value.
+    /// </summary>
+    public string? ElementType2 { get; set; } = FindEnumText(properties, CharacterColumns.ElementType2);
     /// <summary>Body type category enum value, without the enum type prefix.</summary>
     public string? GenusCategory { get; set; }
         = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.GenusCategory).Tag!).Value)
@@ -212,45 +214,12 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
     public string? BestWorkSuitability { get; set; }
         = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.BestWorkSuitability).Tag!).Value)
             ?.SubstringAfterLast(':');
-    /// <summary>Level of the kindling work skill.</summary>
-    public int WorkSuitability_EmitFlame { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_EmitFlame).Tag!).Value;
-    /// <summary>Level of the watering work skill.</summary>
-    public int WorkSuitability_Watering { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Watering).Tag!).Value;
-    /// <summary>Level of the planting work skill.</summary>
-    public int WorkSuitability_Seeding { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Seeding).Tag!).Value;
-    /// <summary>Level of the electricity generating work skill.</summary>
-    public int WorkSuitability_GenerateElectricity { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_GenerateElectricity).Tag!).Value;
-    /// <summary>Level of the handiwork work skill.</summary>
-    public int WorkSuitability_Handcraft { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Handcraft).Tag!).Value;
-    /// <summary>Level of the gathering work skill.</summary>
-    public int WorkSuitability_Collection { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Collection).Tag!).Value;
-    /// <summary>Level of the lumbering work skill.</summary>
-    public int WorkSuitability_Deforest { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Deforest).Tag!).Value;
-    /// <summary>Level of the mining work skill.</summary>
-    public int WorkSuitability_Mining { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Mining).Tag!).Value;
-    /// <summary>Level of the oil extraction work skill.</summary>
-    public int WorkSuitability_OilExtraction { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_OilExtraction).Tag!).Value;
-    /// <summary>Level of the medicine production work skill.</summary>
-    public int WorkSuitability_ProductMedicine { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_ProductMedicine).Tag!).Value;
-    /// <summary>Level of the cooling work skill.</summary>
-    public int WorkSuitability_Cool { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Cool).Tag!).Value;
-    /// <summary>Level of the transporting work skill.</summary>
-    public int WorkSuitability_Transport { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_Transport).Tag!).Value;
-    /// <summary>Level of the farming work skill.</summary>
-    public int WorkSuitability_MonsterFarm { get; set; }
-        = ((IntProperty)FindProp(properties, CharacterColumns.WorkSuitability_MonsterFarm).Tag!).Value;
+    /// <summary>
+    /// The level of each of <see cref="WorkKinds.All"/> in their order, 0 for work that the character does not do, and
+    /// null when the row has no such column with a number.
+    /// </summary>
+    public IReadOnlyList<int?> WorkSuitabilities { get; } =
+        [.. WorkKinds.All.Select(kind => FindNumber(properties, CharacterColumns.WorkSuitabilityOf(kind)))];
     /// <summary>First passive skill the character always has; null when the column is None.</summary>
     public string? PassiveSkill1 { get; set; }
         = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.PassiveSkill1).Tag!).Value);

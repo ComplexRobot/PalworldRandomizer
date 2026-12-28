@@ -1,6 +1,6 @@
 # What .NET tells the page about the game that it loaded, as a script of the tests hears it. The script runs in the page
 # before the app and hears each message that the app reads with JSON.parse.
-from made_up_game_files import HUMAN, NAMES, PAL
+from made_up_game_files import ELEMENT_NAMES, HUMAN, NAMES, PAL, PAL_ELEMENTS, word
 
 # The games that .NET told the page of: the lists of each, and the most milliseconds for which the page stood still from
 # the last look at the clock before the message until some looks after it, or null before that.
@@ -44,10 +44,27 @@ RECORD_GAMES = f"""{{
 LANGUAGES = ("en", "de", "ja")
 
 # The symbol of each character of the last game with its names in LANGUAGES, null where it has none.
-TOLD_NAMES = f"""(lists => lists.Characters.map((character, index) => [
-    character.Symbol, ...{list(LANGUAGES)}.map(language => lists.Texts[lists.Names[language][index]] ?? null),
+TOLD_NAMES = f"""(lists => lists.Characters.map(character => [
+    character.Symbol, ...{list(LANGUAGES)}.map(language =>
+        lists.Texts[lists.Names[character.Names][lists.Languages.indexOf(language)]] ?? null),
 ]))({TOLD_GAMES}.at(-1).lists)"""
 
 # The same for the made-up archive. The human has no name in German.
 EXPECTED_NAMES = [[PAL, *(NAMES[folder][0] for folder in ("en", "de", None))],
     [HUMAN, NAMES["en"][1], None, NAMES[None][1]]]
+
+# What the last game tells for the sorting and the filters: two words that German has and Dutch takes from English, a
+# word that German takes from English too, one that no language of these has, the element types of the first character,
+# the lowest and the highest level of each area with the places of its characters, and the name of the file of the
+# symbol for an alpha.
+TOLD_FACTS = f"""(lists => [
+    lists.Words.de.Alpha, lists.Words.nl.Alpha, lists.Words.de.TowerBoss, lists.Words.en.Level,
+    lists.Characters[0].Elements.map(place => lists.ElementTypes[place].Name),
+    lists.Areas.map(area => [area.MinLevel, area.MaxLevel, area.Characters]),
+    lists.AlphaIcon.replace(/.*[^A-Za-z_.]/, ""),
+])({TOLD_GAMES}.at(-1).lists)"""
+
+# The same for the made-up archive, whose areas are a cage, an area of the field and an egg.
+EXPECTED_FACTS = [word("Alpha", "de"), word("Alpha", "en"), word("TowerBoss", "en"), None,
+    [ELEMENT_NAMES[place] for place in PAL_ELEMENTS.values()], [[3, 4, [0]], [5, 7, [0, 1]], [None, None, [0]]],
+    "T_icon_enemy_strong.png"]

@@ -136,7 +136,7 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
     /// </summary>
     [Test]
     public void TheTextNamesTenPictures() {
-        string[] lines = LoadArchive("archive_missing_pictures.pak").IconFaultText!.Split('\n');
+        string[] lines = LoadArchive("archive_missing_pictures.pak").FaultText!.Split('\n');
         Assert.That(lines, Has.Length.EqualTo(12));
         Assert.That(lines[0], Does.EndWith("Characters concerned: 12."));
         Assert.That(lines[1..11], Is.All.StartsWith("Characters that need '/Game/MadeUp/MadeUpPal"));
@@ -170,8 +170,8 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
         Assert.That(game.PalIcon, Is.EquivalentTo(icons.Where(pair => pair.Value is not null)));
         Assert.That(game.PalIcon.Values.Select(icon => Files.PathOf(Path.Combine("Icons", icon))),
             Is.All.Matches<string>(File.Exists));
-        Assert.That(game.IconFaultText is null, Is.EqualTo(changes.Count == 0));
-        return game.IconFaultText;
+        Assert.That(game.FaultText is null, Is.EqualTo(changes.Count == 0));
+        return game.FaultText;
     }
 
     /// <summary>

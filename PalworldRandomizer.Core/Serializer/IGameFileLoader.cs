@@ -38,7 +38,8 @@ public interface IGameFileLoader {
     /// Saves the icons of the game in the icon store and returns the game data read from <paramref name="files"/>, a
     /// provider that <see cref="Open"/> returned. The data reads nothing from the provider later, so the caller can
     /// dispose it. Throws when it cannot read an asset, and the type of the exception depends on the fault. A fault in
-    /// what the game holds for the icons throws nothing, and <see cref="Data.IconFaultText"/> tells it.
+    /// what the game holds only for the icons or the lists of the page throws nothing, and <see cref="Data.FaultText"/>
+    /// tells it.
     /// </summary>
     Data Load(VfsFileProvider files);
 }

@@ -24,10 +24,10 @@ public interface IGameDataRequests {
     event Action<Exception>? IconLost;
 
     /// <summary>
-    /// Raised at most once for each loading, before the state <c>Ready</c>, with <see cref="Data.IconFaultText"/> when
+    /// Raised at most once for each loading, before the state <c>Ready</c>, with <see cref="Data.FaultText"/> when
     /// that is not null. The event comes on a thread of the thread pool, and a handler throws nothing.
     /// </summary>
-    event Action<string>? IconsUnreadable;
+    event Action<string>? ContentMissing;
 
     /// <summary>
     /// Ends the work on the request before and tests both files in the background, then loads the game data from them

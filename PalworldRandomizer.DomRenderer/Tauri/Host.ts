@@ -55,7 +55,10 @@ function NewAppProcess(dotNet: DotNetSetup, gameData: IDotNetListener<string>): 
     const app = new AppProcess(dotNet, new ProgramFile(), candidate => StartProgram(candidate, LogError, () => {
         LogPhase("AppAnswered");
     }, line => {
-        gameData.Take(line);
+        // The page reads the lists of a game in a turn of its own, because taking their bytes already keeps it busy.
+        setTimeout(() => {
+            gameData.Take(line);
+        });
     }));
     FollowProgram(gameData, app);
     return app;

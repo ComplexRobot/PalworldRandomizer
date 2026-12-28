@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from browsers.loaded_game_data import ICON_NAMES
+from browsers.loaded_game_data import ALPHA_ICON, ICON_NAMES
 from browsers.script_constants import constant
 from file_kinds import RENDERER
 from text_files import ENCODING
@@ -15,12 +15,14 @@ SCRIPTS = "PageReports"
 # The names of the icons to draw, of which the app saves all but the last one.
 DRAWN_NAMES = (*ICON_NAMES, "PalIcon/T_none.png")
 
-# What shows for an icon: the size of the picture of each made-up texture, or the text in the place of a missing one.
+# What shows for an icon: the size of the picture of each made-up texture, or of its visible part, or the text in the
+# place of a missing one.
 PICTURE = "8x8"
+VISIBLE_PART = "4x4"
 NO_PICTURE = json.loads(constant("_noPicture", Path(RENDERER, SCRIPTS, "DrawIcons.tsx").read_text(encoding=ENCODING)))
 
 # What shows for DRAWN_NAMES while the page can draw every saved icon.
-SHOWN_ICONS = [*[PICTURE] * len(ICON_NAMES), NO_PICTURE]
+SHOWN_ICONS = [*(VISIBLE_PART if name == ALPHA_ICON else PICTURE for name in ICON_NAMES), NO_PICTURE]
 
 
 # Bundles the script of the name in SCRIPTS, with everything that it imports, into the folder and returns the path of

@@ -1,6 +1,7 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using NUnit.Framework;
+using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
 using PalworldRandomizer.Core.Serializer;
 
@@ -12,6 +13,10 @@ namespace CSharpTests;
 public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// <summary>The time in which each state has to come and each file has to close.</summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
+
+    /// <summary>The names of the files with the symbols of the game that each loading saves.</summary>
+    private static readonly IEnumerable<string> _symbols =
+        [.. ElementType.All.Select(element => $"{element.PictureName}.png"), "T_icon_enemy_strong.png"];
 
     /// <summary>The folder of the icons of the present test.</summary>
     private string _icons = "";
@@ -62,7 +67,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
             Is.EquivalentTo([(FieldArea, 5, 7), (Cage, 3, 4), (Egg, 1, 1)]));
         Assert.That(data.AreaData[Egg].SpawnEntries[0].SpawnList[0].Name, Is.EqualTo(Pal));
         Assert.That(IconNames(), Is.EquivalentTo(["T_CommonHuman_icon_normal.png", "T_MadeUpPal.png",
-            "T_icon_unknown.png", MadeUpGameFiles.WeaponIcon]));
+            "T_icon_unknown.png", MadeUpGameFiles.WeaponIcon, .. _symbols]));
     }
 
     /// <summary>
@@ -146,22 +151,23 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         AssertReady(1);
         Assert.That(lost, Has.Count.EqualTo(1));
         Assert.That(lost[0].Message, Does.Contain(blocked));
-        Assert.That(IconNames(), Is.EquivalentTo(["PalIcon", MadeUpGameFiles.WeaponIcon]));
+        Assert.That(IconNames(), Is.EquivalentTo(["PalIcon", MadeUpGameFiles.WeaponIcon, .. _symbols]));
         LoadPassing(2);
         AssertReady(2);
         Assert.That(lost, Has.Count.EqualTo(2));
     }
 
     /// <summary>
-    /// Each loading of an archive whose icons cannot all be read tells so once and still ends well, and a loading of
-    /// one with every icon tells nothing.
+    /// Each loading of an archive that lacks pictures, words or other things for the lists tells so once and still ends
+    /// well, and a loading of one that has them all tells nothing.
     /// </summary>
     [TestCase(MadeUpGameFiles.BrokenIconsArchive)]
     [TestCase(MadeUpGameFiles.IconRowsWithoutColumnArchive)]
     [TestCase(MadeUpGameFiles.IconTableWithoutPathsArchive)]
-    public void EachLoadingTellsOnceOfIconsThatCannotBeRead(string archive) {
+    [TestCase("archive_broken_lists.pak")]
+    public void EachLoadingTellsOnceOfWhatCannotBeRead(string archive) {
         List<string> texts = [];
-        _requests.IconsUnreadable += texts.Add;
+        _requests.ContentMissing += texts.Add;
         LoadPassing(1);
         AssertReady(1);
         Assert.That(texts, Is.Empty);
@@ -171,7 +177,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
                 () => Files.Open(MadeUpGameFiles.Mappings));
             AssertReady(request);
             Assert.That(texts, Has.Count.EqualTo(request - 1));
-            Assert.That(texts[^1], Is.EqualTo(_requests.GameData!.IconFaultText));
+            Assert.That(texts[^1], Is.EqualTo(_requests.GameData!.FaultText));
         }
     }
 

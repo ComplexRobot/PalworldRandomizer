@@ -39,13 +39,13 @@ public abstract class MadeUpGameFileTests {
     public void DeleteFiles() => Files.Dispose();
 
     /// <summary>
-    /// Loads the game data of the archive with that file name and closes the archive. The icons go to the folder of the
-    /// made-up game files.
+    /// Loads the game data of the archive with the file name <paramref name="name"/>, whose mapping file has the file
+    /// name <paramref name="mappings"/>, and closes the archive. The icons go to the folder of the made-up game files.
     /// </summary>
-    protected Data LoadArchive(string name) {
+    protected Data LoadArchive(string name, string mappings = MadeUpGameFiles.Mappings) {
         GameFileLoader loader = new(new FileIconStore(Files.PathOf("Icons")));
-        using VfsFileProvider files = loader.Open(() => Files.Open(name), () => Files.Open(MadeUpGameFiles.Mappings),
-            "", CancellationToken.None);
+        using VfsFileProvider files = loader.Open(() => Files.Open(name), () => Files.Open(mappings), "",
+            CancellationToken.None);
         return loader.Load(files);
     }
 }

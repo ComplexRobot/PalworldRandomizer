@@ -131,14 +131,15 @@ public class VfsFileProvider(IIconStore icons)
     /// <param name="forceOverwrite">
     /// If <see langword="true"/>, force the icon to be overwritten instead of skipping it when it already exists.
     /// </param>
+    /// <param name="cutsEdges">Whether the icon lacks the edges in which the texture shows nothing.</param>
     /// <returns>The name of the icon in the icon store.</returns>
-    public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite) {
+    public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite, bool cutsEdges = false) {
         string name = Path.Combine(saveFolder, this[path].NameWithoutExtension + ".png");
 
         if (_savedImagePaths.Add(name) && (forceOverwrite || !icons.Exists(name))) {
             UTexture texture = LoadAsset(path).OfType<UTexture>().FirstOrDefault()
                 ?? throw new InvalidDataException($"'{path}' does not contain texture data.");
-            WriteIcon(name, TexturePng.Encode(texture));
+            WriteIcon(name, cutsEdges ? TexturePng.EncodeVisible(texture) : TexturePng.Encode(texture));
         }
 
         return name;
@@ -156,14 +157,19 @@ public class VfsFileProvider(IIconStore icons)
     }
 
     /// <summary>
+    /// Has CUE4Parse throw at an error in an export. It otherwise drops the error and keeps what it read before, such
+    /// as the first rows of a table. The switch is static and stays on, so no thread can turn it off while another one
+    /// reads.
+    /// </summary>
+    internal static void ReportDamagedContent() => Globals.FatalObjectSerializationErrors = true;
+
+    /// <summary>
     /// Loads the package at <paramref name="path"/> and returns its exports, each of which CUE4Parse reads when the
     /// caller takes it. Throws <see cref="InvalidDataException"/> when the package cannot be loaded. An export whose
     /// content cannot be read throws a <see cref="ParserException"/> when the caller takes it.
     /// </summary>
     public IEnumerable<UObject> LoadAsset(string path) {
-        // Without this switch, CUE4Parse drops an error in an export and keeps what it read before, such as the first
-        // rows of a table. The switch is static and stays on, so no thread can turn it off while another one reads.
-        Globals.FatalObjectSerializationErrors = true;
+        ReportDamagedContent();
 
         if (TryLoadPackage(path, out IPackage? package)) {
             return package.GetExports();

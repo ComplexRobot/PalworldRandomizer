@@ -27,7 +27,7 @@ internal static partial class GameDataCalls {
     public static Task Listen([JSMarshalAs<JSType.Function<JSType.String>>] Action<string> tell,
         [JSMarshalAs<JSType.Function<JSType.String>>] Action<string> log) {
         _requests.StateChanged += tell;
-        _requests.IconsUnreadable += log;
+        _requests.ContentMissing += log;
         return Task.CompletedTask;
     }
 
