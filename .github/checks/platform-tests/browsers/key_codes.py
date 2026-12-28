@@ -10,6 +10,7 @@ KEY_CODES = {
     Key.TAB: ("Tab",),
     Key.LEFT: ("ArrowLeft",),
     Key.RIGHT: ("ArrowRight",),
+    Key.UP: ("ArrowUp",),
     Key.DOWN: ("ArrowDown",),
     Key.ESCAPE: ("Escape",),
     Key.ENTER: ("Enter",),

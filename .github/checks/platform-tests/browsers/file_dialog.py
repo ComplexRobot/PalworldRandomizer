@@ -34,11 +34,15 @@ class FileDialog:
     # Has the function open the dialog, enters the path of the file and waits until the dialog has closed. Fails the
     # step when the dialog does not open or close in time.
     def choose(self, file: Path, open_dialog: Callable[[], None]) -> None:
+        self.open(open_dialog)
+        self._enter(file)
+        self._wait_for_close(file)
+
+    # Has the function open the dialog and waits until the page has lost the focus to it.
+    def open(self, open_dialog: Callable[[], None]) -> None:
         losses = self.focus_losses()
         open_dialog()
         self._wait_until("open the file dialog", "a page without the focus", lambda: self.focus_losses() > losses)
-        self._enter(file)
-        self._wait_for_close(file)
 
     # How often the page has lost the focus, as it does to each dialog.
     def focus_losses(self) -> int:
@@ -50,24 +54,27 @@ class FileDialog:
         self._clock.sleep(READY_SECONDS)
 
         if sys.platform == MAC:
-            self._press(*PATH_KEYS)
+            self.press(*PATH_KEYS)
             self._clock.sleep(READY_SECONDS)
 
         self._device.type_text(str(file))
         self._clock.sleep(READY_SECONDS)
-        self._press(Key.ENTER)
+        self.press(Key.ENTER)
 
         if sys.platform == MAC:
             self._clock.sleep(READY_SECONDS)
-            self._press(Key.ENTER)
+            self.press(Key.ENTER)
 
     # Waits until the dialog has closed.
     def _wait_for_close(self, file: Path) -> None:
-        self._wait_until(f"choose {file} in the file dialog", "the window of the browser alone in the foreground",
-            self._is_alone)
+        self.wait_until_alone(f"choose {file} in the file dialog")
+
+    # Waits until the browser has no window but that of the page again, in the step.
+    def wait_until_alone(self, step: str) -> None:
+        self._wait_until(step, "the window of the browser alone in the foreground", self.is_alone)
 
     # Presses the keys in order and releases them in reverse order.
-    def _press(self, *keys: Key | str) -> None:
+    def press(self, *keys: Key | str) -> None:
         for key in keys:
             self._device.press_key(key)
 
@@ -80,7 +87,7 @@ class FileDialog:
 
     # Whether the browser has no window but that of the page, which has the keys. Its reader fails for a second window,
     # as a dialog is on Linux.
-    def _is_alone(self) -> bool:
+    def is_alone(self) -> bool:
         try:
             return self._window_reader.read_window().foreground
         except (DriverError, StepFailure):

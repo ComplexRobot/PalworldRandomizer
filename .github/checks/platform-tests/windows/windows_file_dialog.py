@@ -20,10 +20,13 @@ NAME_BOX = "File name:"
 # The dialog of Windows, a window that belongs to the one of the app. The box for the name of the file has the keys at
 # first, and the list with the types of files follows it.
 class WindowsFileDialog(FileDialog):
-    # Finds the dialog among the windows whose handles belongs takes, and waits on the clock.
-    def __init__(self, belongs: Callable[[int], bool], device: InputDevice, clock: Clock) -> None:
+    # Finds the dialog among the windows whose handles belongs takes, and waits on the clock. all_files_key goes from
+    # the type with which the dialog opens to all files, which by default come after it in the list.
+    def __init__(self, belongs: Callable[[int], bool], device: InputDevice, clock: Clock,
+        all_files_key: Key = Key.DOWN) -> None:
         super().__init__(WindowsControlReader(self._handle), device)
         self._belongs = belongs
+        self._all_files_key = all_files_key
         self._box = PathBox(self._name_box, self.actions, clock)
 
     # FileDialog: whether one of the windows is a visible dialog.
@@ -38,9 +41,9 @@ class WindowsFileDialog(FileDialog):
     def wait_for_close(self, path: Path) -> None:
         self._box.wait_for_close(path)
 
-    # FileDialog: goes to the list, opens it and takes the row after the first one.
+    # FileDialog: goes to the list, opens it and takes the row of all files.
     def show_all_files(self, type_name: str) -> None:
-        for key in (Key.TAB, Key.DOWN, Key.DOWN, Key.ENTER):
+        for key in (Key.TAB, Key.DOWN, self._all_files_key, Key.ENTER):
             self.actions.press_keys(key)
 
     # The box for the name of the file, None while no dialog is open. It is the holder of the box, which has the keys

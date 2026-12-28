@@ -12,6 +12,7 @@ class Key(Enum):
     TAB = "Tab"
     LEFT = "Left"
     RIGHT = "Right"
+    UP = "Up"
     DOWN = "Down"
     ESCAPE = "Escape"
     ENTER = "Enter"

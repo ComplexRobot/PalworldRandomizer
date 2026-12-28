@@ -44,6 +44,7 @@ KEY_CODES = {
     Key.TAB: _KeyCode(48),
     Key.LEFT: _KeyCode(123),
     Key.RIGHT: _KeyCode(124),
+    Key.UP: _KeyCode(126),
     Key.DOWN: _KeyCode(125),
     Key.ESCAPE: _KeyCode(53),
     Key.ENTER: _KeyCode(36),

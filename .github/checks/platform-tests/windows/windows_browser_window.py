@@ -10,9 +10,13 @@ class WindowsBrowserWindow:
     def __init__(self, processes: ProfileProcesses) -> None:
         self._processes = processes
 
+    # The handles of every window that the browser shows. The open list of types in a file dialog of Firefox is one too.
+    def handles(self) -> list[int]:
+        return shown_windows(self._processes.ids())
+
     # The window's handle. Fails the step when the browser shows no window or several.
     def handle(self) -> int:
-        handles = shown_windows(self._processes.ids())
+        handles = self.handles()
 
         if len(handles) != 1:
             raise StepFailure("find the browser's window", "one window",

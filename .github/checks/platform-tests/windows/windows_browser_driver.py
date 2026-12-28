@@ -3,6 +3,7 @@ from functools import partial
 
 from browsers.browser_driver import BrowserDriver
 from browsers.browser_program import BrowserProgram
+from browsers.listed_file_filter import ListedFileFilter
 from browsers.profile_processes import ProfileProcesses
 from browsers.tabbed_browser_driver import tabbed_browser_driver
 from cases.operating_system import OperatingSystem
@@ -26,8 +27,10 @@ def windows_browser_driver(program: BrowserProgram, clock: Clock, camera: Screen
     processes = ProfileProcesses(program, clock)
     window = WindowsBrowserWindow(processes)
     device = WindowsInputDevice(clock)
-    dialog = WindowsFileDialog(lambda handle: win32.owner_of(handle) == window.handle(), device, clock)
+    dialog = WindowsFileDialog(lambda handle: win32.owner_of(handle) in window.handles(), device, clock,
+        program.all_files_key)
     driver = tabbed_browser_driver(OperatingSystem.WINDOWS, processes, WindowsControlReader(window.handle),
         WindowsWindowReader(window.handle), device, TAB_MODIFIERS[OperatingSystem.WINDOWS], window.activate, clock,
         camera)
-    return replace(driver, file_dialog=partial(WindowsBrowserFileDialog, dialog.choose, dialog.wait_for_close))
+    return replace(driver, file_dialog=partial(WindowsBrowserFileDialog, dialog.choose, dialog.wait_for_close),
+        file_filter=partial(ListedFileFilter, dialog))

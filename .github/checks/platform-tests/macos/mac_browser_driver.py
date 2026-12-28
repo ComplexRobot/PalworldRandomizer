@@ -1,8 +1,10 @@
 from dataclasses import replace
+from functools import partial
 from pathlib import Path
 
 from browsers.browser_driver import BrowserDriver
 from browsers.tabbed_browser_driver import tabbed_browser_driver
+from browsers.untaken_file_filter import UntakenFileFilter
 from cases.damaged_settings import DAMAGED_TITLE
 from cases.operating_system import OperatingSystem
 from cases.shortcut_action import ShortcutAction
@@ -16,7 +18,9 @@ from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
+from macos.mac_file_dialog import MacFileDialog
 from macos.mac_window_reader import MacWindowReader
+from macos.quartz_input_device import QuartzInputDevice
 from macos.safari_processes import STORAGE_BLOCKED, SafariProcesses
 
 # The seconds after each key and mouse event. Safari takes the events in their order without the longer pause of the
@@ -49,5 +53,6 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
         MacWindowReader(accessibility, window, graphics, processes),
         AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
         TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, clock, camera, OPENED_TAB)
+    dialog = MacFileDialog(processes, QuartzInputDevice(graphics, clock), clock)
     return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE,
-        describe_screen=graphics.describe_screen)
+        describe_screen=graphics.describe_screen, file_filter=partial(UntakenFileFilter, dialog))

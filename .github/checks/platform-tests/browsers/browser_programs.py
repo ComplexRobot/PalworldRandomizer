@@ -5,6 +5,7 @@ from pathlib import Path
 
 from browsers.browser_program import BrowserProgram
 from cases.browser import Browser
+from driver.key import Key
 
 # The features of Chrome that it runs without. TcpPortRandomizationWin asks Windows for a random port for each
 # connection. Windows then refuses about one connection in 16,384 with error 10055, when it picks port 65535, and Chrome
@@ -59,14 +60,14 @@ def firefox_text(preferences: Mapping[str, bool | int | str]) -> str:
 # Chrome at the path of its executable.
 def chrome(executable: Path) -> BrowserProgram:
     return BrowserProgram(executable, lambda profile: (f"--user-data-dir={profile}", *CHROME_ARGUMENTS), {},
-        (CHROME_LOG,))
+        (CHROME_LOG,), Key.DOWN)
 
 
 # Firefox at the path of its executable. On Windows that executable starts the browser as another process, and
 # -wait-for-browser keeps the first process running until the browser ends.
 def firefox(executable: Path) -> BrowserProgram:
     return BrowserProgram(executable, lambda profile: ("-wait-for-browser", "-profile", str(profile)),
-        {FIREFOX_PREFERENCES_FILE: firefox_text(FIREFOX_PREFERENCES)}, ())
+        {FIREFOX_PREFERENCES_FILE: firefox_text(FIREFOX_PREFERENCES)}, (), Key.UP)
 
 
 # The function that gives the program of each browser at the path of its executable.

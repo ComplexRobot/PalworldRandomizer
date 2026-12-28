@@ -3,8 +3,11 @@ from dataclasses import dataclass
 
 from browsers.browser_launcher import BrowserLauncher
 from browsers.file_dialog import FileDialog
+from browsers.file_filter import FileFilter
+from browsers.keyed_file_filter import KeyedFileFilter
 from cases.shortcut import Chord
 from driver.app_window_reader import AppWindowReader
+from driver.clock import Clock
 from driver.control_reader import ControlReader
 from driver.input_device import InputDevice
 from driver.key import Key
@@ -39,3 +42,5 @@ class BrowserDriver:
     describe_screen: Callable[[], str] | None = None
     # Makes the dialog in which the user of the browser chooses a file, from the parts that FileDialog takes.
     file_dialog: Callable[..., FileDialog] = FileDialog
+    # Makes what tells which files that dialog offers.
+    file_filter: Callable[[FileDialog, Clock], FileFilter] = KeyedFileFilter

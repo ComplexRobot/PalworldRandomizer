@@ -1,9 +1,10 @@
 # Usage: python3 -B -W error .github/checks/platform-tests/browser_cases.py <Chrome, Firefox or Safari> <folder>
 # Runs every shared platform test case that applies to the browser on the published browser app, in the browser that is
 # installed on this system, with real keys and clicks, and then the checks of the app's start, of the choice of the game
-# files and of the loading of their data. Saves a picture of the screen at each failure in the folder. Run it from the
-# repo's root with the browser publication and the page report scripts in their places and the packages psutil and
-# Pillow installed, on Linux also PyGObject, Xlib and GTK 3, in the session that linux_session.sh starts with xfwm4.
+# files, of the loading of their data and of the files that the dialog offers. Saves a picture of the screen at each
+# failure in the folder. Run it from the repo's root with the browser publication and the page report scripts in their
+# places and the packages psutil and Pillow installed, on Linux also PyGObject, Xlib and GTK 3, in the session that
+# linux_session.sh starts with xfwm4.
 # Exits 0 when at least one case ran and every case and check passed, else 1.
 import sys
 from collections.abc import Callable
@@ -15,6 +16,7 @@ from browsers.browser_target import BrowserTarget, browser_target
 from browsers.dotnet_start_checks import DotnetStartChecks
 from browsers.file_checks import FileChecks
 from browsers.file_dialog import FileDialog
+from browsers.file_filter_checks import FileFilterChecks
 from browsers.game_data_checks import GameDataChecks
 from browsers.later_visit_checks import LaterVisitChecks
 from browsers.page_loads import PageLoads
@@ -62,7 +64,8 @@ def main(browser: Browser, pictures: Path) -> int:
         StartChecks(target_of(blocks_storage=True), clock, sys.stdout).check_blocked_storage(),
         DotnetStartChecks(lambda handler: target_of(handler=handler), clock, sys.stdout).run(),
         check_files(keeps_files, system, target_of(plants_files=False), clock),
-        check_game_data(keeps_files, system, target_of(plants_files=False), clock)]
+        check_game_data(keeps_files, system, target_of(plants_files=False), clock),
+        check_file_filter(system, target_of(plants_files=False), clock)]
 
     # Chrome alone opens no dialog in a small window, for the same reason on every system.
     if browser == Browser.CHROME and system.operating_system == OperatingSystem.LINUX:
@@ -108,6 +111,12 @@ def check_game_data(keeps_files: bool, system: BrowserSystem, target: BrowserTar
     supplies = supplies_of(system, target, clock)
     visit = LaterVisitChecks(target, dialog, supplies.foreign_drag, supplies.reload, clock, sys.stdout)
     return visit.check_loading_after_the_question() and passed
+
+
+# Runs the check of the files that the dialog offers on the target, which starts without remembered files. Returns
+# whether it passed.
+def check_file_filter(system: BrowserSystem, target: BrowserTarget, clock: Clock) -> bool:
+    return FileFilterChecks(target, dialog_of(system, target, clock), clock, sys.stdout).check_archive_dialog()
 
 
 # The dialog of the system in which the user of the browser chooses a file.
