@@ -3,10 +3,10 @@ import type { IconState } from "./IconState.ts";
 import type { IIconPictures } from "./IIconPictures.ts";
 
 /**
- * The most icons in memory that nothing shows, so that a list which scrolls back reads none of them again. An icon of
- * the game has about 19 KB, so they take about 2 MB.
+ * The most icons in memory that nothing shows, so that a list which scrolls back reads none of them again. This holds
+ * those of all characters of the game. An icon has about 19 KB, so they take about 23 MB.
  */
-const _mostUnused = 100;
+const _mostUnused = 1200;
 
 /** The state of an icon that the app has not read yet. */
 const _reading: IconState = { Kind: "Reading" };

@@ -1,4 +1,4 @@
-/** A member of a group as its row shows it. */
+/** A member of a group as its tile shows it. */
 export interface IListedMember {
     /** The key of the area or the symbol of the character, by which the settings know it. */
     readonly Name: string;
@@ -9,7 +9,7 @@ export interface IListedMember {
     /** The code of the language of the title, or null when it belongs to none. */
     readonly TitleLanguage: string | null;
 
-    /** The symbol of the character, or null when the title is all that the row shows. */
+    /** The symbol of the character, or null when the title is all that the tile shows. */
     readonly Symbol: string | null;
 
     /** Whether the game data calls the character a boss. */

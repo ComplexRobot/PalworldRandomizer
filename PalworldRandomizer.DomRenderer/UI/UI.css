@@ -3,7 +3,7 @@
 @import "./App.css";
 @import "./Shared/SymbolText.css";
 @import "./Shared/Switch.css";
-@import "./Shared/LongList.css";
+@import "./Shared/TileGrid.css";
 @import "./Shared/WarningBlock.css";
 @import "./Shared/FlatButton.css";
 @import "./Shared/TextBox.css";
@@ -24,7 +24,7 @@
 @import "./Settings/SettingRow.css";
 @import "./Settings/MemberGroup.css";
 @import "./Randomizer/RarityWeights.css";
-@import "./Randomizer/MemberRow.css";
+@import "./Randomizer/MemberTile.css";
 @import "./Randomizer/GameNote.css";
 @import "./Setup/SetupCategory.css";
 @import "./Setup/SetupSection.css";

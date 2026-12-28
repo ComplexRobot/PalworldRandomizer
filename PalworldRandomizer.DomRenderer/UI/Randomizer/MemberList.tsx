@@ -1,13 +1,13 @@
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { IPageServices } from "../Pages/IPageServices.ts";
-import { LongList } from "../Shared/LongList.tsx";
+import { TileGrid } from "../Shared/TileGrid.tsx";
 import { VisibleParts } from "../Shared/VisibleParts.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IListedMember } from "./IListedMember.ts";
 import type { MemberKind } from "./MemberKind.ts";
-import { MemberRow } from "./MemberRow.tsx";
-import { IsMemberDisabled, IsMemberOn, KeptAreas } from "./MemberRules.ts";
+import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
+import { MemberTile } from "./MemberTile.tsx";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 
 /** What the list of a group shows and acts on. */
@@ -43,18 +43,18 @@ function DrawMemberList(properties: IMemberListProperties): ReactNode {
     const onSwitch = useCallback((name: string, isOn: boolean) => {
         randomizer.ChangeMember({ Group: group, Name: name, IsOn: isOn });
     }, [randomizer, group]);
-    return <LongList>
+    return <TileGrid>
         {properties.Members.map(member => <li key={member.Name}>
-            <MemberRow Member={member} Kind={properties.Kind}
-                IsOn={IsMemberOn(values[group] === true, changed, member.Name)}
-                IsDisabled={IsMemberDisabled(isDisabled, keptAreas, member.Name)} Icons={services.Icons}
-                Visible={visible} Texts={properties.Texts} OnSwitch={onSwitch} />
+            <MemberTile Member={member} Kind={properties.Kind}
+                IsOn={IsMemberOn(values[group] === true, changed, member.Name)} IsGroupDisabled={isDisabled}
+                Keeper={keptAreas.get(member.Name) ?? null} Icons={services.Icons} Visible={visible}
+                Texts={properties.Texts} OnSwitch={onSwitch} />
         </li>)}
-    </LongList>;
+    </TileGrid>;
 }
 
 /**
- * The members of a group, each with a switch of its own. React draws the list anew only when one of its properties
- * changes or one of the settings that it follows.
+ * The members of a group, each with a tile that turns it on or off. React draws the list anew only when one of its
+ * properties changes or one of the settings that it follows.
  */
 export const MemberList: (properties: IMemberListProperties) => ReactNode = memo(DrawMemberList);

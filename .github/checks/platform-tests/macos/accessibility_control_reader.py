@@ -15,6 +15,7 @@ ATTRIBUTES = (ROLE, SUBROLE, TITLE, DESCRIPTION, VALUE, POSITION, SIZE, FOCUSED,
     ROLE_DESCRIPTION)
 STATIC_TEXT = "AXStaticText"
 RADIO_BUTTON = "AXRadioButton"
+CHECK_BOX = "AXCheckBox"
 UNKNOWN_SUBROLE = "AXUnknown"
 # The role of each accessibility role that maps to one other than OTHER. A tab is a radio button to the system: AppKit
 # gives it the subrole AXTabButton and WebKit gives it none. So an option of a setting counts as a tab too.
@@ -29,12 +30,13 @@ ROLES = {
     "AXPopUpButton": Role.COMBO_BOX,
     "AXSplitter": Role.SEPARATOR,
     "AXIncrementor": Role.NUMBER_BOX,
+    CHECK_BOX: Role.CHECK_BOX,
 }
 # The subrole that tells a switch from a check box.
 SWITCH_SUBROLE = "AXSwitch"
 # The accessibility roles of what gives the value 1 while it is chosen or on: a tab, a row of a menu with a check mark,
 # and a check box or a switch.
-CHOICES = (RADIO_BUTTON, "AXMenuItem", "AXCheckBox")
+CHOICES = (RADIO_BUTTON, "AXMenuItem", CHECK_BOX)
 # The name that the driver gives each button of the window by its subrole. The green button is one for full screen, or
 # one that zooms while Option is down and in a window without full screen.
 WINDOW_BUTTONS = {

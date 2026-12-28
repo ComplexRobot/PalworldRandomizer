@@ -20,6 +20,7 @@ ROLES = {
     Atspi.Role.COMBO_BOX: Role.COMBO_BOX,
     Atspi.Role.SEPARATOR: Role.SEPARATOR,
     Atspi.Role.SPIN_BUTTON: Role.NUMBER_BOX,
+    Atspi.Role.CHECK_BOX: Role.CHECK_BOX,
 }
 
 # The attribute with the role that the page gives a control. The bus lists a switch as a toggle button, as it lists a
@@ -43,10 +44,10 @@ NO_CARET = -1
 # Reads the live controls of one window of the app's process from the AT-SPI accessibility bus: its frame, a dialog for
 # files, the open list of such a dialog or an alert, with every control it holds, each with its role, name, place on the
 # screen, focus and selection, and for a text box its text and caret from the AT-SPI text interface. A row of a menu
-# with a check mark counts as selected, and so does a switch that is on. A document is one that the window shows, since
-# Firefox also lists the pages of its other tabs. A control without a name that holds no other is named by its text,
-# because Firefox lists a text only as that of the control around it. The value of a dropdown is the name of the choice
-# that it shows, and that of a number box its number.
+# with a check mark counts as selected, and so does a switch or a check box that is on. A document is one that the
+# window shows, since Firefox also lists the pages of its other tabs. A control without a name that holds no other is
+# named by its text, because Firefox lists a text only as that of the control around it. The value of a dropdown is the
+# name of the choice that it shows, and that of a number box its number.
 class AtspiControlReader(RepeatingControlReader):
     # Reads the one window of the app's process among the windows.
     def __init__(self, windows: AccessibleWindows, app: WindowOwner) -> None:

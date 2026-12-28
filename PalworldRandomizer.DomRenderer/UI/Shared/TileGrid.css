@@ -1,0 +1,23 @@
+/* The tiles of a line are as high as the highest one. The gap holds the rings of the focus of two tiles. */
+.tile-grid {
+    --least-tile-width: 5.25rem;
+
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least-tile-width)), 1fr));
+    gap: var(--space-m);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* A change in one tile lays out no other one. */
+.tile-grid > li {
+    contain: layout style;
+    display: grid;
+    min-width: 0;
+}
+
+/* The ring of the focus shows whole when the browser scrolls to a tile, also to one that almost fills the page. */
+.tile-grid button {
+    scroll-margin-block: var(--space-s);
+}

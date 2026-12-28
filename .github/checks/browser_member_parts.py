@@ -1,6 +1,6 @@
 # The groups of areas and of characters on the Randomizer Settings page as several files of the browser checks use them:
-# the search box of a category, the button and the switch of each group, the rows of the open lists, and the way to load
-# made-up game files and to open a category with them.
+# the search box of a category, the button and the switch of each group, the tiles of the open lists, and the way to
+# load made-up game files and to open a category with them.
 import json
 
 from browser_app import PLUS
@@ -18,16 +18,15 @@ CLEAR_BUTTON = f"{CATEGORY}.querySelector('.clear-button')"
 GROUPS = f"[...{CATEGORY}.querySelectorAll('.member-group')]"
 LABEL_OF = "(group => group.querySelector('.setting-label').lastChild.textContent)"
 
-# The function that gives what the switch shows, as assistive technology tells it.
-STATE_OF = "(control => control.indeterminate ? 'mixed' : control.checked ? 'on' : 'off')"
+# The function that gives what the switch of a group or the tile of a member shows, as assistive technology tells it.
+STATE_OF = """(control => control.indeterminate ? 'mixed'
+    : control.checked || control.ariaChecked === 'true' ? 'on' : 'off')"""
 
-# The rows of the members of all open groups, the function that gives the switch of the row, and the switches.
-ROWS = f"[...{CATEGORY}.querySelectorAll('.member-row')]"
-SWITCH_OF = "(row => row.querySelector('.switch'))"
-MEMBER_SWITCHES = f"{ROWS}.map({SWITCH_OF})"
+# The tiles of the members of all open groups.
+TILES = f"[...{CATEGORY}.querySelectorAll('.member-tile')]"
 
 # The title of each member that shows, and the names of the open groups.
-TITLES = f"{ROWS}.map(row => row.querySelector('.member-title').textContent)"
+TITLES = f"{TILES}.map(tile => tile.querySelector('.member-title').textContent)"
 OPEN_GROUPS = (f"{GROUPS}.filter(group => group.querySelector('.group-button')?.ariaExpanded === 'true')"
     f".map({LABEL_OF})")
 
@@ -47,9 +46,9 @@ def group_state(label):
     return f"{STATE_OF}({control_of(label)})"
 
 
-# The switch of the member with the title.
-def member_switch(title):
-    return f"{SWITCH_OF}({ROWS}.find(row => row.querySelector('.member-title').textContent === {json.dumps(title)}))"
+# The tile of the member with the title.
+def member_tile(title):
+    return f"{TILES}.find(tile => tile.querySelector('.member-title').textContent === {json.dumps(title)})"
 
 
 # Presses the button of the group with the label, which is then open or closed as told.

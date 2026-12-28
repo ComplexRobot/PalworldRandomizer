@@ -22,13 +22,12 @@ export function WithMember(state: IRandomizerState, choice: IMemberChoice): IRan
     return { ...state, ChangedMembers: WithGroup(state.ChangedMembers, group, names) };
 }
 
-/** The keys of the areas that stay as they are in the game while the settings have the values. */
-export function KeptAreas(settings: readonly IRandomizerSetting[], values: SettingValues): ReadonlySet<string> {
-    return new Set(settings.flatMap(({ Name: name, KeptArea: area }) =>
-        area !== null && values[name] === true ? [area] : []));
-}
-
-/** Whether the switch of the member is disabled: with its whole group, or alone as one of the areas that stay. */
-export function IsMemberDisabled(isGroupDisabled: boolean, keptAreas: ReadonlySet<string>, name: string): boolean {
-    return isGroupDisabled || keptAreas.has(name);
+/**
+ * The areas that stay as they are in the game while the settings have the values, each by its key with the internal
+ * name of the setting that keeps it.
+ */
+export function KeptAreas(settings: readonly IRandomizerSetting[],
+    values: SettingValues): ReadonlyMap<string, string> {
+    return new Map(settings.flatMap(({ Name: name, KeptArea: area }) =>
+        area !== null && values[name] === true ? [[area, name] as const] : []));
 }

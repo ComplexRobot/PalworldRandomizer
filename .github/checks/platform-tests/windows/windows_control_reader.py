@@ -17,7 +17,7 @@ ROLES = {INTERFACES.UIA_DocumentControlTypeId: Role.DOCUMENT, INTERFACES.UIA_But
     INTERFACES.UIA_TabControlTypeId: Role.TAB_LIST, INTERFACES.UIA_TabItemControlTypeId: Role.TAB,
     INTERFACES.UIA_EditControlTypeId: Role.TEXT_BOX, INTERFACES.UIA_ComboBoxControlTypeId: Role.COMBO_BOX,
     INTERFACES.UIA_ThumbControlTypeId: Role.SEPARATOR, INTERFACES.UIA_SeparatorControlTypeId: Role.SEPARATOR,
-    INTERFACES.UIA_SpinnerControlTypeId: Role.NUMBER_BOX}
+    INTERFACES.UIA_SpinnerControlTypeId: Role.NUMBER_BOX, INTERFACES.UIA_CheckBoxControlTypeId: Role.CHECK_BOX}
 # Whether the list of a dropdown is open, by its state. Every other state tells nothing about a list.
 EXPANDED = {INTERFACES.ExpandCollapseState_Collapsed: False, INTERFACES.ExpandCollapseState_Expanded: True}
 WHOLE_TEXT = -1

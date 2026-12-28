@@ -19,6 +19,7 @@ class Role(enum.Enum):
     COMBO_BOX = enum.auto()
     SEPARATOR = enum.auto()
     SPIN_BUTTON = enum.auto()
+    CHECK_BOX = enum.auto()
     MENU = enum.auto()
     MENU_ITEM = enum.auto()
 

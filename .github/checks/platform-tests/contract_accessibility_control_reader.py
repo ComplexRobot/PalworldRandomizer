@@ -159,7 +159,7 @@ class AccessibilityControlReaderTests(unittest.TestCase):
         self.elements = SETTING_ELEMENTS
         controls = self.reader.read_controls().children
 
-        self.assertEqual([(Role.NUMBER_BOX, "7654321", False), (Role.OTHER, "", False), (Role.SWITCH, "", False),
+        self.assertEqual([(Role.NUMBER_BOX, "7654321", False), (Role.CHECK_BOX, "", False), (Role.SWITCH, "", False),
             (Role.SWITCH, "", True)], [(control.role, control.value, control.selected) for control in controls])
 
     # The driver takes the row of a menu that has the check mark as selected.

@@ -44,7 +44,7 @@
 /* The description, the warning and the members begin where the name does. */
 .group-button + .setting-description,
 .group-warning,
-.member-group > .long-list {
+.member-group > .tile-grid {
     padding-inline-start: calc(var(--symbol-size) + var(--space-m));
 }
 
@@ -52,10 +52,16 @@
     padding-block: var(--space-l);
 }
 
+/* The tiles keep clear of the line over them, and another line parts them from the next group. */
+.member-group > .tile-grid {
+    padding-block: var(--space-l) var(--space-xl);
+    border-bottom: var(--line-width) solid var(--color-line);
+}
+
 /* A narrow group keeps its width for the texts of the members. */
 @container (width < 20rem) {
     .group-warning,
-    .member-group > .long-list {
+    .member-group > .tile-grid {
         padding-inline-start: 0;
     }
 }

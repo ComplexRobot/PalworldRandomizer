@@ -85,6 +85,7 @@ CharactersNeedGameText: The app needs the game files to show the single characte
 GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.
 OpenSetupName: Choose game files
 BossMarker: Boss
+KeptAreaText: Unchanged by {0}
 AreaSelectionsCategoryName: Area Selections
 AreaGroupTypeCategoryName: Area Group Type
 SpawnGroupSettingsCategoryName: Spawn Group Settings

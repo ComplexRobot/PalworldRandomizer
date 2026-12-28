@@ -1,0 +1,198 @@
+/*
+    The tile of a character or an area. A tick in the corner and a filled tile tell that it is on. The icon of a
+    character that is off is gray and faded. The colors of the states stand in variables, which a contrast theme of the
+    system replaces.
+*/
+.member-tile {
+    --tile-line: var(--color-line-strong);
+    --tile-surface: transparent;
+    --tile-text: var(--color-text-dim);
+    --tick-line: var(--color-text-dim);
+    --tick-surface: transparent;
+    --tick-top: var(--space-s);
+    --faded-look: grayscale(1) brightness(1.4);
+
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xs);
+    min-width: 0;
+    padding: var(--space-s);
+    border: var(--line-width) solid var(--tile-line);
+    border-radius: var(--radius-m);
+    background: var(--tile-surface);
+    color: var(--tile-text);
+    font-size: var(--small-text-size);
+    line-height: var(--tile-line-height);
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.member-tile:hover:enabled {
+    --tile-surface: var(--color-hover);
+}
+
+.member-tile[aria-checked="true"] {
+    --tile-line: var(--color-accent);
+    --tile-surface: var(--color-accent-surface);
+    --tile-text: var(--color-text);
+    --tick-line: var(--color-accent);
+    --tick-surface: var(--color-accent);
+    --tick: var(--color-page);
+}
+
+.member-tile[aria-checked="true"]:hover:enabled {
+    --tile-surface: var(--color-selected);
+}
+
+.member-tile:disabled {
+    --tile-line: var(--color-line);
+    --tile-surface: transparent;
+    --tile-text: var(--color-disabled);
+    --tick-line: var(--color-disabled);
+}
+
+.member-tile[aria-checked="true"]:disabled {
+    --tick-surface: var(--color-disabled);
+}
+
+/* The ring stands outside, because a tile that is on has the color of the ring. */
+.member-tile:focus-visible {
+    outline-offset: var(--line-width);
+}
+
+/*
+    The box of the tick, and the tick over it, the symbol Checkmark. A turned or filtered part in each tile, also in one
+    out of view, would make a change of a whole group three times as slow.
+*/
+.member-tile::before,
+.member-tile[aria-checked="true"]::after {
+    position: absolute;
+    inset-block-start: var(--tick-top);
+    inset-inline-end: var(--space-s);
+    box-sizing: border-box;
+    width: var(--tick-size);
+    height: var(--tick-size);
+}
+
+.member-tile::before {
+    content: "";
+    border: var(--line-width) solid var(--tick-line);
+    border-radius: var(--radius-s);
+    background: var(--tick-surface);
+}
+
+.member-tile[aria-checked="true"]::after {
+    content: "\F294";
+    color: var(--tick);
+    font: var(--small-text-size) / var(--tick-size) var(--symbol-font);
+    text-align: center;
+}
+
+.member-icon {
+    flex: none;
+    width: 2.75rem;
+    height: 2.75rem;
+}
+
+/* The dark icons of the game need more light to show without their colors. */
+.member-tile:is([aria-checked="false"], :disabled) .game-icon {
+    filter: var(--faded-look);
+    opacity: 0.6;
+}
+
+.game-icon,
+.game-icon > img,
+.missing-icon {
+    display: block;
+    width: 100%;
+    height: 100%;
+}
+
+.game-icon > img {
+    object-fit: contain;
+}
+
+.missing-icon {
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+}
+
+/*
+    The names of the game hold letters that Inter lacks. They show in the font of the system, because the other fonts of
+    the app hold only some of these letters and would mix with it in one name. No line starts with a mark that belongs
+    to the letter before it.
+*/
+.member-title {
+    font-family: Inter, system-ui, sans-serif;
+    line-break: strict;
+}
+
+/* A long word breaks at a syllable where the browser knows the language, which a symbol has not. */
+.member-title[lang] {
+    hyphens: auto;
+    hyphenate-limit-chars: 10 4 4;
+}
+
+.member-symbol {
+    color: var(--color-text-dim);
+    font-size: var(--tile-symbol-size);
+}
+
+.boss-marker {
+    padding: 0 var(--space-s);
+    border: var(--line-width) solid var(--color-warning);
+    border-radius: var(--radius-s);
+    color: var(--color-warning);
+}
+
+.member-tile:disabled > :is(.member-symbol, .boss-marker) {
+    border-color: currentcolor;
+    color: var(--color-disabled);
+}
+
+/*
+    An area has no icon. Its texts begin at the left and leave room for the tick. Most names need the greater width for
+    two lines. A narrow page still holds two tiles beside each other.
+*/
+[data-members="areas"] .tile-grid {
+    --least-tile-width: min(10.25rem, max(8rem, 50% - var(--space-s)));
+}
+
+[data-members="areas"] .member-tile {
+    --tick-top: calc(var(--space-m) + (var(--tile-line-height) * var(--small-text-size) - var(--tick-size)) / 2);
+
+    align-items: flex-start;
+    padding: var(--space-m) calc(var(--tick-size) + 2 * var(--space-s)) var(--space-m) var(--space-m);
+    text-align: start;
+}
+
+/* A disabled tile keeps the gray of the rules above, which a contrast theme has too. */
+@media (forced-colors: active) {
+    .member-tile {
+        --tile-line: ButtonText;
+        --tile-surface: Canvas;
+        --tile-text: CanvasText;
+        --tick-line: ButtonText;
+        --tick-surface: Canvas;
+        --faded-look: grayscale(1);
+    }
+
+    .member-tile[aria-checked="true"]:enabled {
+        --tile-line: Highlight;
+        --tick-line: Highlight;
+        --tick-surface: Highlight;
+        --tick: HighlightText;
+    }
+
+    .member-tile:disabled {
+        --tile-line: GrayText;
+        --tick: Canvas;
+    }
+
+    /* The browser would lay the color of the page behind the symbol, over the filled box. */
+    .member-tile[aria-checked="true"]::after {
+        forced-color-adjust: none;
+    }
+}

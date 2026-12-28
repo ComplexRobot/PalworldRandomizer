@@ -119,6 +119,16 @@ class AtspiControlReaderTests(unittest.TestCase):
         self.assertEqual([(ControlRole.BUTTON, False), (ControlRole.SWITCH, False), (ControlRole.SWITCH, True)],
             [(control.role, control.selected) for control in self.reader.read_controls().children[-3:]])
 
+    # A check box is selected while it is on.
+    def test_a_check_box_is_selected_while_it_is_on(self) -> None:
+        for states in (set(), {"checked"}):
+            check_box = FakeAccessible(Role.CHECK_BOX, "Lamball")
+            check_box.states = states
+            self.frame.add_child(check_box)
+
+        self.assertEqual([(ControlRole.CHECK_BOX, False), (ControlRole.CHECK_BOX, True)],
+            [(control.role, control.selected) for control in self.reader.read_controls().children[-2:]])
+
     # The value of a dropdown is the name of its selected choice, which the bus lists in a menu. The driver lists no
     # choices as controls.
     def test_a_dropdown_has_the_name_of_its_selected_choice_as_its_value(self) -> None:

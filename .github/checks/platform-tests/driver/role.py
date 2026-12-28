@@ -12,6 +12,7 @@ class Role(Enum):
     SEPARATOR = "separator"
     NUMBER_BOX = "spinbutton"
     SWITCH = "switch"
+    CHECK_BOX = "checkbox"
     OTHER = "other"
 
 

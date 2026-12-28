@@ -115,6 +115,10 @@ class Locators:
     def switch(self, label: str) -> Control:
         return self._labeled(Role.SWITCH, "switch", label)
 
+    # The check box with the label. Fails the step unless the tree holds exactly one.
+    def check_box(self, label: str) -> Control:
+        return self._labeled(Role.CHECK_BOX, "check box", label)
+
     # The border with the label. Fails the step unless the tree holds exactly one.
     def border(self, label: str) -> Control:
         return self._labeled(Role.SEPARATOR, "border", label)

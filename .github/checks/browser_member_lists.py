@@ -1,15 +1,15 @@
 # The checks of the groups of areas and characters on the Randomizer Settings page in a real browser, for
-# browser_subpath.py: the note without the game files, and with the made-up ones the rows of the members, the switches
-# of groups and members by mouse and finger, the search, the warning, the names in two languages, the icons, the looks
-# of each state of a switch, small windows, and the choices after a reload.
+# browser_subpath.py: the note without the game files, and with the made-up ones the tiles of the members, the
+# switches of groups and the tiles by mouse and finger, the search, the warning, the names in two languages, the icons,
+# the looks of each state of a switch and of a tile, small windows, and the choices after a reload.
 import json
 
-from browser_app import IS_VISIBLE, PLUS, SHOWN_PAGE, is_focused, restarts
+from browser_app import APP_RING, IS_VISIBLE, PLUS, SHOWN_PAGE, is_focused, restarts
 from browser_category_parts import CATEGORIES, categories_with
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import choose_second_language
-from browser_member_parts import (CLEAR_BUTTON, GROUPS, MEMBER_SEARCH, MEMBER_SWITCHES, OPEN_GROUPS, ROWS,
-    STATE_OF, TITLES, group_of, group_state, load_game, member_switch, open_group, search_members)
+from browser_member_parts import (CLEAR_BUTTON, GROUPS, MEMBER_SEARCH, OPEN_GROUPS, STATE_OF, TILES, TITLES,
+    group_of, group_state, load_game, member_tile, open_group, search_members)
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, shown
 from browser_pages import drawn_fonts
 from browser_randomizer_parts import AREAS, CATEGORY, SAVED, SPAWNS, control_of, open_category, open_randomizer
@@ -42,16 +42,16 @@ SHOWS_WARNING = f"{WARNING}.innerText.includes('Many of these symbols do not wor
 # What the page says when a search finds nothing.
 NO_MATCH = f"{CATEGORY}.querySelector('.no-matches').textContent"
 
-# The title, the language, the symbol and the marker of each row that shows, null for each that it lacks.
-ROW_TEXTS = f"""{ROWS}.map(row => [...['.member-title', '.member-symbol', '.boss-marker']
-    .map(part => row.querySelector(part)?.textContent ?? null), row.querySelector('.member-title').lang])"""
+# The title, the symbol and the marker of each tile that shows, null for each that it lacks, and the language.
+TILE_TEXTS = f"""{TILES}.map(tile => [...['.member-title', '.member-symbol', '.boss-marker']
+    .map(part => tile.querySelector(part)?.textContent ?? null), tile.querySelector('.member-title').lang])"""
 
-# The function that tells whether the row has the picture of an icon, and the width and the height of each place of an
+# The function that tells whether the tile has the picture of an icon, and the width and the height of each place of an
 # icon.
-HAS_PICTURE = "(row => row.querySelector('.game-icon img')?.naturalWidth > 0)"
-ICON_SIZES = f"""{ROWS}.map(row => row.querySelector('.member-icon').getBoundingClientRect())
+HAS_PICTURE = "(tile => tile.querySelector('.game-icon img')?.naturalWidth > 0)"
+ICON_SIZES = f"""{TILES}.map(tile => tile.querySelector('.member-icon').getBoundingClientRect())
     .map(({{ width, height }}) => [width, height])"""
-ICON_SIZE = 36
+ICON_SIZE = 44
 
 # The changed members that the browser keeps.
 SAVED_MEMBERS = f"JSON.parse({SAVED})?.ChangedMembers"
@@ -62,13 +62,19 @@ SHAPES = f"""{GROUPS}.map(group => group.querySelector('.switch')).map(control =
     return [{STATE_OF}(control), getComputedStyle(control).justifyContent, thumb.width, thumb.height];
 }})"""
 
+# The look of the first tile that is on and the first one that is off: whether the tick shows on its box, which no color
+# behind the symbol covers in a contrast theme, and how much color, light and strength the icon has.
+TILE_LOOKS = f"""['on', 'off'].map(state => {TILES}.find(tile => {STATE_OF}(tile) === state)).map(tile => {{
+    const [box, tick] = ['::before', '::after'].map(part => getComputedStyle(tile, part));
+    const {{ filter, opacity }} = getComputedStyle(tile.querySelector('.game-icon'));
+    const isCovered = matchMedia('(forced-colors: active)').matches && tick.forcedColorAdjust !== 'none';
+    return [tick.content !== 'none' && tick.color !== box.backgroundColor && !isCovered, filter, opacity];
+}})"""
+WHOLE_ICON = ["none", "1"]
+FADED_STRENGTH = "0.6"
+
 # The small windows in CSS pixels.
 SMALL_WINDOWS = ((480, 360), (320, 480), (390, 844))
-
-# Adds the style that has the browser lay out all rows, and that style.
-ADDED_STYLE = "document.querySelector('#browser-check-style')"
-LAY_OUT_ALL = """document.head.append(Object.assign(document.createElement('style'), { id: 'browser-check-style',
-    textContent: '.long-list > li { content-visibility: visible; }' }))"""
 
 
 # Checks that the note of each category leads to Setup while no game is loaded, and that a switch of a group works.
@@ -99,17 +105,17 @@ def check_choices(page, results, way, press):
     open_group(page, OVERWORLD, press)
     results.check_value(page, f"Areas of a group opened by {way}", TITLES, FIELDS)
     results.check_value(page, f"Group after it opened by {way}", group_state(OVERWORLD), "on")
-    press(shown(page, member_switch(FIELDS[1])))
+    press(shown(page, member_tile(FIELDS[1])))
     results.check_value(page, f"Mixed group after a member turned off by {way}",
-        f"[{group_state(OVERWORLD)}, ...{MEMBER_SWITCHES}.map({STATE_OF})]", ["mixed", "on", "off"])
+        f"[{group_state(OVERWORLD)}, ...{TILES}.map({STATE_OF})]", ["mixed", "on", "off"])
     results.check_value(page, f"Member saved by {way}", f"Object.keys({SAVED_MEMBERS})", ["RandomizeField"])
     press(shown(page, control_of(OVERWORLD)))
     results.check_value(page, f"Mixed group turned on by {way}",
-        f"[{group_state(OVERWORLD)}, ...{MEMBER_SWITCHES}.map({STATE_OF})]", ["on", "on", "on"])
+        f"[{group_state(OVERWORLD)}, ...{TILES}.map({STATE_OF})]", ["on", "on", "on"])
     results.check_value(page, f"No changed member of a group that is on, by {way}", SAVED_MEMBERS, {})
 
     for title in FIELDS:
-        press(shown(page, member_switch(title)))
+        press(shown(page, member_tile(title)))
 
     results.check_value(page, f"Group off with its last member, by {way}", group_state(OVERWORLD), "off")
     press(shown(page, control_of(OVERWORLD)))
@@ -119,28 +125,28 @@ def check_choices(page, results, way, press):
         ["on", 0])
 
 
-# Checks the rows of characters: the name with its language, the symbol, the marker of a boss, and an icon of one size.
-def check_rows(page, results):
+# Checks the tiles of characters: the name with its language, the symbol, the marker of a boss, and an icon of one size.
+def check_tiles(page, results):
     open_category(page, SPAWNS, page.click_element)
 
     for label in (NORMAL, ALPHAS):
         open_group(page, label, page.click_element)
         shown(page, group_of(label))
-        results.check_value(page, f"Picture in each row of {label}",
-            f"[...{group_of(label)}.querySelectorAll('.member-row')].every({HAS_PICTURE})", True)
+        results.check_value(page, f"Picture in each tile of {label}",
+            f"[...{group_of(label)}.querySelectorAll('.member-tile')].every({HAS_PICTURE})", True)
 
-    results.check_value(page, "Row of a Pal with a name", f"{ROW_TEXTS}[0]", [ENGLISH, PAL, None, "en"])
-    results.check_value(page, "Row of a boss", f"{ROW_TEXTS}.find(row => row[1] === 'BOSS_{PAL}' || "
-        f"row[0] === 'BOSS_{PAL}')?.[2]", "Boss")
-    results.check_value(page, "Row of a Pal without a name", f"{ROW_TEXTS}.filter(row => row[1] === null && "
-        "row[3] === '').length > 0", True)
-    results.check_value(page, "Size of each icon", ICON_SIZES, [[ICON_SIZE] * 2] * page.value(f"{ROWS}.length"))
+    results.check_value(page, "Tile of a Pal with a name", f"{TILE_TEXTS}[0]", [ENGLISH, PAL, None, "en"])
+    results.check_value(page, "Tile of a boss",
+        f"{TILE_TEXTS}.find(texts => texts.includes('BOSS_{PAL}'))?.[2]", "Boss")
+    results.check_value(page, "Tile of a Pal without a name",
+        f"{TILE_TEXTS}.some(([, symbol,, language]) => symbol === null && language === '')", True)
+    results.check_value(page, "Size of each icon", ICON_SIZES, [[ICON_SIZE] * 2] * page.value(f"{TILES}.length"))
     page.save_screenshot("Members-of-two-groups")
 
 
 # Checks that the browser draws a Japanese name in a font of the system, because the app has only some of the letters.
 def check_system_font(page, results):
-    text = f"{ROWS}[0].querySelector('{NAME_SELECTOR}').firstChild.data"
+    text = f"{TILES}[0].querySelector('{NAME_SELECTOR}').firstChild.data"
     page.value(f"{text} = {json.dumps(JAPANESE)}")
     fonts, *_ = drawn_fonts(page, NAME_SELECTOR)
     results.check("Japanese name in fonts of the system", len(fonts) > 0 and not any(is_own for _, is_own in fonts),
@@ -168,7 +174,7 @@ def check_search(page, results):
     shown(page, MEMBER_SEARCH)
     page.click_element(MEMBER_SEARCH)
     search_members(page, "predator_")
-    results.check_value(page, "Members found by their symbols", f"{ROWS}.length === 2 && {OPEN_GROUPS}.length", 2)
+    results.check_value(page, "Members found by their symbols", f"{TILES}.length === 2 && {OPEN_GROUPS}.length", 2)
     page.save_screenshot("Members-found")
     page.click_element(shown(page, control_of(ADDITIONAL_SYMBOLS)))
     results.check_value(page, "Whole group turned on during a search",
@@ -185,28 +191,33 @@ def check_search(page, results):
     results.check_value(page, "Focus on the emptied search box", is_focused(MEMBER_SEARCH), True)
 
 
-# Checks that the shape of a switch tells on, mixed and off apart, in the usual look and in a contrast theme.
+# Checks that the shape of a switch tells on, mixed and off apart, and the tick and the icon of a tile on and off, in
+# the usual look and in a contrast theme.
 def check_shapes(page, results):
-    page.click_element(shown(page, member_switch(ENGLISH)))
+    page.emulate_focus()
+    page.click_element(shown(page, member_tile(ENGLISH)))
     page.wait_for(group_state(NORMAL), "mixed")
 
     for has_theme in (False, True):
         look = "in a contrast theme" if has_theme else "in the usual look"
         page.emulate_contrast_theme(has_theme)
+        faded = "grayscale(1)" if has_theme else "grayscale(1) brightness(1.4)"
         shapes = {state: tuple(shape) for state, *shape in page.value(SHAPES)}
         results.check(f"Shapes of the states {look}", len(shapes) == 3 and len(set(shapes.values())) == 3,
             f"the shapes {shapes}")
+        results.check_value(page, f"Tick and icon of a tile that is on and of one that is off {look}", TILE_LOOKS,
+            [[True, *WHOLE_ICON], [False, faded, FADED_STRENGTH]])
+        page.value(f"{TILES}[1].focus({{ focusVisible: true }})")
+        results.check_value(page, f"Ring of the focus around a tile {look}",
+            f"getComputedStyle({TILES}[1]).outlineStyle", APP_RING)
         page.save_screenshot(f"Members-mixed-{look.replace(' ', '-')}")
 
     page.emulate_contrast_theme(False)
 
 
 # Checks that in small windows with text of the usual and of double size nothing is wider than the page, cut or over
-# another text, with open and closed groups. The browser lays out every row meanwhile, because the parts of the others
-# lie where they do not show.
+# another text, with open and closed groups.
 def check_small_windows(page, results):
-    page.value(LAY_OUT_ALL)
-
     for size in SMALL_WINDOWS:
         page.set_size(*size)
 
@@ -217,7 +228,6 @@ def check_small_windows(page, results):
             shown(page, group_of(ALPHAS))
             page.save_screenshot(f"Members-{size[0]}-{pixels}")
 
-    page.value(f"{ADDED_STYLE}.remove()")
     page.set_text_size(STANDARD)
     page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
 
@@ -226,7 +236,7 @@ def check_small_windows(page, results):
 # once the remembered files are loaded, the lists.
 def check_next_visit(page, results):
     choose_second_language(page)
-    results.check_value(page, "Name in the second language", f"{ROW_TEXTS}[0]", [SPANISH, PAL, None, SPANISH_CODE])
+    results.check_value(page, "Name in the second language", f"{TILE_TEXTS}[0]", [SPANISH, PAL, None, SPANISH_CODE])
     results.check("App with a game after a reload", restarts(page), "the app started again")
     page.click_element(f"{SHOWN_PAGE}.querySelectorAll('.page-button')[0]")
     results.check_value(page, "Saved member after a reload", SAVED_MEMBERS, {"SpawnPals": [PAL]})
@@ -235,7 +245,7 @@ def check_next_visit(page, results):
     group = f"{GROUPS}[0]"
     page.click_element(f"{group}.querySelector('.group-button')")
     results.check_value(page, "Group and members after a reload",
-        f"[{STATE_OF}({group}.querySelector('.switch')), {STATE_OF}({MEMBER_SWITCHES}[0]), {TITLES}[0]]",
+        f"[{STATE_OF}({group}.querySelector('.switch')), {STATE_OF}({TILES}[0]), {TITLES}[0]]",
         ["mixed", "off", SPANISH])
 
 
@@ -247,7 +257,7 @@ def check_member_lists(page, results):
         load_game(page, results, folder, groups_archive(), AREAS)
         check_choices(page, results, "mouse", page.click_element)
         check_choices(page, results, "finger", page.tap_element)
-        check_rows(page, results)
+        check_tiles(page, results)
         check_system_font(page, results)
         check_warning(page, results)
         check_search(page, results)

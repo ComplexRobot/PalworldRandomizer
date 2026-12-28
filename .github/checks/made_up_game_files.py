@@ -451,16 +451,22 @@ def changed_archive(path, content=None):
     return archive_of({**made_up_files(GAME_VERSION, character_columns(), {}), path: content})
 
 
+# The files that give each Pal of the names an icon of its own.
+def own_icons(names):
+    folder = PAL_ICON.rpartition("/")[0]
+    icons = {name: f"{folder}/{name}.{name}" for name in names}
+    paths = {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()}
+    table = table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)
+    return dict([table]) | picture_files(*map(package_path, icons.values()))
+
+
 # An archive that passes the test and has as many more Pals as the count says, each with an icon of its own, so that the
 # loading lasts until the app has saved them all. FILES leaves it out, because most checks write every file of that
 # table, and this one is large.
 def archive_with_icons(version, count):
-    folder = PAL_ICON.rpartition("/")[0]
-    icons = {name: f"{folder}/{name}.{name}" for name in (f"{PAL}{number}" for number in range(count))}
-    files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in icons}), **loaded_files()}
-    paths = {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()}
-    files |= [table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)]
-    return archive(files | picture_files(*map(package_path, icons.values())))
+    names = [f"{PAL}{number}" for number in range(count)]
+    files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in names}), **loaded_files()}
+    return archive(files | own_icons(names))
 
 
 # The pictures that only the archives for the tests of the icons hold: that of the species that the second choice names,

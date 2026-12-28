@@ -65,9 +65,24 @@ function StateOf(name: string): readonly boolean[] {
     return [isMixed, isOn];
 }
 
-/** The accessible name of the switch of each member that shows. */
+/** The tile of each member that shows. The switch of a group has the role of a checkbox too. */
+function Tiles(): readonly HTMLElement[] {
+    return screen.queryAllByRole("checkbox").filter(control => control.localName === "button");
+}
+
+/** The accessible name of the tile of each member that shows. */
 function Members(): readonly (string | null)[] {
-    return screen.queryAllByRole("switch").map(member => member.getAttribute("aria-label"));
+    return Tiles().map(tile => tile.getAttribute("aria-label"));
+}
+
+/** Whether each member that shows is on, as assistive technology tells it. */
+function MembersOn(): readonly (string | null)[] {
+    return Tiles().map(tile => tile.getAttribute("aria-checked"));
+}
+
+/** Whether each member that shows is disabled. */
+function MembersDisabled(): readonly boolean[] {
+    return Tiles().map(tile => tile.matches(":disabled"));
 }
 
 /** The names of the open groups. */
@@ -86,40 +101,53 @@ AddLayout();
 AddVisibility();
 afterEach(cleanup);
 
-await test("a group opens to its members, of which each has a switch that changes this member alone", async () => {
+await test("a group opens to its members, of which each has a tile that changes this member alone", async () => {
     const { Randomizer: randomizer } = Draw("PossiblePalSpawns");
     Assert.deepEqual([Members(), OpenGroups()], [[], []]);
     await Click("Pals");
     Assert.deepEqual([Members(), OpenGroups()], [["Name of PalA, PalA", "Name of PalB, PalB"], ["Pals"]]);
-    await userEvent.click(screen.getByRole("switch", { name: "Name of PalA, PalA" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Name of PalA, PalA" }));
     Assert.deepEqual(randomizer.State.getState().ChangedMembers, { SpawnPals: ["PalA"] });
     Assert.deepEqual(StateOf("Pals"), [true, false]);
     await userEvent.click(GroupSwitch("Pals"));
     Assert.deepEqual(randomizer.State.getState().ChangedMembers, {});
     Assert.deepEqual(StateOf("Pals"), [false, true]);
-    Assert.deepEqual(screen.getAllByRole<HTMLInputElement>("switch").map(member => member.checked), [true, true]);
+    Assert.deepEqual(MembersOn(), ["true", "true"]);
 });
 
-await test("a click anywhere in the row of a member turns its switch", async () => {
+await test("a click anywhere in the tile of a member turns it off and on", async () => {
     Draw("AreaSelections");
     await Click("Cages");
     await userEvent.click(screen.getByText("Cage:B"));
-    Assert.deepEqual(screen.getAllByRole<HTMLInputElement>("switch").map(member => member.checked), [true, false]);
+    Assert.deepEqual(MembersOn(), ["true", "false"]);
+    await userEvent.click(screen.getByText("Cage:B"));
+    Assert.deepEqual(MembersOn(), ["true", "true"]);
 });
 
-await test("a row has the name in the language of the app over the symbol, and marks a boss", async () => {
+await test("a tile has the name in the language of the app over the symbol, and marks a boss", async () => {
     Draw("PossiblePalSpawns");
     await Click("Normal Bosses");
-    const row = screen.getByRole("listitem");
-    Assert.deepEqual(["Name of AlphaA", "Boss", "AlphaA"].map(text => within(row).getAllByText(text).length),
+    const tile = screen.getByRole("listitem");
+    Assert.deepEqual(["Name of AlphaA", "Boss", "AlphaA"].map(text => within(tile).getAllByText(text).length),
         [1, 1, 1]);
-    Assert.equal(within(row).getByText("Name of AlphaA").lang, "en");
+    Assert.equal(within(tile).getByText("Name of AlphaA").lang, "en");
     Assert.deepEqual(Members(), ["Name of AlphaA, AlphaA, Boss"]);
     cleanup();
     Draw("PossiblePalSpawns", { Services: { Settings: NewSettings("de") } });
     await Click("Normal Bosses");
     Assert.deepEqual(Members(), ["AlphaA, Boss"]);
     Assert.equal(screen.getByText("AlphaA").lang, "");
+});
+
+await test("a name and a symbol can wrap between the words in them, but not before a number at the end", async () => {
+    const characters = _game.Characters.map(character =>
+        ({ ...character, Symbol: `RAID_${character.Symbol}_2`, Names: new Map([["en", "No_Name"]]) }));
+    Draw("PossiblePalSpawns", { Lists: { ..._game, Characters: characters } });
+    await Click("Normal Bosses");
+    const tile = screen.getByRole("listitem");
+    Assert.deepEqual(Array.from(tile.querySelectorAll("wbr"), ({ previousSibling: before }) => before?.textContent),
+        ["No_", "RAID_", "Alpha"]);
+    Assert.deepEqual(Members(), ["No_Name, RAID_AlphaA_2, Boss"]);
 });
 
 await test("a search opens the groups with a match, and shows only the members that match", async () => {
@@ -134,7 +162,7 @@ await test("a search opens the groups with a match, and shows only the members t
     Assert.deepEqual([OpenGroups(), Members()], [[], []]);
     await Click("Clear the search");
     Assert.deepEqual([OpenGroups(), Members()], [["Pals"], ["Name of PalA, PalA", "Name of PalB, PalB"]]);
-    Assert.equal(screen.getAllByRole("checkbox").length, 19);
+    Assert.equal(screen.getAllByRole("checkbox").length - Tiles().length, 19);
 });
 
 await test("a search finds a character by its symbol, also when its name does not hold it", async () => {
@@ -172,23 +200,36 @@ await test("the warning of the additional symbols shows with the group open and 
     Assert.equal(screen.getAllByText(warning).length, 1);
 });
 
-await test("the members of a disabled group are disabled, and so is the area of Lamball At Start", async () => {
+await test("the tiles of a disabled group are disabled, and so is the area of Lamball At Start, with why", async () => {
     Draw("AreaSelections");
     await Click("Overworld Pals");
-    Assert.deepEqual(screen.getAllByRole("switch").filter(member => member.matches(":disabled"))
-        .map(member => member.getAttribute("aria-label")), [LamballArea]);
+    Assert.deepEqual([Members()[0], MembersDisabled()], [LamballArea, [true, false, false]]);
+    Assert.ok(screen.getByRole("checkbox", { name: LamballArea, description: "Unchanged by Lamball At Start" }));
+    Assert.equal(screen.getAllByText("Unchanged by Lamball At Start").length, 1);
+    cleanup();
+    Draw("AreaSelections", { Values: { StartSheepBall: false } });
+    await Click("Overworld Pals");
+    Assert.deepEqual([MembersDisabled(), screen.queryAllByText(/^Unchanged by/).length], [[false, false, false], 0]);
     cleanup();
     Draw("PossiblePalSpawns", { Values: { MethodFull: false, MethodNone: true } });
     await Click("Pals");
-    Assert.deepEqual(screen.getAllByRole("switch").map(member => member.matches(":disabled")),
-        [GroupSwitch("Pals").disabled, GroupSwitch("Pals").disabled]);
+    Assert.deepEqual(MembersDisabled(), [GroupSwitch("Pals").disabled, GroupSwitch("Pals").disabled]);
     cleanup();
     Draw("PossiblePalSpawns", { Values: { RandomizeField: false, RandomizeDungeons: false, RandomizeCages: false,
         RandomizeDungeonBosses: false, RandomizeFieldBosses: false, RandomizeEggs: false, RandomizeAllArea: false,
         RandomizeSingleSpawns: false } });
     await Click("Normal Bosses");
-    Assert.deepEqual([GroupSwitch("Normal Bosses").disabled, screen.getByRole("switch").matches(":disabled")],
-        [true, true]);
+    Assert.deepEqual([GroupSwitch("Normal Bosses").disabled, MembersDisabled()], [true, [true]]);
+});
+
+await test("the area of Lamball At Start shows as off and keeps its choice until that setting is off", async () => {
+    const { Randomizer: randomizer } = Draw("AreaSelections");
+    await Click("Overworld Pals");
+    Assert.deepEqual([MembersOn(), StateOf("Overworld Pals")], [["false", "true", "true"], [false, true]]);
+    act(() => {
+        randomizer.ChangeValue("StartSheepBall", false);
+    });
+    Assert.deepEqual([MembersOn(), StateOf("Overworld Pals")], [["true", "true", "true"], [false, true]]);
 });
 
 await test("without a game, a note leads to Setup, and the switches of the groups work", async () => {
@@ -206,7 +247,7 @@ await test("without a game, a note leads to Setup, and the switches of the group
     Assert.ok(screen.getByRole("button", { name: "Pals" }));
 });
 
-await test("the app reads the icon of a row only while it is in view, and draws a stand-in without one", async () => {
+await test("the app reads the icon of a tile only near the view, and draws a stand-in without one", async () => {
     const reportVisibility = AddVisibility();
     const files = new TestIconFiles({ "PalIcon/OtherA.png": "picture" });
     Draw("PossiblePalSpawns", { Services: { Icons: new IconPictures(files, Assert.ifError) } });

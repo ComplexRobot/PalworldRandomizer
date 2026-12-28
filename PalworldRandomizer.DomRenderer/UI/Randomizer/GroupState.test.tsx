@@ -5,7 +5,7 @@ import type { ChangedMembers } from "./ChangedMembers.ts";
 import { type GroupMembers, MembersIn } from "./GroupMembers.ts";
 import { DisabledNow, GroupStateOf } from "./GroupState.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
-import { IsMemberDisabled, KeptAreas } from "./MemberRules.ts";
+import { KeptAreas } from "./MemberRules.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { LamballArea, SmallGame } from "./TestGameLists.ts";
@@ -111,14 +111,8 @@ await test("the area of Lamball At Start counts for no condition while that sett
     Assert.deepEqual(DisabledWith("StartSheepBall", _noAreas, {}), [false, false]);
 });
 
-await test("the members of a disabled group are disabled, and the area of Lamball At Start while that is on", () => {
-    const disabled = new Set(["SpawnAlphas"]);
-    const cases = [
-        ["SpawnAlphas", "AlphaA"], ["SpawnPals", "PalA"], ["RandomizeField", "FieldA"], ["RandomizeField", LamballArea],
-    ] as const;
-    const shown = [true, false].map(isOn => {
-        const kept = KeptAreas(RandomizerSettings, ValuesWith({ StartSheepBall: isOn }));
-        return cases.map(([group, name]) => IsMemberDisabled(disabled.has(group), kept, name));
-    });
-    Assert.deepEqual(shown, [[true, false, false, true], [true, false, false, false]]);
+await test("Lamball At Start keeps its area while it is on", () => {
+    const kept = [true, false].map(isOn =>
+        Array.from(KeptAreas(RandomizerSettings, ValuesWith({ StartSheepBall: isOn }))));
+    Assert.deepEqual(kept, [[[LamballArea, "StartSheepBall"]], []]);
 });

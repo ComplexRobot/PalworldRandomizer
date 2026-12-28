@@ -10,7 +10,7 @@ const _pal = "PalIcon/Pal.png";
 const _human = "NPC/Human.png";
 
 /** The most icons that stay in memory while nothing shows them. */
-const _mostUnused = 100;
+const _mostUnused = 1200;
 
 /** Follows the icon of the name without a look at its changes. */
 function Show(pictures: IconPictures, name: string): () => void {

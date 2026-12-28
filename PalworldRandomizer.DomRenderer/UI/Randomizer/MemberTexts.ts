@@ -34,7 +34,7 @@ export function MarkerOf(member: IListedMember, texts: Texts): string | null {
     return member.IsBoss ? TextOf(texts, "BossMarker") : null;
 }
 
-/** Everything that the row of the member says, as a screen reader tells it. */
+/** Everything that the tile of the member says, as a screen reader tells it. */
 export function MemberLabel(member: IListedMember, texts: Texts): string {
     return [member.Title, member.Symbol, MarkerOf(member, texts)].filter(part => part !== null).join(", ");
 }
