@@ -46,7 +46,7 @@ public sealed class MemberGroupsTests : GameAreaTests {
     [TestCase(SettingNames.SpawnRaidBosses, $"RAID_{Pal}", CharacterNames.WorldTreeDragon)]
     [TestCase(SettingNames.SpawnPredators, $"PREDATOR_{Pal}")]
     [TestCase(SettingNames.SpawnHumanBosses, $"BOSS_{Human}", "BOSS_MadeUpTowerBoss")]
-    [TestCase(SettingNames.SpawnTowerHumans, "MadeUpTowerBoss")]
+    [TestCase(SettingNames.SpawnTowerHumans, "MadeUpTowerBoss", "SnowBoss")]
     [TestCase(SettingNames.SpawnPolicePals, $"POLICE_{Pal}")]
     [TestCase(SettingNames.SpawnHumans, "Hunter_Bat")]
     [TestCase(SettingNames.SpawnPolice, "Police_Rifle")]

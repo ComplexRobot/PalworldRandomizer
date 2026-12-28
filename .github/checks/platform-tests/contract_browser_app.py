@@ -94,6 +94,20 @@ class BrowserAppTests(unittest.TestCase):
         self.assertIn("Output of the page's reports:\npage loaded, isolated\nerror: TypeError: tab is undefined\n",
             self.output.getvalue())
 
+    # A fault: a report of the page gets lost on its way. The evidence of a failed case names the number of that report,
+    # and says of the next load that it has no gap.
+    def test_the_evidence_names_a_lost_report(self) -> None:
+        with self.assertRaises(StepFailure):
+            with self.session():
+                self.messages.next(ReportKind.ERROR, Text="lost")
+                self.send(ReportKind.FOCUS_LOST)
+                self.messages = PageMessages(2.5)
+                self.send(ReportKind.STARTED, Isolated=True)
+                self.send(ReportKind.ERROR, Text="TypeError: tab is undefined")
+
+        self.assertIn("Output of the numbers of those reports:\nload 1: 2 reports with numbers up to 3, without 2\n"
+            "load 2: 2 reports with numbers up to 2, without a gap\n", self.output.getvalue())
+
     # An error of one case does not count in the next.
     def test_a_new_start_forgets_the_errors_of_the_case_before(self) -> None:
         with self.assertRaises(StepFailure):

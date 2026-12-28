@@ -19,8 +19,9 @@ public sealed partial class GameLists {
     public IReadOnlyList<Area> Areas { get; }
 
     /// <summary>
-    /// Every character: first those with a number in the Paldeck, in its order, and then the others in the order of
-    /// their symbols, in which a number counts by its value and case does not matter.
+    /// Every character in the order of the Paldeck, in which a form without a number of its own has the place of its
+    /// pal. Characters with the same place, and after all others those without one, have the order of their symbols, in
+    /// which a number counts by its value and case does not matter.
     /// </summary>
     public IReadOnlyList<Character> Characters { get; }
 
@@ -44,18 +45,30 @@ public sealed partial class GameLists {
         IReadOnlyDictionary<string, string> groups = new MemberGroups(data).CharacterGroups;
         Characters = [.. data.PalData
             .Where(character => character.Key != UnrealNames.RowName)
-            .OrderBy(character => character.Value.ZukanIndex > 0 ? character.Value.ZukanIndex : int.MaxValue)
-            .ThenBy(character => character.Value.ZukanIndex > 0 ? character.Value.ZukanIndexSuffix : null,
-                StringComparer.OrdinalIgnoreCase)
-            .ThenBy(character => SortKey(character.Key), StringComparer.OrdinalIgnoreCase)
-            .Select(character => new Character(character.Key, groups[character.Key], character.Value.IsBoss,
-                data.PalIcon.GetValueOrDefault(character.Key)))];
+            .Select(character => (Symbol: character.Key, character.Value.IsBoss,
+                Numbered: NumberedRow(data, character.Value)))
+            .OrderBy(character => character.Numbered?.ZukanIndex ?? int.MaxValue)
+            .ThenBy(character => character.Numbered?.ZukanIndexSuffix, StringComparer.OrdinalIgnoreCase)
+            .ThenBy(character => SortKey(character.Symbol), StringComparer.OrdinalIgnoreCase)
+            .Select(character => new Character(character.Symbol, groups[character.Symbol], character.IsBoss,
+                data.PalIcon.GetValueOrDefault(character.Symbol)))];
         var names = data.Names.Keys.ToDictionary(language => language,
             language => Characters.Select(character => data.NameIn(language, character.Symbol)).ToList());
         Texts = [.. names.Values.SelectMany(texts => texts).OfType<string>().Distinct()];
         var places = Texts.Index().ToDictionary(text => text.Item, text => text.Index);
         Names = names.ToDictionary(language => language.Key, language => (IReadOnlyList<int?>)
             [.. language.Value.Select(name => name is null ? (int?)null : places[name])]);
+    }
+
+    /// <summary>
+    /// The row whose number in the Paldeck gives <paramref name="character"/> its place: its own, or else that of its
+    /// species in <see cref="CharacterData.Tribe"/>. Null when neither has a number.
+    /// </summary>
+    private static CharacterData? NumberedRow(Data data, CharacterData character) {
+        CharacterData? row = character.ZukanIndex > 0 || character.Tribe is null
+            ? character
+            : data.PalData.GetValueOrDefault(character.Tribe);
+        return row?.ZukanIndex > 0 ? row : null;
     }
 
     /// <summary>

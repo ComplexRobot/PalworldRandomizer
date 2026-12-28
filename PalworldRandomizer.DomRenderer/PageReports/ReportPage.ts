@@ -2,6 +2,7 @@ import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
 import { HasErrorName } from "../Renderer/HasErrorName.ts";
 import { IsSecurityError } from "../Renderer/IsSecurityError.ts";
+import { DescribeErrorLog } from "./DescribeErrorLog.ts";
 import type { IAppOrders } from "./IAppOrders.ts";
 import { OrderDispatcher } from "./OrderDispatcher.ts";
 import { PageContents } from "./PageContents.ts";
@@ -115,12 +116,12 @@ function WatchKeptFiles(tell: (name: string) => void): void {
     }));
 }
 
-/** Reports the state of the page as the answer to the order, or why the page cannot read it. */
-async function TellState(state: PageState, reporter: PageReporter, order: number): Promise<void> {
+/** The state of the page in words, or why the page cannot read it. */
+async function StateText(state: PageState): Promise<string> {
     try {
-        reporter.ReportState(order, await state.Read());
+        return await state.Read();
     } catch (error: unknown) {
-        reporter.ReportState(order, `The page could not read its state: ${ErrorText(error)}`);
+        return `The page could not read its state: ${ErrorText(error)}`;
     }
 }
 
@@ -143,6 +144,7 @@ function AppOrders(reporter: PageReporter): IAppOrders {
 
 /** Reports what this page sees to the test server, and carries out its orders. One that fails counts as an error. */
 function Start(): void {
+    const [lengthAtStart, loaded, started] = [ReadErrorLog().length, performance.timeOrigin, Date.now()];
     const reporter = new PageReporter(document, ReadErrorLog, Send);
     WatchKeptFiles(name => {
         reporter.ReportKeptFile(name);
@@ -151,7 +153,10 @@ function Start(): void {
     const orders = new OrderDispatcher(new PageContents(document), (order, state) => {
         reporter.ReportContents(order, state);
     }, order => {
-        TellState(pageState, reporter, order).catch(reportError);
+        StateText(pageState).then(text => {
+            const log = DescribeErrorLog(ReadErrorLog(), lengthAtStart, loaded, started);
+            reporter.ReportState(order, `${text}\n${log}`);
+        }).catch(reportError);
     }, AppOrders(reporter));
     setInterval(() => {
         reporter.ReportDotNet(IsDotNetLoaded());

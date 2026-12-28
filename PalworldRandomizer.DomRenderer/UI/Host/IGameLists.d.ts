@@ -6,6 +6,9 @@ export interface IGameLists {
     /** Every area, each once, by the short names. */
     readonly Areas: readonly IGameArea[];
 
-    /** Every character, each once: first those with a number in the Paldeck by it, then the others by their symbols. */
+    /**
+     * Every character, each once, in the order of the Paldeck, where a form without a number of its own has the place
+     * of its Pal. The characters without a place there follow by their symbols.
+     */
     readonly Characters: readonly IGameCharacter[];
 }

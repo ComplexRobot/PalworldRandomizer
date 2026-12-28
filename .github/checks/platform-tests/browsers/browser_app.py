@@ -8,6 +8,7 @@ from browsers.page_control_reader import shows_text_box
 from browsers.page_reports import PageReports
 from browsers.planted_files import PLANT_PATH
 from browsers.publication_server import PublicationServer
+from browsers.report_numbers import report_numbers
 from browsers.reporting_handler import ReportingHandler
 from browsers.reporting_server import reporting_server
 from browsers.start_limits import START_SECONDS
@@ -63,9 +64,11 @@ class BrowserApp(AppProcess):
     def new_errors(self) -> tuple[str, ...]:
         return self._reports.errors()
 
-    # AppProcess: the output of the browser's processes and the page's reports.
+    # AppProcess: the output of the browser's processes, the page's reports and their numbers.
     def logs(self) -> Mapping[str, str]:
-        return {**self._launcher.logs(), "the page's reports": "\n".join(map(str, self._reports.all()))}
+        reports = self._reports.all()
+        return {**self._launcher.logs(), "the page's reports": "\n".join(map(str, reports)),
+            "the numbers of those reports": report_numbers(reports)}
 
     # AppProcess: closes the browser, then stops the server, also when the browser fails to close.
     def stop(self) -> None:

@@ -270,15 +270,13 @@ public class Data {
     }
 
     /// <summary>
-    /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its English name, a fixed
-    /// name from <see cref="CharacterNames.HumanNameFixes"/> or <c>-</c>), adds a <c>BOSS_</c> human to
-    /// <see cref="HumanBossNames"/>, adds the icon of the human from <paramref name="icons"/>, and adds a name that
-    /// ends in <c>Boss</c> to <see cref="TowerHumanNames"/>.
+    /// Sorts the human <paramref name="key"/>: adds its simple name and its display name (its English name or
+    /// <c>-</c>), adds a <c>BOSS_</c> human to <see cref="HumanBossNames"/>, adds the icon of the human from
+    /// <paramref name="icons"/>, and adds a name that ends in <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
     private void ClassifyHuman(string key, CharacterData value, CharacterIconReader icons) {
         SimpleName.Add(key, key);
-        PalName.Add(key, NameIn(GameLanguages.English, key) ?? CharacterNames.HumanNameFixes.GetValueOrDefault(key)
-            ?? "-");
+        PalName.Add(key, NameIn(GameLanguages.English, key) ?? "-");
 
         if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
             HumanBossNames.Add(key);
@@ -579,9 +577,11 @@ public class Data {
 
     /// <summary>
     /// The name of the character with the internal name <paramref name="key"/> in the language with the code
-    /// <paramref name="language"/>, as <see cref="NameTexts.NameOf"/> gives it, or null when the game has none.
+    /// <paramref name="language"/>, as <see cref="NameTexts.NameOf"/> gives it, else the one of
+    /// <see cref="CharacterNames.HumanNameFixes"/>, which is the same in every language, or null when neither has one.
     /// </summary>
-    public string? NameIn(string language, string key) => Names[language].NameOf(key, PalData[key]);
+    public string? NameIn(string language, string key) =>
+        Names[language].NameOf(key, PalData[key]) ?? CharacterNames.HumanNameFixes.GetValueOrDefault(key);
 
     /// <summary>
     /// The English display name of <paramref name="spawnData"/> from <see cref="Data.PalName"/>. For a pal it adds a

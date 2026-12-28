@@ -56,7 +56,7 @@ public sealed class GameListsTests : GameAreaTests {
 
     /// <summary>
     /// Every character but the placeholder <c>RowName</c> comes with its group and whether it is a boss: first those of
-    /// the Paldeck in its order, then the others in the order of their symbols.
+    /// the Paldeck in its order, then the others, which have no species here, in the order of their symbols.
     /// </summary>
     [Test]
     public void CharactersHaveTheOrderOfThePaldeck() =>
@@ -91,6 +91,44 @@ public sealed class GameListsTests : GameAreaTests {
 
         Assert.That(new GameLists(game).Characters.Take(places.Length).Select(character => character.Symbol),
             Is.EqualTo([Pal, _nightPal, _whale, _plainPal]));
+    }
+
+    /// <summary>
+    /// A form without a number has the place of the pal of its species, whose name the game also spells in another
+    /// case. Several forms of one pal have the order of their symbols, and so have the characters without a numbered
+    /// pal, which come last.
+    /// </summary>
+    [Test]
+    public void AFormHasThePlaceOfItsPal() {
+        Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
+        (string Form, string Species)[] forms = [(BossPal, Pal), (BossNightPal, _nightPal), ($"BOSS_{_whale}", _whale),
+            ($"{Pal}_Quest", _nightPal), ($"PREDATOR_{Pal}_Quest", _nightPal.ToUpperInvariant()),
+            ($"SUMMON_{Pal}", Pal), ("BOSS_MadeUpUnlistedPal", "MadeUpUnlistedPal")];
+
+        foreach ((string form, string species) in forms) {
+            game.PalData[form].Tribe = species;
+        }
+
+        ILookup<string, string> groups =
+            new GameLists(game).Characters.ToLookup(character => character.Group, character => character.Symbol);
+        Assert.That(groups[SettingNames.SpawnAlphas], Is.EqualTo([BossPal, BossNightPal, $"BOSS_{_whale}"]));
+        Assert.That(groups[SettingNames.SpawnAdditionalSymbols], Is.EqualTo([$"SUMMON_{Pal}", $"{Pal}_Quest",
+            $"PREDATOR_{Pal}_Quest", "BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", Human, $"{Pal}_Oilrig",
+            "MadeUpUnlistedPal", $"RAID_{Pal}_2", "Visitor_Recruiter"]));
+    }
+
+    /// <summary>
+    /// The lists have the name that the app holds for a tower human, and none for another human without a name.
+    /// </summary>
+    [Test]
+    public void TowerHumansHaveTheNamesOfTheApp() {
+        GameLists lists = new(LoadArchive(MadeUpGameFiles.GroupsArchive));
+        var humans = lists.Characters.Index().Where(character =>
+            character.Item.Group == SettingNames.SpawnTowerHumans).ToList();
+        Assert.That(humans.Select(human => human.Item.Symbol), Is.EqualTo(["MadeUpTowerBoss", "SnowBoss"]));
+        var names = lists.Names.Keys.Select(language =>
+            humans.Select(human => NamesIn(lists, language)[human.Index]));
+        Assert.That(names, Is.All.EqualTo((string?[])[null, "Victor"]));
     }
 
     /// <summary>

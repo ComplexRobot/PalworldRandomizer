@@ -19,6 +19,9 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     /// <summary>The Spanish name of the human.</summary>
     private const string _spanishHuman = "Humano inventado";
 
+    /// <summary>A human of a tower boss whose name the app holds.</summary>
+    private const string _towerHuman = "SnowBoss";
+
     /// <summary>The ID of the text that replaces the name of a pal in <see cref="NameWith"/>.</summary>
     private const string _otherTextId = "OtherText";
 
@@ -69,6 +72,30 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
         Assert.That(characters.Select(character => game.NameIn(GameLanguages.English, character)), Is.All.Null);
         Assert.That(characters.Select(character => game.PalName[character]),
             Is.EqualTo(["MadeUpNightPal", "MadeUpNightPal", "-"]));
+    }
+
+    /// <summary>
+    /// A tower human without a name in the game has the one that the app holds, in every language and for the output
+    /// log. Another human without a name has none.
+    /// </summary>
+    [Test]
+    public void TheAppNamesATowerHumanWithoutAName() {
+        Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
+        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, _towerHuman)), Is.All.EqualTo("Victor"));
+        Assert.That(game.PalName[_towerHuman], Is.EqualTo("Victor"));
+        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, "MadeUpTowerBoss")), Is.All.Null);
+    }
+
+    /// <summary>
+    /// The name that the game has for a tower human goes before the one that the app holds, which still takes the place
+    /// of a placeholder.
+    /// </summary>
+    [Test]
+    public void TheGameNamesATowerHumanFirst() {
+        Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
+        game.PalData[_towerHuman].OverrideNameTextId = Human;
+        Assert.That((game.NameIn(GameLanguages.English, _towerHuman), game.NameIn("de", _towerHuman)),
+            Is.EqualTo((_englishHuman, "Victor")));
     }
 
     /// <summary>
