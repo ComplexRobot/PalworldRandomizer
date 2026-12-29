@@ -1,8 +1,8 @@
 # The checks of the link of a long description on the Randomizer Settings page in a real browser, for
 # browser_subpath.py. A click of the mouse and a tap of a finger each show the whole description of one row and cut it
 # again, also on a disabled row, and change no setting. The second click of a double-click does nothing. The link stays
-# in the window when the description above it gets shorter, and each description is short again when its category opens
-# anew. browser_randomizer_keyboard.py uses the links by the keyboard.
+# in the window when the description above it gets shorter, and an open description is still open after a look at
+# another category. browser_randomizer_keyboard.py uses the links by the keyboard.
 import time
 
 from browser_app import IS_INSIDE, IS_VISIBLE, SETTLE_SECONDS, is_focused, wait_for_start
@@ -128,14 +128,15 @@ def check_place(page, results, way, press):
         f"(link => {IS_INSIDE}(link) && {AREA_IN_REACH}(link) !== null)({link_of(MIDDLE_ROW)})", True)
 
 
-# Leaves a description open, and checks that it is cut once its category opens anew.
-def check_new_start(page, results):
+# Leaves a description open, checks that it is still open after a look at another category, and cuts it again.
+def check_kept_open(page, results):
     open_category(page, LEVELS, page.click_element)
     press_link(page, SCALE_MODE, page.click_element, True)
     open_category(page, COUNTS, page.click_element)
     open_category(page, LEVELS, page.click_element)
-    results.check_value(page, "Descriptions cut after the category opened anew", f"[{LINKS}.length, {OPEN_COUNT}]",
-        [LINK_COUNTS[LEVELS], 0])
+    results.check_value(page, "Description still open after another category", f"[{look_of(SCALE_MODE)}, {OPEN_COUNT}]",
+        [WHOLE, 1])
+    press_link(page, SCALE_MODE, page.click_element, False)
 
 
 # Runs every check of this file on the page once the app runs, first with the mouse and then with a finger on a phone.
@@ -145,7 +146,7 @@ def check_long_descriptions(page, results):
     open_randomizer(page, page.click_element)
     check_presses(page, results, "mouse", page.click_element)
     check_place(page, results, "mouse", page.click_element)
-    check_new_start(page, results)
+    check_kept_open(page, results)
     page.set_size(*PHONE)
     page.wait_for(f"{IS_VISIBLE}({strip_of(PANEL)})", True)
     check_double_presses(page, results, "mouse", page.click_element,

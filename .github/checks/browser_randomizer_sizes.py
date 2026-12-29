@@ -154,6 +154,7 @@ def check_window(page, results, window, pixels, press, place):
             check_whole(page, results, title, f"with an open description {state}")
             check_places(page, results, f"with an open description {state}", place)
             page.save_screenshot(f"Randomizer-open-description-{window}-{pixels}")
+            press_link(page, SCALE_MODE, press, False)
 
 
 # Runs the checks of the windows of a computer on the page once the app runs.

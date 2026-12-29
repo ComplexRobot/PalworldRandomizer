@@ -210,3 +210,17 @@ await test("a page that comes back finds its box where it was, also after it gre
     page.Resize(_height);
     Assert.equal(page.Box.scrollTop, 60);
 });
+
+await test("a box in a content is where the user left it once the content shows again, also when it grew", () => {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    places.ShowContent(page.Page, "first");
+    page.Scroll(20);
+    places.ShowContent(page.Page, "second");
+    page.Resize(0);
+    page.Scroll(0);
+    places.ShowContent(page.Page, "first");
+    page.Resize(50);
+    Assert.equal(page.Box.scrollTop, 20);
+});

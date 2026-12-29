@@ -33,7 +33,7 @@ export function DrawMembers(category: RandomizerCategory, lists: IGameLists,
 
 /** The titles of the tiles that show, each with a star while it is on. */
 export function TitlesOn(): readonly string[] {
-    return Array.from(document.querySelectorAll(".member-tile"), tile => {
+    return Array.from(document.querySelectorAll(".member-tile:not([hidden] *)"), tile => {
         const title = tile.querySelector(".member-title")?.textContent ?? "";
         return tile.getAttribute("aria-checked") === "true" ? `${title}*` : title;
     });
@@ -51,6 +51,6 @@ export async function ClickValue(name: string): Promise<void> {
 
 /** The names of the open groups. */
 export function OpenedGroups(): readonly (string | null | undefined)[] {
-    return Array.from(document.querySelectorAll(".group-button[aria-expanded=\"true\"]"),
+    return Array.from(document.querySelectorAll(".group-button[aria-expanded=\"true\"]:not([hidden] *)"),
         button => button.lastChild?.textContent);
 }

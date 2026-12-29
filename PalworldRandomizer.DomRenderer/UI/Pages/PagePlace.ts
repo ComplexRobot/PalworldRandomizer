@@ -1,5 +1,6 @@
 import { LastFocus } from "../Shared/LastFocus.ts";
 import { PlusElementId, StripSelector } from "../Tabs/TabElementId.ts";
+import { InHiddenCategory } from "./HiddenCategory.ts";
 import { FocusedPart, PageFocusOptions } from "./PageFocus.ts";
 import type { ScrollPlaces } from "./ScrollPlaces.ts";
 
@@ -11,7 +12,7 @@ const _focusedInStrip = `${StripSelector} :focus-visible:not(#${PlusElementId})`
  * number box does not get it, because the arrow keys would then change its number and not scroll the page.
  */
 function FirstTextBox(page: HTMLElement): HTMLElement | null {
-    return page.querySelector<HTMLElement>("input[type=text]:not([role=spinbutton])");
+    return page.querySelector<HTMLElement>(`input[type=text]:not([role=spinbutton], ${InHiddenCategory})`);
 }
 
 /** The place at which the user left a page: how far it and its parts are scrolled, and which element had the focus. */

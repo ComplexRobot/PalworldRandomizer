@@ -1,6 +1,5 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import type { ReactNode } from "react";
 import { useStore } from "zustand";
-import type { SettingsLayout } from "../Settings/SettingsLayout.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { ILicensesCommands } from "./ILicensesCommands.ts";
 
@@ -11,29 +10,17 @@ interface ILicensesSectionProperties {
 
     /** The licenses, which load once for the whole app. */
     readonly Licenses: ILicensesCommands;
-
-    /** What the tab remembers of the Settings page. */
-    readonly Layout: SettingsLayout;
 }
 
 /**
- * The section with the licenses of everything of others that the app ships, closed until the user opens it. Its tab
- * remembers whether it is open and how far its text is scrolled. It asks for the licenses each time that it opens.
+ * The section with the licenses of everything of others that the app ships, closed until the user opens it. It asks
+ * for the licenses each time that the user opens it.
  */
 export function LicensesSection(properties: ILicensesSectionProperties): ReactNode {
-    const { Licenses: licenses, Layout: layout, Texts: texts } = properties;
+    const { Licenses: licenses, Texts: texts } = properties;
     const name = TextOf(texts, "LicensesCategoryName");
     const state = useStore(licenses.State);
-    const isOpen = useStore(layout, shown => shown.AreLicensesOpen);
-    const text = useRef<HTMLTextAreaElement>(null);
-    useLayoutEffect(() => {
-        if (isOpen && text.current !== null) {
-            text.current.scrollTop = layout.getState().LicensesTop;
-        }
-    }, [layout, isOpen]);
-    return <details className="licenses" open={isOpen} onToggle={event => {
-        layout.setState({ AreLicensesOpen: event.currentTarget.open });
-
+    return <details className="licenses" onToggle={event => {
         if (event.currentTarget.open) {
             licenses.Load();
         }
@@ -42,8 +29,6 @@ export function LicensesSection(properties: ILicensesSectionProperties): ReactNo
         {state.Text === null
             ? <p>{TextOf(texts, state.HasFailed ? "LicensesFailedText" : "LicensesLoadingText")}</p>
             : <textarea className="text-box licenses-text" aria-label={name} readOnly spellCheck={false}
-                value={state.Text} ref={text} onScroll={event => {
-                    layout.setState({ LicensesTop: event.currentTarget.scrollTop });
-                }} />}
+                value={state.Text} />}
     </details>;
 }

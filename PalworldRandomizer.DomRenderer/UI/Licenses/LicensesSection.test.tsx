@@ -3,7 +3,6 @@ import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { NewSettingsLayout } from "../Settings/SettingsLayout.ts";
 import { LicensesCommands } from "./LicensesCommands.ts";
 import { LicensesSection } from "./LicensesSection.tsx";
 import { LoadNotices } from "./LoadNotices.ts";
@@ -33,7 +32,7 @@ function DrawSection(...answers: readonly Answer[]): ISectionCalls {
         return answer === undefined ? Promise.reject(new Error("No answer")) : Promise.resolve().then(answer);
     });
     const licenses = new LicensesCommands(LoadNotices, { ReportError: text => logged.push(text) });
-    render(<LicensesSection Texts={EnglishTexts} Licenses={licenses} Layout={NewSettingsLayout()} />);
+    render(<LicensesSection Texts={EnglishTexts} Licenses={licenses} />);
     return { Asked: asked, Logged: logged };
 }
 

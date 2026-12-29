@@ -47,9 +47,9 @@ NUMBER_ROLE = Role.NUMBER_BOX.value
 SWITCH_ROLE = Role.SWITCH.value
 GROUP_ROLE = "checkbox"
 
-# The selector of the part of the page with the category, that part, and the list of the controls of its settings in the
-# order of the document, which leaves out the tools over the groups.
-CATEGORY_SELECTOR = ".randomizer-category"
+# The selector of the part of the page with the category that shows, that part, and the list of the controls of its
+# settings in the order of the document, which leaves out the tools over the groups.
+CATEGORY_SELECTOR = ".randomizer-category:not([hidden] *)"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll(':is(input, select):not(.member-tools *)')]"
 

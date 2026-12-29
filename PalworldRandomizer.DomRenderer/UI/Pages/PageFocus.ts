@@ -1,5 +1,6 @@
 import { ShownMainPartSelector } from "../Docking/ShownMainPartSelector.ts";
 import { WatchEvents } from "../Shared/WatchEvents.ts";
+import { InHiddenCategory } from "./HiddenCategory.ts";
 import { PageAround } from "./PageAround.ts";
 
 /** The attribute that has the style sheets draw a ring around the main part while it has the focus. */
@@ -23,12 +24,13 @@ export function FocusPage(page: HTMLElement): void {
 
 /**
  * Gives the focus to the page around the main part when the control that had it went with the former content, so that
- * the keyboard goes on from there.
+ * the keyboard goes on from there. A browser can leave the focus on a control in a category that it no longer shows.
  */
 export function TakeLostFocus(mainPart: HTMLElement): void {
     const page = PageAround(mainPart);
+    const focused = document.activeElement;
 
-    if (document.activeElement === document.body && page !== null) {
+    if (page !== null && (focused === document.body || focused?.matches(InHiddenCategory) === true)) {
         FocusPage(page);
     }
 }

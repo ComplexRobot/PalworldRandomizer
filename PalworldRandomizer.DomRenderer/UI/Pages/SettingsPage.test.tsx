@@ -1,7 +1,8 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { act, cleanup, screen, within } from "@testing-library/react";
+import { act, cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import type { ReactNode } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { AddAreaSizes, SmallPage } from "../Docking/TestAreaSize.ts";
 import { OpenTitles } from "../History/TestHistoryList.ts";
@@ -9,12 +10,21 @@ import { NewLicenses } from "../Licenses/TestLicenses.ts";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
+import { TabCommands } from "../Tabs/TabCommands.ts";
+import type { Texts } from "../Texts/Texts.ts";
+import { InHiddenCategory } from "./HiddenCategory.ts";
+import { PageArea } from "./PageArea.tsx";
 import { BackTitles, CategoryButton, DrawPage, MarkedTitles, ScrollDown, Scroller } from "./TestCategories.tsx";
 import { NewServices } from "./TestServices.ts";
 
+/** Whether an element that the selector finds is in the category that shows. */
+function IsShown(selector: string): boolean {
+    return document.querySelector(`${selector}:not(${InHiddenCategory})`) !== null;
+}
+
 /** The titles of the categories, with a star after the current one, and what the main part shows. */
 function Shown(): readonly string[] {
-    const contents = [".setup", ".licenses"].filter(selector => document.querySelector(selector) !== null);
+    const contents = [".setup", ".licenses"].filter(IsShown);
     return [...MarkedTitles(), ...contents];
 }
 
@@ -105,7 +115,7 @@ await test("the open licenses show their text at its place again, in their tab a
     await userEvent.click(screen.getByText("Licenses", { selector: "summary" }));
     ScrollDown(await screen.findByRole("textbox", { name: "Licenses" }), 30);
     await userEvent.click(CategoryButton("Setup"));
-    Assert.equal(document.querySelector(".licenses"), null);
+    Assert.ok(!IsShown(".licenses"));
     await userEvent.click(CategoryButton("Licenses"));
     Assert.equal(document.querySelector<HTMLDetailsElement>(".licenses")?.open, true);
     Assert.equal(screen.getByRole("textbox", { name: "Licenses" }).scrollTop, 30);
@@ -118,6 +128,53 @@ await test("the open licenses show their text at its place again, in their tab a
     const other = page.getByText("Licenses", { selector: "summary" }).parentElement;
     Assert.ok(other instanceof HTMLDetailsElement);
     Assert.equal(other.open, false);
+});
+
+await test("the Settings page is as the user left it after another page in the same tab", async () => {
+    const { Tabs: tabs } = DrawPage("Settings");
+    await userEvent.click(CategoryButton("Licenses"));
+    await userEvent.click(screen.getByText("Licenses", { selector: "summary" }));
+
+    for (const page of ["RandomizerSettings", "Settings"] as const) {
+        act(() => {
+            tabs.OpenPage(1, page);
+        });
+        Assert.equal(screen.getAllByRole("tabpanel").length, 1);
+    }
+
+    Assert.deepEqual(Shown(), ["Setup*", "Licenses", ".setup"]);
+    await userEvent.click(CategoryButton("Licenses"));
+    Assert.equal(document.querySelector<HTMLDetailsElement>(".licenses")?.open, true);
+});
+
+await test("an error in a hidden category leaves the one that shows", async context => {
+    context.mock.method(console, "error", () => undefined);
+    const logged: string[] = [];
+    const licenses = NewLicenses();
+    const services = NewServices({ Licenses: licenses });
+    const tabs = new TabCommands();
+    tabs.OpenPage(1, "Settings");
+
+    /** The page area in the texts, which logs the errors of the pages. */
+    function DrawnIn(texts: Texts): ReactNode {
+        return <PageArea Tabs={tabs} Services={services} Texts={texts}
+            ErrorLog={{ ReportError: text => logged.push(text) }} />;
+    }
+
+    const { rerender } = render(DrawnIn(EnglishTexts));
+    await userEvent.click(CategoryButton("Licenses"));
+    await userEvent.click(CategoryButton("Setup"));
+    context.mock.method(licenses.State, "getState", () => {
+        throw new Error("planted");
+    });
+    rerender(DrawnIn({ ...EnglishTexts }));
+    Assert.ok(screen.getByRole("combobox", { name: "Language" }));
+    Assert.ok(screen.queryByRole("alert") === null);
+    await userEvent.click(CategoryButton("Licenses"));
+    Assert.ok(screen.getByRole("alert"));
+    Assert.match(logged.join(), /planted/);
+    await userEvent.click(CategoryButton("Setup"));
+    Assert.ok(screen.getByRole("combobox", { name: "Language" }));
 });
 
 await test("the page takes the focus when the control that had it goes with its category", async () => {

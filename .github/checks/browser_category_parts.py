@@ -18,7 +18,7 @@ DROPDOWN = f"{SHOWN_PAGE}?.querySelector('.setup select')"
 # shows, or its class when it has no heading of its own. A list that covers the main part leaves nothing of it to see.
 CATEGORIES = f"""(page => [[...page.querySelectorAll('.category')]
     .map(category => [category.textContent, category.ariaCurrent]),
-    [...page.querySelector('.main-part').children].filter({IS_VISIBLE})
+    [...page.querySelectorAll('.main-part > :not([hidden]) > *')].filter({IS_VISIBLE})
         .map(content => content.querySelector(':scope > h2')?.textContent ?? content.className)])({SHOWN_PAGE})"""
 
 # Each choice of the dropdowns that show that would be cut once it is chosen, after the label of its dropdown. A copy of

@@ -75,7 +75,8 @@ FOCUSED_ROW = f"""(() => {{
 ENDS_OUT_OF_REACH = f"""(() => {{
     const page = {PAGE_OF}(document.querySelector('.tab[aria-selected=true]'));
     const scrollBack = {NOTE_SCROLL_PLACES}([{APP_WINDOW}, page]);
-    const missed = [...page.querySelectorAll('button, input')].flatMap(control => ['start', 'end'].filter(block => {{
+    const controls = [...page.querySelectorAll(':is(button, input):not([hidden] *)')];
+    const missed = controls.flatMap(control => ['start', 'end'].filter(block => {{
         control.scrollIntoView({{ block }});
         const {{ left, right, top, bottom }} = control.getBoundingClientRect();
         const down = block === 'start' ? top + {END_DEPTH} : bottom - {END_DEPTH};

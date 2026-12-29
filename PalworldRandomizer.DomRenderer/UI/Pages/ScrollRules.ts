@@ -34,9 +34,14 @@ function IsByBrowser(place: IScrollPlace, size: IScrolledSize, now: IPoint): boo
 
 /**
  * The place of an element of the size that is at the position now. The position is the one that the user wants, unless
- * the element has a former place and the browser moved it from there.
+ * the element has a former place and the browser moved it from there. An element that lost its size is hidden. No
+ * browser tells its position then, and it keeps its former place.
  */
 export function PlaceAt(now: IPoint, size: IScrolledSize, former?: IScrollPlace): IScrollPlace {
+    if (former !== undefined && former.Height > 0 && size.Height === 0) {
+        return former;
+    }
+
     return former !== undefined && IsByBrowser(former, size, now) ? { ...former, Shown: now }
         : { Wanted: now, Width: size.Width, Height: size.Height, Shown: now, IsLimited: false };
 }

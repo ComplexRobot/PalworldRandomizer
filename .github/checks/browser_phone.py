@@ -49,7 +49,8 @@ LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 # an iPhone zooms in on them.
 SMALL_BOXES = f"""(boxes => boxes.length === 0 ? ['no box'] : boxes
     .filter(box => {FONT_SIZE_OF}(box) < {UNZOOMED_TEXT_SIZE})
-    .map(box => box.labels[0].textContent))([...{SHOWN_PAGE}.querySelectorAll('textarea, select')])"""
+    .map(box => box.labels[0].textContent))(
+    [...{SHOWN_PAGE}.querySelectorAll(':is(textarea, select):not([hidden] *)')])"""
 
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab

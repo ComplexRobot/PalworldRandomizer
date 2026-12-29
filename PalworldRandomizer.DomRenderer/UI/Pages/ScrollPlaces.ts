@@ -103,8 +103,9 @@ export class ScrollPlaces {
 
     /**
      * Scrolls the element, which now shows the content of the name, to where the user left this content, or to the top
-     * at its first time. Content without a name always shows from its top. The content that shows already stays where
-     * it is.
+     * at its first time. Content without a name always shows from its top. The elements in the content go back to their
+     * places too, because a browser can forget these while the content is hidden. The content that shows already stays
+     * where it is.
      */
     public ShowContent(box: Element, name: string | null): void {
         if (name !== null && this._shown?.Box === box && this._shown.Name === name) {
@@ -118,6 +119,11 @@ export class ScrollPlaces {
         this._places.set(box, former === undefined ? PlaceAt(ScrollOf(box), SizeOf(box))
             : ReopenedPlace(former, SizeOf(box), ScrollOf(box)));
         this._observer?.observe(box);
+        this._places.forEach((place, inner) => {
+            if (inner !== box && box.contains(inner)) {
+                this.Return(inner, place);
+            }
+        });
     }
 
     /** Keeps the last known place of the content that shows under its name. */
@@ -133,13 +139,18 @@ export class ScrollPlaces {
     private ShowAgain(observer: ResizeObserver): void {
         this._places.forEach((place, box) => {
             if (box.isConnected) {
-                ScrollTo(box, place.Shown);
-                this.Fit(box);
+                this.Return(box, place);
                 observer.observe(box);
             } else {
                 this._places.delete(box);
             }
         });
+    }
+
+    /** Scrolls the element, which shows again, to its place. */
+    private Return(box: Element, place: IScrollPlace): void {
+        ScrollTo(box, place.Shown);
+        this.Fit(box);
     }
 
     /** Notes where the element is scrolled, as the place of the user unless the browser put it there. */

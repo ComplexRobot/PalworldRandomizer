@@ -12,6 +12,7 @@ import { Click, DoubleClick, DoubleClickPointers } from "../Shared/TestClicks.ts
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
+import { InHiddenCategory } from "./HiddenCategory.ts";
 import { BackTitles, CategoryButton, DrawPage, MarkedTitles, ScrollDown, Scroller } from "./TestCategories.tsx";
 import { NewServices } from "./TestServices.ts";
 
@@ -104,6 +105,20 @@ await test("the list, the heading and the history name the categories in the lan
     Assert.equal(MarkedTitles()[3], "Wahrscheinlichkeit*");
 });
 
+await test("a hidden category follows the language and the settings", async () => {
+    const services = NewServices();
+    const page = DrawPage("RandomizerSettings", services);
+    await userEvent.click(CategoryButton("Level Adjustment"));
+    await userEvent.click(CategoryButton("Probability"));
+    act(() => {
+        services.Randomizer.ChangeValue("DungeonLevel", 77);
+    });
+    page.DrawIn({ ...EnglishTexts, LevelAdjustmentCategoryName: "Stufen" });
+    await userEvent.click(CategoryButton("Stufen"));
+    Assert.deepEqual(Headings(), ["Stufen"]);
+    Assert.equal(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Dungeon (%)" }).value, "77");
+});
+
 await test("a page or a category that opens gives the focus to no number box", async () => {
     DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ RandomSeedLocked: true }) }));
     Assert.ok(HasFocus(Scroller()));
@@ -155,7 +170,7 @@ await test("a category has the focus after a click on a text, and the Tab key st
 await test("the Tab key stops at a category whose controls are all disabled", async () => {
     DrawPage("RandomizerSettings", NewServices({ Randomizer: NewRandomizer({ MethodNone: true }) }));
     await userEvent.click(CategoryButton("Probability"));
-    Assert.equal(Scroller().querySelector("input:enabled, select:enabled"), null);
+    Assert.ok(Scroller().querySelector(`:is(input, select):enabled:not(${InHiddenCategory})`) === null);
     CategoryButton("Additional Settings").focus();
     await userEvent.tab();
     Assert.ok(HasFocus(screen.getByRole("group", { name: "the main part" })));

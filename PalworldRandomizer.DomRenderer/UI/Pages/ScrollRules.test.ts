@@ -39,3 +39,9 @@ await test("a position counts as that of the user unless the browser limits it o
     Assert.deepEqual(PlaceAt(_largeEnd, _first, place).Wanted, _largeEnd);
     Assert.deepEqual(PlaceAt(_largeEnd, _first, { ...place, Shown: _largeEnd }).Wanted, _end);
 });
+
+await test("a hidden element, which has no size, keeps its place whatever the browser tells of it", () => {
+    const place = PlaceAt(_end, _first);
+    const hidden: IScrolledSize = { Width: 0, Height: 0, ContentWidth: 0, ContentHeight: 0 };
+    Assert.deepEqual(PlaceAt({ Left: 0, Top: 0 }, hidden, place), place);
+});

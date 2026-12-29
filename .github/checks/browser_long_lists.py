@@ -7,6 +7,7 @@
 from statistics import median
 
 from browser_app import SCROLL_ROOM_OF, TOLERANCE
+from browser_category_parts import CATEGORIES, categories_with, category_button
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST
 from browser_member_filters import (LAYOUT, LOW_RANGE, REVERSE, SWITCHES, click_value, remove_all, show_filters,
@@ -17,7 +18,7 @@ from browser_menu import tab_at
 from browser_page import NEXT_DRAWN, PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE, shown
 from browser_pages import SCROLLER
 from browser_randomizer_categories import FRAMES, NOTE_FRAMES
-from browser_randomizer_parts import AREAS, SPAWNS, control_of, open_category
+from browser_randomizer_parts import AREAS, CATEGORY, SPAWNS, control_of, open_category
 from browser_randomizer_sizes import WIDE_PARTS
 from browser_text_size import LARGE, STANDARD
 from made_up_game_files import BOSS_PREFIX, NIGHT_PAL, PAL, SPAWNER, areas_archive, class_of, groups, own_icons, spawn
@@ -42,9 +43,11 @@ FIRST = "Pals"
 LONG_NAME_STEP = 7
 LONG_NAME = " with a long name"
 
-# The most milliseconds from a click to the picture with its result, and how many clicks the check measures. The middle
-# one of them counts, because the machine can be busy with others.
+# The most milliseconds from a click to the picture with its result, and from one on a category to the picture of its
+# whole list, and how many clicks the check measures. The middle one of them counts, because the machine can be busy
+# with others.
 MOST_MILLISECONDS = 100
+MOST_OPENING = 300
 CLICKS = 5
 TIMES = "globalThis.browserCheckTimes"
 MEASURE_CLICKS = f"""{TIMES} = [];
@@ -173,7 +176,7 @@ MIDDLE_TILE = f"{TILES}.find(tile => tile.getBoundingClientRect().top > {PAGE_HE
 KEPT_LIST = f"[{LAYOUT}, {SCROLLER}.scrollTop, {MIDDLE_TILE}]"
 
 # Whether the browser still lays out the tiles far from the view, as it does at the first drawing of a category.
-LAYS_OUT_ALL = "document.querySelector('[data-lays-out-all]') !== null"
+LAYS_OUT_ALL = f"{CATEGORY}.querySelector('[data-lays-out-all]') !== null"
 
 # The small window with large text, how many tiles the keys go through there, and how many presses follow with no pause.
 SMALL_WINDOW = (480, 360)
@@ -207,14 +210,19 @@ def open_all(page):
             open_group(page, label, page.click_element)
 
 
+# Clicks the element, and waits until the page has the time to the picture with the result.
+def click_timed(page, element):
+    count = page.value(f"{TIMES}.length")
+    page.click_element(element)
+    page.wait_for(f"{TIMES}.length", count + 1)
+
+
 # Checks under the name that the middle one of several clicks on the element shows its result in time.
 def check_click_time(page, results, name, element):
     shown(page, element)
 
     for _ in range(CLICKS):
-        count = page.value(f"{TIMES}.length")
-        page.click_element(element)
-        page.wait_for(f"{TIMES}.length", count + 1)
+        click_timed(page, element)
 
     times = page.value(f"{TIMES}.slice(-{CLICKS})")
     results.check(f"{name} within {MOST_MILLISECONDS} ms", median(times) <= MOST_MILLISECONDS,
@@ -226,7 +234,8 @@ def check_click_times(page, results):
     page.value(MEASURE_CLICKS)
 
     for title, count, label in ((AREAS, AREA_COUNT, OVERWORLD), (SPAWNS, CHARACTER_COUNT, LARGEST)):
-        open_category(page, title, page.click_element)
+        click_timed(page, category_button(title))
+        page.wait_for(CATEGORIES, categories_with(title))
         check_click_time(page, results, f"The largest group of {title} opened and closed", group_button(label))
         open_all(page)
         results.check_value(page, f"Members of {title}", f"{TILES}.length", count)
@@ -455,6 +464,28 @@ def check_kept_lists(page, results):
         results.check_value(page, f"Groups of {title} open as before the filter", OPEN_GROUPS, kept[title][0])
 
 
+# Checks with both lists kept and every group open that each of them opens again in time, and that the switch of the
+# largest group and the tile of a member in the first one show their results in time beside the other one.
+def check_times_of_both(page, results):
+    titles = (AREAS, SPAWNS)
+
+    for title in titles * CLICKS:
+        click_timed(page, category_button(title))
+
+    times = page.value(f"{TIMES}.slice(-{CLICKS * len(titles)})")
+
+    for start, title in enumerate(titles):
+        opening = times[start::len(titles)]
+        results.check(f"{title} opened again within {MOST_OPENING} ms", median(opening) <= MOST_OPENING,
+            f"the clicks took {[round(time) for time in opening]} ms")
+
+    click_timed(page, category_button(AREAS))
+    check_click_time(page, results, "The switch of a group beside another kept list", control_of(OVERWORLD))
+    check_click_time(page, results, "The tile of a member beside another kept list",
+        f"{group_of(OVERWORLD)}.querySelectorAll('.member-tile')[100]")
+    click_timed(page, category_button(SPAWNS))
+
+
 # Runs the checks of this file on the page of a first visit.
 def check_long_lists(page, results):
     start_without_files(page)
@@ -464,6 +495,7 @@ def check_long_lists(page, results):
 
     page.emulate_focus()
     check_click_times(page, results)
+    check_times_of_both(page, results)
     check_icons(page, results)
     check_grid(page, results)
     check_keys(page, results)

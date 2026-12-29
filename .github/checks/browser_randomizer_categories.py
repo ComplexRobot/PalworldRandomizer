@@ -18,7 +18,8 @@ OTHER_PLACE = 25
 NOTE_FRAMES = f"""(() => {{
     const seen = globalThis.browserCheckFrames = new Set();
     const look = () => {{
-        seen.add(JSON.stringify([{SHOWN_PAGE}.querySelector('.main-part h2').textContent, {SCROLLER}.scrollTop]));
+        const title = {SHOWN_PAGE}.querySelector('.main-part h2:not([hidden] *)').textContent;
+        seen.add(JSON.stringify([title, {SCROLLER}.scrollTop]));
         requestAnimationFrame(look);
     }};
     look();

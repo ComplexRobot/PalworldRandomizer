@@ -50,7 +50,7 @@ SELECTED_LINES = """(selection => {
 # The section with the licenses on the Settings page of the selected tab: its name, which opens it, the times in
 # milliseconds at which the page asked for the file with the licenses, and whether the open section shows a text that
 # names a package of the UI and can scroll.
-LICENSES = f"{SHOWN_PAGE}?.querySelector('.licenses > summary')"
+LICENSES = f"{SHOWN_PAGE}?.querySelector('.licenses:not([hidden] *) > summary')"
 LICENSE_REQUESTS = """performance.getEntriesByType('resource')
     .filter(entry => entry.name.endsWith('/Assets/Notices.txt')).map(entry => entry.startTime)"""
 SHOWS_LICENSES = f"""(box => box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value)

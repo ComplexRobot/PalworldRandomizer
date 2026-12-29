@@ -43,7 +43,7 @@ export function RandomizerSettingsPage(properties: IRandomizerSettingsPageProper
                 <RandomizerRows Category={category} Randomizer={randomizer} Texts={texts} />
                 {category === "AdditionalSettings" && <AutoRestoreRow Randomizer={randomizer} Texts={texts} />}
             </div>
-            : <MemberGroups key={category} Category={category} Kind={kind} Services={services}
+            : <MemberGroups Category={category} Kind={kind} Services={services}
                 Views={properties.Views} Texts={texts} OnOpenSetup={properties.OnOpenSetup} />}
     </section>;
 }

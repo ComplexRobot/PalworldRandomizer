@@ -1,9 +1,10 @@
 import { type RefObject, useEffectEvent, useLayoutEffect, useRef } from "react";
+import { InHiddenCategory } from "../Pages/HiddenCategory.ts";
 import { PageAround } from "../Pages/PageAround.ts";
 import { FocusedPart } from "../Pages/PageFocus.ts";
 
 /** The selector of the controls that take the focus. */
-const _controls = "button:enabled, input:enabled, select:enabled, textarea:enabled";
+const _controls = `:is(button, input, select, textarea):enabled:not(${InHiddenCategory})`;
 
 /** The first control after the element on its page that takes the focus, or null without one. */
 export function NextControl(element: HTMLElement): HTMLElement | null {
