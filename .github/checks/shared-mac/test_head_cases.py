@@ -13,7 +13,7 @@ import folders
 import test_head
 from case_tools import runs
 from checkout import AUTHOR, Conflict
-from checks import NOTES_FILE, TEST_GROUPS, Note
+from checks import CHECKS_FOLDER, NOTES_FILE, TEST_GROUPS, Note
 from git import git
 from mark import Mark
 from pull_request import PullRequest
@@ -104,18 +104,43 @@ class HeadCases(unittest.TestCase):
                 log = (self.folder / "log.txt").read_text()
                 self.assertEqual(["part desktop", "part platform"], log.splitlines()[-2:])
 
-    # Both parts run without the file that has no entry for a Mac.
-    def test_a_file_that_no_mac_uses_is_gone(self) -> None:
+    # Commits a checkout with a document, the entries and the real test_groups.py, to which the pull request added the
+    # code. The tests print the names of the files and folders that they find.
+    def commit_checkout(self, entries: str, added: str = "") -> None:
         folder = self.folder / "checkout"
-        (folder / TEST_GROUPS).write_text("[mac]\n.github/\n\n[none]\nREADME.md\n")
+
+        for module in CHECKS_FOLDER.glob("*.py"):
+            shutil.copy(module, self.script.parent)
+
+        script = folder / test_head.REMOVAL_SCRIPT
+        script.write_text(script.read_text().replace("\nif __name__ ==", f"\n{added}\n\nif __name__ =="))
+        (folder / TEST_GROUPS).write_text(entries)
         (folder / "README.md").touch()
         self.script.write_text("import os; print(sorted(os.listdir()))")
 
         for command in (["init"], ["add", "--all"], [*AUTHOR, "commit", "-m", "text"]):
             git(folder, *command)
 
-        self.assertEqual((Mark.PASSED, "Passed"), self.result())
-        self.assertEqual(["['.git', '.github']"] * 2, (self.folder / "log.txt").read_text().splitlines()[-2:])
+    # Both parts run without the file that has no entry for a Mac, also when the pull request adds a group of tests that
+    # the default branch does not know. The script that removes the file sees no token.
+    def test_a_file_that_no_mac_uses_is_gone(self) -> None:
+        for heading, added in (("mac", ""), ("mac new", 'TESTS["new"] = "New tests"\nprint(sorted(os.environ))')):
+            with self.subTest(heading=heading), mock.patch.dict(os.environ, {"GH_TOKEN": "secret"}):
+                self.commit_checkout(f"[{heading}]\n.github/\n\n[none]\nREADME.md\n", added)
+                self.assertEqual((Mark.PASSED, "Passed"), self.result())
+                log = (self.folder / "log.txt").read_text()
+                self.assertEqual(["['.git', '.github']"] * 2, log.splitlines()[-2:])
+                self.assertNotIn("TOKEN", log)
+
+    # The entries of the pull request cannot be read. The head fails without its tests, and the description names the
+    # script, whose output in the log says why.
+    def test_a_removal_that_fails_fails_the_head(self) -> None:
+        self.commit_checkout("[unknown]\nREADME.md\n")
+        self.assertEqual((Mark.FAILED, "Failed: .github/checks/test_groups.py remove mac ended with exit code 1"),
+            self.result())
+        log = (self.folder / "log.txt").read_text()
+        self.assertIn("[unknown]", log)
+        self.assertNotIn("README.md'", log)
 
     # A failed step fails the head, and the part after it still runs. After a failed download the head gets no result.
     def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:

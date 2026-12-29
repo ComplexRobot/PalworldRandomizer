@@ -1,10 +1,11 @@
 # Usage: python3 -B test_head.py, in a job with a Mac, with GH_TOKEN, which may only read, and the variables of GitHub
 # Actions in the environment.
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
-# token nor the files of GitHub Actions. Removes the files that no Mac uses from the checkout before, as test_groups.py
-# says. Ends the tests with every process of their group after TEST_MINUTES, and as soon as the coordinator takes the
-# head back. Writes the result to RESULT, and the output with the result above it to the log. Without a head it leaves
-# out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
+# token nor the files of GitHub Actions. Before them, and in the same way, the checkout's own test_groups.py removes the
+# files that no Mac uses. Ends the tests with every process of their group after TEST_MINUTES, and as soon as the
+# coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to the log.
+# Without a head it leaves out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those of
+# base_app_download.sh and these:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
@@ -28,7 +29,6 @@ from checkout import Conflict, check_out
 from checks import (APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, GROUP, NOTES_FILE, TEST_GROUPS, Note, noted_steps,
     print_warning)
 from commands import FAULTS
-from git import GIT_SECONDS
 from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from handover import end_work, set_output
 from limits import SPARE_MINUTES, TEST_MINUTES, WAIT_MINUTES
@@ -43,6 +43,7 @@ LOOK_SECONDS = 180
 POLL_SECONDS = 1
 
 SCRIPT = ".github/checks/system_checks.py"
+REMOVAL_SCRIPT = ".github/checks/test_groups.py"
 APP_FOLDER = ".publish/macOS"
 
 # The start of the names of the variables that a step of GitHub Actions gets and the tests must not see.
@@ -103,17 +104,18 @@ class HeadTest:
             subprocess.run(["bash", str(CHECKS_FOLDER / script), *arguments], cwd=folders.CHECKOUT,
                 timeout=DOWNLOAD_SECONDS)
 
-        # So a test fails when it needs a file whose entry does not name the Mac.
+        # So a test fails when it needs a file whose entry does not name the Mac. The script comes from the checkout,
+        # because the pull request can change it together with the entries.
         if (folders.CHECKOUT / TEST_GROUPS).exists():
-            subprocess.run([sys.executable, "-B", str(CHECKS_FOLDER / "test_groups.py"), "remove", GROUP],
-                cwd=folders.CHECKOUT, check=True, timeout=GIT_SECONDS)
+            self._run_script(REMOVAL_SCRIPT, "remove", GROUP)
 
-        self._run_checks("desktop")
-        self._run_checks("platform")
+        self._run_script(SCRIPT, "macOS", "desktop")
+        self._run_script(SCRIPT, "macOS", "platform")
 
-    # Runs the part of the checks and waits for its end. Fails when it ends with an error that no step explains.
-    def _run_checks(self, part: str) -> None:
-        command = [sys.executable, "-B", SCRIPT, "macOS", part]
+    # Runs the script of the checkout with the arguments and waits for its end. Fails when it ends with an error that no
+    # step explains.
+    def _run_script(self, script: str, *arguments: str) -> None:
+        command = [sys.executable, "-B", script, *arguments]
 
         with open(self._log, "ab") as output:
             process = subprocess.Popen(command, cwd=folders.CHECKOUT, env=environment(),
@@ -125,7 +127,8 @@ class HeadTest:
             end_group(process)
 
         if process.returncode and not steps_with(Note.FAILED):
-            raise Stopped(Mark.FAILED, f"Failed: {SCRIPT} {part} ended with exit code {process.returncode}")
+            raise Stopped(Mark.FAILED,
+                f"Failed: {script} {' '.join(arguments)} ended with exit code {process.returncode}")
 
     # Copies the output to the step while the process runs. Raises Stopped when the time is over or the head was taken
     # back.
@@ -172,8 +175,8 @@ def steps_with(note: Note) -> list[str]:
     return noted_steps(folders.TEMP / NOTES_FILE, note)
 
 
-# The environment of the tests: that of the job without HIDDEN, with files and folders of their own in the place of
-# those of the job.
+# The environment of the scripts of the checkout: that of the job without HIDDEN, with files and folders of their own in
+# the place of those of the job.
 def environment() -> dict[str, str]:
     kept = {name: value for name, value in os.environ.items() if not name.startswith(HIDDEN)}
     return {**kept, "GITHUB_ACTIONS": "true", "GITHUB_WORKSPACE": str(folders.CHECKOUT), "RUNNER_OS": "macOS",

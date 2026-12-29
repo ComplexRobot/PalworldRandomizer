@@ -66,6 +66,47 @@ class LeftOutCases(unittest.TestCase):
         macs.look()
         self.assertEqual(LEFT_OUT, hub.text(1))
 
+    # The base of the pull request changes, and then the head needs a Mac. Its green status stays until the pull request
+    # is closed and reopened, which brings a new request. That one stays, and its Mac tests the head.
+    def test_a_new_request_decides_afresh_after_the_base_changed(self) -> None:
+        hub = hub_with(1)
+        hub.request(1, age=90)
+        hub.coordinator().look()
+        hub.age_status(1, 60)
+        hub.change(1, base="other")
+        hub.left_out = set()
+        hub.coordinator().look()
+        self.assertEqual(LEFT_OUT, hub.text(1))
+        canceled = [*hub.canceled]
+        run = hub.request(1, age=30)
+        self.assertTrue(hub.coordinator().look())
+        self.assertEqual((("pending", "Waits for a Mac"), canceled), (hub.text(1), hub.canceled))
+        self.assertEqual([1], work(hub, run))
+        self.assertEqual(GREEN, hub.text(1))
+
+    # A request starts after the decision, either at once, because the coordinator was faster than the start, or when
+    # the pull request is reopened. The second decision has the same outcome and is the last one. The head shows nothing
+    # else and gets no Mac, although one is free, and the coordinator ends with that Mac.
+    def test_the_same_decision_is_made_only_once_more(self) -> None:
+        for is_reopened in (False, True):
+            with self.subTest(is_reopened=is_reopened):
+                hub = hub_with(1)
+                hub.change(1, tests=TestsState.GREEN if is_reopened else TestsState.MISSING)
+                macs = hub.start(1)
+                hub.age_status(1, 60)
+                hub.change(1, tests=TestsState.RUNNING)
+                run = hub.request(1, age=30)
+                macs = hub.coordinator() if is_reopened else macs
+
+                with mock.patch.object(hub, "unneeded", side_effect=hub.unneeded) as decide:
+                    looks = [macs.look() for _ in range(3)]
+
+                decided = [each for call in decide.call_args_list for each in call.args[0]]
+                self.assertEqual((1, [run], [], None), (len(decided), hub.canceled, hub.asked, hub.tested_by(1)))
+                self.assertEqual([LEFT_OUT] * 2, [(status.state, status.description) for _, status in hub.shown])
+                hub.end(1)
+                self.assertEqual([True, True, True, False], [*looks, macs.look()])
+
     # Somebody starts a Mac for the head, before or after it got its result. The Mac stays for it and tests it, and the
     # result counts.
     def test_a_mac_started_by_hand_tests_the_head(self) -> None:

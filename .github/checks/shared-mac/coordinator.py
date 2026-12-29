@@ -121,15 +121,18 @@ class Coordinator:
 
         return board
 
-    # Shows each status that the board changed since the heads were seen. Returns whether GitHub took them all. The next
-    # look finds the old status of the others and changes it again.
+    # Shows each status that the board changed since the heads were seen. Shows a new decision that a head needs no Mac
+    # also when the last one was the same, so that its time is later than that of the request which caused it. Returns
+    # whether GitHub took them all. The next look finds the old status of the others and changes it again.
     def _show(self, seen: Board, board: Board) -> bool:
         is_shown = True
 
         for head, pull_request in board.pull_requests.items():
             status = board.shown(pull_request, self._hub.run_url)
+            old = seen.pull_requests[head].status
+            is_decided_anew = status.description == NOT_NEEDED and status.written != old.written
 
-            if status != seen.pull_requests[head].status:
+            if status != old or is_decided_anew:
                 try:
                     self._hub.show(head, status)
                 except FAULTS as failure:
@@ -218,10 +221,12 @@ def without_end(status: Status, address: str) -> Status:
     return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
-# Whether the pull request with a result needs a new one: somebody asked for a Mac since, or it lacked something and its
-# Tests run ended green since.
+# Whether the pull request with a result needs a new one: somebody asked for a Mac since, it needed none and any request
+# started since, or it lacked something and its Tests run ended green since. A pull request can need a Mac after its
+# base changed, and closing and reopening it starts a Tests run, which brings such a request.
 def is_outdated(pull_request: PullRequest, request: MacRun | None) -> bool:
     written = pull_request.status.written
-    is_asked = request is not None and request.is_asked_for and request.started > written
+    is_newer = request is not None and request.started > written
+    is_asked = is_newer and (request.is_asked_for or pull_request.status.description == NOT_NEEDED)
     has_new_tests = pull_request.tests is TestsState.GREEN and pull_request.tests_changed > written
     return is_asked or pull_request.status.mark is Mark.INCOMPLETE and has_new_tests
