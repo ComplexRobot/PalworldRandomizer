@@ -36,9 +36,8 @@ UNREADABLE = {
     f"{SMALL_DATA}  New.py\n": "New.py",
     "App/\n": "App/",
 }
-BROWSER_PATTERNS = ["App/", DATA, "browser_*"]
 
-# What test_groups.py needs in every group, and the workflow that runs the tests on Windows and Linux.
+# What test_groups.py needs in every group, and the workflow that runs the tests of the browser and desktop groups.
 SCRIPT_FILES = (DATA, *(f".github/checks/{name}.py" for name in ("test_groups", "git_command", "report", "text_files",
     "file_kinds")))
 WORKFLOW = ".github/workflows/tests.yml"

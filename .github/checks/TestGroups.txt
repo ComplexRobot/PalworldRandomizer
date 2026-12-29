@@ -2,7 +2,7 @@
 # it changes a file that the group uses.
 #   browser  the jobs browser-start and browser-cases of tests.yml
 #   desktop  the job desktop-start of tests.yml, on Windows and Linux
-#   mac      what a Mac runs of system_checks.py, whose other programs come from the default branch
+#   mac      what a Mac runs from the checkout of the pull request: system_checks.py, and test_groups.py before it
 #   none     no group, as for a document or for a check that another job runs
 #
 # The heading of a section names the groups of the entries below it. An entry is the path of a file, a folder with a
