@@ -114,6 +114,7 @@ jobs:
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
   # The tests that wait for this job run also when it fails. It sets its outputs only once it decided for both groups.
+  # It decides only for a pull request, because the last commit alone does not show what a pushed branch changes.
   test-choice:
     runs-on: ubuntu-latest
     name: Choice of the browser and desktop tests
@@ -124,6 +125,7 @@ jobs:
       - *checkout-with-base
       - name: Look whether the pull request changes a file that the browser or desktop tests use
         id: choice
+        if: github.event_name == 'pull_request'
         run: python3 -B .github/checks/test_groups.py decide browser desktop
   desktop-start:
     needs: test-choice

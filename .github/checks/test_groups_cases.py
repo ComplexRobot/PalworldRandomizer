@@ -9,7 +9,7 @@ from pathlib import Path
 
 import test_groups
 from git_command import git
-from test_groups import DATA, NONE, TESTS, is_used, read_entries, used_changes
+from test_groups import DATA, NONE, TESTS, changes, is_used, read_entries, used_changes
 from text_files import ENCODING
 
 SCRIPT = test_groups.__file__
@@ -27,6 +27,15 @@ App/*.md
 README.md
 """
 FILES = {DATA: SMALL_DATA, "App/Page.ts": "1", "App/Notes.md": "2", "browser_page.py": "3", "README.md": "4"}
+# Texts of DATA that cannot be read, each with what the message about it names: a heading that stands twice, an entry
+# that does, a heading with an unknown group, an indented entry and an entry without a heading.
+UNREADABLE = {
+    f"{SMALL_DATA}\n[browser]\nNew.py\n": "'browser'",
+    f"{SMALL_DATA}README.md\n": "'README.md'",
+    SMALL_DATA.replace("[browser]", "[browsers]"): "[browsers]",
+    f"{SMALL_DATA}  New.py\n": "New.py",
+    "App/\n": "App/",
+}
 BROWSER_PATTERNS = ["App/", DATA, "browser_*"]
 
 # What test_groups.py needs in every group, and the workflow that runs the tests on Windows and Linux.
@@ -69,7 +78,7 @@ class RepoCase(unittest.TestCase):
         self.commit(texts)
         head = self.git("rev-parse", "HEAD")
         self.git("checkout", "-q", "--detach", base)
-        self.commit({"App/Base.ts": "5"})
+        self.commit({"App/Base.ts": head})
         self.git("merge", "-q", "--no-ff", "-m", "Merge", head)
 
     # Runs the script in the repo with the arguments and variables. Returns its exit code, its log and its outputs.
@@ -87,7 +96,7 @@ class DecisionCases(RepoCase):
     # Merges the texts, and checks which of the changed files the desktop group uses.
     def check_used(self, expected, texts):
         self.merge(texts)
-        self.assertEqual((expected, ["App/", DATA]), used_changes("desktop", self.folder, "HEAD"))
+        self.assertEqual((expected, ["App/", DATA]), used_changes("desktop", *changes(self.folder, "HEAD")))
 
     # Files of other groups and of none count for nothing, also a new one that an entry covers.
     def test_files_of_other_groups_are_not_used(self):
@@ -113,12 +122,12 @@ class DecisionCases(RepoCase):
     def test_a_parent_without_data_uses_every_file(self):
         self.commit({DATA: None})
         self.merge({DATA: SMALL_DATA, "README.md": "changed"})
-        self.assertEqual(([DATA, "README.md"], []), used_changes("desktop", self.folder, "HEAD"))
+        self.assertEqual(([DATA, "README.md"], []), used_changes("desktop", *changes(self.folder, "HEAD")))
 
     # A commit that the repo does not hold is an error.
     def test_a_missing_commit_is_an_error(self):
         with self.assertRaises(subprocess.CalledProcessError):
-            used_changes("desktop", self.folder, "0" * 40)
+            changes(self.folder, "0" * 40)
 
 
 # What the commands do.
@@ -132,10 +141,23 @@ class CommandCases(RepoCase):
             f"Left out: {TESTS['desktop']}\nThese tests use none of the changed files. A change of these would have "
             f"run them:\n  App/\n  {DATA}\n", log)
 
-    # A decision that fails, as on a heading with a misspelled group, sets no output.
+    # When the entries of the first parent cannot be read, both groups run, also for the change that repairs them. One
+    # warning names DATA, that commit and the fault.
+    def test_decide_runs_every_group_without_readable_entries(self):
+        for text, fault in UNREADABLE.items():
+            with self.subTest(text=text):
+                self.commit({DATA: text})
+                self.merge({DATA: SMALL_DATA, "README.md": text})
+                exit_code, log, outputs = self.run_script("decide", "browser", "desktop")
+                self.assertEqual((0, ""), (exit_code, outputs))
+                self.assertEqual(2, log.count(f"These changed files need them:\n  {DATA}\n  README.md\n"))
+                self.assertEqual(1, log.count("::warning::"))
+                warning = log.partition("Runs: ")[0]
+                self.assertIn(f"{DATA} of the base commit {self.git('rev-parse', 'HEAD^1')} cannot be read", warning)
+                self.assertIn(fault, warning)
+
+    # A decision that fails, as on a commit without a parent, sets no output.
     def test_a_failed_decision_sets_no_output(self):
-        self.commit({DATA: SMALL_DATA.replace("[browser]", "[browsers]")})
-        self.merge({"README.md": "changed"})
         exit_code, _, outputs = self.run_script("decide", "browser", "desktop")
         self.assertEqual((1, ""), (exit_code, outputs))
 
@@ -166,12 +188,24 @@ class CommandCases(RepoCase):
         self.assertIn(f"::error::1 files without an entry in {DATA}\nNew.py\n", log)
         self.assertTrue(all(f"\n  {heading}: " in log for heading in (*TESTS, NONE)))
 
-    # The check names an entry whose file is gone and one whose files later entries decide.
+    # The check names an entry whose file is gone, to be deleted, and apart from it one whose files a later entry
+    # decides, to be moved below that one.
     def test_check_fails_on_an_entry_that_decides_no_file(self):
-        self.commit({"README.md": None, DATA: f"{SMALL_DATA}browser_page.py\n"})
+        self.commit({"README.md": None, DATA: f"{SMALL_DATA}browser_page.*\n"})
         exit_code, log, _ = self.run_script("check")
         self.assertEqual(1, exit_code)
-        self.assertIn(f"::error::2 entries in {DATA} that decide no file\nbrowser_*\nREADME.md\n", log)
+        self.assertIn(f"::error::1 entries in {DATA} that cover no file\nREADME.md below [{NONE}]\nDelete each", log)
+        self.assertIn(f"decide its files\nbrowser_* below [browser]: browser_page.* below [{NONE}]\nMove each", log)
+
+    # The check fails with one error that names DATA and what cannot be read.
+    def test_check_fails_on_unreadable_entries(self):
+        for text, fault in UNREADABLE.items():
+            with self.subTest(text=text):
+                self.commit({DATA: text})
+                exit_code, log, _ = self.run_script("check")
+                self.assertEqual((1, 1), (exit_code, log.count("::error::")))
+                self.assertIn(DATA, log)
+                self.assertIn(fault, log)
 
 
 # The entries of the checkout.

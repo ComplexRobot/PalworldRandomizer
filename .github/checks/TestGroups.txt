@@ -81,7 +81,8 @@ PalworldRandomizer.Browser/
 .github/checks/abbreviation*
 .github/checks/artifact_download.sh
 .github/checks/build.sh
-.github/checks/crate*
+.github/checks/crate_faults.sh
+.github/checks/crates_cases.sh
 .github/checks/csharp-rules/
 .github/checks/csharp_*
 .github/checks/editorconfig_*

@@ -23,5 +23,6 @@ noted_steps = step_notes.noted_steps
 # The file that says which groups of tests use a file, and the group with the tests on macOS.
 TEST_GROUPS = test_groups.DATA
 GROUP = "mac"
+changes = test_groups.changes
 used_changes = test_groups.used_changes
 explanation = test_groups.explanation

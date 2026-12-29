@@ -90,9 +90,9 @@ class MergesCases(unittest.TestCase):
         self.assertEqual([1], self.look(self.push(1, {DOCUMENT: "3"}))[0])
         self.assertEqual([], self.look(self.push(1, {APP: "3"}))[0])
 
-    # The base has no entries, or some that nobody can read.
+    # The base has no entries, or some that nobody can read, for which a warning names it.
     def test_a_base_without_readable_entries_needs_a_mac(self) -> None:
-        for text in ("[unknown]\nApp/\n", "App/\n", None):
+        for text in ("[unknown]\nApp/\n", "App/\n", f"{GROUPS}[none]\n", None):
             with self.subTest(text=text):
                 git(self.folder, "checkout", "--quiet", "--detach", self.base)
 
@@ -100,7 +100,9 @@ class MergesCases(unittest.TestCase):
                     git(self.folder, "rm", "--quiet", TEST_GROUPS)
 
                 self.base = self.commit({TEST_GROUPS: text} if text else {APP: "0"})
-                self.assertEqual([], self.look(self.push(1, {DOCUMENT: "2"}))[0])
+                numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
+                self.assertEqual([], numbers)
+                self.assertEqual(text is not None, "::warning::" in log and self.base in log)
 
     # GitHub gives no answer, which is an error and no decision.
     def test_a_failed_request_is_an_error(self) -> None:

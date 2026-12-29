@@ -1,9 +1,8 @@
 # Which heads need no Mac, by the files that their pull requests change.
-import configparser
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from checks import GROUP, explanation, print_warning, used_changes
+from checks import GROUP, changes, explanation, used_changes
 from git import fetch, git
 from pull_request import PullRequest
 
@@ -39,17 +38,12 @@ class Merges:
         return [each.head for each, merge in found if merge is not None and not self._needs_mac(each, merge)]
 
     # Whether the merge changes a file that the tests on macOS use, by the entries of its first parent. Prints why at
-    # the first look. Without entries that can be read there, the head needs a Mac.
+    # the first look. Without entries that can be read there, every changed file counts as used.
     def _needs_mac(self, pull_request: PullRequest, merge: str) -> bool:
         if merge not in self._needed:
             print(f"#{pull_request.number} at {pull_request.head}, merged as {merge}:", flush=True)
-
-            try:
-                used, patterns = used_changes(GROUP, self._folder, merge)
-                self._needed[merge] = bool(used)
-                print(explanation(GROUP, used, patterns), flush=True)
-            except (configparser.Error, ValueError) as fault:
-                self._needed[merge] = True
-                print_warning(f"The entries of its base branch cannot be read: {fault}")
+            used, patterns = used_changes(GROUP, *changes(self._folder, merge))
+            self._needed[merge] = bool(used)
+            print(explanation(GROUP, used, patterns), flush=True)
 
         return self._needed[merge]
