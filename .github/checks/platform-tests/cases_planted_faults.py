@@ -8,7 +8,8 @@ from case_fakes.profiles import (CHROME_ON_LINUX, CHROME_ON_WINDOWS, FIREFOX_ON_
     LINUX_DESKTOP, MAC_DESKTOP, SAFARI_ON_MAC, WINDOWS_DESKTOP)
 from case_fakes.simulated_target import SimulatedTarget
 from cases.border_cases import PANEL_BORDER_CASE_NAME
-from cases.category_cases import CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME, HISTORY_KEYS_CASE_NAME
+from cases.category_cases import (CATEGORIES_CASE_NAME, DOCKED_HISTORY_CASE_NAME, HISTORY_KEYS_CASE_NAME,
+    REOPENED_CASE_NAME)
 from cases.contents_state import ContentsState
 from cases.contents_steps import CONTENTS, SELECTED_WORD, TYPED_WORDS
 from cases.date_cases import DATE_CASE_NAME
@@ -331,6 +332,10 @@ PLANTED = (
         "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Licenses']"),
     (Fault.FORWARD_LEAVES_THE_CATEGORY, SAFARI_ON_MAC, CATEGORIES_CASE_NAME,
         "click 'Forward': expected the category 'Licenses' alone within 10.0 seconds; last observed ['Setup']"),
+    (Fault.CATEGORY_FROM_THE_LIST_LOSES_ITS_PLACE, FIREFOX_ON_LINUX, REOPENED_CASE_NAME,
+        "click 'Setup': expected the category 'Setup' at its place within"),
+    (Fault.BACK_LOSES_THE_PLACE_OF_THE_CATEGORY, WINDOWS_DESKTOP, REOPENED_CASE_NAME,
+        "click 'Back': expected the category 'Setup' at its place within"),
     (Fault.CATEGORY_STAYS_BESIDE_THE_NEXT, FIREFOX_ON_WINDOWS, CATEGORIES_CASE_NAME,
         "click 'Back': expected the category 'Setup' alone within 10.0 seconds; last observed ['Setup', 'Licenses']"),
     (Fault.HISTORY_BUTTON_LOSES_THE_KEYS, CHROME_ON_WINDOWS, HISTORY_KEYS_CASE_NAME,

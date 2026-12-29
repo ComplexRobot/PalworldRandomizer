@@ -7,12 +7,14 @@ from cases.case_context import FIRST_TAB, CaseContext
 from cases.geometry import point_in, right
 from cases.language_cases import LANGUAGE_LABEL
 from cases.new_tab_page import SETTINGS_PAGE
+from cases.scrolling import WHEEL_DISTANCE
 from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcut_for
 from cases.tab_menu import pick_in_tab_menu
 from cases.window_edge import DOCK_ROWS, WindowEdge
 from driver.key import Key
+from driver.point import Point
 from driver.role import Role
 
 # The two categories of the Settings page.
@@ -30,8 +32,13 @@ EMPTY_PLACE = (0.8, 0.8)
 BACK = "Back"
 FORWARD = "Forward"
 
-# The names of the cases of the categories, of a docked page with a history and of the keys on the buttons.
+# How far the place of a category may be from its former one on the screen, because the systems round it.
+PLACE_TOLERANCE = 1
+
+# The names of the cases of the categories, of their places, of a docked page with a history and of the keys on the
+# buttons.
 CATEGORIES_CASE_NAME = "The back and forward buttons go through the opened categories"
+REOPENED_CASE_NAME = "A category that opens again is where the user left it"
 DOCKED_HISTORY_CASE_NAME = "The shortcut for back acts on the docked page in use"
 HISTORY_KEYS_CASE_NAME = "The back and forward buttons keep the keys at both ends"
 
@@ -61,16 +68,44 @@ def _open_licenses(context: CaseContext, in_setup: Callable[[], None] = lambda: 
     _wait_for_category(context, f"click {LICENSES!r}", LICENSES)
 
 
+# How far down the first dropdown of Setup is on the screen.
+def _setup_top(context: CaseContext) -> float:
+    return context.locators().dropdown(LANGUAGE_LABEL).bounds.top
+
+
 # Presses Down, which moves the first dropdown of Setup up, although the user has clicked nothing on the page.
 def _scroll_by_a_key(context: CaseContext) -> None:
-    # How far down the dropdown is.
-    def top() -> float:
-        return context.locators().dropdown(LANGUAGE_LABEL).bounds.top
-
-    before = top()
+    before = _setup_top(context)
     context.actions.press_keys(Key.DOWN)
-    context.wait("press Down on the opened page", f"the dropdown {LANGUAGE_LABEL!r} further up than before", top,
-        lambda now: now < before)
+    context.wait("press Down on the opened page", f"the dropdown {LANGUAGE_LABEL!r} further up than before",
+        lambda: _setup_top(context), lambda now: now < before)
+
+
+# Turns the wheel over Setup, and returns how far down its first dropdown then is.
+def _scroll_by_the_wheel(context: CaseContext) -> float:
+    dropdown = context.locators().dropdown(LANGUAGE_LABEL).bounds
+    page = context.locators().page_area(SETTINGS_PAGE)
+    context.actions.turn_wheel(Point(dropdown.left - WHEEL_DISTANCE, page.center.top), 1)
+    return context.wait_at_rest("turn the wheel over Setup",
+        f"the dropdown {LANGUAGE_LABEL!r} further up than before", lambda: _setup_top(context),
+        lambda now: now < dropdown.top)
+
+
+# The user scrolls Setup and opens Licenses. Setup is at the same place again after a click on it in the list, and once
+# the user went back over both.
+def category_opens_where_the_user_left_it(context: CaseContext) -> None:
+    _open_licenses(context)
+    _click(context, SETUP)
+    _wait_for_category(context, f"click {SETUP!r}", SETUP)
+    place = _scroll_by_the_wheel(context)
+
+    for to_licenses, to_setup in ((LICENSES, SETUP), (BACK, BACK)):
+        _click(context, to_licenses)
+        _wait_for_category(context, f"click {to_licenses!r}", LICENSES)
+        _click(context, to_setup)
+        _wait_for_category(context, f"click {to_setup!r}", SETUP)
+        context.settle(f"click {to_setup!r}", f"the category {SETUP!r} at its place", lambda: _setup_top(context),
+            lambda now: abs(now - place) <= PLACE_TOLERANCE)
 
 
 # Clicks the button of the name once it shows.
@@ -148,6 +183,7 @@ def clicked_button_keeps_the_keys(context: CaseContext, name: str) -> None:
 # The cases of the categories, the same on every target.
 CATEGORY_CASES = (
     Case(CATEGORIES_CASE_NAME, buttons_go_through_the_categories),
+    Case(REOPENED_CASE_NAME, category_opens_where_the_user_left_it),
     Case(DOCKED_HISTORY_CASE_NAME, back_shortcut_acts_on_the_docked_page_in_use),
     Case(HISTORY_KEYS_CASE_NAME, buttons_keep_the_keys_at_both_ends),
 )

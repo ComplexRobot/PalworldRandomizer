@@ -42,6 +42,14 @@ export function PlaceAt(now: IPoint, size: IScrolledSize, former?: IScrollPlace)
 }
 
 /**
+ * The place of an element of the size whose content opened again. The element went to the position now, the nearest to
+ * the one that the user wants there.
+ */
+export function ReopenedPlace(former: IScrollPlace, size: IScrolledSize, now: IPoint): IScrollPlace {
+    return { ...former, Shown: now, IsLimited: !CanShow(former.Wanted, size) };
+}
+
+/**
  * The place of an element that changed to the size and is at the position now, with the position that it has to show.
  * That is the wanted one when the element has its former size, or is or was too large for that position. At another
  * size it is the present one, because the browser can keep the same lines in view while their text wraps anew.

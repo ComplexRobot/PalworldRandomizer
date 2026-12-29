@@ -1,5 +1,6 @@
 import { ShownMainPartSelector } from "../Docking/ShownMainPartSelector.ts";
 import { WatchEvents } from "../Shared/WatchEvents.ts";
+import { PageAround } from "./PageAround.ts";
 
 /** The attribute that has the style sheets draw a ring around the main part while it has the focus. */
 const _ringAttribute = "data-shows-focus";
@@ -18,6 +19,18 @@ export function FocusedPart(page: HTMLElement): HTMLElement {
 /** Gives the focus to the page, but to none of its controls. */
 export function FocusPage(page: HTMLElement): void {
     FocusedPart(page).focus(PageFocusOptions);
+}
+
+/**
+ * Gives the focus to the page around the main part when the control that had it went with the former content, so that
+ * the keyboard goes on from there.
+ */
+export function TakeLostFocus(mainPart: HTMLElement): void {
+    const page = PageAround(mainPart);
+
+    if (document.activeElement === document.body && page !== null) {
+        FocusPage(page);
+    }
 }
 
 /**

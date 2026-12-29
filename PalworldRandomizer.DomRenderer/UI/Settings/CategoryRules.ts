@@ -29,7 +29,7 @@ export function CurrentCategory<Category extends PageCategory>(categories: PageC
 
 /**
  * The change that opens the category as a new entry. The category that shows already adds none, but its entry becomes a
- * new object, so that the page shows the category from its top again.
+ * new object, so that a small page brings the category out from under its list.
  */
 export function OpenCategory(category: PageCategory): HistoryChange {
     return history => history.Current.Category === category

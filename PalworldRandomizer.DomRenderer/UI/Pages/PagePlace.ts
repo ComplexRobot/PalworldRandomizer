@@ -1,7 +1,7 @@
 import { LastFocus } from "../Shared/LastFocus.ts";
 import { PlusElementId, StripSelector } from "../Tabs/TabElementId.ts";
 import { FocusedPart, PageFocusOptions } from "./PageFocus.ts";
-import { ScrollPlaces } from "./ScrollPlaces.ts";
+import type { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** The selector of a control of the tab strip that shows the keyboard focus, but not the plus, which opens a page. */
 const _focusedInStrip = `${StripSelector} :focus-visible:not(#${PlusElementId})`;
@@ -17,10 +17,15 @@ function FirstTextBox(page: HTMLElement): HTMLElement | null {
 /** The place at which the user left a page: how far it and its parts are scrolled, and which element had the focus. */
 export class PagePlace {
     /** How far the page and the elements in it are scrolled. */
-    private readonly _scroll = new ScrollPlaces();
+    private readonly _scroll: ScrollPlaces;
 
     /** The element of the page that had the focus last. */
     private readonly _focus = new LastFocus();
+
+    /** Takes the scroll places of the tab, which outlast the page. */
+    public constructor(scroll: ScrollPlaces) {
+        this._scroll = scroll;
+    }
 
     /** Brings the page, which came on the screen, back to its place, and notes its place until the returned call. */
     public Keep(page: HTMLElement): () => void {

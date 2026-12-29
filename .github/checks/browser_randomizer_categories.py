@@ -1,13 +1,29 @@
 # The checks of the categories of the Randomizer Settings page in a real browser, for browser_subpath.py. They run on a
 # page with one tab, open each category by the mouse and go through them by the buttons of the history and their lists.
-from browser_app import page_button, wait_for_start
+from browser_app import SHOWN_PAGE, page_button, wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_history import BACK, FORWARD, button_of, check_open, right_click, row_at
-from browser_pages import LOW_PAGE, SCROLLER, check_state, scroll_down
+from browser_page import NEXT_DRAWN
+from browser_pages import LOW_PAGE, SCROLLED, SCROLLER, check_state, scroll_down
 from cases.new_tab_page import RANDOMIZER_PAGE
 
 # The category with which the page opens, and the others in the order of the list.
 FIRST, *OTHERS = RANDOMIZER_CATEGORIES
+
+# The pixels by which the checks scroll the second category down, other than SCROLLED for the first one.
+OTHER_PLACE = 25
+
+# Notes from now on what the browser is about to draw in each frame: the title of the category and how far down it is
+# scrolled. And the different ones of these so far.
+NOTE_FRAMES = f"""(() => {{
+    const seen = globalThis.browserCheckFrames = new Set();
+    const look = () => {{
+        seen.add(JSON.stringify([{SHOWN_PAGE}.querySelector('.main-part h2').textContent, {SCROLLER}.scrollTop]));
+        requestAnimationFrame(look);
+    }};
+    look();
+}})()"""
+FRAMES = "[...globalThis.browserCheckFrames].map(JSON.parse)"
 
 
 # Opens the page, which shows the first category, and then each other category by a click in the list. All of them open
@@ -41,14 +57,31 @@ def check_lists_of_the_history(page, results):
         check_category(page, results, f"{title} after a click on {button}", title)
 
 
-# Checks in a low window that a category opened from the list and one after a click on back each show from the top.
-def check_tops(page, results):
+# Checks in a low window that a scrolled category does not move the next one, which was not scrolled yet, and that each
+# of the two is at its own place again after a click on back, on forward and in the list. A click on the one that shows
+# leaves it where it is. The first frame of a category already shows it at its place.
+def check_places_of_categories(page, results):
     page.set_size(height=LOW_PAGE)
+    scroll_down(page)
+    second = category_button(OTHERS[0])
+    page.click_element(second)
+    results.check_value(page, "Category of the randomizer from its top at first", f"{SCROLLER}.scrollTop", 0)
+    scroll_down(page, OTHER_PLACE)
+    steps = (("on back", button_of(BACK), SCROLLED), ("on forward", button_of(FORWARD), OTHER_PLACE),
+        ("in the list", category_button(FIRST), SCROLLED),
+        ("on the category that shows", category_button(FIRST), SCROLLED))
 
-    for name, control in (("a click in the list", category_button(OTHERS[0])), ("a click on back", button_of(BACK))):
-        scroll_down(page)
+    for name, control, place in steps:
         page.click_element(control)
-        results.check_value(page, f"Category of the randomizer from its top after {name}", f"{SCROLLER}.scrollTop", 0)
+        results.check_value(page, f"Category of the randomizer at its place after a click {name}",
+            f"{SCROLLER}.scrollTop", place)
+
+    page.value(NOTE_FRAMES)
+    page.click_element(second)
+    page.wait_for(f"{SCROLLER}.scrollTop", OTHER_PLACE)
+    page.value(NEXT_DRAWN)
+    results.check_value(page, "No frame with a category of the randomizer elsewhere", FRAMES,
+        [[FIRST, SCROLLED], [OTHERS[0], OTHER_PLACE]])
 
 
 # Runs every check of this file on the page once the app runs.
@@ -56,4 +89,4 @@ def check_randomizer_categories(page, results):
     wait_for_start(page)
     check_list(page, results)
     check_lists_of_the_history(page, results)
-    check_tops(page, results)
+    check_places_of_categories(page, results)

@@ -12,7 +12,7 @@ import { Click, DoubleClick, DoubleClickPointers } from "../Shared/TestClicks.ts
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
-import { BackTitles, CategoryButton, DrawPage, MarkedTitles, Scroller } from "./TestCategories.tsx";
+import { BackTitles, CategoryButton, DrawPage, MarkedTitles, ScrollDown, Scroller } from "./TestCategories.tsx";
 import { NewServices } from "./TestServices.ts";
 
 /** The titles of the categories, in the order of the list. */
@@ -65,14 +65,31 @@ await test("back, forward and a pick in the list of back go through the opened c
     RequireShown("Area Selections");
 });
 
-await test("each opened category starts at its top, also after a click on back", async () => {
+await test("a category starts at its top and then opens where the user left it, whatever opens it", async () => {
     DrawPage("RandomizerSettings");
+    ScrollDown(Scroller(), 40);
+    await userEvent.click(CategoryButton("Probability"));
+    Assert.equal(Scroller().scrollTop, 0);
+    ScrollDown(Scroller(), 70);
+    const steps: readonly (readonly [() => Promise<void>, number])[] = [
+        [() => Click("Back"), 40],
+        [() => Click("Forward"), 70],
+        [() => userEvent.click(CategoryButton("Area Selections")), 40],
+        [() => userEvent.click(CategoryButton("Probability")), 70],
+        [() => userEvent.click(CategoryButton("Level Adjustment")), 0],
+    ];
 
-    for (const open of [() => userEvent.click(CategoryButton("Probability")), () => Click("Back")]) {
-        Scroller().scrollTop = 40;
+    for (const [open, top] of steps) {
         await open();
-        Assert.equal(Scroller().scrollTop, 0);
+        Assert.equal(Scroller().scrollTop, top);
     }
+
+    Assert.deepEqual(await BackTitles(), ["Probability", "Area Selections", "Probability", "Area Selections"]);
+    const [, areas] = screen.getAllByRole("menuitem");
+    Assert.ok(areas);
+    await userEvent.click(areas);
+    RequireShown("Area Selections");
+    Assert.equal(Scroller().scrollTop, 40);
 });
 
 await test("the list, the heading and the history name the categories in the language of the app", async () => {

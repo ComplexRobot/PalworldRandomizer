@@ -5,6 +5,7 @@ import { WatchFreeFocus } from "./PageEvents.ts";
 import { WatchRing } from "./PageFocus.ts";
 import { PagePlace } from "./PagePlace.ts";
 import { WatchUse } from "./PageUse.ts";
+import type { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** What the frame of a page shows. */
 interface IPageFrameProperties {
@@ -16,6 +17,9 @@ interface IPageFrameProperties {
 
     /** Whether the page is the one in use, that of the selected tab. */
     readonly IsInUse: boolean;
+
+    /** How far the pages of the tab and what they show are scrolled. */
+    readonly Scroll: ScrollPlaces;
 
     /** The tabs of the window. */
     readonly Tabs: Pick<ITabCommands, "Use">;
@@ -30,7 +34,7 @@ interface IPageFrameProperties {
 export function PageFrame(properties: IPageFrameProperties): ReactNode {
     const { TabId: id, IsInUse: isInUse, Tabs: tabs } = properties;
     const frame = useRef<HTMLDivElement>(null);
-    const [place] = useState(() => new PagePlace());
+    const [place] = useState(() => new PagePlace(properties.Scroll));
     useLayoutEffect(() => frame.current === null ? undefined : place.Keep(frame.current), [place]);
     useLayoutEffect(() => frame.current === null ? undefined : WatchRing(frame.current), []);
     useLayoutEffect(() => {

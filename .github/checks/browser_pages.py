@@ -7,7 +7,7 @@ import json
 from browser_app import (APP_RING, CLOSE_TOAST, FONT_SIZE_OF, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error,
     page_button, wait_for_start)
 from browser_category_parts import LICENSES_CATEGORY, category_button
-from browser_page import CONTROL, SHIFT
+from browser_page import CONTROL, NEXT_DRAWN, SHIFT
 from browser_panel_parts import open_in_new_tab
 from browser_strip_layout import LAST_TAB
 from cases.geometry import point_in
@@ -262,10 +262,12 @@ def check_licenses(page, results):
     page.save_screenshot("Licenses")
 
 
-# Scrolls the main part of the page of the selected tab down by SCROLLED, and waits until it is there.
-def scroll_down(page):
-    page.value(f"{SCROLLER}.scrollTop = {SCROLLED}")
-    page.wait_for(f"{SCROLLER}.scrollTop", SCROLLED)
+# Scrolls the main part of the page of the selected tab down by the pixels, and waits until it is there and the browser
+# told the page so.
+def scroll_down(page, pixels=SCROLLED):
+    page.value(f"{SCROLLER}.scrollTop = {pixels}")
+    page.wait_for(f"{SCROLLER}.scrollTop", pixels)
+    page.value(NEXT_DRAWN)
 
 
 # Checks that the selected page is at the place that PLACE gives.

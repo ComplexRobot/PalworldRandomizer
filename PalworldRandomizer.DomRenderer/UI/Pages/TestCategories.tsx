@@ -1,5 +1,5 @@
 import Assert from "node:assert/strict";
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HistoryButtons } from "../History/HistoryButtons.tsx";
@@ -50,6 +50,12 @@ export function CategoryButton(title: string): HTMLElement {
 export function MarkedTitles(): readonly string[] {
     return within(List()).getAllByRole("button")
         .map(button => `${button.textContent}${button.getAttribute("aria-current") === "true" ? "*" : ""}`);
+}
+
+/** Scrolls the element down to the pixels, as the user does. */
+export function ScrollDown(box: HTMLElement, top: number): void {
+    box.scrollTop = top;
+    fireEvent.scroll(box);
 }
 
 /** The element that scrolls the main part of the page. */

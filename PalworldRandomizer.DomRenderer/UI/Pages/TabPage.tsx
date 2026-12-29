@@ -11,6 +11,8 @@ import type { ITab } from "../Tabs/ITab.ts";
 import type { ITabCommands } from "../Tabs/ITabCommands.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IPageServices } from "./IPageServices.ts";
+import type { ITabLayout } from "./ITabLayout.ts";
+import { NewTabLayout } from "./NewTabLayout.ts";
 import { NewTabPage } from "./NewTabPage.tsx";
 import { PageFrame } from "./PageFrame.tsx";
 import type { PageName } from "./PageName.ts";
@@ -42,6 +44,9 @@ interface ITabPageProperties {
 
 /** What a page draws with: what its tab gives it, and what the tab keeps while it is open. */
 interface IOpenPageProperties extends ITabPageProperties {
+    /** What the tab remembers of its pages. */
+    readonly Layout: ITabLayout;
+
     /** What the user looks for in the lists of the areas and the characters. */
     readonly Views: GroupsViews;
 }
@@ -90,8 +95,9 @@ const _randomizerSettings: IPageDrawing = {
 
 /** The Settings page. */
 const _settings: IPageDrawing = {
-    Main: ({ Tab: tab, Services: services, Texts: texts }) => <SettingsPage
-        Category={CurrentCategory(CategoriesOf.Settings, tab.Page.History)} Services={services} Texts={texts} />,
+    Main: ({ Tab: tab, Services: services, Layout: layout, Texts: texts }) => <SettingsPage
+        Category={CurrentCategory(CategoriesOf.Settings, tab.Page.History)} Services={services}
+        Layout={layout.Settings} Texts={texts} />,
     Panels: properties => CategoryPanel(CategoriesOf.Settings, properties),
 };
 
@@ -117,8 +123,8 @@ function WholePage(properties: IOpenPageProperties): ReactNode {
         return content;
     }
 
-    return <PageParts Page={tab.Page} Panels={drawPanels(properties)} Texts={properties.Texts}
-        OnChange={(change, isPassing) => {
+    return <PageParts Page={tab.Page} Panels={drawPanels(properties)} Scroll={properties.Layout.Scroll}
+        Texts={properties.Texts} OnChange={(change, isPassing) => {
             tabs.ChangeArrangement(tab.Id, change, isPassing);
         }}>
         {content}
@@ -128,10 +134,12 @@ function WholePage(properties: IOpenPageProperties): ReactNode {
 /** Draws the page that is open in the tab in a frame of its own, with a guard against errors of the page. */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
+    const [layout] = useState(NewTabLayout);
     const [views] = useState(NewGroupsViews);
-    return <PageFrame key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Tabs={properties.Tabs}>
+    return <PageFrame key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Scroll={layout.Scroll}
+        Tabs={properties.Tabs}>
         <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
-            <WholePage {...properties} Views={views} />
+            <WholePage {...properties} Layout={layout} Views={views} />
         </DrawingGuard>
     </PageFrame>;
 }

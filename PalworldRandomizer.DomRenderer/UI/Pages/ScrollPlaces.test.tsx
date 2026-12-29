@@ -1,7 +1,6 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { AddObserver } from "../Shared/TestObserver.ts";
-import { TellNewContent } from "./PageEvents.ts";
 import { ScrollPlaces } from "./ScrollPlaces.ts";
 
 /** The width of the box, and its first height and that of its content, in CSS pixels. */
@@ -114,11 +113,13 @@ await test("a late event of the limited position does not count as a scroll by t
     Assert.equal(page.Box.scrollTop, 60);
 });
 
-await test("other content in a box takes the place of the position before", () => {
-    const page = NewPage();
-    page.Resize(200);
-    page.Box.scrollTop = 0;
-    TellNewContent(page.Box);
+await test("content without a name shows from its top, also once the box has its former size again", () => {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    page.Scroll(60);
+    page.Resize(70);
+    places.ShowContent(page.Box, null);
     page.Resize(_height);
     Assert.equal(page.Box.scrollTop, 0);
     page.Scroll(60);
@@ -127,6 +128,64 @@ await test("other content in a box takes the place of the position before", () =
     page.Resize(70);
     page.Resize(_height);
     Assert.equal(page.Box.scrollTop, 40);
+});
+
+await test("a content with a name shows from its top at first, and then where the user left it", () => {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    const steps = [["first", 0, 60], ["second", 0, 30], ["first", 60, 50], ["second", 30, 30]] as const;
+
+    for (const [name, shown, next] of steps) {
+        places.ShowContent(page.Box, name);
+        Assert.equal(page.Box.scrollTop, shown);
+        page.Scroll(next);
+        places.ShowContent(page.Box, name);
+        Assert.equal(page.Box.scrollTop, next);
+    }
+});
+
+await test("a content that comes back shorter shows the nearest place, and keeps that of the user", () => {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    places.ShowContent(page.Box, "first");
+    page.Scroll(60);
+    const shown = [80, _contentHeight].map(contentHeight => {
+        places.ShowContent(page.Box, "second");
+        page.Fill(contentHeight);
+        places.ShowContent(page.Box, "first");
+        return page.Box.scrollTop;
+    });
+    Assert.deepEqual(shown, [40, 60]);
+});
+
+await test("a content that comes back in a larger box is at its place once the box has its former size", () => {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    places.ShowContent(page.Box, "first");
+    page.Scroll(60);
+    places.ShowContent(page.Box, "second");
+    page.Resize(70);
+    places.ShowContent(page.Box, "first");
+    Assert.equal(page.Box.scrollTop, 30);
+    page.Resize(_height);
+    Assert.equal(page.Box.scrollTop, 60);
+});
+
+await test("a content is at its place in another box, as after another page in the same tab", () => {
+    const former = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.ShowContent(former.Box, "first");
+    const end = places.Keep(former.Page);
+    former.Scroll(60);
+    end();
+    former.Page.remove();
+    const page = new ScrolledPage();
+    places.ShowContent(page.Box, "first");
+    places.Keep(page.Page);
+    Assert.equal(page.Box.scrollTop, 60);
 });
 
 await test("a box that left the page is forgotten", () => {

@@ -2,18 +2,21 @@
 # browser_subpath.py: a click shows its result at once, also one on an order, on a filter and on the buttons for all
 # matches, the tiles stand beside each other and wrap, the page reads only
 # the icons near the visible part, the keys reach and show each tile, also in a small window with large text, a tile out
-# of sight keeps the focus, and the page is where it was after another tab.
+# of sight keeps the focus, and the page is where it was after another tab. Each list also has its groups, its order,
+# its filters and its place again after the other one.
 from statistics import median
 
 from browser_app import SCROLL_ROOM_OF, TOLERANCE
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST
-from browser_member_filters import REVERSE, SWITCHES, show_filters, value_box
+from browser_member_filters import (LAYOUT, LOW_RANGE, REVERSE, SWITCHES, click_value, remove_all, show_filters,
+    value_box)
 from browser_member_parts import (GROUPS, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, OPEN_GROUPS, STATE_OF, TILES,
-    group_button, group_of, group_state, load_game, member_tile, open_group)
+    group_button, group_of, group_state, load_game, member_tile, open_group, reached)
 from browser_menu import tab_at
-from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE, shown
+from browser_page import NEXT_DRAWN, PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE, shown
 from browser_pages import SCROLLER
+from browser_randomizer_categories import FRAMES, NOTE_FRAMES
 from browser_randomizer_parts import AREAS, SPAWNS, control_of, open_category
 from browser_randomizer_sizes import WIDE_PARTS
 from browser_text_size import LARGE, STANDARD
@@ -163,6 +166,14 @@ IS_SHOWN = f"""(([above, below, beside]) => {{
     const fills = above + below < 2 * {SCROLL_MARGIN} && Math.max(above, below) <= {SCROLL_MARGIN} + {TOLERANCE};
     return beside >= {RING_ROOM} - {TOLERANCE} && (isWhole || fills);
 }})({ROOMS})"""
+
+# The first tile in the lower half of the page. And what a list shows of what the user did with it: its layout, how far
+# it is scrolled down, and this tile.
+MIDDLE_TILE = f"{TILES}.find(tile => tile.getBoundingClientRect().top > {PAGE_HEIGHT} / 2)?.ariaLabel"
+KEPT_LIST = f"[{LAYOUT}, {SCROLLER}.scrollTop, {MIDDLE_TILE}]"
+
+# Whether the browser still lays out the tiles far from the view, as it does at the first drawing of a category.
+LAYS_OUT_ALL = "document.querySelector('[data-lays-out-all]') !== null"
 
 # The small window with large text, how many tiles the keys go through there, and how many presses follow with no pause.
 SMALL_WINDOW = (480, 360)
@@ -397,6 +408,53 @@ def check_kept_place(page, results):
     results.check_value(page, "Tile in the middle after another tab", tile, before)
 
 
+# Opens the group with the label anew and closes the last open one in the category that shows. Then turns the order
+# around, chooses the value of a filter, closes the last group with a match, and scrolls far down. Gives the groups that
+# were open before the filter, and what the list then shows.
+def arrange_list(page, label, value):
+    last = page.value(OPEN_GROUPS)[-1]
+
+    for group, is_open in ((label, False), (label, True), (last, False)):
+        open_group(page, group, page.click_element, is_open)
+
+    opened = page.value(OPEN_GROUPS)
+    page.click_element(reached(page, REVERSE))
+    show_filters(page, True)
+    click_value(page, value)
+    open_group(page, page.value(OPEN_GROUPS)[-1], page.click_element, is_open=False)
+    page.value(f"{SCROLLER}.scrollTop = Math.round({SCROLL_ROOM_OF}({SCROLLER}) / 2)")
+    page.wait_for(f"{SCROLLER}.scrollTop > {PAGE_HEIGHT}", True)
+    page.value(NEXT_DRAWN)
+    return opened, page.value(KEPT_LIST)
+
+
+# Checks that the list of the areas and that of the characters, each arranged in its own way, show all of it again after
+# a look at the other one, already in their first frame, and have the same groups open once the filter is gone.
+def check_kept_lists(page, results):
+    kept = {}
+
+    for title, label, value in ((AREAS, OVERWORLD, LOW_RANGE), (SPAWNS, FIRST, "2")):
+        open_category(page, title, page.click_element)
+        page.wait_for(LAYS_OUT_ALL, False)
+        kept[title] = arrange_list(page, label, value)
+
+    page.value(NOTE_FRAMES)
+
+    for title in (AREAS, SPAWNS):
+        open_category(page, title, page.click_element)
+        page.wait_for(LAYS_OUT_ALL, False)
+        page.value(NEXT_DRAWN)
+        results.check_value(page, f"List of {title} as the user left it after the other one", KEPT_LIST, kept[title][1])
+
+    results.check_value(page, "No frame with a list elsewhere", FRAMES,
+        [[title, kept[title][1][1]] for title in (SPAWNS, AREAS)])
+
+    for title in (AREAS, SPAWNS):
+        open_category(page, title, page.click_element)
+        remove_all(page)
+        results.check_value(page, f"Groups of {title} open as before the filter", OPEN_GROUPS, kept[title][0])
+
+
 # Runs the checks of this file on the page of a first visit.
 def check_long_lists(page, results):
     start_without_files(page)
@@ -412,3 +470,4 @@ def check_long_lists(page, results):
     check_kept_focus(page, results)
     check_whole_height(page, results)
     check_kept_place(page, results)
+    check_kept_lists(page, results)

@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import type { FileDrag } from "../Host/FileDrag.js";
 import type { GameFileName } from "../Host/GameFileName.js";
 import type { IGameFile } from "../Host/IGameFile.js";
+import { CategoryButton } from "../Pages/TestCategories.tsx";
 import { AddPopovers } from "../PopUps/TestPopovers.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { DiskName, GameFileNames } from "./GameFileNames.ts";
@@ -116,6 +117,26 @@ await test("Setup has a switch to all files only for a host whose dialog lacks o
     await userEvent.click(screen.getByRole("checkbox", { name: "Show all files in the dialog" }));
     await userEvent.click(DialogButton("Mappings"));
     Assert.deepEqual(files.Asked, ["Choose Archive", "Choose Mappings among all files"]);
+});
+
+await test("the switch to all files stays as it is while another category shows, in its tab alone", async () => {
+    const { Tabs: tabs } = await StartApp({ Files: { HasAllFilesChoice: false } });
+
+    /** Whether the switch is on. */
+    function IsOn(): boolean {
+        return screen.getByRole<HTMLInputElement>("checkbox", { name: "Show all files in the dialog" }).checked;
+    }
+
+    await userEvent.click(screen.getByRole("checkbox", { name: "Show all files in the dialog" }));
+    await userEvent.click(CategoryButton("Licenses"));
+    Assert.ok(screen.queryByRole("checkbox") === null);
+    await userEvent.click(CategoryButton("Setup"));
+    Assert.ok(IsOn());
+    act(() => {
+        tabs.Add();
+        tabs.OpenPage(tabs.State.getState().SelectedId, "Settings");
+    });
+    Assert.ok(!IsOn());
 });
 
 await test("a file that the host cannot keep works, and Setup says to choose it again next time", async () => {

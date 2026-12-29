@@ -1,8 +1,19 @@
 import { Distance, type IPoint } from "../Shared/IPoint.ts";
 import type { IScrolledSize } from "./IScrolledSize.ts";
 import type { IScrollPlace } from "./IScrollPlace.ts";
-import { WatchNewContent } from "./PageEvents.ts";
-import { FittedPlace, PlaceAt } from "./ScrollRules.ts";
+import { FittedPlace, PlaceAt, ReopenedPlace } from "./ScrollRules.ts";
+
+/** The position of an element that the user has not scrolled. */
+const _start: IPoint = { Left: 0, Top: 0 };
+
+/** An element and the name of the content that it shows. */
+interface IShownContent {
+    /** The element, which scrolls. */
+    readonly Box: Element;
+
+    /** The name of the content, by which its place is kept while the element shows another one. */
+    readonly Name: string;
+}
 
 /** The size of the element and that of its content. */
 function SizeOf(box: Element): IScrolledSize {
@@ -28,15 +39,24 @@ function ScrollTo(box: Element, position: IPoint): void {
 }
 
 /**
- * The places to which the user scrolled a page and the elements in it. A browser moves the content of an element that
- * grows past the end of this content, and leaves it there when the element shrinks again. So an element that has its
- * former size again goes back to the place of the user, and meanwhile shows the nearest one. A new scroll by the user
- * and new content take the place of the former one. ScrollRules.ts decides this. An element that left the document is
- * forgotten.
+ * The places to which the user scrolled the pages of a tab and the elements in them. A browser moves the content of an
+ * element that grows past the end of this content, and leaves it there when the element shrinks again. So an element
+ * that has its former size again goes back to the place of the user, and meanwhile shows the nearest one. A new scroll
+ * by the user takes the place of the former one. ScrollRules.ts decides this. An element that left the document is
+ * forgotten, but not the place of a content with a name, such as a category, which any element can show again.
  */
 export class ScrollPlaces {
     /** The place of each element that the user scrolled, and of the page. */
     private readonly _places = new Map<Element, IScrollPlace>();
+
+    /** The place at which the user left each content that has a name, by that name. */
+    private readonly _contents = new Map<string, IScrollPlace>();
+
+    /** The content with a name that shows, or null while none does. */
+    private _shown: IShownContent | null = null;
+
+    /** Watches the sizes of the known elements while a page is on the screen, or null while none is. */
+    private _observer: ResizeObserver | null = null;
 
     /**
      * Brings the page, which came on the screen, and the elements in it back to their places, and notes their places
@@ -63,6 +83,7 @@ export class ScrollPlaces {
 
             this.Note(box);
         };
+        this._observer = observer;
         this.ShowAgain(observer);
         note(page);
         page.addEventListener("scroll", event => {
@@ -70,18 +91,42 @@ export class ScrollPlaces {
                 note(event.target);
             }
         }, { capture: true, signal: watch.signal });
-        const endNewContent = WatchNewContent(page, box => {
-            this._places.delete(box);
-            note(box);
-        });
         return () => {
             Array.from(this._places.keys()).forEach(box => {
                 this.Note(box);
             });
-            endNewContent();
             observer.disconnect();
+            this._observer = null;
             watch.abort();
         };
+    }
+
+    /**
+     * Scrolls the element, which now shows the content of the name, to where the user left this content, or to the top
+     * at its first time. Content without a name always shows from its top. The content that shows already stays where
+     * it is.
+     */
+    public ShowContent(box: Element, name: string | null): void {
+        if (name !== null && this._shown?.Box === box && this._shown.Name === name) {
+            return;
+        }
+
+        this.KeepContent();
+        this._shown = name === null ? null : { Box: box, Name: name };
+        const former = name === null ? undefined : this._contents.get(name);
+        ScrollTo(box, former?.Wanted ?? _start);
+        this._places.set(box, former === undefined ? PlaceAt(ScrollOf(box), SizeOf(box))
+            : ReopenedPlace(former, SizeOf(box), ScrollOf(box)));
+        this._observer?.observe(box);
+    }
+
+    /** Keeps the last known place of the content that shows under its name. */
+    private KeepContent(): void {
+        const place = this._shown === null ? undefined : this._places.get(this._shown.Box);
+
+        if (this._shown !== null && place !== undefined) {
+            this._contents.set(this._shown.Name, place);
+        }
     }
 
     /** Scrolls each known element to where it was when its page left the screen, and forgets those that are gone. */

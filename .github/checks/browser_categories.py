@@ -11,7 +11,7 @@ from browser_history import BACK, FORWARD, button_of, check_open, right_click
 from browser_language_list import LANGUAGE_BUTTON, language_row
 from browser_languages import BUTTON_FLAG, FIRST_FLAG, SECOND_FLAG
 from browser_page import SHIFT, shown
-from browser_pages import LICENSES, LOW_PAGE, SCROLLER, SHOWS_LICENSES, scroll_down
+from browser_pages import LICENSES, LOW_PAGE, SCROLLED, SCROLLER, SHOWS_LICENSES, scroll_down
 from browser_panel_parts import strip_of
 from browser_panels import check_reach
 from browser_phone import LICENSES_TEXT
@@ -30,6 +30,11 @@ BROWSER_RING = "auto"
 LANGUAGES = f"[{DROPDOWN}.value, {BUTTON_FLAG}]"
 FIRST_LANGUAGE = ["en", FIRST_FLAG]
 SECOND_LANGUAGE = ["es-ES", SECOND_FLAG]
+
+# The pixels by which the check scrolls the text of the licenses down. And whether the licenses show their text, how far
+# their category is scrolled down, and how far their text is.
+TEXT_SCROLLED = 300
+LICENSES_PLACE = f"[{SHOWS_LICENSES}, {SCROLLER}.scrollTop, {LICENSES_TEXT}?.scrollTop]"
 
 # Whether each category has a line at its start, by which a contrast theme tells the current one.
 START_LINES = """[...document.querySelectorAll('.category')]
@@ -55,14 +60,23 @@ def check_mouse(page, results):
     page.press_key("Escape")
 
 
-# Scrolls the open licenses down, and checks that a click on their category in the list shows them from the top.
-def check_top(page, results):
+# Opens the licenses and scrolls their category and their text down. Checks that a click on the category in the list
+# leaves both where they are, and that both are there again and the licenses open after a look at Setup, which shows
+# from its top.
+def check_layout(page, results):
     page.click_element(LICENSES)
     page.wait_for(SHOWS_LICENSES, True)
     page.set_size(height=LOW_PAGE)
+    page.value(f"{LICENSES_TEXT}.scrollTop = {TEXT_SCROLLED}")
     scroll_down(page)
     page.click_element(category_button(LICENSES_CATEGORY))
-    results.check_value(page, "Category shown from its top", f"{SCROLLER}.scrollTop", 0)
+    results.check_value(page, "Licenses where they were after a click on their category", LICENSES_PLACE,
+        [True, SCROLLED, TEXT_SCROLLED])
+    page.click_element(category_button(SETUP))
+    results.check_value(page, "Setup from its top beside the scrolled licenses", f"{SCROLLER}.scrollTop", 0)
+    page.click_element(category_button(LICENSES_CATEGORY))
+    results.check_value(page, "Licenses open and where they were after a look at Setup", LICENSES_PLACE,
+        [True, SCROLLED, TEXT_SCROLLED])
     page.set_size()
 
 
@@ -97,7 +111,7 @@ def check_keyboard(page, results):
 
 
 # Checks both categories, a warning in Setup and their list in the least window of the desktop app at the large text
-# size.
+# size. The licenses are closed for that, because their open text is higher than this window.
 def check_least_window(page, results):
     show_window(page, DRAWN_BUTTONS)
     page.set_text_size(LARGE)
@@ -112,6 +126,8 @@ def check_least_window(page, results):
     check_contrast_theme(page, results)
     page.click_element(shown(page, category_button(LICENSES_CATEGORY)))
     check_category(page, results, "Category opened in the least window", LICENSES_CATEGORY)
+    page.click_element(shown(page, LICENSES))
+    page.wait_for(f"{LICENSES}.parentElement.open", False)
     check_reach(page, results, "of the licenses in the least window")
 
 
@@ -127,7 +143,7 @@ def check_contrast_theme(page, results):
 def check_categories(page, results):
     start_with_focus(page)
     check_mouse(page, results)
-    check_top(page, results)
+    check_layout(page, results)
     check_keyboard(page, results)
     check_least_window(page, results)
     page.set_text_size(STANDARD)

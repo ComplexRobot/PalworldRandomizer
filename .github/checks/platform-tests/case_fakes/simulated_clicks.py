@@ -98,8 +98,14 @@ class SimulatedClicks:
             case RegionKind.CATEGORY, SimulatedTab() as tab:
                 if Fault.CATEGORY_OPENS_NOTHING not in self._faults:
                     tab.categories.open(region.name)
+
+                if Fault.CATEGORY_FROM_THE_LIST_LOSES_ITS_PLACE in self._faults:
+                    tab.settings_down = 0
             case RegionKind.HISTORY_BUTTON, SimulatedTab() as tab:
                 tab.categories.click(region.name, self._faults)
+
+                if Fault.BACK_LOSES_THE_PLACE_OF_THE_CATEGORY in self._faults:
+                    tab.settings_down = 0
             case RegionKind.LANGUAGE_DROPDOWN, _:
                 parts.languages.open_dropdown()
             case RegionKind.DATE_DROPDOWN, _:
