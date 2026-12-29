@@ -164,6 +164,12 @@ service instance.
 A number or string that carries a meaning gets a named constant. Represent a fixed set of choices with an enum, or in
 TypeScript with a union of literal types.
 
+### Game content
+
+Read from the game files everything that they say, such as types, names and icons, so that a game update needs no
+change in the code. Keep a list of game content in the code only for what the files don't say, and give the reason in a
+comment.
+
 ### Errors
 
 - Signal a failure with an exception or an `Err`, never with null or a special return value.
