@@ -1,6 +1,7 @@
 import { type ReactNode, useId } from "react";
 import { useStore } from "zustand";
 import { ChoiceRow } from "../Settings/ChoiceRow.tsx";
+import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
 import type { IRowLook } from "../Settings/IRowLook.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -53,6 +54,7 @@ export function DatesSection(properties: IDatesSectionProperties): ReactNode {
     const { Settings: settings, Texts: texts } = properties;
     const state = useStore(settings.State);
     const titleId = useId();
+    const linkWords = DescriptionLinkWords(texts);
 
     /** The name of the choice in a dropdown. */
     function NameOf(choice: string): string {
@@ -62,19 +64,20 @@ export function DatesSection(properties: IDatesSectionProperties): ReactNode {
     return <section className="setup-section dates" aria-labelledby={titleId}>
         <h2 id={titleId}>{TextOf(texts, "DatesSectionName")}</h2>
         <LanguageChoiceRow Label={TextOf(texts, "DateOrderName")} Description={TextOf(texts, "DateOrderDescription")}
-            Choices={DateOrders} Chosen={state.DateOrder} NameOf={NameOf} OnChoose={order => {
+            LinkWords={linkWords} Choices={DateOrders} Chosen={state.DateOrder} NameOf={NameOf} OnChoose={order => {
                 settings.ChooseDates({ DateOrder: order });
             }} />
         <ChoiceRow Label={TextOf(texts, "DateSeparatorName")} Description={TextOf(texts, "DateSeparatorDescription")}
-            Choices={DateSeparators} Current={state.DateSeparator} NameOf={NameOf} OnChoose={separator => {
+            LinkWords={linkWords} Choices={DateSeparators} Current={state.DateSeparator} NameOf={NameOf}
+            OnChoose={separator => {
                 settings.ChooseDates({ DateSeparator: separator });
             }} />
         <LanguageChoiceRow Label={TextOf(texts, "ClockName")} Description={TextOf(texts, "ClockDescription")}
-            Choices={Clocks} Chosen={state.Clock} NameOf={NameOf} OnChoose={clock => {
+            LinkWords={linkWords} Choices={Clocks} Chosen={state.Clock} NameOf={NameOf} OnChoose={clock => {
                 settings.ChooseDates({ Clock: clock });
             }} />
         <ExampleRow Label={TextOf(texts, "DateExampleName")} Description={TextOf(texts, "DateExampleDescription")}
-            Example={ExampleDate(DateTimeFormat(state, state.Language))} />
+            LinkWords={linkWords} Example={ExampleDate(DateTimeFormat(state, state.Language))} />
         <FileDateFormatRows Settings={settings} Texts={texts} />
     </section>;
 }

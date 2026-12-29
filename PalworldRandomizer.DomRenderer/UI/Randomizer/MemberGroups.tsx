@@ -1,6 +1,7 @@
 import { type ReactNode, useDeferredValue, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import type { IPageServices } from "../Pages/IPageServices.ts";
+import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
 import { MemberGroup } from "../Settings/MemberGroup.tsx";
 import { SearchBox } from "../Shared/SearchBox.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -63,7 +64,8 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
         <div className="setting-rows" data-members={kind}>
             {shown.map(({ Name: group }) => <MemberGroup key={group} Label={RowName(group, texts)}
                 Description={RowDescription(group, texts)} Warning={RowWarning(group, texts)}
-                IsDisabled={disabled.has(group)} State={GroupStateOf(RandomizerSettings, state, members, group)}
+                LinkWords={DescriptionLinkWords(texts)} IsDisabled={disabled.has(group)}
+                State={GroupStateOf(RandomizerSettings, state, members, group)}
                 OnSwitch={() => {
                     randomizer.SwitchGroup(group);
                 }}

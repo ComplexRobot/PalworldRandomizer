@@ -204,7 +204,8 @@ class SimulatedRandomizer:
     def _options(self) -> list[str]:
         return [name for name, setting in SETTINGS.items() if setting.kind is SettingKind.OPTION]
 
-    # Moves the keys by the step to another enabled control of the same category.
+    # Moves the keys by the step to another enabled control of the same category, and passes over a link when the
+    # matching fault is planted.
     def _move_keys(self, step: int) -> None:
         self._take_entry()
 
@@ -213,6 +214,7 @@ class SimulatedRandomizer:
 
         category = SETTINGS[self.focused].category
         names = [name for name, setting in SETTINGS.items() if setting.category == category
-            and not self.is_disabled(name)]
+            and not self.is_disabled(name)
+            and not (setting.kind is SettingKind.LINK and Fault.TAB_KEY_LEAVES_OUT_THE_LINK in self._faults)]
         self.focused = names[(names.index(self.focused) + step) % len(names)]
         self.selected = ""

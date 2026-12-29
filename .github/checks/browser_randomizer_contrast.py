@@ -33,12 +33,14 @@ def looks_in_categories(page, looks_of):
     return looks
 
 
-# Checks that each text has the gray of the theme when it is disabled and only then.
+# Checks that each text has the gray of the theme when it is disabled and only then. The link of a description works on
+# a disabled row too, so it never has the gray.
 def check_texts(results, state, looks, palette):
     wrong = [look for look in looks
-        if (look.color == palette[GRAY]) != look.is_disabled or look.color not in palette.values()]
+        if (look.color == palette[GRAY]) != (look.is_disabled and not look.is_link)
+        or look.color not in palette.values()]
     results.check(f"Gray of the disabled texts in a contrast theme {state}",
-        not wrong and any(look.is_disabled for look in looks),
+        not wrong and {(look.is_disabled, look.is_link) for look in looks} == {*product((True, False), repeat=2)},
         f"{len(wrong)} of {len(looks)} texts have a wrong color: {wrong}")
 
 

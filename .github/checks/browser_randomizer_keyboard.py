@@ -1,7 +1,8 @@
 # The check of the Randomizer Settings page with the keyboard alone in a real browser, for browser_subpath.py. In each
 # category, the Tab key gives the focus to the main part of the page and then to each enabled control in it in the order
 # of the page, and passes over the disabled ones. Each shows the focus and changes by its keys. With the game that the
-# browser remembers, two categories have a search box and a button at each group, which are controls here too.
+# browser remembers, two categories have a search box and a button at each group, which are controls here too. So is the
+# link of each long description, also on a disabled row.
 from browser_app import APP_RING, IS_INSIDE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
@@ -10,7 +11,9 @@ from browser_member_parts import MEMBER_SEARCH, OPEN_GROUPS
 from browser_page import AREA_IN_REACH, SHIFT
 from browser_pages import SCROLLER
 from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR, TRANSPARENT
-from browser_randomizer_parts import AREAS, CATEGORY, CONTROLS, DISABLED, NAME_OF, SPAWNS, open_randomizer
+from browser_randomizer_parts import (AREAS, CATEGORY, CONTROLS, DISABLED, LINK_SELECTOR, NAME_OF, SPAWNS,
+    open_randomizer)
+from cases.randomizer_cases import LESS, MORE
 
 # The function that gives the name of the control, which is the text of a button.
 STOP_NAME_OF = f"(control => {NAME_OF}(control) ?? control.textContent)"
@@ -21,10 +24,11 @@ FOCUSED = f"({CATEGORY}.contains({ACTIVE}) ? {STOP_NAME_OF}({ACTIVE}) : null)"
 
 # The names of the controls at which the Tab key stops: those that the page does not mark as disabled, and of the
 # options of a group the chosen one. They stand in the order of the page, in which a control comes after each one that
-# ends above it or stands left of it in the same line.
+# ends above it or stands left of it in the same line. The place of a link is that of its whole description.
 STOPS = f"""[...{CATEGORY}.querySelectorAll('input, select, button')]
-    .filter(control => !{IS_DISABLED}(control) && (control.type !== 'radio' || control.checked))
-    .map(control => [control, control.getBoundingClientRect()])
+    .filter(control => (control.matches('{LINK_SELECTOR}') || !{IS_DISABLED}(control))
+        && (control.type !== 'radio' || control.checked))
+    .map(control => [control, (control.closest('.long-description') ?? control).getBoundingClientRect()])
     .sort(([, first], [, second]) => first.bottom <= second.top ? -1 : second.bottom <= first.top ? 1
         : first.left - second.left)
     .map(([control]) => {STOP_NAME_OF}(control))"""
@@ -112,8 +116,10 @@ def change_faults(page, name):
             [("ArrowDown", [option, True]) for option in page.value(OPTIONS)])
 
     if kind == "button":
+        # Of all buttons, only a link changes its name when it opens something.
+        opened = name.replace(f"{MORE} ", f"{LESS} ", 1)
         return wrong_presses(page, name, f"{ACTIVE}.ariaExpanded",
-            [("Space", [name, "true"]), ("Enter", [name, "false"])])
+            [("Space", [opened, "true"]), ("Enter", [name, "false"])])
 
     if kind == "search":
         return search_faults(page, name)

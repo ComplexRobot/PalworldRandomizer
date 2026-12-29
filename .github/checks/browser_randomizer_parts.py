@@ -1,18 +1,19 @@
 # The rows and controls of the Randomizer Settings page as several files of the browser checks read and use them: the
 # controls of the category that shows, by their names, with their values and which of them are disabled, a range of two
-# numbers, how far a drag changes a number, and the way to open a category, to press a control, to find the place of a
-# number and to choose in a dropdown.
+# numbers, how far a drag changes a number, the link of a long description, and the way to open a category, to press a
+# control or a link, to find the place of a number and to choose in a dropdown.
 import json
+import time
 from types import MappingProxyType
 
-from browser_app import IS_VISIBLE, SHOWN_PAGE, page_button
+from browser_app import IS_VISIBLE, SETTLE_SECONDS, SHOWN_PAGE, page_button
 from browser_category_parts import CATEGORIES, RANDOMIZER_CATEGORIES, categories_with, category_button
 from browser_key_presses import repeat_until
 from browser_page import shown
 from browser_panel_parts import strip_of
 from cases.border_cases import PANEL
 from cases.new_tab_page import RANDOMIZER_PAGE
-from cases.randomizer_cases import CHOSEN_SCALE_MODE, SCALE_MODE
+from cases.randomizer_cases import CHOSEN_SCALE_MODE, LESS, MORE, SCALE_MODE
 from driver.app_data import RANDOMIZER_FILE, SETTINGS_FOLDER
 from driver.role import Role
 
@@ -52,6 +53,14 @@ CATEGORY_SELECTOR = ".randomizer-category"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll('input:not(.search-box), select')]"
 
+# The selector of the link of a long description, and all links of the category.
+LINK_SELECTOR = ".description-link"
+LINKS = f"[...{CATEGORY}.querySelectorAll('{LINK_SELECTOR}')]"
+
+# How many links each category has at a first start, which are 19 together.
+LINK_COUNTS = MappingProxyType({AREAS: 0, AREA_GROUPS: 2, SPAWN_GROUPS: 2, PROBABILITY: 5, SPAWNS: 2, LEVELS: 8,
+    COUNTS: 0, ADDITIONAL: 0})
+
 # The unit at the end of the names of some controls, and the function that gives the name of the control without it.
 PERCENT_UNIT = " (%)"
 NAME_OF = f"(control => control.ariaLabel?.replace('{PERCENT_UNIT}', '') ?? null)"
@@ -72,6 +81,12 @@ SAVED = f"localStorage.getItem({json.dumps(f'{SETTINGS_FOLDER}{RANDOMIZER_FILE}'
 # The control with the name on the page of the selected tab.
 def control_of(name):
     return f"{CONTROLS}.find(control => {NAME_OF}(control) === {json.dumps(name)})"
+
+
+# The link in the description of the row with the name, whichever of its two words it has.
+def link_of(name):
+    names = json.dumps([f"{word} {name}" for word in (MORE, LESS)])
+    return f"{LINKS}.find(link => {names}.includes(link.ariaLabel))"
 
 
 # The value of the control with the name.
@@ -123,6 +138,14 @@ def middle_of(page, name):
 def click_control(page, name, is_on):
     page.click_element(shown(page, control_of(name)))
     page.wait_for(value_of(name), is_on)
+
+
+# Presses the link of the row with the name, which then shows the whole description or its start as told. Waits first,
+# because the page would drop a tap right after another one at the same place as the second one of a double tap.
+def press_link(page, name, press, is_open):
+    time.sleep(SETTLE_SECONDS)
+    press(shown(page, link_of(name)))
+    page.wait_for(f"{link_of(name)}.ariaExpanded", json.dumps(is_open))
 
 
 # Goes through the choices of the dropdown with the name by the key until it has the choice.

@@ -4,6 +4,8 @@ import { act, cleanup, fireEvent } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { Settle } from "../GameFiles/TestSettle.ts";
+import { DescriptionStart } from "../Settings/DescriptionStart.ts";
+import { AddLayout } from "../Shared/TestLayout.ts";
 import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
 import { DisabledSettings } from "./DisabledSettings.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
@@ -57,6 +59,9 @@ const _scaleMode = "Scale Mode";
 /** The name of the box that scales the levels in dungeons. */
 const _dungeonLevel = "Dungeon (%)";
 
+/** The selector of the link of a long description. */
+const _link = ".description-link";
+
 /** One change by each kind of control, alone in its row and beside others. */
 const _changes: readonly IControlChange[] = [
     { Category: "AreaSelections", Control: "Overworld Pals", Entry: null, Setting: "RandomizeField", Value: false },
@@ -101,10 +106,10 @@ function NameOf(setting: IRandomizerSetting): string {
     return setting.Unit === null ? name : `${name} (${setting.Unit})`;
 }
 
-/** The controls of all settings that show. The editor of the weights is one. */
+/** The controls of all settings that show, without the links of descriptions. The editor of the weights is one. */
 function Controls(): readonly HTMLElement[] {
     return Array.from(document.querySelectorAll<HTMLElement>(".setting-row [aria-label]"))
-        .filter(control => !control.matches(".rarity-weight *"));
+        .filter(control => !control.matches(`.rarity-weight *, ${_link}`));
 }
 
 /** The accessible name of the element. */
@@ -135,6 +140,50 @@ function DescriptionIds(row: Element): readonly (string | null)[] {
 function ShownIds(row: Element, description: Element): string {
     const warning = row.parentElement?.querySelector(":scope > .group-warning");
     return warning ? `${description.id} ${warning.id}` : description.id;
+}
+
+/** The description as an element tells it whose paragraphs and items stand in elements of their own. */
+function PlainText(description: string): string {
+    return description.replaceAll(/\n+(?:- )?/g, "");
+}
+
+/** The text of the description in the row with that of its link, and the name of the link, or undefined without one. */
+function ShownDescription(row: Element): readonly (string | null | undefined)[] {
+    return [row.querySelector(".setting-description")?.textContent,
+        row.querySelector(_link)?.getAttribute("aria-label")];
+}
+
+/** Requires the row of the name to show the start of the long description, and the whole one between two clicks. */
+async function RequireLongDescription(row: Element, name: string, whole: string, start: string): Promise<void> {
+    const cut = [`${start}more...`, `more... ${name}`];
+    const link = row.querySelector(_link);
+    Assert.ok(link, name);
+    Assert.deepEqual(ShownDescription(row), cut);
+    await userEvent.click(link);
+    Assert.deepEqual(ShownDescription(row), [`${PlainText(whole)}less`, `less ${name}`]);
+    await userEvent.click(link);
+    Assert.deepEqual(ShownDescription(row), cut);
+}
+
+/**
+ * Requires the row of the name to show the description, or its start with the link when it is long, and each control of
+ * the row to name the whole one. Returns whether it is long.
+ */
+async function RequireDescription(row: Element, name: string, whole: string): Promise<boolean> {
+    const start = DescriptionStart(whole);
+    const description = row.querySelector(".setting-description");
+    const named = start === null ? description : description?.nextElementSibling;
+
+    if (start === null) {
+        Assert.deepEqual(ShownDescription(row), [PlainText(whole), undefined]);
+    } else {
+        await RequireLongDescription(row, name, whole, start);
+    }
+
+    Assert.ok(named, name);
+    Assert.equal(PlainText(named.textContent), PlainText(whole), name);
+    Assert.deepEqual(DescriptionIds(row), [ShownIds(row, named)], name);
+    return start !== null;
 }
 
 /** What the control shows: whether it is on, or its text or choice. */
@@ -178,6 +227,7 @@ function SavedIn(texts: readonly string[]): IRandomizerState {
     return state;
 }
 
+AddLayout();
 afterEach(cleanup);
 
 await test("the page shows each setting once in the rows of its category", () => {
@@ -194,21 +244,25 @@ await test("the page shows each setting once in the rows of its category", () =>
     Assert.equal(shown.reduce((sum, count) => sum + count), RandomizerSettings.length);
 });
 
-await test("each row shows its description, which each of its controls names", () => {
-    RandomizerCategories.forEach(category => {
+await test("each row shows its description or cuts it, and each of its controls names the whole one", async () => {
+    const long: string[] = [];
+
+    for (const category of RandomizerCategories) {
         DrawCategory(category);
         const rows = Array.from(document.querySelectorAll(".setting-row"));
-        RowsOf(SettingsOf(category)).forEach((row, place) => {
+
+        for (const [place, { Name: row }] of RowsOf(SettingsOf(category)).entries()) {
             const shown = rows[place];
-            Assert.ok(shown, row.Name);
-            const description = shown.querySelector(".setting-description");
-            Assert.ok(description, row.Name);
-            Assert.equal(description.textContent,
-                RowDescription(row.Name, EnglishTexts).replaceAll(/\n+(?:- )?/g, ""), row.Name);
-            Assert.deepEqual(DescriptionIds(shown), [ShownIds(shown, description)], row.Name);
-        });
+            Assert.ok(shown, row);
+            const isLong = await RequireDescription(shown, RowName(row, EnglishTexts),
+                RowDescription(row, EnglishTexts));
+            long.push(...isLong ? [row] : []);
+        }
+
         cleanup();
-    });
+    }
+
+    Assert.ok(long.includes("LevelScaleMode") && !long.includes("RandomizeField"));
 });
 
 await test("each kind of control changes its setting at once and saves it, and the next start shows it", async () => {

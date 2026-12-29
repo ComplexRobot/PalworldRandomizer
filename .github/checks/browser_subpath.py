@@ -50,6 +50,7 @@ from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
 from browser_least_panels import check_least_panels
 from browser_game_note import check_game_note
+from browser_long_descriptions import check_long_descriptions
 from browser_long_lists import check_long_lists
 from browser_many_tabs import check_many_tabs
 from browser_member_lists import check_member_lists
@@ -184,6 +185,7 @@ def randomizer_cases(chromium, servers):
         Case("Randomizer disabled case", check_randomizer_disabled, chromium, servers.app),
         Case("Randomizer keyboard case", check_randomizer_keyboard, chromium, servers.app),
         Case("Randomizer names case", check_randomizer_names, chromium, servers.app),
+        Case("Long descriptions case", check_long_descriptions, chromium, servers.app),
     ]
 
 

@@ -393,6 +393,8 @@ PLANTED = (
         "press Down: expected 'Rarity-Based Weights' with 'On' within"),
     (Fault.WEIGHT_IGNORES_A_NUMBER, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
         "type '75' and press Enter: expected 'Weight Of Each Rarity: Rarity 1' with '75' within"),
+    (Fault.TAB_KEY_LEAVES_OUT_THE_LINK, FIREFOX_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "press Tab in 'Random Weight Range: Minimum': expected 'more... Random Weight Range' with the keys within"),
     (Fault.RELOAD_FORGETS_THE_RANDOMIZER, CHROME_ON_LINUX, SAVING_CASE_NAME,
         "reload the page: expected 'Overworld (%)' with '250' within"),
     (Fault.WHEEL_LEAVES_THE_RANDOMIZER, FIREFOX_ON_WINDOWS, SAVING_CASE_NAME,

@@ -235,7 +235,9 @@ await test("the area of Lamball At Start shows as off and keeps its choice until
 await test("without a game, a note leads to Setup, and the switches of the groups work", async () => {
     const { Randomizer: randomizer, OpenSetup: openSetup } = Draw("PossiblePalSpawns", { Lists: null });
     Assert.ok(screen.getByText(/needs the game files to show the single characters/));
-    Assert.deepEqual([screen.queryByRole("searchbox"), screen.queryByRole("button")], [null, null]);
+    Assert.equal(screen.queryByRole("searchbox"), null);
+    Assert.deepEqual(screen.getAllByRole("button").map(button => button.getAttribute("aria-label")),
+        ["more... Tower Bosses", "more... Tower Humans"]);
     await userEvent.click(GroupSwitch("Pals"));
     Assert.equal(randomizer.State.getState().Values.SpawnPals, false);
     Assert.equal(openSetup.mock.callCount(), 0);

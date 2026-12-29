@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { ChoiceRow } from "../Settings/ChoiceRow.tsx";
 import { ControlsRow } from "../Settings/ControlsRow.tsx";
+import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
 import type { IRowLook } from "../Settings/IRowLook.ts";
 import type { IRowPart } from "../Settings/IRowPart.ts";
 import type { ISettingOption } from "../Settings/ISettingOption.ts";
@@ -59,6 +60,7 @@ function LookOf(row: IRandomizerRow, { Texts: texts, Disabled: disabled }: IRand
     return {
         Label: RowName(row.Name, texts),
         Description: RowDescription(row.Name, texts),
+        LinkWords: DescriptionLinkWords(texts),
         IsDisabled: IsRowDisabled(row, disabled),
     };
 }

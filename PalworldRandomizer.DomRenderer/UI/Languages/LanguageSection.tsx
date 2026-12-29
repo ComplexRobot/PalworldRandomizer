@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
+import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { SettingRow } from "../Settings/SettingRow.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -22,7 +23,8 @@ interface ILanguageSectionProperties {
 export function LanguageSection(properties: ILanguageSectionProperties): ReactNode {
     const { Languages: languages, Settings: settings, Texts: texts } = properties;
     const { Language: code } = useStore(settings.State);
-    return <SettingRow Label={TextOf(texts, "LanguageButtonName")} Description={TextOf(texts, "LanguageDescription")}>
+    return <SettingRow Label={TextOf(texts, "LanguageButtonName")} Description={TextOf(texts, "LanguageDescription")}
+        LinkWords={DescriptionLinkWords(texts)}>
         {attributes => <select {...attributes} className="select-box" value={CurrentLanguage(languages, code).code}
             onChange={event => {
                 settings.ChooseLanguage(event.target.value);

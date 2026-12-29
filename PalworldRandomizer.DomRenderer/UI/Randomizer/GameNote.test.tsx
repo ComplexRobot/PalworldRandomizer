@@ -16,6 +16,10 @@ import { NewRandomizer } from "./TestRandomizerStore.ts";
 /** The start of the text of the note while the app loads the files, and while it needs them. */
 const [_loading, _missing] = ["The app is loading the game files.", "The app needs the game files"];
 
+/** The text of the button in the note, and the names of the links of long descriptions, which show beside it. */
+const _openSetup = "Choose game files";
+const _links = ["more... Tower Bosses", "more... Tower Humans"] as const;
+
 /** The states in which the game data comes without a step of the user. */
 const _runningStates: readonly GameDataState[] = [
     { Kind: "Waiting" }, { Kind: "Testing" }, { Kind: "Loading", GameVersion: "1.0" },
@@ -51,22 +55,24 @@ function Notes(): readonly HTMLElement[] {
     return screen.queryAllByText(/^The app .* the game files/, { selector: "[role=status]" });
 }
 
-/** Whether the note says that the app loads the files, whether that it needs them, and the number of buttons. */
-function LookOfNote(): readonly [boolean, boolean, number] {
+/**
+ * Whether the note says that the app loads the files, whether that it needs them, and the texts of the buttons. The
+ * links of long descriptions go by their names.
+ */
+function LookOfNote(): readonly [boolean, boolean, readonly string[]] {
     const texts = Notes().map(note => note.textContent);
     return [texts.some(text => text.startsWith(_loading)), texts.some(text => text.startsWith(_missing)),
-        screen.queryAllByRole("button").length];
+        screen.queryAllByRole("button").map(button => button.getAttribute("aria-label") ?? button.textContent)];
 }
 
 /** Requires the note to say that the app loads the files, without a button. */
 function RequireLoading(state: string): void {
-    Assert.deepEqual(LookOfNote(), [true, false, 0], state);
+    Assert.deepEqual(LookOfNote(), [true, false, _links], state);
 }
 
 /** Requires the note to say that the app needs the files, with the button. */
 function RequireMissing(state: string): void {
-    Assert.deepEqual(LookOfNote(), [false, true, 1], state);
-    Assert.ok(screen.getByRole("button", { name: "Choose game files" }), state);
+    Assert.deepEqual(LookOfNote(), [false, true, [_openSetup, ..._links]], state);
 }
 
 AddLayout();
@@ -93,7 +99,7 @@ await test("the note leads to Setup after a test or a loading that ended without
         tell(state);
         RequireMissing(state.Kind);
     });
-    await userEvent.click(screen.getByRole("button"));
+    await userEvent.click(screen.getByRole("button", { name: _openSetup }));
     Assert.equal(openSetup.mock.callCount(), 1);
 });
 

@@ -31,12 +31,33 @@
     margin: 0;
 }
 
-.setting-description > * + * {
-    margin-top: var(--space-m);
+.setting-description > :not(:last-child) {
+    margin-bottom: var(--space-m);
 }
 
 .setting-description > ul {
     padding-inline-start: var(--space-xl);
+}
+
+/* The link of a long description follows the last paragraph after a space. After a list it has a line of its own. */
+.long-description > p:nth-last-child(2) {
+    display: inline;
+}
+
+.long-description > p:nth-last-child(2)::after {
+    content: " ";
+}
+
+/* The paddings make the link large enough for a finger, and the margins keep its line as high as the others. */
+.description-link {
+    min-width: var(--least-target-size);
+    margin-block: calc(-1 * var(--space-s));
+    padding-block: var(--space-s);
+    border-radius: var(--radius-s);
+    color: var(--color-accent-text);
+    text-decoration: underline;
+    cursor: pointer;
+    outline-offset: 0;
 }
 
 .setting-control {

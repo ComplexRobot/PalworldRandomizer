@@ -2,9 +2,11 @@ import Assert from "node:assert/strict";
 import { afterEach, mock, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
+import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { Switch } from "../Shared/Switch.tsx";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { ControlsRow } from "./ControlsRow.tsx";
+import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
 import type { IRowPart } from "./IRowPart.ts";
 import { NumberPart } from "./TestParts.tsx";
 
@@ -13,7 +15,8 @@ const _description = "Sets how many characters a group has.";
 
 /** Draws the row of the parts, and returns its number boxes. */
 function DrawRow(parts: readonly IRowPart[], isDisabled: boolean): readonly HTMLInputElement[] {
-    render(<ControlsRow Label="Group Size" Description={_description} IsDisabled={isDisabled} Parts={parts} />);
+    render(<ControlsRow Label="Group Size" Description={_description} IsDisabled={isDisabled} Parts={parts}
+        LinkWords={DescriptionLinkWords(EnglishTexts)} />);
     return screen.getAllByRole("spinbutton", { description: _description });
 }
 

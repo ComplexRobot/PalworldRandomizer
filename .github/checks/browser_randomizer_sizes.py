@@ -2,7 +2,8 @@
 # browser_subpath.py: in a wide window, and in the least window of the desktop app and on two phones, these at text
 # sizes of 100, 150 and 200 percent. Every category shows each text whole, nothing overlaps, nothing needs scrolling
 # sideways, and the user reaches each control. The control stands at the right of the texts of its row on a wide page
-# and below them on a narrow one, and no switch stands beside one of several numbers that it is for.
+# and below them on a narrow one, and no switch stands beside one of several numbers that it is for. All that also holds
+# while the longest description of the page shows whole.
 from enum import StrEnum
 
 from browser_app import SHOWN_PAGE, TEXTS_OF, TOLERANCE, wait_for_start
@@ -10,9 +11,10 @@ from browser_category_parts import CUT_DROPDOWNS, RANDOMIZER_CATEGORIES
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_page import NEXT_DRAWN
 from browser_phone import CONTROL_FAULTS
-from browser_randomizer_parts import (CATEGORY, CATEGORY_SELECTOR, CONTROL_COUNTS, CONTROLS, NAME_OF, NUMBER_ROLE,
-    SWITCH_ROLE, WEIGHT_ROW, open_category, open_randomizer)
+from browser_randomizer_parts import (CATEGORY, CATEGORY_SELECTOR, CONTROL_COUNTS, CONTROLS, LEVELS, NAME_OF,
+    NUMBER_ROLE, SWITCH_ROLE, WEIGHT_ROW, open_category, open_randomizer, press_link)
 from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, PHONE, STANDARD
+from cases.randomizer_cases import SCALE_MODE
 from desktop.least_window import LEAST_SIZE
 
 # The text sizes of the small windows in CSS pixels. MEDIUM is one of 150 percent.
@@ -63,15 +65,18 @@ STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('{ROW_CONTROLS}')].flatMap(
     }}).map({NAME_OF});
 }})"""
 
-# Each two texts, controls or bars of the category that overlap.
+# Each two lines of texts, controls or bars of the category that overlap. A text of several lines counts line by line,
+# because the link of a description can stand beside the last one.
 OVERLAPS = f"""(() => {{
     const controls = [...{CATEGORY}.querySelectorAll('input, select, .weight-bar')]
         .map(part => [part.ariaLabel ?? part.className, part.getBoundingClientRect()]);
-    const texts = {TEXTS_OF}({CATEGORY}).filter(text => text.parentElement.closest('select') === null).map(text => {{
+    const linesOf = text => {{
         const range = document.createRange();
         range.selectNodeContents(text);
-        return [text.data, range.getBoundingClientRect()];
-    }});
+        return [...range.getClientRects()].map(line => [text.data, line]);
+    }};
+    const texts = {TEXTS_OF}({CATEGORY}).filter(text => text.parentElement.closest('select') === null)
+        .flatMap(linesOf);
     const parts = [...controls, ...texts];
     const share = (first, second, start, end) =>
         Math.min(first[end], second[end]) - Math.max(first[start], second[start]) > {TOLERANCE};
@@ -143,6 +148,12 @@ def check_window(page, results, window, pixels, press, place):
         check_whole(page, results, title, state)
         check_places(page, results, state, place)
         page.save_screenshot(f"Randomizer-{title}-{window}-{pixels}")
+
+        if title == LEVELS:
+            press_link(page, SCALE_MODE, press, True)
+            check_whole(page, results, title, f"with an open description {state}")
+            check_places(page, results, f"with an open description {state}", place)
+            page.save_screenshot(f"Randomizer-open-description-{window}-{pixels}")
 
 
 # Runs the checks of the windows of a computer on the page once the app runs.

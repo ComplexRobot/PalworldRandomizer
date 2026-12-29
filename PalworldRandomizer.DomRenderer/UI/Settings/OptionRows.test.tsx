@@ -3,7 +3,9 @@ import { afterEach, test } from "node:test";
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
+import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HasFocus } from "../Shared/TestFocus.ts";
+import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
 import type { ISettingOption } from "./ISettingOption.ts";
 import { OptionRows } from "./OptionRows.tsx";
 import { NumberPart } from "./TestParts.tsx";
@@ -19,7 +21,10 @@ interface IHeldOptionsProperties {
 
 /** The option of the name, whose texts follow from the name. */
 function OptionOf(name: OptionName, isDisabled: boolean): ISettingOption<OptionName> {
-    return { Name: name, Label: `${name} option`, Description: `What ${name} does.`, IsDisabled: isDisabled };
+    return {
+        Name: name, Label: `${name} option`, Description: `What ${name} does.`, IsDisabled: isDisabled,
+        LinkWords: DescriptionLinkWords(EnglishTexts),
+    };
 }
 
 /** A group of three options, whose second one is chosen at first and has a number that counts while it is. */

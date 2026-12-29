@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 from browser_app import IS_VISIBLE, TEXTS_OF
 from browser_contrast import NUMBERS_OF
-from browser_randomizer_parts import CATEGORY, CONTROLS, IS_SWITCH_OR_OPTION, NAME_OF, WEIGHTS
+from browser_randomizer_parts import CATEGORY, CONTROLS, IS_SWITCH_OR_OPTION, LINK_SELECTOR, NAME_OF, WEIGHTS
 
 # The function that gives the element and all around it, from the inside out.
 LAYERS_OF = """(function layersOf(element) {
@@ -31,14 +31,14 @@ IS_DISABLED = "(element => element.closest('[data-disabled]')?.dataset.disabled 
 OPACITY_OF = f"""(element => {LAYERS_OF}(element)
     .reduce((opacity, part) => opacity * Number(getComputedStyle(part).opacity), 1))"""
 
-# Each text of the category as _TextLook holds it: the names, the descriptions, the captions, the units, and the values
-# in the number boxes and dropdowns.
+# Each text of the category as _TextLook holds it: the names, the descriptions with their links, the captions, the
+# units, and the values in the number boxes and dropdowns.
 TEXT_LOOKS = f"""(() => {{
     const shownColor = {SHOWN_COLOR};
     const lookOf = (text, owner, isDisabled) => {{
         const {{ color, backgroundColor: behind }} = getComputedStyle(owner);
-        return [text, isDisabled, shownColor(color, owner), shownColor(behind, owner.parentElement),
-            {OPACITY_OF}(owner)];
+        return [text, isDisabled, owner.matches('{LINK_SELECTOR}'), shownColor(color, owner),
+            shownColor(behind, owner.parentElement), {OPACITY_OF}(owner)];
     }};
     const values = {CONTROLS}.filter(control => !{IS_SWITCH_OR_OPTION}(control))
         .map(control => lookOf(control.selectedOptions?.[0].text ?? control.value, control, control.disabled));
@@ -73,10 +73,12 @@ BAR_LOOKS = f"""[...{CATEGORY}.querySelectorAll('.weight-bar > div')].map(bar =>
 BAR_COUNT = len(WEIGHTS)
 
 
-# A text: whether it is disabled, its color, the color behind it and its opacity.
+# A text: whether its row or its control is disabled, whether it is the link of a description, its color, the color
+# behind it and its opacity.
 class _TextLook(NamedTuple):
     text: str
     is_disabled: bool
+    is_link: bool
     color: tuple[float, ...]
     behind: tuple[float, ...]
     opacity: float

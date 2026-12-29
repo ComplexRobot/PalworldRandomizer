@@ -45,7 +45,7 @@ function OptionRow(properties: IOptionRowProperties): ReactNode {
             <input type="radio" className="option-button" {...row} id={buttonId} name={properties.GroupName}
                 checked={properties.IsChosen} onChange={properties.OnChoose} />
             <RowTexts Label={label} ControlId={buttonId} Description={properties.Option.Description}
-                DescriptionId={descriptionId} />
+                DescriptionId={descriptionId} LinkWords={properties.Option.LinkWords} />
         </div>
         {parts !== undefined && <div className="setting-control">
             <RowParts Row={row} Parts={parts} />

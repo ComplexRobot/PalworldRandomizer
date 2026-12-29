@@ -35,6 +35,11 @@ LEAST_WEIGHT = "Random Weight Range: Minimum"
 RARITY_WEIGHTS = "Rarity-Based Weights"
 RARITY_WEIGHT = "Weight Of Each Rarity: Rarity 1"
 
+# The two words of the link of a long description, and the name of the link of the first option for a screen reader.
+MORE = "more..."
+LESS = "less"
+WEIGHTS_LINK = f"{MORE} {RANDOM_WEIGHTS}"
+
 # The switch that chooses whether a start brings the changed values back.
 AUTO_RESTORE = "Auto-Restore Settings"
 
@@ -173,11 +178,13 @@ def _wait_for_keys(page: RandomizerPage, step: str, name: str) -> None:
     page.wait(step, name, "with the keys", lambda state: state.focused)
 
 
-# A click chooses the first option in place of the second one, and Down then the second one again.
+# A click chooses the first option in place of the second one, and Down then the second one again. On the way back from
+# the number to the option, the keys stop at the link of the description.
 def _choose_an_option(context: CaseContext, page: RandomizerPage) -> None:
     page.click(RANDOM_WEIGHTS)
     _wait_for_option(page, f"click {RANDOM_WEIGHTS!r}", RANDOM_WEIGHTS, RARITY_WEIGHTS)
-    _go_from_number(context, page, LEAST_WEIGHT, RANDOM_WEIGHTS, Key.SHIFT)
+    _go_from_number(context, page, LEAST_WEIGHT, WEIGHTS_LINK, Key.SHIFT)
+    _press_tab(context, page, WEIGHTS_LINK, RANDOM_WEIGHTS, Key.SHIFT)
     context.actions.press_keys(Key.DOWN)
     _wait_for_option(page, "press Down", RARITY_WEIGHTS, RANDOM_WEIGHTS)
 
@@ -189,13 +196,19 @@ def _wait_for_option(page: RandomizerPage, step: str, chosen: str, other: str) -
 
 
 # Clicks the number, which takes the keys in every browser, and brings them to the control beside it with the Tab key
-# and the given modifiers. Safari goes to a switch or an option only while Option is held.
+# and the given modifiers.
 def _go_from_number(context: CaseContext, page: RandomizerPage, number: str, control: str, *modifiers: Key) -> None:
     page.click(number)
     _wait_for_keys(page, f"click {number!r}", number)
+    _press_tab(context, page, number, control, *modifiers)
+
+
+# Brings the keys from the one control to the other one with the Tab key and the given modifiers. Safari goes to a
+# switch, an option or a link only while Option is held.
+def _press_tab(context: CaseContext, page: RandomizerPage, start: str, control: str, *modifiers: Key) -> None:
     option = (Key.ALT,) if context.profile.browser is Browser.SAFARI else ()
     context.actions.press_keys(*modifiers, *option, Key.TAB)
-    _wait_for_keys(page, f"press Tab in {number!r}", control)
+    _wait_for_keys(page, f"press Tab in {start!r}", control)
 
 
 # The changed values are there after a reload. Once the user turned Auto-Restore Settings off, a reload gives the

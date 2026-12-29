@@ -5,12 +5,12 @@ from types import MappingProxyType
 from case_fakes.setting_kind import SettingKind
 from cases.randomizer_cases import (ADDITIONAL_SETTINGS, AUTO_RESTORE, CAP_LEVEL, DRAGGED_LEVEL, FIRST_CAP_LEVEL,
     FIRST_LEVEL, FIRST_SCALE_MODE, LEAST_WEIGHT, LEVEL_ADJUSTMENT, LEVEL_CAP, OFF, ON, PROBABILITY, RANDOM_WEIGHTS,
-    RARITY_WEIGHT, RARITY_WEIGHTS, SCALE_MODE, TYPED_LEVEL)
+    RARITY_WEIGHT, RARITY_WEIGHTS, SCALE_MODE, TYPED_LEVEL, WEIGHTS_LINK)
 
 
-# A setting of the randomizer in the simulated app: the category that shows it, its name, its kind, its value at a first
-# start, how far its control lies below the top of the window, and the name of the switch or option that must be on, or
-# None for a setting that is never disabled.
+# A setting of the randomizer in the simulated app, or the link of its description: the category that shows it, its
+# name, its kind, its value at a first start, how far its control lies below the top of the window, and the name of the
+# switch or option that must be on, or None for one that is never disabled.
 @dataclass(frozen=True)
 class SimulatedSetting:
     category: str
@@ -30,6 +30,7 @@ SETTINGS: Mapping[str, SimulatedSetting] = MappingProxyType({setting.name: setti
     SimulatedSetting(LEVEL_ADJUSTMENT, LEVEL_CAP, SettingKind.SWITCH, OFF, 220),
     SimulatedSetting(LEVEL_ADJUSTMENT, SCALE_MODE, SettingKind.DROPDOWN, FIRST_SCALE_MODE, 260),
     SimulatedSetting(PROBABILITY, RANDOM_WEIGHTS, SettingKind.OPTION, OFF, 100),
+    SimulatedSetting(PROBABILITY, WEIGHTS_LINK, SettingKind.LINK, "", 260),
     SimulatedSetting(PROBABILITY, LEAST_WEIGHT, SettingKind.NUMBER, "10", 140, RANDOM_WEIGHTS),
     SimulatedSetting(PROBABILITY, RARITY_WEIGHTS, SettingKind.OPTION, ON, 180),
     SimulatedSetting(PROBABILITY, RARITY_WEIGHT, SettingKind.NUMBER, "60", 220, RARITY_WEIGHTS),
