@@ -1,7 +1,7 @@
 # Which heads need no Mac, by the files that their pull requests change.
 from pathlib import Path
 
-from checks import GROUP, changes, explanation, used_changes
+from checks import GROUP, explanation, files_and_patterns, needed_groups
 from coordinator_merges import CoordinatorMerges
 from git import fetch, git, start_bare_repo
 from pull_request import PullRequest
@@ -23,8 +23,9 @@ class Merges(CoordinatorMerges):
         for name, value in (("Limit", "1000"), ("Time", "60")):
             git(self._folder, "config", f"http.lowSpeed{name}", value)
 
-    # The heads of the pull requests that change no file which the tests on macOS use. A head that GitHub has not merged
-    # yet is not among them, because GitHub shows no merge for it, or still that of an older head.
+    # The heads of the pull requests that change neither a file which the tests on macOS use nor whether they use one. A
+    # head that GitHub has not merged yet is not among them, because GitHub shows no merge for it, or still that of an
+    # older head.
     def unneeded(self, pull_requests: list[PullRequest]) -> list[str]:
         if not pull_requests:
             return []
@@ -36,12 +37,13 @@ class Merges(CoordinatorMerges):
         found = [(each, merges.get((MERGE_REFS.replace("*", str(each.number)), each.head))) for each in pull_requests]
         return [each.head for each, merge in found if merge is not None and not self._needs_mac(each, merge)]
 
-    # Whether the merge changes a file that the tests on macOS use, by the entries of its first parent. Prints why at
-    # the first look. Without entries that can be read there, every changed file counts as used.
+    # Whether the merge changes a file that the tests on macOS use by the entries of its first parent or by its own, or
+    # changes whether they use a file. Prints why at the first look. When either entries cannot be read, every changed
+    # file counts as used.
     def _needs_mac(self, pull_request: PullRequest, merge: str) -> bool:
         if merge not in self._needed:
             print(f"#{pull_request.number} at {pull_request.head}, merged as {merge}:", flush=True)
-            used, patterns = used_changes(GROUP, *changes(self._folder, merge))
+            used, patterns = files_and_patterns(GROUP, *needed_groups(self._folder, merge))
             self._needed[merge] = bool(used)
             print(explanation(GROUP, used, patterns), flush=True)
 

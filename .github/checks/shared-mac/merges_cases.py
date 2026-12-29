@@ -18,7 +18,9 @@ from pull_request import PullRequest
 
 APP = "App/Main.rs"
 DOCUMENT = "README.md"
-GROUPS = f"[browser desktop mac]\n{TEST_GROUPS}\n\n[desktop mac]\nApp/\n\n[none]\n{DOCUMENT}\n"
+GROUPS = f"[Files]\n{TEST_GROUPS} = none\nApp/ = desktop mac\n{DOCUMENT} = none\n"
+# Entries that nobody can read: those in the old form and those with a group that is not in TESTS of test_groups.py.
+UNREADABLE = ("[desktop mac]\nApp/\n", GROUPS.replace("desktop", "unknown"))
 
 
 # What Merges says of the pull requests in the repo.
@@ -66,17 +68,20 @@ class MergesCases(unittest.TestCase):
 
         return [each.number for each in pull_requests if each.head in heads], log.getvalue()
 
-    # A changed document needs no Mac. A file that the Mac uses and one without an entry need one, also when the head
-    # gives them other entries. The log names the entries or the files once.
-    def test_the_files_decide_by_the_entries_of_the_base(self) -> None:
-        pull_requests = [self.push(1, {DOCUMENT: "2"}), self.push(2, {DOCUMENT: "2", APP: "2"}),
-            self.push(3, {"New.txt": "1"}), self.push(4, {TEST_GROUPS: "[none]\n*\n", APP: "2"})]
+    # A changed document and a new file whose entry does not name the Mac need none. A file that the Mac uses needs one,
+    # and so does one that it uses only before or only after the head changes the entries. The log names the entries or
+    # the files once.
+    def test_the_files_decide_by_the_entries_of_the_base_and_the_head(self) -> None:
+        pull_requests = [self.push(1, {DOCUMENT: "2"}), self.push(2, {"New.txt": "1",
+            TEST_GROUPS: f"{GROUPS}New.txt = desktop\n"}), self.push(3, {DOCUMENT: "2", APP: "2"}),
+            self.push(4, {TEST_GROUPS: "[Files]\n* = none\n", APP: "2"}),
+            self.push(5, {TEST_GROUPS: GROUPS.replace("none", "mac")})]
         numbers, log = self.look(*pull_requests)
-        self.assertEqual([1], numbers)
-        left_out, *needed = log.split("#")[1:]
-        self.assertIn("  App/\n", left_out)
-        self.assertEqual([True] * 3, [name in text for name, text in zip((APP, "New.txt", TEST_GROUPS), needed)])
-        self.assertEqual(([1], ""), self.look(*pull_requests))
+        self.assertEqual([1, 2], numbers)
+        *left_out, third, fourth, fifth = log.split("#")[1:]
+        self.assertEqual([True] * 2, ["  App/\n" in text for text in left_out])
+        self.assertEqual([True] * 3, [name in text for name, text in ((APP, third), (APP, fourth), (DOCUMENT, fifth))])
+        self.assertEqual(([1, 2], ""), self.look(*pull_requests))
 
     # GitHub has not merged the head yet, or still shows the merge of the head before a push. Once it shows the new one,
     # that decides.
@@ -89,13 +94,24 @@ class MergesCases(unittest.TestCase):
         self.assertEqual([1], self.look(self.push(1, {DOCUMENT: "3"}))[0])
         self.assertEqual([], self.look(self.push(1, {APP: "3"}))[0])
 
-    # Nobody can read the entries of the base, for which a warning names it.
-    def test_a_base_with_unreadable_entries_needs_a_mac(self) -> None:
-        self.base = self.commit({TEST_GROUPS: "App/\n"})
-        numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
-        self.assertEqual([], numbers)
-        self.assertIn("::warning::", log)
-        self.assertIn(self.base, log)
+    # Nobody can read the entries of the head or of its base. The head needs a Mac, the look goes on with the next one,
+    # and a warning names the commit.
+    def test_unreadable_entries_need_a_mac(self) -> None:
+        readable = self.base
+
+        for text in UNREADABLE:
+            with self.subTest(text=text):
+                self.base = readable
+                unreadable = self.push(1, {TEST_GROUPS: text})
+                merge = git(self.folder, "rev-parse", "HEAD")
+                numbers, log = self.look(unreadable, self.push(2, {DOCUMENT: text}))
+                self.assertEqual([2], numbers)
+                self.assertEqual([True], [merge in line for line in log.splitlines() if "::warning::" in line])
+                self.base = self.commit({TEST_GROUPS: text})
+                numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
+                self.assertEqual([], numbers)
+                self.assertEqual(1, log.count("::warning::"))
+                self.assertIn(self.base, log)
 
     # GitHub gives no answer, which is an error and no decision.
     def test_a_failed_request_is_an_error(self) -> None:

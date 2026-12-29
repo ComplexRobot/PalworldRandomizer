@@ -1,4 +1,4 @@
-# Usage: bash .github/checks/csharp_style_cases.sh, in the build job after the Build step.
+# Usage: bash .github/checks/csharp_style_cases.sh, in the job build of tests.yml, after the Build step if that runs.
 # Proves that the Build fails on C# names, opening braces, declaration spacing, hash codes and unused private members
 # that break .editorconfig and passes on code that follows it. Writes the control below to
 # PalworldRandomizer.Core/StyleCase.cs, an untracked file that the Core project compiles, and runs build.sh once for

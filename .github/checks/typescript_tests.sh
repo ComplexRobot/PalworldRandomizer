@@ -1,5 +1,5 @@
-# Usage: bash .github/checks/typescript_tests.sh <folder>, in the Windows build job after the solution is built, which
-# installs the npm packages of PalworldRandomizer.DomRenderer. The folder is a folder of PalworldRandomizer.DomRenderer.
+# Usage: bash .github/checks/typescript_tests.sh <folder>, in the job typescript-tests of tests.yml, which installs the
+# npm packages of PalworldRandomizer.DomRenderer first. The folder is a folder of PalworldRandomizer.DomRenderer.
 # Runs the tests of the files *.test.ts in the folder and the folders in it with the test runner of Node.js, which loads
 # them through jiti, the version that package-lock.json locks. Then runs those of the files *.test.tsx, if the
 # folder holds any, in a page of jsdom, from bundles that the bundler of the project makes, since jiti loads neither

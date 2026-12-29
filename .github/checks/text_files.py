@@ -1,5 +1,5 @@
-# The tracked files .gitattributes declares text, which the step "List the tracked text files" of tests.yml writes to
-# files.txt in RUNNER_TEMP with git ls-files -z, each path followed by a NUL character, and the text of such a file.
+# The tracked files .gitattributes declares text, which text_list.sh writes to files.txt in RUNNER_TEMP with
+# git ls-files -z, each path followed by a NUL character, and the text of such a file.
 import os
 
 from file_kinds import has_extension

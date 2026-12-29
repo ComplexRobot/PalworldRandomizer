@@ -1,11 +1,12 @@
 # Coordinates the Macs of mac-tests.yml: hands each one pull request after the other, writes every result as the status
-# Checks on macOS, and asks for the Macs that are missing. A pull request that changes no file which the tests on macOS
-# use gets its status without a Mac. One run works at a time and is the only writer. It ends when no Mac works and no
-# pull request waits for one or is in test, and the start or the end of another run starts the next one, which goes on
-# from the statuses alone. It has no schedule, because GitHub starts scheduled runs hours late or not at all. After a
-# run that failed it always starts again by itself, a few minutes later, so that a lasting fault does not start one run
-# right after the other. Start it by hand when a pull request waits for a lower one that was closed without a result.
-# This job may write to the repo and therefore runs no code of a pull request, which the Mac does.
+# Checks on macOS, and asks for the Macs that are missing. A pull request that changes neither a file which the tests on
+# macOS use nor whether they use one gets its status without a Mac. One run works at a time and is the only writer. It
+# ends when no Mac works and no pull request waits for one or is in test, and the start or the end of another run starts
+# the next one, which goes on from the statuses alone. It has no schedule, because GitHub starts scheduled runs hours
+# late or not at all. After a run that failed it always starts again by itself, a few minutes later, so that a lasting
+# fault does not start one run right after the other. Start it by hand when a pull request waits for a lower one that
+# was closed without a result. This job may write to the repo and therefore runs no code of a pull request, which the
+# Mac does.
 name: Share the Macs
 on:
   workflow_run:

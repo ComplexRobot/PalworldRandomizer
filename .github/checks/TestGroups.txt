@@ -1,152 +1,268 @@
-# The groups of tests that use each tracked file, for test_groups.py. A pull request runs the tests of a group only when
-# it changes a file that the group uses.
-#   browser  the jobs browser-start and browser-cases of tests.yml
-#   desktop  the job desktop-start of tests.yml, on Windows and Linux
-#   mac      what a Mac runs from the checkout of the pull request: system_checks.py, and test_groups.py before it
-#   none     no group, as for a document or for a check that another job runs
+# The files that each group of tests uses, for test_groups.py. A pull request runs the tests of a group only when it
+# changes a file that the group uses, or changes here whether the group uses a file. While a file has no entry, no test
+# of the pull request runs.
 #
-# The heading of a section names the groups of the entries below it. An entry is the path of a file, a folder with a
-# slash at its end, or a pattern in which * stands for any characters. The last entry that covers a file decides.
+# An entry is one or more patterns, an equals sign and the groups that use the files of these patterns. A long list of
+# groups goes on in the next line, which is indented. A pattern is the path of a file, a folder with a slash at its end,
+# or a text in which * stands for any characters. The last entry that covers a file decides alone, so the folders come
+# first, then what counts in any folder and then the single files. The headings only sort the entries.
 #
-# A folder has one entry with every group that any of its files needs, so that a new file in it runs too many tests
-# rather than too few. A narrower entry stands below it only where it saves many runs, or where a file needs one more
-# group. The root of the repo, .github/, .github/checks/ and .github/workflows/ have no entry, because their files
-# differ, so each new file there needs its own entry or a prefix that has one.
+# TESTS in test_groups.py names the tests of each group. Four more words stand in the place of groups:
+#   all                 every group
+#   tests-run           every group that tests.yml runs, so every one but mac
+#   typescript-folders  every group that typescript_tests.sh runs: renderer-tests, license-notices, page-reports, ui and
+#                       host-scripts
+#   none                no group, as for a document or for a check that every pull request runs
+#
+# A folder has one entry with every group that any of its files needs, apart from the kinds of files that have an entry
+# for any folder, so that a new file in it runs too many tests rather than too few. A narrower entry stands below it
+# only where it saves many runs, or where a file needs one more group. A folder without an entry, such as the root of
+# the repo or .github/checks/, holds files that differ or only files of these kinds. A new file there that no pattern
+# covers needs an entry of its own.
+#
+# A pattern that starts with * stands for files that a tool looks for in any folder, such as its settings. They need not
+# exist, so that the first one of its kind runs the tests that would read it.
 #
 # Before its tests a group removes the files that it does not use, so that a wrong entry makes it fail. A test or a tool
-# that only looks for a file does not fail without it, so give such a file its group. The TypeScript tests need none,
-# because the job build of tests.yml runs them for every pull request.
+# that only looks for a file does not fail without it, so give such a file its group. The cases of Format and the C#
+# style cases alone keep every file, because they format or build all C# files. The entries of the source files name no
+# C# style cases all the same, because the Build step finds a fault in those files.
 
-[browser desktop mac]
-.editorconfig
-.gitattributes
-.github/checks/Abbreviations.txt
-.github/checks/NuGetLicenses.json
-.github/checks/PythonPackages.txt
-.github/checks/TestGroups.txt
-.github/checks/app_changes.py
-.github/checks/base_app.sh
-.github/checks/file_kinds.py
-.github/checks/git_command.py
-.github/checks/made_up_game_files.py
-.github/checks/notices.py
-.github/checks/platform-tests/
-.github/checks/property_kind.py
-.github/checks/report.py
-.github/checks/start_speed.py
-.github/checks/test_groups.py
-.github/checks/text_files.py
-.github/checks/unreal_archive.py
-.github/checks/unreal_files.py
-.gitignore
-Directory.Build.props
-Directory.Packages.props
-PalworldRandomizer.Core/
-PalworldRandomizer.DomRenderer/
-global.json
+[Folders]
+.github/actions/compared-apps/ = browser desktop
+.github/actions/mac-test/ = none
+.github/checks/platform-tests/ = browser desktop mac platform-checks build
+.github/checks/platform-tests/browsers/ = browser desktop mac platform-checks
+.github/checks/platform-tests/case_fakes/ = mac platform-checks
+.github/checks/platform-tests/cases/*_cases.py = browser desktop mac platform-checks
+.github/checks/platform-tests/fakes/ = mac platform-checks
+.github/checks/platform-tests/linux/ = browser desktop mac platform-checks
+.github/checks/platform-tests/macos/ = browser desktop mac platform-checks
+.github/checks/shared-mac/ = shared-mac
+PalworldRandomizer.Browser/ = browser format csharp-rules build
+PalworldRandomizer.Core/Metadata/ = browser desktop mac csharp-tests build ui host-scripts
+PalworldRandomizer.Desktop/ = desktop mac build host-scripts
+PalworldRandomizer.Desktop/capabilities/ = desktop mac build csharp-style host-scripts
+PalworldRandomizer.DomRenderer/Browser/ = browser desktop mac build renderer-tests host-scripts unused-modules
+PalworldRandomizer.DomRenderer/Bundling/ = browser desktop mac build ui unused-modules
+PalworldRandomizer.DomRenderer/Fonts/ = browser desktop mac csharp-tests build unused-modules
+PalworldRandomizer.DomRenderer/Lint/ = build typescript-rules unused-modules
+PalworldRandomizer.DomRenderer/Notices/ = browser desktop mac build license-notices unused-modules
+PalworldRandomizer.DomRenderer/Page/ = browser desktop mac build host-scripts unused-modules
+PalworldRandomizer.DomRenderer/PageReports/ = browser desktop mac build page-reports unused-modules
+PalworldRandomizer.DomRenderer/Pictures/ = browser desktop mac csharp-tests build unused-modules
+PalworldRandomizer.DomRenderer/Renderer/ = browser desktop mac build renderer-tests page-reports ui host-scripts
+    unused-modules
+PalworldRandomizer.DomRenderer/RendererTests/ = build typescript-folders unused-modules
+PalworldRandomizer.DomRenderer/Tauri/ = browser desktop mac build host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/ = browser desktop mac build ui host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/GameFiles/ PalworldRandomizer.DomRenderer/UI/Shared/ = browser desktop mac build
+    renderer-tests ui host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/Texts/ PalworldRandomizer.DomRenderer/UI/Toasts/ = browser desktop mac build
+    renderer-tests ui host-scripts unused-modules
 
-[browser desktop]
-.github/actions/compared-apps/
-.github/checks/artifact_run.sh
-.github/checks/base_app_download.sh
-.github/checks/linux_packages.sh
-.github/checks/notices_cases.sh
-.github/workflows/tests.yml
+[Files in any folder]
+*.gitattributes = all
+*.gitignore *.ignore = browser desktop mac csharp-tests crates build csharp-style unused-modules
+*.editorconfig = browser desktop mac csharp-tests format format-cases csharp-rules csharp-rules-cases text-cases
+    rust-cases build csharp-style typescript-rules
+*pyproject.toml *typos.toml = text-cases
 
-[desktop mac]
-.github/checks/CargoFolder.txt
-.github/checks/desktop_*
-.github/checks/platform-tests/live_*
-.github/checks/rust_declarations.py
-.github/checks/rust_syntax.py
-.github/checks/rust_unused.py
-.github/checks/step_notes.py
-.github/checks/system_checks.py
-PalworldRandomizer.Desktop/
+# .NET
+*.cs = browser desktop mac csharp-tests format csharp-rules build
+*.csproj *.globalconfig *.props *.targets *Directory.Build.rsp *packages.lock.json = browser desktop mac csharp-tests
+    format format-cases csharp-rules csharp-rules-cases nuget-fault-cases nuget-licenses build csharp-style host-scripts
+*NuGet.Config *NuGet.config *nuget.config = browser desktop mac csharp-tests format format-cases csharp-rules
+    csharp-rules-cases nuget-fault-cases nuget-licenses build csharp-style host-scripts
+*global.json = browser desktop mac csharp-tests format format-cases csharp-rules csharp-rules-cases nuget-fault-cases
+    nuget-licenses text-cases build csharp-style
 
-[browser]
-.github/checks/browser_*
-PalworldRandomizer.Browser/
+# Rust
+*.rs = desktop mac crates rust-cases build host-scripts
+*.cargo/config *.cargo/config.toml *rust-toolchain *rust-toolchain.toml = desktop mac crates rust-cases build
+    csharp-style
+*Cargo.lock *Cargo.toml = desktop mac crates text-cases build csharp-style
+*deny.exceptions.toml *deny.toml = desktop mac npm-licenses nuget-licenses crates build
+*rustfmt.toml = desktop mac rust-cases build
 
-[desktop]
-.github/checks/base_app_download_cases.sh
-.github/checks/cases.sh
-.github/checks/rust_unused_cases.sh
+# npm
+*.npmrc *npm-shrinkwrap.json *package.json = browser desktop mac npm-fault-cases npm-licenses build csharp-style
+    typescript-folders typescript-rules unused-modules
+*package-lock.json = browser desktop mac npm-fault-cases npm-licenses text-cases build csharp-style typescript-folders
+    typescript-rules unused-modules
+*tsconfig.json = browser desktop mac build csharp-style ui typescript-rules unused-modules
 
-[none]
-.github/actions/mac-test/
-.github/checks/FileNames.yml
-.github/checks/NpmLicenses.json
-.github/checks/Spelling.toml
-.github/checks/abbreviation*
-.github/checks/artifact_download.sh
-.github/checks/build.sh
-.github/checks/crate_faults.sh
-.github/checks/crates_cases.sh
-.github/checks/csharp-rules/
-.github/checks/csharp_*
-.github/checks/editorconfig_*
-.github/checks/file_names.sh
-.github/checks/file_types*
-.github/checks/format.sh
-.github/checks/function_limits.py
-.github/checks/inline_scripts*
-.github/checks/library_*
-.github/checks/linux_packages_cases.sh
-.github/checks/macos_jobs*
-.github/checks/npm_*
-.github/checks/nuget_*
-.github/checks/planted_cases.py
-.github/checks/publish_profiles*
-.github/checks/python_rules*
-.github/checks/run_cases.sh
-.github/checks/rust_attributes.py
-.github/checks/rust_bindings.py
-.github/checks/rust_errors.py
-.github/checks/rust_format.py
-.github/checks/rust_layout.py
-.github/checks/rust_modules.py
-.github/checks/rust_names*
-.github/checks/rust_rules*
-.github/checks/rust_size.py
-.github/checks/rust_statics.py
-.github/checks/rust_types.py
-.github/checks/shared-mac/
-.github/checks/spelling*
-.github/checks/step_needed.sh
-.github/checks/test_groups_cases.py
-.github/checks/text_format.sh
-.github/checks/text_settings.py
-.github/checks/tool_download.sh
-.github/checks/typescript_*
-.github/checks/writing*
-.github/workflows/github-pages.yml
-.github/workflows/mac-tests.yml
-.github/workflows/share-macs.yml
-.github/workflows/task-graph.yml
-AGENTS.md
-CODING_STANDARDS.md
-LICENSE
-PalworldRandomizer.DomRenderer/*.test.ts
-PalworldRandomizer.DomRenderer/*.test.tsx
-PalworldRandomizer.DomRenderer/Lint/
-PalworldRandomizer.DomRenderer/RendererTests/
-PalworldRandomizer.DomRenderer/UI/*/Test*
-PalworldRandomizer.DomRenderer/UI/TestApp.tsx
-PalworldRandomizer.DomRenderer/eslint.config.ts
-PalworldRandomizer.slnx
-README.md
+# A fault in the choice, or in how tests.yml runs a group, can spoil any result, so a change of these files runs every
+# group, also one that uses no run_group.sh. run_group.sh, text_list.sh and tests.yml leave out mac, which uses none of
+# them. Two files run no group: this one, whose change runs a group only by what its entries say, and
+# test_groups_cases.py, which the choice itself runs every time.
+[The choice of the tests]
+.github/checks/TestGroups.txt = none
+.github/checks/file_kinds.py = all
+.github/checks/git_command.py = all
+.github/checks/report.py = all
+.github/checks/run_group.sh = tests-run
+.github/checks/test_groups.py = all
+.github/checks/test_groups_cases.py = none
+.github/checks/text_files.py = all
+.github/checks/text_list.sh = tests-run
+.github/workflows/tests.yml = tests-run
+
+[The app]
+PalworldRandomizer.Browser/*.cs = browser format csharp-rules build
+PalworldRandomizer.Browser/PalworldRandomizer.Browser.csproj = browser format format-cases csharp-rules
+    nuget-fault-cases nuget-licenses build csharp-style
+PalworldRandomizer.Core/Metadata/Languages.yml = browser desktop mac csharp-tests text-cases build ui host-scripts
+PalworldRandomizer.Core/PalworldDefinitions/*.cs = browser desktop mac platform-checks csharp-tests format csharp-rules
+    build
+PalworldRandomizer.Core/PalworldDefinitions/NamePatterns.cs = browser desktop mac platform-checks csharp-tests format
+    csharp-rules csharp-rules-cases build
+PalworldRandomizer.Core/Serializer/CharacterData.cs = browser desktop mac platform-checks csharp-tests format
+    csharp-rules build
+PalworldRandomizer.Core/Serializer/StreamSource.cs PalworldRandomizer.Core/Serializer/TexturePng.cs = browser desktop
+    mac csharp-tests format csharp-rules csharp-rules-cases build
+PalworldRandomizer.Core/Serializer/UAssetData.cs = browser desktop mac csharp-tests format csharp-rules build
+    host-scripts
+PalworldRandomizer.Desktop/*.cs = desktop mac csharp-tests format csharp-rules build host-scripts
+PalworldRandomizer.Desktop/PalworldRandomizer.Desktop.csproj = desktop mac csharp-tests format format-cases csharp-rules
+    nuget-fault-cases nuget-licenses build csharp-style host-scripts
+PalworldRandomizer.Desktop/build.rs = desktop mac crates text-cases rust-cases build host-scripts
+PalworldRandomizer.Desktop/tauri.conf.json = desktop mac build csharp-style host-scripts
+PalworldRandomizer.DomRenderer/Browser/IconStore.ts = browser desktop mac platform-checks build renderer-tests
+    host-scripts unused-modules
+PalworldRandomizer.DomRenderer/Browser/KeptHandles.ts = browser desktop mac platform-checks build renderer-tests
+    host-scripts unused-modules
+PalworldRandomizer.DomRenderer/Lint/TypedRules.ts = text-cases build typescript-rules unused-modules
+PalworldRandomizer.DomRenderer/Notices/*.test.ts = build license-notices unused-modules
+PalworldRandomizer.DomRenderer/Notices/Jsdom.ts = browser desktop mac build renderer-tests license-notices page-reports
+    host-scripts unused-modules
+PalworldRandomizer.DomRenderer/Notices/JsonValue.ts = browser desktop mac build license-notices ui typescript-rules
+    unused-modules
+PalworldRandomizer.DomRenderer/PageReports/*.test.ts = build page-reports unused-modules
+PalworldRandomizer.DomRenderer/RendererTests/*.test.ts = build renderer-tests unused-modules
+PalworldRandomizer.DomRenderer/Tauri/*.test.ts = build host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/*/Test*.ts PalworldRandomizer.DomRenderer/UI/*/Test*.tsx = build renderer-tests ui
+    host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/*.test.ts PalworldRandomizer.DomRenderer/UI/*.test.tsx = build ui unused-modules
+PalworldRandomizer.DomRenderer/UI/Shared/SymbolText.tsx = browser desktop mac csharp-tests build renderer-tests ui
+    host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/TestApp.tsx = build ui host-scripts unused-modules
+PalworldRandomizer.DomRenderer/eslint.config.ts = build unused-modules
+PalworldRandomizer.slnx = csharp-rules nuget-fault-cases build csharp-style
 
 # cases_shortcut_table.py reads the two tests of shortcuts, which import TestHistory.ts and TestTabs.ts.
-[mac]
-.github/checks/FileNameDates.json
-.github/checks/csharp-tests/
-.github/checks/platform-tests/case_fakes/
-.github/checks/platform-tests/cases_*
-.github/checks/platform-tests/contract_*
-.github/checks/platform-tests/fakes/
-.github/checks/platform_tests.sh
-PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.tsx
-PalworldRandomizer.DomRenderer/UI/History/TestHistory.ts
-PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.tsx
-PalworldRandomizer.DomRenderer/UI/Tabs/TestTabs.ts
+PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.tsx = mac platform-checks build ui unused-modules
+PalworldRandomizer.DomRenderer/UI/History/TestHistory.ts = mac build renderer-tests ui host-scripts unused-modules
+PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.tsx = mac platform-checks build ui unused-modules
+PalworldRandomizer.DomRenderer/UI/Tabs/TestTabs.ts = mac build renderer-tests ui host-scripts unused-modules
+
+[Documents]
+AGENTS.md = text-cases
+CODING_STANDARDS.md = none
+LICENSE = text-cases
+README.md = none
+
+[What the tests of the app use]
+.github/checks/CargoFolder.txt = desktop mac platform-checks shared-mac csharp-tests build
+.github/checks/FileNameDates.json = mac csharp-tests ui
+.github/checks/app_changes.py = browser desktop mac platform-checks shared-mac csharp-tests build
+.github/checks/artifact_run.sh = browser desktop shared-mac
+.github/checks/base_app.sh = browser desktop mac
+.github/checks/base_app_download.sh = browser desktop shared-mac
+.github/checks/base_app_download_cases.sh = desktop
+.github/checks/browser_* = browser
+.github/checks/csharp-tests/*.cs = mac csharp-tests format csharp-rules
+.github/checks/csharp-tests/CSharpTests.csproj = mac csharp-tests format format-cases csharp-rules nuget-fault-cases
+.github/checks/desktop_* = desktop mac
+.github/checks/desktop_crates.sh = desktop mac shared-mac
+.github/checks/linux_packages.sh = browser desktop linux-packages
+.github/checks/made_up_game_files.py = browser desktop mac platform-checks csharp-tests build
+.github/checks/notices.py = browser desktop mac
+.github/checks/notices_cases.sh = browser desktop
+.github/checks/platform-tests/cases_* = mac platform-checks
+.github/checks/platform-tests/contract_* = mac platform-checks
+.github/checks/platform-tests/live_* = desktop mac
+.github/checks/platform-tests/live_built_app.py = desktop mac build
+.github/checks/platform_tests.sh = mac platform-checks
+.github/checks/property_kind.py = browser desktop mac platform-checks csharp-tests build
+.github/checks/rust_unused.py = desktop mac
+.github/checks/rust_unused_cases.sh = desktop
+.github/checks/start_speed.py = browser desktop mac
+.github/checks/step_notes.py = desktop mac platform-checks shared-mac csharp-tests build
+.github/checks/system_checks.py = desktop mac platform-checks shared-mac csharp-tests build
+.github/checks/unreal_* = browser desktop mac platform-checks csharp-tests build
+
+[The checks and their cases]
+.github/checks/Abbreviations.txt = browser desktop mac csharp-rules csharp-rules-cases python-cases rust-cases build
+    csharp-style typescript-rules
+.github/checks/FileNames.yml = none
+.github/checks/NpmLicenses.json = npm-licenses
+.github/checks/NuGetLicenses.json = browser desktop mac nuget-licenses build csharp-style license-notices
+.github/checks/PythonPackages.txt = browser desktop mac platform-checks format-cases shared-mac text-cases file-cases
+    python-cases rust-cases build
+.github/checks/Spelling.toml = text-cases
+.github/checks/abbreviation_pattern.py = python-cases rust-cases
+.github/checks/abbreviations_cases.sh = csharp-rules-cases
+.github/checks/artifact_download.sh = none
+.github/checks/build.sh = build csharp-style
+.github/checks/cases.sh = desktop csharp-rules-cases linux-packages npm-fault-cases npm-licenses nuget-fault-cases
+    nuget-licenses crates file-cases csharp-style
+.github/checks/crate_faults.sh = crates
+.github/checks/crates_cases.sh = crates
+.github/checks/csharp-rules/*.cs = format csharp-rules csharp-rules-cases
+.github/checks/csharp-rules/BlankLines.cs = format format-cases csharp-rules csharp-rules-cases text-cases
+.github/checks/csharp-rules/CSharpRules.csproj = format format-cases csharp-rules csharp-rules-cases nuget-fault-cases
+.github/checks/csharp_project_list.sh = format format-cases csharp-rules csharp-rules-cases nuget-fault-cases
+    nuget-licenses
+.github/checks/csharp_projects.sh = csharp-rules
+.github/checks/csharp_rules.sh = csharp-rules csharp-rules-cases
+.github/checks/csharp_rules_cases.sh = csharp-rules-cases
+.github/checks/csharp_style_cases.sh = csharp-style
+.github/checks/editorconfig_* = format-cases text-cases rust-cases
+.github/checks/file_names.sh = none
+.github/checks/file_types* = file-cases
+.github/checks/format.sh = format format-cases text-cases
+.github/checks/function_limits.py = python-cases rust-cases
+.github/checks/inline_scripts* = file-cases
+.github/checks/library_faults.sh = npm-fault-cases nuget-fault-cases crates
+.github/checks/library_licenses.sh = npm-licenses nuget-licenses
+.github/checks/library_network.sh = npm-fault-cases npm-licenses nuget-licenses
+.github/checks/linux_packages_cases.sh = linux-packages
+.github/checks/macos_jobs* = file-cases
+.github/checks/npm_* = npm-fault-cases npm-licenses
+.github/checks/npm_faults* = npm-fault-cases
+.github/checks/npm_folder.sh = npm-fault-cases npm-licenses typescript-folders typescript-rules
+.github/checks/npm_licenses* = npm-licenses
+.github/checks/nuget_cases.sh = nuget-fault-cases nuget-licenses
+.github/checks/nuget_faults* = nuget-fault-cases
+.github/checks/nuget_licenses* = nuget-licenses
+.github/checks/planted_cases.py = format-cases text-cases python-cases rust-cases
+.github/checks/publish_profiles* = file-cases
+.github/checks/python_rules* = python-cases
+.github/checks/rust_attributes.py = rust-cases
+.github/checks/rust_bindings.py = rust-cases
+.github/checks/rust_declarations.py = desktop mac rust-cases
+.github/checks/rust_errors.py = rust-cases
+.github/checks/rust_format.py = format-cases text-cases rust-cases
+.github/checks/rust_layout.py = rust-cases
+.github/checks/rust_modules.py = rust-cases
+.github/checks/rust_names* = rust-cases
+.github/checks/rust_rules* = rust-cases
+.github/checks/rust_size.py = rust-cases
+.github/checks/rust_statics.py = rust-cases
+.github/checks/rust_syntax.py = desktop mac rust-cases
+.github/checks/rust_types.py = rust-cases
+.github/checks/spelling* = text-cases
+.github/checks/text_format.sh = text-cases
+.github/checks/text_settings.py = format-cases text-cases rust-cases
+.github/checks/tool_download.sh = text-cases
+.github/checks/typescript_rules.sh = typescript-rules
+.github/checks/typescript_summaries.py = typescript-folders typescript-rules typescript-summaries
+.github/checks/typescript_summaries_cases.py = typescript-summaries
+.github/checks/typescript_tests.sh = typescript-folders
+.github/checks/writing* = text-cases
+.github/checks/writing.py = text-cases python-cases
+.github/workflows/github-pages.yml = none
+.github/workflows/mac-tests.yml = none
+.github/workflows/share-macs.yml = shared-mac
+.github/workflows/task-graph.yml = none

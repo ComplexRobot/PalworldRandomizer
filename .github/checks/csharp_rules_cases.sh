@@ -1,7 +1,7 @@
 # Usage: bash .github/checks/csharp_rules_cases.sh, in the C# rules job after the tracked text files are listed. The
-# step before it runs every rule on the clean tree. Runs one rule for each case below, planted alone in a tracked C#
-# file and undone with git before the next, and keeps each run's log apart. A case that must pass exits 0, and a case
-# that must fail exits nonzero and prints its line exactly once.
+# step before it runs every rule on the clean tree when the pull request can change that result. Runs one rule for each
+# case below, planted alone in a tracked C# file and undone with git before the next, and keeps each run's log apart. A
+# case that must pass exits 0, and a case that must fail exits nonzero and prints its line exactly once.
 # - one-type-per-file: a type with another name than the file fails at its line, a second type fails at its line, a type
 #     inside the type of the file passes, the file without a type passes, and the file without a type and under a name
 #     in snake_case, which the list of files then holds, fails.

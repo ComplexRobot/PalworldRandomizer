@@ -125,9 +125,9 @@ class HeadCases(unittest.TestCase):
     # Both parts run without the file that has no entry for a Mac, also when the pull request adds a group of tests that
     # the default branch does not know. The script that removes the file sees no token.
     def test_a_file_that_no_mac_uses_is_gone(self) -> None:
-        for heading, added in (("mac", ""), ("mac new", 'TESTS["new"] = "New tests"\nprint(sorted(os.environ))')):
-            with self.subTest(heading=heading), mock.patch.dict(os.environ, {"GH_TOKEN": "secret"}):
-                self.commit_checkout(f"[{heading}]\n.github/\n\n[none]\n{DOCUMENT}\n", added)
+        for groups, added in (("mac", ""), ("mac new", 'TESTS["new"] = "New tests"\nprint(sorted(os.environ))')):
+            with self.subTest(groups=groups), mock.patch.dict(os.environ, {"GH_TOKEN": "secret"}):
+                self.commit_checkout(f"[Files]\n.github/ = {groups}\n{DOCUMENT} = none\n", added)
                 self.assertEqual((Mark.PASSED, "Passed"), self.result())
                 log = self.log.read_text()
                 self.assertEqual(["['.git', '.github']"] * 2, log.splitlines()[-2:])
@@ -136,11 +136,11 @@ class HeadCases(unittest.TestCase):
     # The entries of the pull request cannot be read. The head fails without its tests, and the description names the
     # script, whose output in the log says why.
     def test_a_removal_that_fails_fails_the_head(self) -> None:
-        self.commit_checkout(f"[unknown]\n{DOCUMENT}\n")
+        self.commit_checkout(f"[Files]\n{DOCUMENT} = unknown\n")
         self.assertEqual((Mark.FAILED, "Failed: .github/checks/test_groups.py remove mac ended with exit code 1"),
             self.result())
         log = self.log.read_text()
-        self.assertIn("[unknown]", log)
+        self.assertIn(f"The entry {DOCUMENT} of {TEST_GROUPS}", log)
         self.assertNotIn(f"{DOCUMENT}'", log)
 
     # A failed step fails the head, and the part after it still runs. After a failed download the head gets no result.

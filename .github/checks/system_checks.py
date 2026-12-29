@@ -1,14 +1,15 @@
-# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform or built>
+# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform, built or
+# generated-files>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
 # app, drives it, on Linux under both window managers, and compares its start with that of an app of the base branch,
 # and platform runs the driver contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux,
 # and mac-tests.yml on macOS.
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
-# tests.yml. The C# tests of the generated files belong to built on Windows and to desktop on macOS, and the job
-# csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs only while none failed, one
-# that needs a change of the app runs only after such a change, and every other step runs in any case. Prints each
-# step's output in a group of its own, notes the start and the end of each in the file system-checks.txt of
-# RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
+# tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
+# desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
+# only while none failed, one that needs a change of the app runs only after such a change, and every other step runs in
+# any case. Prints each step's output in a group of its own, notes the start and the end of each in the file
+# system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
@@ -32,6 +33,7 @@ SYSTEMS = (WINDOWS, LINUX, MACOS)
 DESKTOP = "desktop"
 PLATFORM = "platform"
 BUILT = "built"
+GENERATED_FILES = "generated-files"
 
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
@@ -49,11 +51,13 @@ MUTTER = "mutter"
 SAME_UNDER_MUTTER = ("live_dotnet", "live_game_data", "live_member_lists", "live_program", "live_settings",
     "live_setup")
 
-# Turns the lint of the TypeScript files off, because the job build of tests.yml lints them for the whole run.
+# Turns the lint of the TypeScript files off, because the job build of tests.yml lints them for each pull request that
+# can change its result.
 NO_LINT = {"LintScripts": "false"}
 
-# The classes of C# tests whose result depends on the system, because each system has its own rules for file names.
-FILE_NAME_TESTS = ("GeneratedFileTests", "FileNameDateTests")
+# The classes of C# tests of the generated files, whose result depends on the system, because each system has its own
+# rules for file names.
+GENERATED_FILE_TESTS = ("GeneratedFileTests", "FileNameDateTests")
 
 # The files of RUNNER_TEMP that note the steps and take the variables that a step hands to the later ones through
 # GITHUB_ENV.
@@ -170,13 +174,13 @@ def built_steps(packages: dict[str, str]) -> list[Step]:
     ]
 
 
-# The steps that run FILE_NAME_TESTS on Windows and macOS. Each class has a step of its own, which fails when its filter
-# matches no test.
-def file_name_steps() -> list[Step]:
+# The steps that run GENERATED_FILE_TESTS on Windows and macOS. Each class has a step of its own, which fails when its
+# filter matches no test.
+def generated_file_steps() -> list[Step]:
     return [Step(f"C# tests {tests}",
         ["dotnet", "test", f"{CHECKS}/csharp-tests/CSharpTests.csproj", "-p:WithHost=false", "--filter",
         f"FullyQualifiedName~.{tests}.", "--", "RunConfiguration.TreatNoTestsAsError=true"], part, systems=(system,))
-        for part, system in ((BUILT, WINDOWS), (DESKTOP, MACOS)) for tests in FILE_NAME_TESTS]
+        for part, system in ((GENERATED_FILES, WINDOWS), (DESKTOP, MACOS)) for tests in GENERATED_FILE_TESTS]
 
 
 # The steps of the part platform, with the variable of the Python packages.
@@ -210,7 +214,7 @@ def steps(system: str) -> list[Step]:
         *speed_steps(app, packages, runtime),
         *mutter_steps(driver),
         *built_steps(packages),
-        *file_name_steps(),
+        *generated_file_steps(),
         *platform_steps(packages),
     ]
 

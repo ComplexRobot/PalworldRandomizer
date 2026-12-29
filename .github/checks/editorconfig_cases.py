@@ -1,9 +1,10 @@
-# Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is a name in CHECKS, after the tracked
-# text files are listed and with the EditorConfig package from PyPI on the PYTHONPATH. The job Format runs format, and
-# the job Text checks the others. Runs the check on the clean tree and once for each of the cases that its function in
-# CHECKS returns, as planted_cases.py runs them. Each check has cases for a file that breaks its settings, and
-# text-format and rust-format also for a setting in .editorconfig that is missing or that they do not support. Prints
-# each run's output and each case that did not end as it must, and exits 1 when there was one.
+# Usage: python -B .github/checks/editorconfig_cases.py <check>, where <check> is a name in CHECKS, with the
+# EditorConfig package from PyPI on the PYTHONPATH and, for each check but format, after text_list.sh listed the tracked
+# text files. The job Format runs format, and the job Text checks the others. Runs the check on the clean tree and once
+# for each of the cases that its function in CHECKS returns, as planted_cases.py runs them. Each check has cases for a
+# file that breaks its settings, and text-format and rust-format also for a setting in .editorconfig that is missing or
+# that they do not support. Prints each run's output and each case that did not end as it must, and exits 1 when there
+# was one.
 import sys
 
 import rust_format

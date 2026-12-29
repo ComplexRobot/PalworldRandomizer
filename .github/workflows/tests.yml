@@ -13,6 +13,7 @@ env:
   PYTHONUTF8: "1"
 jobs:
   merge-check:
+    needs: test-choice
     runs-on: ubuntu-latest
     permissions:
       actions: read
@@ -39,62 +40,112 @@ jobs:
           if-no-files-found: error
           retention-days: 30
   build:
+    needs: test-choice
+    if: >-
+      ${{ !(contains(needs.test-choice.outputs.left-out, '[build]') &&
+      contains(needs.test-choice.outputs.left-out, '[csharp-style]')) }}
     runs-on: windows-latest
+    env: &left-out
+      LEFT_OUT: ${{ needs.test-choice.outputs.left-out }}
     steps:
-      - &checkout-with-base
+      - &checkout
         uses: actions/checkout@v7
-        with:
-          fetch-depth: 2
-      - name: Look whether the C# style cases must run
-        id: csharp-style
-        run: bash .github/checks/step_needed.sh "C# style"
-      - name: Look whether the TypeScript rule tests must run
-        id: typescript-rules
-        run: bash .github/checks/step_needed.sh "TypeScript rules"
+      - name: Remove the files that the build and the start of its app do not use
+        if: &with-build ${{ !contains(env.LEFT_OUT, '[build]') }}
+        run: python -B .github/checks/test_groups.py remove build
       - name: Build
+        if: *with-build
         run: bash .github/checks/build.sh
-      - name: Start the desktop app as Visual Studio does, and C# tests of the generated files
+      - name: Start the desktop app as Visual Studio does
+        if: *with-build
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS built
         env:
           DESKTOP_PYTHON: python
+      # The cases build every C# file, so they run with all files.
+      - name: C# style cases
+        if: ${{ !cancelled() && !contains(env.LEFT_OUT, '[csharp-style]') }}
+        run: git reset -q --hard && bash .github/checks/csharp_style_cases.sh
+  # These tests belong to the group csharp-tests, because they use the same files.
+  generated-files:
+    needs: test-choice
+    if: &with-csharp-tests ${{ !contains(needs.test-choice.outputs.left-out, '[csharp-tests]') }}
+    runs-on: windows-latest
+    name: C# tests of the generated files on Windows
+    steps:
+      - *checkout
+      - &remove-csharp-unused
+        name: Remove the files that the C# tests do not use
+        run: python -B .github/checks/test_groups.py remove csharp-tests
+      - name: C# tests of the generated files
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS generated-files
+  # Runs on Windows, so that the TypeScript code and the scripts of its tests meet the paths of Windows.
+  typescript-tests:
+    needs: test-choice
+    if: >-
+      ${{ !(contains(needs.test-choice.outputs.left-out, '[renderer-tests]') &&
+      contains(needs.test-choice.outputs.left-out, '[license-notices]') &&
+      contains(needs.test-choice.outputs.left-out, '[page-reports]') &&
+      contains(needs.test-choice.outputs.left-out, '[ui]') &&
+      contains(needs.test-choice.outputs.left-out, '[host-scripts]') &&
+      contains(needs.test-choice.outputs.left-out, '[typescript-rules]') &&
+      contains(needs.test-choice.outputs.left-out, '[unused-modules]') &&
+      contains(needs.test-choice.outputs.left-out, '[typescript-summaries]')) }}
+    runs-on: windows-latest
+    name: TypeScript tests
+    env: *left-out
+    steps:
+      - *checkout
+      - name: Install the npm packages
+        working-directory: PalworldRandomizer.DomRenderer
+        run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Renderer tests
         if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh RendererTests
+        run: bash .github/checks/run_group.sh renderer-tests bash .github/checks/typescript_tests.sh RendererTests
       - name: License notice tests
         if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh Notices
+        run: bash .github/checks/run_group.sh license-notices bash .github/checks/typescript_tests.sh Notices
       - name: Page report script tests
         if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh PageReports
+        run: bash .github/checks/run_group.sh page-reports bash .github/checks/typescript_tests.sh PageReports
       - name: UI tests
         if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh UI
+        run: bash .github/checks/run_group.sh ui bash .github/checks/typescript_tests.sh UI
       - name: Desktop host script tests
         if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh Tauri
-      - name: C# style cases
-        if: ${{ !cancelled() && steps.csharp-style.outputs.left-out != 'yes' }}
-        run: bash .github/checks/csharp_style_cases.sh
+        run: bash .github/checks/run_group.sh host-scripts bash .github/checks/typescript_tests.sh Tauri
       - name: TypeScript rule tests
-        if: ${{ !cancelled() && steps.typescript-rules.outputs.left-out != 'yes' }}
+        if: ${{ !cancelled() }}
         timeout-minutes: 5
-        run: bash .github/checks/typescript_rules.sh
-      # Runs in PowerShell, because a script in Git Bash can end in success before its first line ran.
+        run: bash .github/checks/run_group.sh typescript-rules bash .github/checks/typescript_rules.sh
+      # This step and those after it run in PowerShell, because a script in Git Bash can end in success before its first
+      # line ran. This one and those that remove files first bring back what an earlier step left out, also one that was
+      # killed. So the summaries find a test file in a folder without a step.
       - name: TAP summaries of all TypeScript tests
         if: ${{ !cancelled() }}
         shell: pwsh
-        run: python -B .github/checks/typescript_summaries.py
-        env:
-          LEFT_OUT: ${{ steps.typescript-rules.outputs.left-out == 'yes' && 'Lint' || '' }}
+        run: git reset -q --hard $env:GITHUB_SHA && python -B .github/checks/typescript_summaries.py
+      - name: Remove only the files that the look for unused modules does not use
+        if: &with-unused-modules ${{ !cancelled() && !contains(env.LEFT_OUT, '[unused-modules]') }}
+        shell: pwsh
+        run: git reset -q --hard $env:GITHUB_SHA && python -B .github/checks/test_groups.py remove unused-modules
+      - name: TypeScript unused modules, exports, types and packages
+        if: *with-unused-modules
+        shell: pwsh
+        working-directory: PalworldRandomizer.DomRenderer
+        run: node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
+      - name: Remove only the files that the cases of the TAP summaries do not use
+        if: &with-summary-cases ${{ !cancelled() && !contains(env.LEFT_OUT, '[typescript-summaries]') }}
+        shell: pwsh
+        run: git reset -q --hard $env:GITHUB_SHA && python -B .github/checks/test_groups.py remove typescript-summaries
       - name: TAP summaries passing and failing cases
-        if: ${{ !cancelled() }}
+        if: *with-summary-cases
         shell: pwsh
         run: python -B .github/checks/typescript_summaries_cases.py
-      - name: TypeScript unused modules, exports, types and packages
-        if: ${{ !cancelled() }}
-        run: cd PalworldRandomizer.DomRenderer && node node_modules/knip/bin/knip.js --config Lint/KnipConfig.ts
   platform-checks:
+    needs: test-choice
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[platform-checks]') }}
     runs-on: ${{ matrix.os }}
     name: Platform checks on ${{ matrix.name }}
     strategy:
@@ -108,28 +159,45 @@ jobs:
             os: ubuntu-latest
             bash: bash
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
+      - name: Remove the files that the platform checks do not use
+        run: python -B .github/checks/test_groups.py remove platform-checks
       - name: Driver contract and shared case tests
         run: python -B .github/checks/system_checks.py "$RUNNER_OS" platform
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
-  # The tests that wait for this job run also when it fails. It sets its outputs only once it decided for both groups.
+  # Decides which groups of tests the pull request leaves out, by the files that TestGroups.txt gives them. Every other
+  # job waits for it and starts only when it succeeded, so that no test runs for a pull request whose choice cannot be
+  # known. It first looks whether it can choose, and then sets its output, which names each left-out group in brackets.
   # It decides only for a pull request, because the last commit alone does not show what a pushed branch changes.
   test-choice:
     runs-on: ubuntu-latest
-    name: Choice of the browser and desktop tests
+    name: Choice of the tests
     outputs:
-      browser-left-out: ${{ steps.choice.outputs.browser-left-out }}
-      desktop-left-out: ${{ steps.choice.outputs.desktop-left-out }}
+      left-out: ${{ steps.choice.outputs.left-out }}
     steps:
-      - *checkout-with-base
-      - name: Look whether the pull request changes a file that the browser or desktop tests use
+      - &checkout-with-base
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
+      - name: Groups of tests for each file
+        run: python3 -B .github/checks/test_groups.py check
+      - name: Install PyYAML from PyPI
+        run: &pip python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        env:
+          PACKAGES: PyYAML
+          PYTHONPATH: &packages ${{ runner.temp }}/packages
+      - name: Groups of tests passing and failing cases
+        run: python -B .github/checks/test_groups_cases.py
+        env:
+          PYTHONPATH: *packages
+      - name: Look which groups of tests the pull request needs
         id: choice
         if: github.event_name == 'pull_request'
-        run: python3 -B .github/checks/test_groups.py decide browser desktop
+        run: python3 -B .github/checks/test_groups.py decide
   desktop-start:
     needs: test-choice
-    if: ${{ !cancelled() && needs.test-choice.outputs.desktop-left-out != 'yes' }}
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[desktop]') }}
     runs-on: ${{ matrix.os }}
     name: Desktop start on ${{ matrix.name }}
     permissions:
@@ -222,7 +290,7 @@ jobs:
           retention-days: 7
   browser-start:
     needs: test-choice
-    if: ${{ !cancelled() && needs.test-choice.outputs.browser-left-out != 'yes' }}
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[browser]') }}
     runs-on: ubuntu-latest
     name: Browser start in Chromium
     permissions:
@@ -239,7 +307,8 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/base_app_download.sh browser-app .build/base-app
         env: *token
-      - name: Install the WebAssembly build tools
+      - &webassembly-tools
+        name: Install the WebAssembly build tools
         run: dotnet workload install wasm-tools --skip-manifest-update
       - name: Publish
         run: bash .github/checks/browser_publish.sh
@@ -329,7 +398,7 @@ jobs:
       PACKAGES: ${{ github.workspace }}/.build/python-packages
       SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
       - *remove-browser-unused
       - name: Download the browser publication
         uses: actions/download-artifact@v8
@@ -394,22 +463,24 @@ jobs:
           include-hidden-files: true
           retention-days: 7
   csharp-tests:
+    needs: test-choice
+    if: *with-csharp-tests
     runs-on: ubuntu-latest
     name: C# tests
     steps:
-      - uses: actions/checkout@v7
+      - *checkout
+      - *remove-csharp-unused
       - name: C# tests
         run: dotnet test "$TESTS" -p:WithHost=false -- RunConfiguration.TreatNoTestsAsError=true
         env:
           TESTS: .github/checks/csharp-tests/CSharpTests.csproj
   crates:
+    needs: test-choice
     runs-on: ubuntu-latest
     name: Rust crates
+    env: *left-out
     steps:
-      - *checkout-with-base
-      - name: Look whether the cases must run
-        id: cases
-        run: bash .github/checks/step_needed.sh "Rust crates"
+      - *checkout
       - name: Install cargo-shear and cargo-deny
         uses: taiki-e/install-action@v2.91.7
         with:
@@ -417,32 +488,33 @@ jobs:
           fallback: none
       - name: Unused crates
         working-directory: PalworldRandomizer.Desktop
-        run: cargo shear --locked --deny-warnings
+        run: bash ../.github/checks/run_group.sh crates cargo shear --locked --deny-warnings
       - name: Licenses of the crates
         if: ${{ !cancelled() }}
         working-directory: PalworldRandomizer.Desktop
-        run: cargo deny --locked check licenses
+        run: bash ../.github/checks/run_group.sh crates cargo deny --locked check licenses
       - name: Known faults of the crates
         if: ${{ !cancelled() }}
         working-directory: PalworldRandomizer.Desktop
         run: bash ../.github/checks/crate_faults.sh
       - name: Rust crates passing and failing cases
-        if: ${{ !cancelled() && steps.cases.outputs.left-out != 'yes' }}
-        run: bash .github/checks/crates_cases.sh
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_group.sh crates bash .github/checks/crates_cases.sh
   text-checks:
+    needs: test-choice
     runs-on: ubuntu-latest
     name: Text checks
+    env: *left-out
     steps:
-      - *checkout-with-base
+      - *checkout
       - name: Name the folder of the Python packages
         run: echo "PYTHONPATH=$RUNNER_TEMP/packages" >> "$GITHUB_ENV"
       - name: Install the Python packages from PyPI
-        run: python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        run: *pip
         env:
           PACKAGES: EditorConfig PyYAML ruff tree-sitter tree-sitter-rust typos
-      - &list-text-files
-        name: List the tracked text files
-        run: git ls-files -z ':(attr:text)' > "$RUNNER_TEMP/files.txt"
+      - name: List the tracked text files
+        run: bash .github/checks/text_list.sh
       # Each check is a step of its own, which also runs after another one failed. The cases come after every check,
       # because they plant their faults in the checkout.
       - name: Text format
@@ -451,9 +523,6 @@ jobs:
       - name: File types
         if: ${{ !cancelled() }}
         run: python -B .github/checks/file_types.py
-      - name: Groups of tests for each file
-        if: ${{ !cancelled() }}
-        run: python -B .github/checks/test_groups.py check
       - name: Publish profiles
         if: ${{ !cancelled() }}
         run: python -B .github/checks/publish_profiles.py
@@ -486,97 +555,158 @@ jobs:
         run: python -B .github/checks/rust_names.py
       - name: Text format passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Text format" python -B .github/checks/editorconfig_cases.py text-format
+        run: bash .github/checks/run_group.sh text-cases python -B .github/checks/editorconfig_cases.py text-format
       - name: File types passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "File types" bash .github/checks/file_types_cases.sh
-      - name: Groups of tests passing and failing cases
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Groups of tests" python -B .github/checks/test_groups_cases.py
+        run: bash .github/checks/run_group.sh file-cases bash .github/checks/file_types_cases.sh
       - name: Publish profiles passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Publish profiles" bash .github/checks/publish_profiles_cases.sh
+        run: bash .github/checks/run_group.sh file-cases bash .github/checks/publish_profiles_cases.sh
       - name: Spelling passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Spelling" python -B .github/checks/spelling_cases.py
+        run: bash .github/checks/run_group.sh text-cases python -B .github/checks/spelling_cases.py
       - name: Phrases passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Phrases" python -B .github/checks/writing_cases.py
+        run: bash .github/checks/run_group.sh text-cases python -B .github/checks/writing_cases.py
       - name: Inline scripts passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Inline scripts" bash .github/checks/inline_scripts_cases.sh
+        run: bash .github/checks/run_group.sh file-cases bash .github/checks/inline_scripts_cases.sh
       - name: One macOS job per run passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "One macOS job per run" bash .github/checks/macos_jobs_cases.sh
+        run: bash .github/checks/run_group.sh file-cases bash .github/checks/macos_jobs_cases.sh
       - name: Python rules passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Python rules" python -B .github/checks/python_rules_cases.py
+        run: bash .github/checks/run_group.sh python-cases python -B .github/checks/python_rules_cases.py
       - name: Rust format passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Rust format" python -B .github/checks/editorconfig_cases.py rust-format
+        run: bash .github/checks/run_group.sh rust-cases python -B .github/checks/editorconfig_cases.py rust-format
       - name: Rust rules passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Rust rules" python -B .github/checks/rust_rules_cases.py
+        run: bash .github/checks/run_group.sh rust-cases python -B .github/checks/rust_rules_cases.py
       - name: Rust names passing and failing cases
         if: ${{ !cancelled() }}
-        run: bash .github/checks/run_cases.sh "Rust names" python -B .github/checks/rust_names_cases.py
-  check:
+        run: bash .github/checks/run_group.sh rust-cases python -B .github/checks/rust_names_cases.py
+  format:
+    needs: test-choice
+    if: >-
+      ${{ !(contains(needs.test-choice.outputs.left-out, '[format]') &&
+      contains(needs.test-choice.outputs.left-out, '[format-cases]')) }}
     runs-on: ubuntu-latest
-    name: ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Format
-            run: bash .github/checks/format.sh
-            webassembly: true
-            packages: EditorConfig
-            cases: python -B .github/checks/editorconfig_cases.py format
-          - name: C# rules
-            run: bash .github/checks/csharp_rules.sh all
-            cases: bash .github/checks/csharp_rules_cases.sh && bash .github/checks/abbreviations_cases.sh
-          - name: Linux package download
-            run: bash .github/checks/linux_packages_cases.sh
-          - name: Known faults of the npm packages
-            run: bash .github/checks/npm_faults.sh
-            cases: bash .github/checks/npm_faults_cases.sh
-          - name: Known faults of the NuGet packages
-            run: bash .github/checks/nuget_faults.sh
-            cases: bash .github/checks/nuget_faults_cases.sh
-          - name: Licenses of the npm packages
-            run: bash .github/checks/npm_licenses.sh
-            cases: bash .github/checks/npm_licenses_cases.sh
-          - name: Licenses of the NuGet packages
-            run: bash .github/checks/nuget_licenses.sh
-            cases: bash .github/checks/nuget_licenses_cases.sh
-          - name: Shared Mac
-            packages: psutil PyYAML
-            cases: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
+    name: Format
+    env: *left-out
     steps:
-      - *checkout-with-base
-      - name: Look whether the cases must run
-        id: cases
-        if: matrix.cases
-        run: bash .github/checks/step_needed.sh "$CHECK"
+      - *checkout
+      - *webassembly-tools
+      - name: Format
+        run: bash .github/checks/run_group.sh format bash .github/checks/format.sh
+      - name: Install EditorConfig from PyPI
+        if: &with-format-cases ${{ !cancelled() && !contains(env.LEFT_OUT, '[format-cases]') }}
+        run: *pip
         env:
-          CHECK: ${{ matrix.name }}
-      - name: Install the WebAssembly build tools
-        if: matrix.webassembly
-        run: dotnet workload install wasm-tools --skip-manifest-update
-      - name: Install the Python packages from PyPI
-        if: matrix.packages
-        run: python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
-        env:
-          PACKAGES: ${{ matrix.packages }}
-          PYTHONPATH: &packages ${{ matrix.packages && format('{0}/packages', runner.temp) || '' }}
-      - *list-text-files
-      - name: ${{ matrix.name }}
-        if: matrix.run
-        run: ${{ matrix.run }}
+          PACKAGES: EditorConfig
+          PYTHONPATH: *packages
+      # The cases format every C# file, so they run with all files.
+      - name: Format passing and failing cases
+        if: *with-format-cases
+        run: python -B .github/checks/editorconfig_cases.py format
         env:
           PYTHONPATH: *packages
-      - name: ${{ matrix.name }} passing and failing cases
-        if: ${{ !cancelled() && matrix.cases && steps.cases.outputs.left-out != 'yes' }}
-        run: ${{ matrix.cases }}
+  csharp-rules:
+    needs: test-choice
+    if: >-
+      ${{ !(contains(needs.test-choice.outputs.left-out, '[csharp-rules]') &&
+      contains(needs.test-choice.outputs.left-out, '[csharp-rules-cases]')) }}
+    runs-on: ubuntu-latest
+    name: C# rules
+    env: *left-out
+    steps:
+      - *checkout
+      - name: C# rules
+        run: bash .github/checks/run_group.sh csharp-rules bash .github/checks/csharp_rules.sh all
+      - name: C# rules passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_group.sh csharp-rules-cases bash .github/checks/csharp_rules_cases.sh
+      - name: Abbreviations passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_group.sh csharp-rules-cases bash .github/checks/abbreviations_cases.sh
+  linux-packages:
+    needs: test-choice
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[linux-packages]') }}
+    runs-on: ubuntu-latest
+    name: Linux package download
+    steps:
+      - *checkout
+      - name: Remove the files that the cases do not use
+        run: python -B .github/checks/test_groups.py remove linux-packages
+      - name: Linux package download
+        run: bash .github/checks/linux_packages_cases.sh
+  npm-faults:
+    needs: test-choice
+    runs-on: ubuntu-latest
+    name: Known faults of the npm packages
+    env: *left-out
+    steps:
+      - *checkout
+      - name: Known faults of the npm packages
+        run: bash .github/checks/npm_faults.sh
+      - name: Known faults of the npm packages passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_group.sh npm-fault-cases bash .github/checks/npm_faults_cases.sh
+  nuget-faults:
+    needs: test-choice
+    runs-on: ubuntu-latest
+    name: Known faults of the NuGet packages
+    env: *left-out
+    steps:
+      - *checkout
+      - name: Known faults of the NuGet packages
+        run: bash .github/checks/nuget_faults.sh
+      - name: Known faults of the NuGet packages passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_group.sh nuget-fault-cases bash .github/checks/nuget_faults_cases.sh
+  npm-licenses:
+    needs: test-choice
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[npm-licenses]') }}
+    runs-on: ubuntu-latest
+    name: Licenses of the npm packages
+    steps:
+      - *checkout
+      - name: Remove the files that the check and its cases do not use
+        run: python -B .github/checks/test_groups.py remove npm-licenses
+      - name: Licenses of the npm packages
+        run: bash .github/checks/npm_licenses.sh
+      - name: Licenses of the npm packages passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/npm_licenses_cases.sh
+  nuget-licenses:
+    needs: test-choice
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[nuget-licenses]') }}
+    runs-on: ubuntu-latest
+    name: Licenses of the NuGet packages
+    steps:
+      - *checkout
+      - name: Remove the files that the check and its cases do not use
+        run: python -B .github/checks/test_groups.py remove nuget-licenses
+      - name: Licenses of the NuGet packages
+        run: bash .github/checks/nuget_licenses.sh
+      - name: Licenses of the NuGet packages passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/nuget_licenses_cases.sh
+  shared-mac:
+    needs: test-choice
+    if: ${{ !contains(needs.test-choice.outputs.left-out, '[shared-mac]') }}
+    runs-on: ubuntu-latest
+    name: Shared Mac
+    steps:
+      - *checkout
+      - name: Remove the files that the cases do not use
+        run: python -B .github/checks/test_groups.py remove shared-mac
+      - name: Install psutil and PyYAML from PyPI
+        run: *pip
+        env:
+          PACKAGES: psutil PyYAML
+          PYTHONPATH: *packages
+      - name: Shared Mac passing and failing cases
+        run: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
         env:
           PYTHONPATH: *packages
