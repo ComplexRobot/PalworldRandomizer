@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
 using NUnit.Framework;
-using PalworldRandomizer.Core.PalworldDefinitions;
 using PalworldRandomizer.Core.Randomizer;
 using PalworldRandomizer.Core.Serializer;
 
@@ -16,9 +15,8 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
 
     /// <summary>The names of the files with the symbols of the game that each loading saves.</summary>
     private static readonly IEnumerable<string> _symbols =
-        [.. KnownElementTypes.All.Index().Select(element => $"T_Icon_element_s_0{element.Index}.png"),
-            .. KnownWorkKinds.All.Index().Select(kind => $"T_icon_palwork_{kind.Index:00}.png"),
-            "T_icon_enemy_strong.png", "T_icon_timezone_night.png"];
+        [.. MadeUpGameFiles.ElementIcons, .. MadeUpGameFiles.WorkIcons, MadeUpGameFiles.AlphaIcon,
+            MadeUpGameFiles.NightIcon];
 
     /// <summary>The folder of the icons of the present test.</summary>
     private string _icons = "";
@@ -63,7 +61,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         GameFileStream.AssertClosed(archive, mappings);
         Data data = _requests.GameData!;
         Assert.That(data.PalList, Is.EqualTo([Pal]));
-        Assert.That((data.PalName[Pal], data.PalName[Human]), Is.EqualTo(("Made-up Pal", "Made-up Human")));
+        Assert.That((data.PalName[Pal], data.PalName[Human]), Is.EqualTo((EnglishPal, EnglishHuman)));
         Assert.That(data.PalData[Pal].HP, Is.EqualTo(70));
         Assert.That(data.AreaDataCopy().Select(area => (area.Filename, area.MinLevel, area.MaxLevel)),
             Is.EquivalentTo([(FieldArea, 5, 7), (Cage, 3, 4), (Egg, 1, 1)]));
@@ -166,7 +164,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     [TestCase(MadeUpGameFiles.BrokenIconsArchive)]
     [TestCase(MadeUpGameFiles.IconRowsWithoutColumnArchive)]
     [TestCase(MadeUpGameFiles.IconTableWithoutPathsArchive)]
-    [TestCase("archive_broken_lists.pak")]
+    [TestCase(MadeUpGameFiles.BrokenListsArchive)]
     public void EachLoadingTellsOnceOfWhatCannotBeRead(string archive) {
         List<string> texts = [];
         _requests.ContentMissing += texts.Add;

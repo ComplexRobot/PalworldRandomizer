@@ -27,11 +27,10 @@ public sealed class MemberGroupsTests : GameAreaTests {
     [TestCase(SettingNames.RandomizeDungeons, DungeonArea)]
     [TestCase(SettingNames.RandomizeFieldBosses, BossArea, NamedBossArea)]
     [TestCase(SettingNames.RandomizeDungeonBosses, "BP_PalSpawner_Sheets_dungeon_boss.uasset")]
-    [TestCase(SettingNames.RandomizeCages, $"Cage:{Cage}")]
+    [TestCase(SettingNames.RandomizeCages, CageKey)]
     [TestCase(SettingNames.RandomizeEggs, Egg)]
     public void AGroupHoldsItsAreas(string group, params string[] keys) {
-        Assert.That(Game.AreaData.Where(area => MemberGroups.GroupOf(area.Value) == group).Select(area => area.Key),
-            Is.EquivalentTo(keys));
+        Assert.That(AreasOf(group), Is.EquivalentTo(keys));
         List<AreaData> areas = Generate(OnlyOn(group, Game.AreaData.Values.Select(MemberGroups.GroupOf)));
         Assert.That(areas.Where(area => area.Modified).Select(area => area.Filename),
             Is.EquivalentTo(keys.Select(key => Game.AreaData[key].Filename)));
@@ -41,17 +40,17 @@ public sealed class MemberGroupsTests : GameAreaTests {
     /// Each group of characters holds these characters in this order, and a generation with only this group on spawns
     /// no others. <c>BOSS_MadeUpTowerBoss</c> also has the ending of the humans of the tower bosses.
     /// </summary>
-    [TestCase(SettingNames.SpawnPals, Pal, "MadeUpNightPal", "MadeUpPlainPal", "KingWhale")]
-    [TestCase(SettingNames.SpawnAlphas, BossPal, BossNightPal, "BOSS_KingWhale")]
+    [TestCase(SettingNames.SpawnPals, Pal, NightPal, PlainPal, Whale)]
+    [TestCase(SettingNames.SpawnAlphas, BossPal, BossNightPal, $"BOSS_{Whale}")]
     [TestCase(SettingNames.SpawnTerraria, "YakushimaMadeUp")]
     [TestCase(SettingNames.SpawnTerrariaBosses, "BOSS_YakushimaMadeUp")]
     [TestCase(SettingNames.SpawnTowerBosses, $"GYM_{Pal}", _normalTowerPal)]
     [TestCase(SettingNames.SpawnRaidBosses, $"RAID_{Pal}", CharacterNames.WorldTreeDragon)]
     [TestCase(SettingNames.SpawnPredators, $"PREDATOR_{Pal}")]
-    [TestCase(SettingNames.SpawnHumanBosses, $"BOSS_{Human}", "BOSS_MadeUpTowerBoss")]
-    [TestCase(SettingNames.SpawnTowerHumans, "MadeUpTowerBoss", "SnowBoss")]
+    [TestCase(SettingNames.SpawnHumanBosses, $"BOSS_{Human}", $"BOSS_{TowerHuman}")]
+    [TestCase(SettingNames.SpawnTowerHumans, TowerHuman, NamedTowerHuman)]
     [TestCase(SettingNames.SpawnPolicePals, $"POLICE_{Pal}")]
-    [TestCase(SettingNames.SpawnHumans, "Hunter_Bat")]
+    [TestCase(SettingNames.SpawnHumans, LeadingHuman)]
     [TestCase(SettingNames.SpawnPolice, "Police_Rifle")]
     [TestCase(SettingNames.SpawnGuards, "Guard_Rifle")]
     [TestCase(SettingNames.SpawnTraders, "SalesPerson")]
@@ -84,8 +83,8 @@ public sealed class MemberGroupsTests : GameAreaTests {
     /// </summary>
     [Test]
     public void AdditionalSymbolsHoldsTheOtherCharacters() {
-        string[] characters = ["BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", $"RAID_{Pal}_2", $"PREDATOR_{Pal}_Quest",
-            "BOSS_KingWhale_otomo", "MadeUpUnlistedPal", $"SUMMON_{Pal}", $"{Pal}_Oilrig", $"{Pal}_Quest", Human,
+        string[] characters = [$"BOSS_{UnlistedPal}", $"GYM_{Pal}_2", $"RAID_{Pal}_2", $"PREDATOR_{Pal}_Quest",
+            $"BOSS_{Whale}_otomo", UnlistedPal, $"SUMMON_{Pal}", $"{Pal}_Oilrig", $"{Pal}_Quest", Human,
             "Visitor_Recruiter"];
         AssertHolds(new(Game), SettingNames.SpawnAdditionalSymbols, characters);
         Assert.That(SpawnedCharacters(Generate()).Intersect(characters), Is.Empty);

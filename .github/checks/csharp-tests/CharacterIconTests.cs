@@ -30,9 +30,6 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
     /// <summary>A pal whose name has an addition that the app does not know, and whose species has an icon.</summary>
     private const string _rushPal = "BOSS_MadeUpPal_Rush";
 
-    /// <summary>A pal without an icon.</summary>
-    private const string _plainPal = "MadeUpPlainPal";
-
     /// <summary>A human whose whole name has an icon, but not the name without its number.</summary>
     private const string _numberedHuman = "MadeUpHuman_01";
 
@@ -127,7 +124,7 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
     [Test]
     public void AMissingGeneralIconLeavesNoIcon() {
         string? text = AssertIcons("archive_without_general_icons.pak",
-            new() { [_plainPal] = null, [Human] = null });
+            new() { [PlainPal] = null, [Human] = null });
         AssertFaults(text, 2, (AssetPaths.UnknownIcon, 1), (AssetPaths.CommonHumanIcon, 1));
     }
 
@@ -153,22 +150,19 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
             [Pal] = _palIcon,
             [_raidPal] = _palIcon,
             [_rushPal] = "PalIcon/T_MadeUpSpecies.png",
-            [_plainPal] = _unknownIcon,
+            [PlainPal] = _unknownIcon,
             [Human] = _commonHumanIcon,
             [_numberedHuman] = _humanIcon,
             [_bossHuman] = "NPC/T_BOSS_MadeUpHuman.png",
             [_questHuman] = _humanIcon,
-            [_fighter] = "InventoryItemIcon/T_itemicon_Weapon_Bat.png",
+            [_fighter] = $"InventoryItemIcon/{MadeUpGameFiles.WeaponIcon}",
             [_swordsman] = "InventoryItemIcon/T_itemicon_Weapon_Katana.png",
         };
 
-        foreach ((string character, string? icon) in changes) {
-            icons[character] = icon;
-        }
-
         Data game = LoadArchive(archive);
-        Assert.That(game.PalIcon, Is.EquivalentTo(icons.Where(pair => pair.Value is not null)));
-        Assert.That(game.PalIcon.Values.Select(icon => Files.PathOf(Path.Combine("Icons", icon))),
+        Assert.That(game.PalIcon, Is.EquivalentTo(changes.Concat(icons).DistinctBy(pair => pair.Key)
+            .Where(pair => pair.Value is not null)));
+        Assert.That(game.PalIcon.Values.Select(icon => Files.PathOf(Path.Combine(IconFolder, icon))),
             Is.All.Matches<string>(File.Exists));
         Assert.That(game.FaultText is null, Is.EqualTo(changes.Count == 0));
         return game.FaultText;

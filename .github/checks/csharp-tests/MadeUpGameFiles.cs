@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Reflection;
+using PalworldRandomizer.Core.PalworldDefinitions;
 
 namespace CSharpTests;
 
@@ -44,6 +45,9 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The archive with far more nocturnal Pals than others.</summary>
     public const string NightArchive = "archive_night.pak";
 
+    /// <summary>The archive whose words and symbols for the lists are partly missing or damaged.</summary>
+    public const string BrokenListsArchive = "archive_broken_lists.pak";
+
     /// <summary>The mapping file whose content is damaged.</summary>
     public const string DamagedMappings = "mappings_damaged.usmap";
 
@@ -56,8 +60,25 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// <summary>The game version in the archives of a later version.</summary>
     public const string LaterVersion = "1.2.4.5";
 
-    /// <summary>The file name of the only weapon icon that a loading saves.</summary>
+    /// <summary>The file name of the only weapon icon that a loading of <see cref="Archive"/> saves.</summary>
     public const string WeaponIcon = "T_itemicon_Weapon_Bat.png";
+
+    /// <summary>The file name of the symbol for an alpha.</summary>
+    public const string AlphaIcon = "T_icon_enemy_strong.png";
+
+    /// <summary>The file name of the symbol for the night.</summary>
+    public const string NightIcon = "T_icon_timezone_night.png";
+
+    /// <summary>The file name of the picture of each known element type.</summary>
+    public static IReadOnlyList<string> ElementIcons { get; } =
+        [.. KnownElementTypes.All.Index().Select(element => $"T_Icon_element_s_0{element.Index}.png")];
+
+    /// <summary>
+    /// The file names of the pictures of the known kinds of work suitability, in the order of their numbers, which is
+    /// not that of the kinds.
+    /// </summary>
+    public static IReadOnlyList<string> WorkIcons { get; } =
+        [.. KnownWorkKinds.All.Index().Select(kind => $"T_icon_palwork_{kind.Index:00}.png")];
 
     /// <summary>The folder of the files.</summary>
     private readonly string _folder = Directory.CreateTempSubdirectory().FullName;

@@ -98,9 +98,8 @@ public sealed class RandomizeTests : GameAreaTests {
     /// </summary>
     [Test]
     public void AGenerationLeavesItsSettingsUnchanged() {
-        int[] weights = [.. new SettingsMetadata().Defaults().IntList(SettingNames.WeightCustom)];
-        weights[_plainPalRarity] = 0;
-        SettingValues settings = Settings((SettingNames.RandomSeed, 1), (SettingNames.WeightCustom, weights));
+        SettingValues settings = Settings((SettingNames.RandomSeed, 1),
+            (SettingNames.WeightCustom, WeightsWithout(_plainPalRarity)));
         string first = GeneratedCsv(settings);
         string second = GeneratedCsv(settings);
 

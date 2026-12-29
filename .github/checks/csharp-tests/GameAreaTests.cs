@@ -13,10 +13,24 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
     /// <summary>The boss form of <see cref="MadeUpGameFileTests.Pal"/>.</summary>
     protected const string BossPal = $"BOSS_{Pal}";
 
-    /// <summary>The boss form of the pal that is active at night.</summary>
-    protected const string BossNightPal = "BOSS_MadeUpNightPal";
+    /// <summary>The boss form of <see cref="MadeUpGameFileTests.NightPal"/>.</summary>
+    protected const string BossNightPal = $"BOSS_{NightPal}";
 
-    /// <summary>An overworld area whose characters have no boss form.</summary>
+    /// <summary>The fourth pal.</summary>
+    protected const string Whale = "KingWhale";
+
+    /// <summary>The Pal whose name the original groups write in another case.</summary>
+    protected const string IceWitch = "IceWitch";
+
+    /// <summary>A pal that is on no list of the randomizer.</summary>
+    protected const string UnlistedPal = "MadeUpUnlistedPal";
+
+    /// <summary>The human that leads an original group with a human that attacks on sight.</summary>
+    protected const string LeadingHuman = "Hunter_Bat";
+
+    /// <summary>
+    /// An overworld area with <see cref="MadeUpGameFileTests.PlainPal"/>, whose characters have no boss form.
+    /// </summary>
     protected const string PlainArea = "BP_PalSpawner_Sheets_plain.uasset";
 
     /// <summary>An area with a boss for a word in its name, whose characters are no bosses.</summary>
@@ -27,6 +41,11 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
 
     /// <summary>An overworld area with a boss.</summary>
     protected const string BossArea = "BP_PalSpawner_Sheets_z_F.uasset";
+
+    /// <summary>
+    /// The boss area with the boss and the Pal <see cref="IceWitch"/>, the first boss area by its name.
+    /// </summary>
+    protected const string IceBossArea = "BP_PalSpawner_Sheets_ice_boss.uasset";
 
     /// <summary>The name of the archive that holds the game data.</summary>
     protected virtual string Archive => MadeUpGameFiles.AreasArchive;
@@ -71,6 +90,21 @@ public abstract class GameAreaTests : MadeUpGameFileTests {
 
         return settings;
     }
+
+    /// <summary>
+    /// The default rarity weights, with the weight 0 for <paramref name="rarity"/>.
+    /// </summary>
+    protected static int[] WeightsWithout(int rarity) {
+        int[] weights = [.. new SettingsMetadata().Defaults().IntList(SettingNames.WeightCustom)];
+        weights[rarity] = 0;
+        return weights;
+    }
+
+    /// <summary>
+    /// The keys of the areas in that group.
+    /// </summary>
+    protected IEnumerable<string> AreasOf(string group) =>
+        Game.AreaData.Where(area => MemberGroups.GroupOf(area.Value) == group).Select(area => area.Key);
 
     /// <summary>
     /// The area of <paramref name="areas"/> with that file name.

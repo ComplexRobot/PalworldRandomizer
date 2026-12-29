@@ -24,16 +24,28 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// <summary>The Pal with <see cref="_newElement"/> and <see cref="_newWork"/>.</summary>
     private const string _newPal = "MadeUpNewPal";
 
+    /// <summary>The mapping file with the column of <see cref="_newWork"/>.</summary>
+    private const string _newMappings = "mappings_new_values.usmap";
+
+    /// <summary>The folder of the pictures of the element types and of the kinds of work in the archives.</summary>
+    private const string _pictureFolder = "Pal/Content/Pal/Texture/UI/InGame/";
+
+    /// <summary>The size of a picture with its empty edges.</summary>
+    private static readonly SKSizeI _wholeSize = new(8, 8);
+
+    /// <summary>The size of a picture without its empty edges.</summary>
+    private static readonly SKSizeI _visibleSize = new(4, 4);
+
     /// <summary>The name in the icon store of the picture of each known element type.</summary>
-    private static readonly IEnumerable<string> _knownPictures = [.. KnownElementTypes.All.Index()
-        .Select(element => Path.Combine(_symbolFolder, $"T_Icon_element_s_0{element.Index}.png"))];
+    private static readonly IEnumerable<string> _knownPictures = [.. MadeUpGameFiles.ElementIcons
+        .Select(name => Path.Combine(_symbolFolder, name))];
 
     /// <summary>
     /// The name in the icon store of the picture of each known kind of work suitability. As in the game, the numbers do
     /// not follow the kinds, and only the widget tells which belong together.
     /// </summary>
-    private static readonly IEnumerable<string> _knownWorkPictures = [.. KnownWorkKinds.All.Index().Reverse()
-        .Select(kind => Path.Combine(_symbolFolder, $"T_icon_palwork_{kind.Index:00}.png"))];
+    private static readonly IEnumerable<string> _knownWorkPictures = [.. MadeUpGameFiles.WorkIcons.Reverse()
+        .Select(name => Path.Combine(_symbolFolder, name))];
 
     /// <summary>
     /// The words come in every language of the app. English stands in for a language that the game lacks and for a
@@ -58,15 +70,15 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     public void TheListsHaveWordsAndSymbols() {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
         GameLists lists = new(game);
-        FileIconStore store = new(Files.PathOf("Icons"));
+        FileIconStore store = new(Files.PathOf(IconFolder));
         Assert.That(lists.Words, Is.SameAs(game.Words));
         Assert.That(lists.ElementTypes.Select(element => element.Name),
             Is.EqualTo([.. KnownElementTypes.All, _newElement]));
         Assert.That(lists.ElementTypes.Select(element => element.Icon), Is.EqualTo([.. _knownPictures, null]));
         Assert.That(lists.WorkKinds.Select(kind => kind.Name), Is.EqualTo(KnownWorkKinds.All));
         Assert.That(lists.WorkKinds.Select(kind => kind.Icon), Is.EqualTo(_knownWorkPictures));
-        Assert.That(lists.AlphaIcon, Is.EqualTo(Path.Combine(_symbolFolder, "T_icon_enemy_strong.png")));
-        Assert.That(lists.NightIcon, Is.EqualTo(Path.Combine(_symbolFolder, "T_icon_timezone_night.png")));
+        Assert.That(lists.AlphaIcon, Is.EqualTo(Path.Combine(_symbolFolder, MadeUpGameFiles.AlphaIcon)));
+        Assert.That(lists.NightIcon, Is.EqualTo(Path.Combine(_symbolFolder, MadeUpGameFiles.NightIcon)));
         Assert.That((string[])[.. _knownPictures, .. _knownWorkPictures, lists.AlphaIcon!, lists.NightIcon!],
             Is.All.Matches<string>(store.Exists));
         Assert.That(game.FaultText, Is.Null);
@@ -80,8 +92,8 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     public void OnlyThePicturesOfTheElementTypesKeepTheirEdges() {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
         Assert.That(((string?[])[game.AlphaIcon, game.NightIcon, game.WorkIcons[0]]).Select(icon => SizeOf(icon!)),
-            Is.All.EqualTo(new SKSizeI(4, 4)));
-        Assert.That(SizeOf(game.ElementIcons[0]!), Is.EqualTo(new SKSizeI(8, 8)));
+            Is.All.EqualTo(_visibleSize));
+        Assert.That(SizeOf(game.ElementIcons[0]!), Is.EqualTo(_wholeSize));
     }
 
     /// <summary>
@@ -90,7 +102,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// </summary>
     [Test]
     public void ADamagedPartCostsOnlyWhatItHolds() {
-        Data game = LoadArchive("archive_broken_lists.pak");
+        Data game = LoadArchive(MadeUpGameFiles.BrokenListsArchive);
         AssertWords(game.Words["en"], "en", ("Level", null), ("Predator", null));
         AssertWords(game.Words["ja"], "en", ("Level", null), ("Predator", "Made-up Predator in ja"));
         AssertWords(game.Words["de"], "en", ("Level", null), ("Predator", "Made-up Predator in de"));
@@ -103,8 +115,8 @@ public sealed class GameWordTests : MadeUpGameFileTests {
             $"The table '{AssetPaths.WordTable}' cannot be read. ",
             $"The table '{GameLanguages.PathIn("en", AssetPaths.NamePrefixTextTable)}' cannot be read. ",
             $"'{AssetPaths.ElementWidget}' has no picture for 'Ice'.",
-            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_Icon_element_s_01.uasset' cannot be read. ",
-            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_Icon_element_s_02.uasset' cannot be read. ",
+            $"The picture '{_pictureFolder}T_Icon_element_s_01.uasset' cannot be read. ",
+            $"The picture '{_pictureFolder}T_Icon_element_s_02.uasset' cannot be read. ",
             $"The picture '{AssetPaths.AlphaSymbol}' cannot be read. ");
     }
 
@@ -147,8 +159,8 @@ public sealed class GameWordTests : MadeUpGameFileTests {
             Is.EqualTo(["Seeding", "Mining", "Cool"]));
         Assert.That(game.NightIcon, Is.Null);
         AssertFaults(game, $"'{AssetPaths.WorkWidget}' has no picture for 'Cool'.",
-            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_icon_palwork_10.uasset' cannot be read. ",
-            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_icon_palwork_05.uasset' cannot be read. ",
+            $"The picture '{_pictureFolder}T_icon_palwork_10.uasset' cannot be read. ",
+            $"The picture '{_pictureFolder}T_icon_palwork_05.uasset' cannot be read. ",
             $"The picture '{AssetPaths.NightSymbol}' cannot be read. ");
     }
 
@@ -160,7 +172,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     public void AMissingColumnCostsOnlyWhatItHolds() {
         Data game = LoadArchive("archive_without_list_columns.pak", "mappings_without_list_columns.usmap");
         GameLists lists = new(game);
-        GameLists.Character pal = lists.Characters.Single(character => character.Symbol == Pal);
+        GameLists.Character pal = CharacterIn(lists, Pal);
         Assert.That(pal.Elements, Is.Empty);
         Assert.That(lists.WorkKinds.Select(kind => kind.Name),
             Is.EqualTo(KnownWorkKinds.All.Where(kind => kind != "Watering")));
@@ -176,7 +188,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// </summary>
     [Test]
     public void NewValuesComeWithTheirWordsAndPictures() {
-        Data game = LoadArchive("archive_new_values.pak", "mappings_new_values.usmap");
+        Data game = LoadArchive("archive_new_values.pak", _newMappings);
         GameLists lists = new(game);
         AssertNewValues(lists);
         AssertNewWords(lists, "de", "de");
@@ -184,8 +196,8 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         AssertNewWords(lists, "es-ES", "en");
         Assert.That(lists.ElementTypes[^1].Icon, Is.EqualTo(Path.Combine(_symbolFolder, $"T_{_newElement}.png")));
         Assert.That(lists.WorkKinds[^1].Icon, Is.EqualTo(Path.Combine(_symbolFolder, $"T_{_newWork}.png")));
-        Assert.That(SizeOf(lists.ElementTypes[^1].Icon!), Is.EqualTo(new SKSizeI(8, 8)));
-        Assert.That(SizeOf(lists.WorkKinds[^1].Icon!), Is.EqualTo(new SKSizeI(4, 4)));
+        Assert.That(SizeOf(lists.ElementTypes[^1].Icon!), Is.EqualTo(_wholeSize));
+        Assert.That(SizeOf(lists.WorkKinds[^1].Icon!), Is.EqualTo(_visibleSize));
         Assert.That(game.FaultText, Is.Null);
     }
 
@@ -195,7 +207,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// </summary>
     [Test]
     public void NewValuesNeedNoWordsAndNoPictures() {
-        Data game = LoadArchive("archive_new_values_without_words.pak", "mappings_new_values.usmap");
+        Data game = LoadArchive("archive_new_values_without_words.pak", _newMappings);
         GameLists lists = new(game);
         AssertNewValues(lists);
         Assert.That(lists.Words.Values.Select(words => words.Elements[^1] ?? words.WorkKinds[^1]), Is.All.Null);
@@ -211,7 +223,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         Assert.That(lists.ElementTypes.Select(element => element.Name),
             Is.EqualTo([.. KnownElementTypes.All, _newElement]));
         Assert.That(lists.WorkKinds.Select(kind => kind.Name), Is.EqualTo([.. KnownWorkKinds.All, _newWork]));
-        GameLists.Character pal = lists.Characters.Single(character => character.Symbol == _newPal);
+        GameLists.Character pal = CharacterIn(lists, _newPal);
         Assert.That(pal.Elements.Select(place => lists.ElementTypes[place].Name), Is.EqualTo([_newElement, "Fire"]));
         Assert.That(WorkOf(lists, pal), Is.EqualTo(["Watering", _newWork]));
         Assert.That(lists.Characters.Where(character => WorkOf(lists, character).Contains(_newWork)),
@@ -227,16 +239,10 @@ public sealed class GameWordTests : MadeUpGameFileTests {
             Is.EqualTo(($"Made-up {_newElement} in {language}", $"Made-up {_newWork} in {language}")));
 
     /// <summary>
-    /// The names of the kinds of work suitability of the <paramref name="character"/>.
-    /// </summary>
-    private static IEnumerable<string> WorkOf(GameLists lists, GameLists.Character character) =>
-        lists.WorkKinds.Index().Where(kind => (character.Work >> kind.Index & 1) == 1).Select(kind => kind.Item.Name);
-
-    /// <summary>
     /// The size of the picture that the icon store has under the <paramref name="name"/>.
     /// </summary>
     private SKSizeI SizeOf(string name) {
-        using var codec = SKCodec.Create(Files.PathOf(Path.Combine("Icons", name)));
+        using var codec = SKCodec.Create(Files.PathOf(Path.Combine(IconFolder, name)));
         return codec.Info.Size;
     }
 
@@ -245,6 +251,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// or that of <paramref name="changes"/> under its name.
     /// </summary>
     private static void AssertWords(GameWords words, string language, params (string Name, string? Word)[] changes) {
+        const int otherWordCount = 8;
         var changed = changes.ToDictionary(change => change.Name, change => change.Word);
         (string Name, string? Word)[] found = [
             (nameof(words.Alpha), words.Alpha), (nameof(words.Predator), words.Predator),
@@ -254,7 +261,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
             .. KnownElementTypes.All.Zip(words.Elements, (element, word) => (element, word)),
             .. KnownWorkKinds.All.Zip(words.WorkKinds, (kind, word) => (kind, word)),
         ];
-        Assert.That(found, Has.Length.EqualTo(8 + KnownElementTypes.All.Count + KnownWorkKinds.All.Count));
+        Assert.That(found, Has.Length.EqualTo(otherWordCount + KnownElementTypes.All.Count + KnownWorkKinds.All.Count));
         Assert.That(found, Is.EqualTo(found.Select(word => (word.Name,
             changed.TryGetValue(word.Name, out string? other) ? other : $"Made-up {word.Name} in {language}"))));
     }

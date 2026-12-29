@@ -48,7 +48,7 @@ public sealed class GameAreaLoadTests : GameAreaTests {
     /// </summary>
     [Test]
     public void KingWhaleHasABossForm() {
-        Assert.That(Game.BossName, Does.ContainKey("KingWhale").WithValue("BOSS_KingWhale"));
+        Assert.That(Game.BossName, Does.ContainKey(Whale).WithValue($"BOSS_{Whale}"));
         Assert.That(Game.RaidBossNames, Is.Empty);
     }
 }

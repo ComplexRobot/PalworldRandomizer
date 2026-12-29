@@ -22,11 +22,10 @@ public sealed class NightGroupsTests : ChoiceTests {
     /// </summary>
     [Test]
     public void EachAreaKeepsItsNumberOfGroups([Range(1, 10)] int seed, [Values] bool isOnlyNocturnal) {
-        string[] characters = isOnlyNocturnal ? ["MadeUpNightPal"]
+        string[] characters = isOnlyNocturnal ? [NightPal]
             : [.. new MemberGroups(Game).CharactersOf(SettingNames.SpawnPals)];
         List<AreaData> areas = GenerateOnly(characters, [], [.. Method(LocalSwap), (SettingNames.RandomSeed, seed)]);
-        string[] keys = [.. Game.AreaData.Where(area =>
-            MemberGroups.GroupOf(area.Value) == SettingNames.RandomizeField).Select(area => area.Key)];
+        string[] keys = [.. AreasOf(SettingNames.RandomizeField)];
         Assert.That(keys.Select(key => Named(areas, key).SpawnEntries.Count),
             Is.EqualTo(keys.Select(key => Game.AreaData[key].SpawnEntries.Count)));
         Assert.That(keys.SelectMany(key => Characters(Named(areas, key))),

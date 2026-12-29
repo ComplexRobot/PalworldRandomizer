@@ -102,7 +102,7 @@ public sealed class PalSchemaTests : GameAreaTests {
     [TestCase($$$"""{"{{{_fieldClass}}}": {"SpawnGroupList": [{"Weight": 5}]}}""", FieldArea, "")]
     [TestCase(_eggStart + _eggEnd, Egg, $"palegg_madeup,0,40,{_defaultRowEnd}")]
     [TestCase($$$"""{"{{{_eggClass}}}": {}}""", Egg, "palegg_madeup,,,,,,,,,")]
-    [TestCase(_cageStart + _cageEnd, Cage, $"Cage:{Cage},0,10,{_defaultRowEnd}")]
+    [TestCase(_cageStart + _cageEnd, Cage, $"{CageKey},0,10,{_defaultRowEnd}")]
     public void MissingValuesGetTheirDefault(string json, string filename, string rows) =>
         Assert.That(LoadedRows(json, filename), Is.EqualTo(rows));
 
@@ -110,7 +110,7 @@ public sealed class PalSchemaTests : GameAreaTests {
     /// A whole number is a weight of an egg and of a cage, and a text or a fraction is a level.
     /// </summary>
     [TestCase(_eggStart + """, "Weight": 2""" + _eggEnd, Egg, $"palegg_madeup,0,80,{_defaultRowEnd}")]
-    [TestCase(_cageStart + """, "Weight": 2""" + _cageEnd, Cage, $"Cage:{Cage},0,20,{_defaultRowEnd}")]
+    [TestCase(_cageStart + """, "Weight": 2""" + _cageEnd, Cage, $"{CageKey},0,20,{_defaultRowEnd}")]
     [TestCase(_spawnStart + _palField + """, "Level": "2", "Level_Max": 2.6""" + _countsAndEnd, FieldArea,
         "green_A,0,1,False,Made-up Pal,False,2,3,1,1")]
     public void NumbersAreConverted(string json, string filename, string rows) =>

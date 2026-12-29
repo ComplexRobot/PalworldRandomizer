@@ -9,7 +9,7 @@ namespace CSharpTests;
 /// </summary>
 internal sealed class MadeUpTexture : UTexture2D {
     /// <summary>The number of pixels in a row and in a column of a block.</summary>
-    private const int _side = 4;
+    public const int Side = 4;
 
     /// <summary>The seed of the random blocks.</summary>
     private const int _seed = 593;
@@ -30,7 +30,7 @@ internal sealed class MadeUpTexture : UTexture2D {
         IEnumerable<byte> pixels =
             from row in Enumerable.Range(0, height)
             from column in Enumerable.Range(0, width)
-            from channel in blocks[row / _side * blocksPerRow + column / _side].Pixel(row % _side, column % _side)
+            from channel in blocks[row / Side * blocksPerRow + column / Side].Pixel(row % Side, column % Side)
             select channel;
         byte[] data = [.. blocks.SelectMany(block => block.Bytes)];
         Pixels = [.. pixels];
@@ -41,7 +41,7 @@ internal sealed class MadeUpTexture : UTexture2D {
     /// <summary>
     /// The number of blocks that cover the number of pixels in one direction.
     /// </summary>
-    private static int BlockCount(int pixelCount) => (pixelCount + _side - 1) / _side;
+    private static int BlockCount(int pixelCount) => (pixelCount + Side - 1) / Side;
 
     /// <summary>
     /// A block with pixels of two random colors.
@@ -73,7 +73,7 @@ internal sealed class MadeUpTexture : UTexture2D {
         /// The red, green, blue and alpha of the pixel.
         /// </summary>
         public byte[] Pixel(int row, int column) {
-            int choice = Choice(row * _side + column);
+            int choice = Choice(row * Side + column);
             int color = _colors[choice];
             return [Widen(color, 11, 5), Widen(color, 5, 6), Widen(color, 0, 5), _alphas[choice]];
         }
@@ -97,6 +97,6 @@ internal sealed class MadeUpTexture : UTexture2D {
         /// The choice of every pixel, each in as many bits as given, from the lowest.
         /// </summary>
         private long Choices(int bits) =>
-            Enumerable.Range(0, _side * _side).Sum(pixel => (long)Choice(pixel) << (pixel * bits));
+            Enumerable.Range(0, Side * Side).Sum(pixel => (long)Choice(pixel) << (pixel * bits));
     }
 }

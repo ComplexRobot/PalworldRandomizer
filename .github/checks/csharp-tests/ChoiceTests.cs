@@ -10,28 +10,14 @@ public abstract class ChoiceTests : GameAreaTests {
     /// <summary>The setting of the method Match Vanilla Groups Count, which the randomizer does not name.</summary>
     protected const string LocalSwap = "MethodLocalSwap";
 
-    /// <summary>The Pal of <see cref="GameAreaTests.PlainArea"/>, the only one of its rarity.</summary>
-    protected const string PlainPal = "MadeUpPlainPal";
-
     /// <summary>The Pal that is too rare for a cage.</summary>
     protected const string RarePal = "MadeUpRarePal";
-
-    /// <summary>The Pal whose name the original groups write in another case.</summary>
-    protected const string IceWitch = "IceWitch";
-
-    /// <summary>The human that leads an original group with <see cref="WarlikeHuman"/>.</summary>
-    protected const string LeadingHuman = "Hunter_Bat";
 
     /// <summary>The human that attacks on sight.</summary>
     protected const string WarlikeHuman = "Hunter_Rifle";
 
     /// <summary>The boss that leads an original group with the boss of <c>BlackCentaur</c>.</summary>
     protected const string PartnerBoss = "BOSS_MadeUpPartner";
-
-    /// <summary>
-    /// The boss area with the boss and the Pal <see cref="IceWitch"/>, the first boss area by its name.
-    /// </summary>
-    protected const string IceBossArea = "BP_PalSpawner_Sheets_ice_boss.uasset";
 
     /// <summary>The boss area of <see cref="PartnerBoss"/>.</summary>
     protected const string PartnerBossArea = "BP_PalSpawner_Sheets_partner_boss.uasset";

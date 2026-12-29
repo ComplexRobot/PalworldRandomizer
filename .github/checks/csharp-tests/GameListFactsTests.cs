@@ -7,15 +7,9 @@ using PalworldRandomizer.Core.Serializer;
 namespace CSharpTests;
 
 /// <summary>
-/// Tests of what the page can sort and filter the areas and the characters by, on the archive with areas of every kind.
+/// Tests of what the page can sort and filter the areas and the characters by.
 /// </summary>
 public sealed class GameListFactsTests : GameAreaTests {
-    /// <summary>The pal that is active at night, which has no element type.</summary>
-    private const string _nightPal = "MadeUpNightPal";
-
-    /// <summary>A pal that is not active at night.</summary>
-    private const string _plainPal = "MadeUpPlainPal";
-
     /// <summary>
     /// A character has the places of its element types, none, one or two. The app leaves out one that the mapping file
     /// does not list, and one that stands in both columns comes once.
@@ -31,22 +25,20 @@ public sealed class GameListFactsTests : GameAreaTests {
         Data game = LoadArchive(Archive);
         game.PalData[Pal].ElementType1 = first;
         game.PalData[Pal].ElementType2 = second;
-        Assert.That(In(new(game), Pal).Elements, Is.EqualTo(expected));
+        Assert.That(CharacterIn(new(game), Pal).Elements, Is.EqualTo(expected));
     }
 
     /// <summary>
-    /// The element types and the kinds of work suitability of a character come from the columns of the game. The lowest
-    /// bit stands for the first kind.
+    /// The element types and the kinds of work suitability of a character come from the columns of the game.
     /// </summary>
     [Test]
     public void TheColumnsGiveElementTypesAndWork() {
         GameLists lists = new(LoadArchive(MadeUpGameFiles.Archive));
-        Assert.That(In(lists, Pal).Elements.Select(place => lists.ElementTypes[place].Name),
+        Assert.That(CharacterIn(lists, Pal).Elements.Select(place => lists.ElementTypes[place].Name),
             Is.EqualTo(["Leaf", "Dragon"]));
-        Assert.That(lists.WorkKinds.Index().Where(kind => (In(lists, Pal).Work >> kind.Index & 1) == 1)
-            .Select(kind => kind.Item.Name), Is.EqualTo(["Watering", "MonsterFarm"]));
-        Assert.That(In(lists, Human).Elements, Is.Empty);
-        Assert.That(In(lists, Human).Work, Is.Zero);
+        Assert.That(WorkOf(lists, CharacterIn(lists, Pal)), Is.EqualTo(["Watering", "MonsterFarm"]));
+        Assert.That(CharacterIn(lists, Human).Elements, Is.Empty);
+        Assert.That(CharacterIn(lists, Human).Work, Is.Zero);
     }
 
     /// <summary>
@@ -55,14 +47,14 @@ public sealed class GameListFactsTests : GameAreaTests {
     [Test]
     public void TheColumnTellsWhoIsNocturnal() {
         Data game = LoadArchive(Archive);
-        game.PalData[_plainPal].ElementType1 = "Dark";
+        game.PalData[PlainPal].ElementType1 = "Dark";
         Assert.That(new GameLists(game).Characters.Where(character => character.IsNocturnal)
-            .Select(character => character.Symbol), Is.EquivalentTo([_nightPal, BossNightPal]));
+            .Select(character => character.Symbol), Is.EquivalentTo([NightPal, BossNightPal]));
     }
 
     /// <summary>
-    /// A form without a number in the Paldeck has the rarity of the pal of its species, and what belongs to no such pal
-    /// keeps its own.
+    /// A form without a number in the Palpedia has the rarity of the pal of its species, and what belongs to no such
+    /// pal keeps its own.
     /// </summary>
     [Test]
     public void AFormHasTheRarityOfItsPal() {
@@ -75,20 +67,21 @@ public sealed class GameListFactsTests : GameAreaTests {
 
         game.PalData[BossPal].Tribe = Pal;
         GameLists lists = new(game);
-        Assert.That(rarities.Select(character => In(lists, character.Character).Rarity), Is.EqualTo([10, 10, 7, 4]));
+        Assert.That(rarities.Select(character => CharacterIn(lists, character.Character).Rarity),
+            Is.EqualTo([10, 10, 7, 4]));
     }
 
     /// <summary>
-    /// A character has a place in the Paldeck by its own number or by that of its species. Without either it has none.
+    /// A character has a place in the Palpedia by its own number or by that of its species. Without either it has none.
     /// </summary>
     [Test]
     public void ACharacterTellsWhetherItHasAPlace() {
         Data game = LoadArchive(Archive);
         game.PalData[BossPal].Tribe = Pal;
-        game.PalData[_plainPal].ZukanIndex = 0;
+        game.PalData[PlainPal].ZukanIndex = 0;
         GameLists lists = new(game);
-        Assert.That(((string[])[Pal, BossPal, _nightPal, _plainPal, BossNightPal, Human])
-            .Select(symbol => In(lists, symbol).IsInPalpedia),
+        Assert.That(((string[])[Pal, BossPal, NightPal, PlainPal, BossNightPal, Human])
+            .Select(symbol => CharacterIn(lists, symbol).IsInPalpedia),
             Is.EqualTo([true, true, true, false, false, false]));
     }
 
@@ -99,23 +92,23 @@ public sealed class GameListFactsTests : GameAreaTests {
     [Test]
     public void ABossHasAKindWithAWord() {
         Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
-        game.PalData["BOSS_KingWhale"].IsTowerBoss = true;
+        game.PalData[$"BOSS_{Whale}"].IsTowerBoss = true;
         game.PalData.Add($"{Pal}_Tower", game.PalData[BossPal]);
-        game.PalData.Add($"predator_{_nightPal}", game.PalData[BossPal]);
+        game.PalData.Add($"predator_{NightPal}", game.PalData[BossPal]);
         GameLists lists = new(game);
         Assert.That(lists.Characters.Where(character => character.Kind is not null)
             .Select(character => (character.Symbol, character.Kind, character.IsBoss)), Is.EquivalentTo([
                 ($"PREDATOR_{Pal}", "Predator", true),
                 ($"PREDATOR_{Pal}_Quest", "Predator", true),
-                ($"predator_{_nightPal}", "Predator", true),
+                ($"predator_{NightPal}", "Predator", true),
                 ($"BOSS_{Human}", "HumanBoss", true),
-                ("BOSS_MadeUpTowerBoss", "HumanBoss", true),
+                ($"BOSS_{TowerHuman}", "HumanBoss", true),
                 ($"GYM_{Pal}", "TowerBoss", true),
                 ($"GYM_{Pal}_2", "TowerBoss", true),
                 ($"{Pal}_Tower", "TowerBoss", true),
             ]));
-        Assert.That(((string[])[BossPal, "BOSS_KingWhale", $"RAID_{Pal}"]).Select(symbol => In(lists, symbol).IsBoss),
-            Is.All.True);
+        Assert.That(((string[])[BossPal, $"BOSS_{Whale}", $"RAID_{Pal}"])
+            .Select(symbol => CharacterIn(lists, symbol).IsBoss), Is.All.True);
     }
 
     /// <summary>
@@ -130,7 +123,7 @@ public sealed class GameListFactsTests : GameAreaTests {
         night.SpawnList[0].MinLevel = 38;
         night.SpawnList[0].MaxLevel = 40;
         GameLists lists = new(game);
-        Assert.That(((string[])[NamedBossArea, BossArea, $"Cage:{Cage}", Egg])
+        Assert.That(((string[])[NamedBossArea, BossArea, CageKey, Egg])
             .Select(key => AreaIn(lists, key).Levels),
             Is.EqualTo((int[][][])[[[5, 7], [38, 40]], [[5, 7], [9, 11]], [[3, 4]], []]));
     }
@@ -159,8 +152,8 @@ public sealed class GameListFactsTests : GameAreaTests {
         SpawnData placeholder = new(UnrealNames.RowName) { MinLevel = 1, MaxLevel = 99 };
         game.AreaData[FieldArea].SpawnEntries[0].SpawnList.Add(placeholder);
         GameLists lists = new(game);
-        Assert.That(SymbolsIn(lists, FieldArea), Is.EqualTo([Pal, _nightPal, Human]));
-        Assert.That(SymbolsIn(lists, Egg), Is.EqualTo([Pal, _nightPal]));
+        Assert.That(SymbolsIn(lists, FieldArea), Is.EqualTo([Pal, NightPal, Human]));
+        Assert.That(SymbolsIn(lists, Egg), Is.EqualTo([Pal, NightPal]));
         Assert.That(AreaIn(lists, FieldArea).Levels, Is.EqualTo((int[][])[[5, 7]]));
     }
 
@@ -169,14 +162,8 @@ public sealed class GameListFactsTests : GameAreaTests {
     /// </summary>
     [Test]
     public void AnAreaFindsACharacterInAnotherCase() =>
-        Assert.That(SymbolsIn(new(LoadArchive("archive_choices.pak")), "BP_PalSpawner_Sheets_ice_boss.uasset"),
-            Is.EquivalentTo(["IceWitch", "BOSS_IceWitch"]));
-
-    /// <summary>
-    /// The character with the <paramref name="symbol"/> in <paramref name="lists"/>.
-    /// </summary>
-    private static GameLists.Character In(GameLists lists, string symbol) =>
-        lists.Characters.Single(character => character.Symbol == symbol);
+        Assert.That(SymbolsIn(new(LoadArchive(MadeUpGameFiles.ChoicesArchive)), IceBossArea),
+            Is.EquivalentTo([IceWitch, $"BOSS_{IceWitch}"]));
 
     /// <summary>
     /// The area with the <paramref name="key"/> in <paramref name="lists"/>.

@@ -12,7 +12,7 @@ public sealed class MemberChoicesTests : ChoiceTests {
     /// <summary>The quest form of <see cref="MadeUpGameFileTests.Pal"/>.</summary>
     private const string _questPal = $"Quest_{Pal}";
 
-    /// <summary>The invader form of <see cref="ChoiceTests.LeadingHuman"/>.</summary>
+    /// <summary>The invader form of <see cref="GameAreaTests.LeadingHuman"/>.</summary>
     private const string _invader = $"{LeadingHuman}_Invader";
 
     /// <summary>The boss of <c>BlackCentaur</c>.</summary>
@@ -25,8 +25,7 @@ public sealed class MemberChoicesTests : ChoiceTests {
     public void AnAreaFollowsItsOwnChoice([Values] bool isGroupOn) {
         List<AreaData> areas = GenerateWith(new() { [SettingNames.RandomizeField] = [FieldArea] },
             (SettingNames.RandomizeField, isGroupOn));
-        IEnumerable<string> group = Game.AreaData.Where(area =>
-            MemberGroups.GroupOf(area.Value) == SettingNames.RandomizeField).Select(area => area.Key);
+        IEnumerable<string> group = AreasOf(SettingNames.RandomizeField);
         Assert.That(group.Where(key => Named(areas, key).Modified),
             Is.EquivalentTo(group.Where(key => (key == FieldArea) != isGroupOn)).And.Not.Empty);
     }

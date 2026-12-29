@@ -1,3 +1,5 @@
+using CUE4Parse.UE4.Assets.Exports.Texture;
+using CUE4Parse.UE4.Assets.Objects;
 using NUnit.Framework;
 using PalworldRandomizer.Core.Serializer;
 using SkiaSharp;
@@ -44,7 +46,7 @@ public sealed class TexturePngTests {
             0, 0, 0, 0, 0);
         using var part = SKBitmap.Decode(TexturePng.EncodeVisible(texture));
         using var whole = SKBitmap.Decode(TexturePng.Encode(texture));
-        SKRectI visible = new(SymbolTexture.Side, SymbolTexture.Side, 4 * SymbolTexture.Side, 4 * SymbolTexture.Side);
+        SKRectI visible = new(MadeUpTexture.Side, MadeUpTexture.Side, 4 * MadeUpTexture.Side, 4 * MadeUpTexture.Side);
         Assert.That(part.Info.Size, Is.EqualTo(visible.Size));
         Assert.That(PixelsOf(part, SKRectI.Create(visible.Size)), Is.EqualTo(PixelsOf(whole, visible)));
     }
@@ -67,4 +69,28 @@ public sealed class TexturePngTests {
         from row in Enumerable.Range(part.Top, part.Height)
         from column in Enumerable.Range(part.Left, part.Width)
         select picture.GetPixel(column, row);
+
+    /// <summary>
+    /// A DXT5 texture of blocks that each have one opacity in all of their pixels. Its first block of all is black, and
+    /// the blue of each later one is stronger, so that a test can tell the blocks apart.
+    /// </summary>
+    private sealed class SymbolTexture : UTexture2D {
+        /// <summary>
+        /// Makes a texture whose blocks have the <paramref name="opacities"/>, row by row, with as many in a row as
+        /// given.
+        /// </summary>
+        public SymbolTexture(int blocksPerRow, params byte[] opacities) {
+            byte[] data = [.. opacities.SelectMany((opacity, place) => Block(opacity, (byte)place))];
+            Format = EPixelFormat.PF_DXT5;
+            PlatformData.Mips = [new(new FByteArrayData(data), blocksPerRow * MadeUpTexture.Side,
+                opacities.Length / blocksPerRow * MadeUpTexture.Side, 1)];
+        }
+
+        /// <summary>
+        /// The bytes of a block: both alphas, the choice of the first one for each pixel, both colors, of which blue
+        /// has the lowest bits, and the choice of the first one for each pixel.
+        /// </summary>
+        private static IEnumerable<byte> Block(byte opacity, byte blue) =>
+            [opacity, opacity, .. new byte[6], blue, 0, blue, 0, .. new byte[4]];
+    }
 }

@@ -7,19 +7,9 @@ using PalworldRandomizer.Core.Serializer;
 namespace CSharpTests;
 
 /// <summary>
-/// Tests of the lists of the areas and the characters that the page gets, on the archive with areas of every kind and,
-/// for the names, on the archive that passes.
+/// Tests of the lists of the areas and the characters that the page gets.
 /// </summary>
 public sealed class GameListsTests : GameAreaTests {
-    /// <summary>The pal that is active at night, the second one in the Paldeck.</summary>
-    private const string _nightPal = "MadeUpNightPal";
-
-    /// <summary>The third pal in the Paldeck.</summary>
-    private const string _plainPal = "MadeUpPlainPal";
-
-    /// <summary>The fourth pal in the Paldeck.</summary>
-    private const string _whale = "KingWhale";
-
     /// <summary>
     /// The areas come with their keys, their short names and their groups, in the order of the short names without
     /// regard to case.
@@ -27,7 +17,7 @@ public sealed class GameListsTests : GameAreaTests {
     [Test]
     public void AreasHaveTheOrderOfTheirShortNames() =>
         Assert.That(new GameLists(Game).Areas.Select(area => (area.Key, area.Name, area.Group)), Is.EqualTo([
-            ($"Cage:{Cage}", $"Cage:{Cage}", SettingNames.RandomizeCages),
+            (CageKey, CageKey, SettingNames.RandomizeCages),
             (DungeonArea, "dungeon", SettingNames.RandomizeDungeons),
             (FieldArea, "green_A", SettingNames.RandomizeField),
             (NamedBossArea, "MadeUpBoss", SettingNames.RandomizeFieldBosses),
@@ -56,33 +46,33 @@ public sealed class GameListsTests : GameAreaTests {
 
     /// <summary>
     /// Every character but the placeholder <c>RowName</c> comes with its group and whether it is a boss: first those of
-    /// the Paldeck in its order, then the others, which have no species here, in the order of their symbols.
+    /// the Palpedia in its order, then the others, which have no species here, in the order of their symbols.
     /// </summary>
     [Test]
-    public void CharactersHaveTheOrderOfThePaldeck() =>
+    public void CharactersHaveTheOrderOfThePalpedia() =>
         Assert.That(new GameLists(Game).Characters.Select(character =>
             (character.Symbol, character.Group, character.IsBoss)), Is.EqualTo([
                 (Pal, SettingNames.SpawnPals, false),
-                (_nightPal, SettingNames.SpawnPals, false),
-                (_plainPal, SettingNames.SpawnPals, false),
-                (_whale, SettingNames.SpawnPals, false),
-                ($"BOSS_{_whale}", SettingNames.SpawnAlphas, true),
+                (NightPal, SettingNames.SpawnPals, false),
+                (PlainPal, SettingNames.SpawnPals, false),
+                (Whale, SettingNames.SpawnPals, false),
+                ($"BOSS_{Whale}", SettingNames.SpawnAlphas, true),
                 ($"BOSS_{Human}", SettingNames.SpawnHumanBosses, true),
                 (BossNightPal, SettingNames.SpawnAlphas, true),
                 (BossPal, SettingNames.SpawnAlphas, true),
                 (Human, SettingNames.SpawnAdditionalSymbols, false),
-                ("MadeUpTowerBoss", SettingNames.SpawnTowerHumans, false),
+                (TowerHuman, SettingNames.SpawnTowerHumans, false),
             ]));
 
     /// <summary>
-    /// A variant with the number of another pal and a letter follows that pal in the Paldeck, also when its symbol
+    /// A variant with the number of another pal and a letter follows that pal in the Palpedia, also when its symbol
     /// comes first.
     /// </summary>
     [Test]
     public void AVariantFollowsItsPal() {
         Data game = LoadArchive(MadeUpGameFiles.AreasArchive);
-        (string Pal, int Number, string Suffix)[] places = [(Pal, 2, ""), (_nightPal, 2, "B"), (_plainPal, 10, ""),
-            (_whale, 9, "")];
+        (string Pal, int Number, string Suffix)[] places = [(Pal, 2, ""), (NightPal, 2, "B"), (PlainPal, 10, ""),
+            (Whale, 9, "")];
 
         foreach ((string pal, int number, string suffix) in places) {
             game.PalData[pal].ZukanIndex = number;
@@ -90,7 +80,7 @@ public sealed class GameListsTests : GameAreaTests {
         }
 
         Assert.That(new GameLists(game).Characters.Take(places.Length).Select(character => character.Symbol),
-            Is.EqualTo([Pal, _nightPal, _whale, _plainPal]));
+            Is.EqualTo([Pal, NightPal, Whale, PlainPal]));
     }
 
     /// <summary>
@@ -101,9 +91,9 @@ public sealed class GameListsTests : GameAreaTests {
     [Test]
     public void AFormHasThePlaceOfItsPal() {
         Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
-        (string Form, string Species)[] forms = [(BossPal, Pal), (BossNightPal, _nightPal), ($"BOSS_{_whale}", _whale),
-            ($"{Pal}_Quest", _nightPal), ($"PREDATOR_{Pal}_Quest", _nightPal.ToUpperInvariant()),
-            ($"SUMMON_{Pal}", Pal), ("BOSS_MadeUpUnlistedPal", "MadeUpUnlistedPal")];
+        (string Form, string Species)[] forms = [(BossPal, Pal), (BossNightPal, NightPal), ($"BOSS_{Whale}", Whale),
+            ($"{Pal}_Quest", NightPal), ($"PREDATOR_{Pal}_Quest", NightPal.ToUpperInvariant()),
+            ($"SUMMON_{Pal}", Pal), ($"BOSS_{UnlistedPal}", UnlistedPal)];
 
         foreach ((string form, string species) in forms) {
             game.PalData[form].Tribe = species;
@@ -111,10 +101,10 @@ public sealed class GameListsTests : GameAreaTests {
 
         ILookup<string, string> groups =
             new GameLists(game).Characters.ToLookup(character => character.Group, character => character.Symbol);
-        Assert.That(groups[SettingNames.SpawnAlphas], Is.EqualTo([BossPal, BossNightPal, $"BOSS_{_whale}"]));
+        Assert.That(groups[SettingNames.SpawnAlphas], Is.EqualTo([BossPal, BossNightPal, $"BOSS_{Whale}"]));
         Assert.That(groups[SettingNames.SpawnAdditionalSymbols], Is.EqualTo([$"SUMMON_{Pal}", $"{Pal}_Quest",
-            $"PREDATOR_{Pal}_Quest", $"BOSS_{_whale}_otomo", "BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", Human,
-            $"{Pal}_Oilrig", "MadeUpUnlistedPal", $"RAID_{Pal}_2", "Visitor_Recruiter"]));
+            $"PREDATOR_{Pal}_Quest", $"BOSS_{Whale}_otomo", $"BOSS_{UnlistedPal}", $"GYM_{Pal}_2", Human,
+            $"{Pal}_Oilrig", UnlistedPal, $"RAID_{Pal}_2", "Visitor_Recruiter"]));
     }
 
     /// <summary>
@@ -125,10 +115,10 @@ public sealed class GameListsTests : GameAreaTests {
         GameLists lists = new(LoadArchive(MadeUpGameFiles.GroupsArchive));
         var humans = lists.Characters.Index().Where(character =>
             character.Item.Group == SettingNames.SpawnTowerHumans).ToList();
-        Assert.That(humans.Select(human => human.Item.Symbol), Is.EqualTo(["MadeUpTowerBoss", "SnowBoss"]));
+        Assert.That(humans.Select(human => human.Item.Symbol), Is.EqualTo([TowerHuman, NamedTowerHuman]));
         var names = lists.Languages.Select(language =>
             humans.Select(human => NamesIn(lists, language)[human.Index]));
-        Assert.That(names, Is.All.EqualTo((string?[])[null, "Victor"]));
+        Assert.That(names, Is.All.EqualTo((string?[])[null, TowerHumanName]));
     }
 
     /// <summary>
@@ -141,9 +131,9 @@ public sealed class GameListsTests : GameAreaTests {
         Assert.That(lists.Characters.Select(character => character.Symbol), Is.EqualTo([Pal, Human]));
         Assert.That(lists.Languages, Is.EqualTo(GameLanguages.ReadCodes()));
         Assert.That(lists.Texts, Is.Unique);
-        Assert.That(NamesIn(lists, "en"), Is.EqualTo(["Made-up Pal", "Made-up Human"]));
-        Assert.That(NamesIn(lists, "de"), Is.EqualTo(["Erfundenes Pal", null]));
-        Assert.That(NamesIn(lists, "ja"), Is.EqualTo(["架空のパル", "架空の人間"]));
+        Assert.That(NamesIn(lists, "en"), Is.EqualTo([EnglishPal, EnglishHuman]));
+        Assert.That(NamesIn(lists, "de"), Is.EqualTo([GermanPal, null]));
+        Assert.That(NamesIn(lists, "ja"), Is.EqualTo([JapanesePal, JapaneseHuman]));
         Assert.That(lists.Languages.Select(language => NamesIn(lists, language)),
             Is.EqualTo(lists.Languages.Select(language =>
                 (string?[])[game.NameIn(language, Pal), game.NameIn(language, Human)])));
@@ -166,7 +156,7 @@ public sealed class GameListsTests : GameAreaTests {
     [Test]
     public void IconsHaveTheNamesOfTheStore() {
         GameLists lists = new(LoadArchive(MadeUpGameFiles.Archive));
-        FileIconStore store = new(Files.PathOf("Icons"));
+        FileIconStore store = new(Files.PathOf(IconFolder));
         Assert.That(lists.Characters[0].Icon, Is.EqualTo(Path.Combine("PalIcon", "T_MadeUpPal.png")));
         Assert.That(lists.Characters.Select(character => character.Icon), Is.All.Matches<string>(store.Exists));
     }

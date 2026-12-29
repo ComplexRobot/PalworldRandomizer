@@ -10,17 +10,8 @@ namespace CSharpTests;
 /// the made-up game files.
 /// </summary>
 public sealed class CharacterNameTests : MadeUpGameFileTests {
-    /// <summary>The English name of the pal.</summary>
-    private const string _englishPal = "Made-up Pal";
-
-    /// <summary>The English name of the human.</summary>
-    private const string _englishHuman = "Made-up Human";
-
     /// <summary>The European Spanish name of the human.</summary>
     private const string _spanishHuman = "Humano inventado";
-
-    /// <summary>A human of a tower boss whose name the app holds.</summary>
-    private const string _towerHuman = "SnowBoss";
 
     /// <summary>The ID of the text that replaces the name of a pal in <see cref="NameWith"/>.</summary>
     private const string _otherTextId = "OtherText";
@@ -38,13 +29,13 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     /// of the languages, es-ES from the folder es, es-419 from the folder es-MX, and a language that the game files
     /// lack has the English names. A placeholder of the game is no name.
     /// </summary>
-    [TestCase("en", _englishPal, _englishHuman)]
-    [TestCase("ja", "架空のパル", "架空の人間")]
-    [TestCase("de", "Erfundenes Pal", null)]
+    [TestCase("en", EnglishPal, EnglishHuman)]
+    [TestCase("ja", JapanesePal, JapaneseHuman)]
+    [TestCase("de", GermanPal, null)]
     [TestCase("es-ES", "Pal inventado", _spanishHuman)]
     [TestCase("es-419", "Pal imaginario", "Humano imaginario")]
-    [TestCase("nl", _englishPal, _englishHuman)]
-    [TestCase("fr", _englishPal, _englishHuman)]
+    [TestCase("nl", EnglishPal, EnglishHuman)]
+    [TestCase("fr", EnglishPal, EnglishHuman)]
     public void EachLanguageHasItsNames(string language, string pal, string? human) {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
         Assert.That((game.NameIn(language, Pal), game.NameIn(language, Human)), Is.EqualTo((pal, human)));
@@ -59,7 +50,7 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     public void ADamagedTableGivesTheEnglishNames(string name) {
         Data game = LoadArchive(name);
         Assert.That((game.NameIn("es-ES", Pal), game.NameIn("es-ES", Human)),
-            Is.EqualTo((_englishPal, _spanishHuman)));
+            Is.EqualTo((EnglishPal, _spanishHuman)));
     }
 
     /// <summary>
@@ -69,10 +60,10 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     [Test]
     public void EnglishTextsReplaceAMissingName() {
         Data game = LoadArchive(MadeUpGameFiles.AreasArchive);
-        string[] characters = ["MadeUpNightPal", "BOSS_MadeUpNightPal", Human];
+        string[] characters = [NightPal, $"BOSS_{NightPal}", Human];
         Assert.That(characters.Select(character => game.NameIn(GameLanguages.English, character)), Is.All.Null);
         Assert.That(characters.Select(character => game.PalName[character]),
-            Is.EqualTo(["MadeUpNightPal", "MadeUpNightPal", "-"]));
+            Is.EqualTo([NightPal, NightPal, "-"]));
     }
 
     /// <summary>
@@ -82,9 +73,10 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     [Test]
     public void TheAppNamesATowerHumanWithoutAName() {
         Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
-        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, _towerHuman)), Is.All.EqualTo("Victor"));
-        Assert.That(game.PalName[_towerHuman], Is.EqualTo("Victor"));
-        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, "MadeUpTowerBoss")), Is.All.Null);
+        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, NamedTowerHuman)),
+            Is.All.EqualTo(TowerHumanName));
+        Assert.That(game.PalName[NamedTowerHuman], Is.EqualTo(TowerHumanName));
+        Assert.That(game.Names.Keys.Select(language => game.NameIn(language, TowerHuman)), Is.All.Null);
     }
 
     /// <summary>
@@ -94,9 +86,9 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     [Test]
     public void TheGameNamesATowerHumanFirst() {
         Data game = LoadArchive(MadeUpGameFiles.GroupsArchive);
-        game.PalData[_towerHuman].OverrideNameTextId = Human;
-        Assert.That((game.NameIn(GameLanguages.English, _towerHuman), game.NameIn("de", _towerHuman)),
-            Is.EqualTo((_englishHuman, "Victor")));
+        game.PalData[NamedTowerHuman].OverrideNameTextId = Human;
+        Assert.That((game.NameIn(GameLanguages.English, NamedTowerHuman), game.NameIn("de", NamedTowerHuman)),
+            Is.EqualTo((EnglishHuman, TowerHumanName)));
     }
 
     /// <summary>
@@ -121,9 +113,9 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     /// </summary>
     [TestCase(Pal, "Made-up_Text")]
     [TestCase(Pal, " Un-named ")]
-    [TestCase($"RAID_{Pal}", _englishPal)]
-    [TestCase($"PREDATOR_{Pal}", _englishPal)]
-    [TestCase($"{Pal}_Flower", _englishPal)]
+    [TestCase($"RAID_{Pal}", EnglishPal)]
+    [TestCase($"PREDATOR_{Pal}", EnglishPal)]
+    [TestCase($"{Pal}_Flower", EnglishPal)]
     public void ANameIsThePlainText(string key, string text) =>
         Assert.That(NameWith(key, text), Is.EqualTo(text.Trim()));
 
@@ -131,9 +123,9 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     /// The text that a pal names replaces the one for its internal name, unless the game lacks it.
     /// </summary>
     [TestCase(_otherTextId, "Other")]
-    [TestCase("MissingText", _englishPal)]
+    [TestCase("MissingText", EnglishPal)]
     public void ATextIdReplacesTheName(string textId, string expected) =>
-        Assert.That(NameWith(Pal, _englishPal, textId), Is.EqualTo(expected));
+        Assert.That(NameWith(Pal, EnglishPal, textId), Is.EqualTo(expected));
 
     /// <summary>
     /// The name of a pal with the internal name <paramref name="key"/> from tables that hold <paramref name="text"/>

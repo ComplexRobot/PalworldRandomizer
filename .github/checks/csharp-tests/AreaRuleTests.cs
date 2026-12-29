@@ -10,15 +10,16 @@ namespace CSharpTests;
 /// may spawn is empty.
 /// </summary>
 public sealed class AreaRuleTests : ChoiceTests {
-    /// <summary>The key of the first cage.</summary>
-    private const string _firstCage = $"Cage:{Cage}";
+    /// <summary>The methods that randomize the areas.</summary>
+    private static readonly IEnumerable<string> _methods =
+        [SettingNames.MethodFull, SettingNames.MethodCustomSize, LocalSwap, SettingNames.MethodGlobalSwap];
 
     /// <summary>
     /// A cage holds no human and no Pal that is too rare for it, although the first cage is not chosen.
     /// </summary>
     [Test]
     public void LaterCagesFollowTheRulesOfCages() {
-        AreaData cage = Named(GenerateWith(new() { [SettingNames.RandomizeCages] = [_firstCage] }),
+        AreaData cage = Named(GenerateWith(new() { [SettingNames.RandomizeCages] = [CageKey] }),
             "MadeUpLaterField");
         Assert.That(cage.Modified);
         Assert.That(Characters(cage), Has.Member(Pal).And.No.Member(RarePal));
@@ -67,9 +68,8 @@ public sealed class AreaRuleTests : ChoiceTests {
     /// A generation without a character empties every area, and the generated files hold no character either.
     /// </summary>
     [Test]
-    public void AGenerationNeedsNoCharacter(
-        [Values(SettingNames.MethodFull, SettingNames.MethodCustomSize, LocalSwap,
-            SettingNames.MethodGlobalSwap)] string method, [Values] bool areGroupsOriginal) {
+    public void AGenerationNeedsNoCharacter([ValueSource(nameof(_methods))] string method,
+        [Values] bool areGroupsOriginal) {
         List<AreaData> areas = GenerateOnly([], [],
             [(SettingNames.StartSheepBall, false), .. Method(method), .. Groups(areGroupsOriginal)]);
         Assert.That(areas.Select(area => (area.Modified, area.SpawnEntries.Count)), Is.All.EqualTo((true, 0)));
@@ -92,9 +92,7 @@ public sealed class AreaRuleTests : ChoiceTests {
     /// With only a human chosen, the cages and eggs are empty and the overworld is not.
     /// </summary>
     [Test]
-    public void HumansLeaveCagesAndEggsEmpty(
-        [Values(SettingNames.MethodFull, SettingNames.MethodCustomSize, LocalSwap,
-            SettingNames.MethodGlobalSwap)] string method) {
+    public void HumansLeaveCagesAndEggsEmpty([ValueSource(nameof(_methods))] string method) {
         List<AreaData> areas = GenerateOnly([LeadingHuman], [], Method(method));
         string[] names = [Cage, Egg, FieldArea];
         Assert.That(names.Select(name => SpawnedCharacters([Named(areas, name)])),
@@ -128,11 +126,9 @@ public sealed class AreaRuleTests : ChoiceTests {
     /// A Pal whose rarity has the weight 0 spawns nowhere, although it is the only chosen one.
     /// </summary>
     [Test]
-    public void ARarityWithoutWeightStaysAway() {
-        int[] weights = [.. new SettingsMetadata().Defaults().IntList(SettingNames.WeightCustom)];
-        weights[Game.PalData[PlainPal].Rarity] = 0;
-        Assert.That(SpawnedCharacters(GenerateOnly([PlainPal], [], (SettingNames.WeightCustom, weights))), Is.Empty);
-    }
+    public void ARarityWithoutWeightStaysAway() =>
+        Assert.That(SpawnedCharacters(GenerateOnly([PlainPal], [],
+            (SettingNames.WeightCustom, WeightsWithout(Game.PalData[PlainPal].Rarity)))), Is.Empty);
 
     /// <summary>
     /// A group stays smaller than its size when the filters of rare Pals and of warlike humans leave nothing for it.
