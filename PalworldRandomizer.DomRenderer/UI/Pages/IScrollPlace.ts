@@ -14,6 +14,9 @@ export interface IScrollPlace {
     /** The position of the element when ScrollPlaces last looked. A later event can still tell this position. */
     readonly Shown: IPoint;
 
-    /** Whether the element was too large for the wanted position when it last changed its size. */
+    /**
+     * Whether the element was too large for the wanted position when it last changed its size or its content opened
+     * again.
+     */
     readonly IsLimited: boolean;
 }

@@ -11,8 +11,11 @@ const _mostNewTiles = 120;
 
 /** The tiles of the groups that are open, or none before the game is loaded. */
 export function OpenTilesOf(loaded: ILoadedMembers | null, view: IGroupsView): OpenTiles {
-    return new Map([...loaded?.Groups ?? []]
-        .filter(([group]) => IsGroupOpen(view, loaded?.IsFiltering === true, group)));
+    if (loaded === null) {
+        return new Map();
+    }
+
+    return new Map([...loaded.Groups].filter(([group]) => IsGroupOpen(view, loaded.IsFiltering, group)));
 }
 
 /**

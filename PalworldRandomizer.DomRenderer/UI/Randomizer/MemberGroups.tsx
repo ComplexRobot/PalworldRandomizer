@@ -1,7 +1,7 @@
 import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { useShownIcon } from "../Icons/ShownIcon.tsx";
+import { useIconName } from "../Icons/IconName.tsx";
 import type { IPageServices } from "../Pages/IPageServices.ts";
 import { DescriptionButtonWords } from "../Settings/DescriptionButtonWords.ts";
 import { MemberGroup } from "../Settings/MemberGroup.tsx";
@@ -20,7 +20,7 @@ import { MemberTextNames } from "./MemberTexts.ts";
 import { MemberTools } from "./MemberTools.tsx";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import { RandomizerSettings, SettingsOf } from "./RandomizerSettings.ts";
-import { GroupLabel, RowDescription, RowWarning } from "./SettingTexts.ts";
+import { MemberGroupName, RowDescription, RowWarning } from "./SettingTexts.ts";
 
 /** What the groups of a category show and act on. */
 interface IMemberGroupsProperties {
@@ -61,7 +61,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
     const tiles = useDrawnTiles(loaded, view);
     const isFiltering = loaded?.IsFiltering === true;
     const words = lists?.Words.get(code);
-    const alphaIcon = useShownIcon(services.Icons, lists?.AlphaIcon ?? null);
+    const alphaIcon = useIconName(services.Icons, lists?.AlphaIcon ?? null);
     const marks = useMemo(() => MarksOf(alphaIcon, words, code, texts), [alphaIcon, words, code, texts]);
     const disabled = DisabledNow(RandomizerSettings, state, members);
     const shown = SettingsOf(properties.Category).filter(({ Name: group }) => !isFiltering || loaded.Groups.has(group));
@@ -76,7 +76,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
             : <MemberTools Kind={kind} View={viewStore} Loaded={loaded} Disabled={disabled} Words={words}
                 Randomizer={randomizer} Icons={services.Icons} Texts={texts} />}
         <div className="setting-rows" data-members={kind} ref={rows}>
-            {shown.map(({ Name: group }) => <MemberGroup key={group} Label={GroupLabel(group, texts, lists, code)}
+            {shown.map(({ Name: group }) => <MemberGroup key={group} Label={MemberGroupName(group, texts, lists, code)}
                 Description={RowDescription(group, texts)} Warning={RowWarning(group, texts)}
                 ButtonWords={DescriptionButtonWords(texts)} IsDisabled={disabled.has(group)}
                 State={GroupStateOf(RandomizerSettings, state, members, group)}
@@ -87,8 +87,8 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
                     viewStore.setState(before => WithGroupOpen(before, isFiltering, group, isOpen));
                 }}>
                 {loaded?.Groups.has(group) === true ? <MemberList Group={group} Kind={kind} Marks={marks}
-                    Members={tiles.get(group) ?? []} IsDisabled={disabled.has(group)} Services={services}
-                    Texts={texts} /> : null}
+                    Members={tiles.get(group) ?? []} IsDisabled={disabled.has(group)} Randomizer={randomizer}
+                    Icons={services.Icons} Texts={texts} /> : null}
             </MemberGroup>)}
         </div>
         <p className="no-matches" role="status">

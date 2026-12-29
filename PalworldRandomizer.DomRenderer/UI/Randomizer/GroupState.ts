@@ -1,7 +1,8 @@
-import type { SwitchState } from "../Shared/SwitchState.ts";
+import { type SwitchState, SwitchStateOf } from "../Shared/SwitchState.ts";
 import { WithGroup } from "./ChangedMembers.ts";
 import { DisabledSettings } from "./DisabledSettings.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
+import { GroupsAmong } from "./GroupsAmong.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
@@ -25,20 +26,14 @@ function StatesIn(settings: readonly IRandomizerSetting[], state: IRandomizerSta
 /** What the switch of the group shows, whose members the loaded game gives, or null while none is loaded. */
 export function GroupStateOf(settings: readonly IRandomizerSetting[], state: IRandomizerState,
     members: GroupMembers | null, group: string): SwitchState {
-    const states = StatesIn(settings, state, members, group);
-
-    if (states.size > 1) {
-        return "Mixed";
-    }
-
-    return states.has(true) ? "On" : "Off";
+    return SwitchStateOf(StatesIn(settings, state, members, group));
 }
 
 /** The values by which the conditions of the settings go, in which a group is on while one of its members is. */
 function CountedValues(settings: readonly IRandomizerSetting[], state: IRandomizerState,
     members: GroupMembers | null): SettingValues {
-    const groups = settings.filter(setting => setting.MemberKind !== null)
-        .map(({ Name: group }) => [group, StatesIn(settings, state, members, group).has(true)] as const);
+    const groups = GroupsAmong(settings).map(group =>
+        [group, StatesIn(settings, state, members, group).has(true)] as const);
     return { ...state.Values, ...Object.fromEntries(groups) };
 }
 

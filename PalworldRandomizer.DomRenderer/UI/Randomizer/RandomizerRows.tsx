@@ -20,10 +20,10 @@ import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerView } from "./IRandomizerView.ts";
 import type { IRowBlock } from "./IRowBlock.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
-import { RandomizerSettings } from "./RandomizerSettings.ts";
+import { RandomizerSettings, SettingsOf } from "./RandomizerSettings.ts";
 import { SettingControl } from "./SettingControl.tsx";
 import { SettingNamed } from "./SettingNamed.ts";
-import { ChoiceName, ControlName, GroupName, RowDescription, RowName } from "./SettingTexts.ts";
+import { ChoiceName, ControlName, OptionGroupName, RowDescription, RowName } from "./SettingTexts.ts";
 
 /** What the rows of a category show and act on. */
 interface IRandomizerRowsProperties {
@@ -86,7 +86,7 @@ function OptionGroup({ Group: group, View: view }: IOptionGroupProperties): Reac
     const options = group.Rows.map((row): ISettingOption<string> => ({
         Name: row.Name, ...LookOf(row, view), ...PartsAfterFirst(row, view),
     }));
-    return <OptionRows Label={GroupName(group.Name, view.Texts)} Options={options}
+    return <OptionRows Label={OptionGroupName(group.Name, view.Texts)} Options={options}
         Current={ChosenOption(options.map(option => option.Name), view.Values)} OnChoose={name => {
             view.OnChange(name, true);
         }} />;
@@ -138,7 +138,7 @@ export function RandomizerRows(properties: IRandomizerRowsProperties): ReactNode
             randomizer.ChangeValue(name, value);
         },
     };
-    return CategoryBlocks(RandomizerSettings, properties.Category).map(block => block.IsGroup
+    return CategoryBlocks(SettingsOf(properties.Category)).map(block => block.IsGroup
         ? <OptionGroup key={block.Name} Group={block} View={view} />
         : block.Rows.map(row => <RandomizerRow key={row.Name} Row={row} View={view} />));
 }

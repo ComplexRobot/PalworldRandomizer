@@ -12,10 +12,10 @@ export function RowName(row: string, texts: Texts): string {
 const _alphaGroup = "SpawnAlphas";
 
 /**
- * The name of the group in the language of the code. That of the alphas is the word of the loaded game where the game
- * has one of its own for the language, because the texts of the UI can lack the language.
+ * The name of the group of members in the language of the code. That of the alphas is the word of the loaded game where
+ * the game has one of its own for the language, because the texts of the UI can lack the language.
  */
-export function GroupLabel(group: string, texts: Texts, lists: IGameLists | null, code: string): string {
+export function MemberGroupName(group: string, texts: Texts, lists: IGameLists | null, code: string): string {
     const [word, englishWord] = [code, English].map(language => lists?.Words.get(language)?.Alpha ?? null);
     return group === _alphaGroup && word !== englishWord ? word ?? RowName(group, texts) : RowName(group, texts);
 }
@@ -39,7 +39,7 @@ export function ControlName(setting: IRandomizerSetting, texts: Texts): string {
 }
 
 /** The name of the group of options, which a screen reader tells. */
-export function GroupName(group: string, texts: Texts): string {
+export function OptionGroupName(group: string, texts: Texts): string {
     return TextOf(texts, `${group}GroupName`);
 }
 

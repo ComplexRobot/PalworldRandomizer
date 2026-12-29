@@ -1,10 +1,21 @@
-import type { SwitchState } from "../Shared/SwitchState.ts";
+import { type SwitchState, SwitchStateOf } from "../Shared/SwitchState.ts";
 import { WithGroup } from "./ChangedMembers.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
-import type { IShownSwitch } from "./IShownSwitch.ts";
 import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
+
+/** What the one switch for all members that show tells and does. */
+interface IShownSwitch {
+    /** Whether these members are on. */
+    readonly State: SwitchState;
+
+    /** Whether a click turns them on, or else off. */
+    readonly TurnsOn: boolean;
+
+    /** The members that a click changes, by their groups. */
+    readonly Changing: GroupMembers;
+}
 
 /** Those of the members that are on, or those that are off. Neither has an area that stays as it is in the game. */
 function MembersWith(members: GroupMembers, settings: readonly IRandomizerSetting[], state: IRandomizerState,
@@ -40,26 +51,19 @@ export function CountOf(members: GroupMembers): number {
  */
 export function ShownSwitchOf(shown: GroupMembers, disabled: ReadonlySet<string>,
     settings: readonly IRandomizerSetting[], state: IRandomizerState): IShownSwitch {
-    /** Whether the members are on. */
-    function StateOf(members: GroupMembers): SwitchState {
-        const isAnyOn = MembersWith(members, settings, state, true).size > 0;
-        const isAnyOff = MembersWith(members, settings, state, false).size > 0;
-
-        if (isAnyOn && isAnyOff) {
-            return "Mixed";
-        }
-
-        return isAnyOn ? "On" : "Off";
+    /** The states that occur among the members, true for on. */
+    function StatesAmong(members: GroupMembers): ReadonlySet<boolean> {
+        return new Set([true, false].filter(isOn => MembersWith(members, settings, state, isOn).size > 0));
     }
 
     const usable = new Map([...shown].filter(([group]) => !disabled.has(group)));
-    const canChange = [true, false].some(isOn => MembersWith(usable, settings, state, isOn).size > 0);
-    const shownState = StateOf(canChange ? usable : shown);
+    const usableStates = StatesAmong(usable);
+    const shownState = SwitchStateOf(usableStates.size > 0 ? usableStates : StatesAmong(shown));
     const turnsOn = shownState !== "On";
     return { State: shownState, TurnsOn: turnsOn, Changing: ChangingMembers(usable, settings, state, turnsOn) };
 }
 
-/** The settings after the user turned these members on or off, the same as after a choice for each of them. */
+/** The settings after the user turned these members on or off. */
 export function WithMembers(state: IRandomizerState, members: GroupMembers, isOn: boolean): IRandomizerState {
     return [...members].reduce((before, [group, names]) => {
         const present = before.ChangedMembers[group] ?? [];

@@ -1,7 +1,7 @@
 import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { GameIcon } from "../Icons/GameIcon.tsx";
 import type { IIconPictures } from "../Icons/IIconPictures.ts";
-import type { VisibleParts } from "../Shared/VisibleParts.ts";
+import type { IVisibleParts } from "../Shared/IVisibleParts.ts";
 import { ElementMarks } from "./ElementMarks.tsx";
 import type { IListedElement } from "./IListedElement.ts";
 
@@ -23,7 +23,7 @@ interface IMemberIconProperties {
     readonly Icons: IIconPictures;
 
     /** Tells whether the tile is near the view. */
-    readonly Visible: VisibleParts;
+    readonly Visible: IVisibleParts;
 }
 
 /**

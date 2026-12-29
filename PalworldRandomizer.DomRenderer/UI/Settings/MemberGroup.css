@@ -4,20 +4,20 @@
     the box in the button.
 */
 .group-button {
-    display: flex;
-    align-items: center;
     gap: var(--space-m);
     width: 100%;
-    min-height: var(--small-control-size);
     border-radius: var(--radius-s);
 }
 
 /* Without a list, the name is as high as the button, so that the rows do not move when the lists arrive. */
-.member-group .setting-label:not(.group-button) {
+.member-group .setting-label {
     display: flex;
     align-items: center;
-    width: fit-content;
     min-height: var(--small-control-size);
+}
+
+.member-group .setting-label:not(.group-button) {
+    width: fit-content;
 }
 
 .group-button:hover {
@@ -25,26 +25,29 @@
 }
 
 .group-button > .symbol {
+    --arrow-offset: 0.2em;
+
     flex: none;
     width: 1em;
-    line-height: 1;
-    translate: 0.2em 0;
+    translate: var(--arrow-offset) 0;
 }
 
 .group-button[aria-expanded="false"] > .symbol {
     rotate: -90deg;
-    translate: 0 -0.2em;
+    translate: 0 calc(-1 * var(--arrow-offset));
 }
 
-/* The width of a group decides about the places in it. */
+/* The width of a group decides about the places in it. The variable tells where the name on the button begins. */
 .member-group {
+    --name-start: calc(var(--symbol-size) + var(--space-m));
+
     container-type: inline-size;
 }
 
 /* The description and the warning begin where the name does. */
 .group-button + .setting-description,
 .group-warning {
-    padding-inline-start: calc(var(--symbol-size) + var(--space-m));
+    padding-inline-start: var(--name-start);
 }
 
 .group-warning {
@@ -57,7 +60,7 @@
 */
 .member-group > .tile-grid {
     padding-block: calc(var(--space-l) - var(--space-s)) calc(var(--space-xl) - var(--space-s));
-    padding-inline-start: calc(var(--symbol-size) + var(--space-m) - var(--space-s));
+    padding-inline-start: calc(var(--name-start) - var(--space-s));
     border-bottom: var(--line-width) solid var(--color-line);
 }
 

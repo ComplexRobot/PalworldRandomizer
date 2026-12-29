@@ -24,9 +24,22 @@ function Eye(): ReactNode {
     </>;
 }
 
+/** The left edge of the frames and the upper one of the first, which leave room for the turned eye. */
+const _frameEdge = -5;
+
+/** The width of the frames, and the height of both with the gap between them. */
+const _frameSize = 30;
+
+/** The upper edge of the gap. */
+const _gapStart = 8.07;
+
+/** The lower edge of the gap, in the middle of the line through the eye. */
+const _gapEnd = 10;
+
 /** The part of the eye within a frame that is turned by 45 degrees, as the line through the eye is. */
 function EyePart({ Top: top, Height: height }: IFrameProperties): ReactNode {
-    return <svg x="-5" y={top} width="30" height={height} viewBox={`-5 ${String(top)} 30 ${String(height)}`}>
+    return <svg x={_frameEdge} y={top} width={_frameSize} height={height}
+        viewBox={`${String(_frameEdge)} ${String(top)} ${String(_frameSize)} ${String(height)}`}>
         <g transform="rotate(-45 10 10)"><Eye /></g>
     </svg>;
 }
@@ -37,8 +50,8 @@ function EyePart({ Top: top, Height: height }: IFrameProperties): ReactNode {
  */
 function CrossedEye(): ReactNode {
     return <g transform="rotate(45 10 10)">
-        <EyePart Top={-5} Height={13.07} />
-        <EyePart Top={10} Height={15} />
+        <EyePart Top={_frameEdge} Height={_gapStart - _frameEdge} />
+        <EyePart Top={_gapEnd} Height={_frameEdge + _frameSize - _gapEnd} />
         <path d="M0.67 10H19.33" />
     </g>;
 }

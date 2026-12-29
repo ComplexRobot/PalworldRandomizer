@@ -1,11 +1,12 @@
 import { memo, type ReactNode, useCallback, useMemo, useState } from "react";
 import { useStore } from "zustand";
-import type { IPageServices } from "../Pages/IPageServices.ts";
+import type { IIconPictures } from "../Icons/IIconPictures.ts";
 import { TileGrid } from "../Shared/TileGrid.tsx";
 import { VisibleParts } from "../Shared/VisibleParts.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IListedMember } from "./IListedMember.ts";
 import type { IMemberMarks } from "./IMemberMarks.ts";
+import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { MemberKind } from "./MemberKind.ts";
 import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
 import { MemberTile } from "./MemberTile.tsx";
@@ -28,8 +29,11 @@ interface IMemberListProperties {
     /** Whether the whole group is disabled. */
     readonly IsDisabled: boolean;
 
-    /** What the pages of all tabs show and change together. */
-    readonly Services: IPageServices;
+    /** The settings of the randomizer. */
+    readonly Randomizer: IRandomizerCommands;
+
+    /** The pictures of the icons. */
+    readonly Icons: IIconPictures;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -37,8 +41,7 @@ interface IMemberListProperties {
 
 /** Draws the list, which follows the changes of its own group and of the areas that stay as they are in the game. */
 function DrawMemberList(properties: IMemberListProperties): ReactNode {
-    const { Group: group, IsDisabled: isDisabled, Services: services } = properties;
-    const { Randomizer: randomizer } = services;
+    const { Group: group, IsDisabled: isDisabled, Randomizer: randomizer } = properties;
     const values = useStore(randomizer.State, state => state.Values);
     const changedNames = useStore(randomizer.State, state => state.ChangedMembers[group]);
     const changed = useMemo(() => new Set(changedNames), [changedNames]);
@@ -51,7 +54,7 @@ function DrawMemberList(properties: IMemberListProperties): ReactNode {
         {properties.Members.map(member => <li key={member.Name}>
             <MemberTile Member={member} Kind={properties.Kind} Marks={properties.Marks}
                 IsOn={IsMemberOn(values[group] === true, changed, member.Name)} IsGroupDisabled={isDisabled}
-                Keeper={keptAreas.get(member.Name) ?? null} Icons={services.Icons} Visible={visible}
+                Keeper={keptAreas.get(member.Name) ?? null} Icons={properties.Icons} Visible={visible}
                 Texts={properties.Texts} OnSwitch={onSwitch} />
         </li>)}
     </TileGrid>;

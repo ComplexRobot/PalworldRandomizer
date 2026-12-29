@@ -89,15 +89,15 @@ LevelOrderName: Lowest level
 FiltersName: Filters
 FiltersCountName: "Filters ({0})"
 ElementFilterName: Element
-AlphaFilterName: Alpha Pal
-NocturnalFilterName: Nocturnal
+AlphaFilterName: &AlphaFilter Alpha Pal
+NocturnalFilterName: &NocturnalFilter Nocturnal
 RarityFilterName: Rarity
 WorkSuitabilityFilterName: Work Suitability
 LevelFilterName: Level
-SelectedFilterName: Selected
-AlphaValueName: Alpha Pal
-NocturnalValueName: Nocturnal
-SelectedValueName: Selected
+SelectedFilterName: &SelectedFilter Selected
+AlphaValueName: *AlphaFilter
+NocturnalValueName: *NocturnalFilter
+SelectedValueName: *SelectedFilter
 IncludedChoiceName: "Showing {0}"
 ExcludedChoiceName: "Hiding {0}"
 NoChoiceName: "No filter for {0}"
@@ -109,8 +109,8 @@ AreasNeedGameText: The app needs the game files to show the single areas of each
 CharactersNeedGameText: The app needs the game files to show the single characters of each group.
 GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.
 GameWithoutDotNetText: The app cannot load the game files, because .NET could not be installed. Try again on Setup.
-OpenSetupName: Choose game files
-OpenDotNetName: Open Setup
+ChooseGameFilesName: Choose game files
+OpenSetupName: Open Setup
 ShowMoreText: Show more
 ShowLessText: Show less
 PredatorKindName: Predator

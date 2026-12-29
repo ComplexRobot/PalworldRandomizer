@@ -1,12 +1,9 @@
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRowBlock } from "./IRowBlock.ts";
-import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import { RowsOf } from "./SettingRows.ts";
 
-/** What the category shows, in the order of the settings in the list. */
-export function CategoryBlocks(settings: readonly IRandomizerSetting[],
-    category: RandomizerCategory): readonly IRowBlock[] {
-    const rows = RowsOf(settings.filter(setting => setting.Category === category));
-    return Array.from(Map.groupBy(rows, row => row.Group ?? row.Name),
+/** What a category with these settings shows, in their order. */
+export function CategoryBlocks(settings: readonly IRandomizerSetting[]): readonly IRowBlock[] {
+    return Array.from(Map.groupBy(RowsOf(settings), row => row.Group ?? row.Name),
         ([name, block]) => ({ Name: name, IsGroup: block.some(row => row.Group === name), Rows: block }));
 }

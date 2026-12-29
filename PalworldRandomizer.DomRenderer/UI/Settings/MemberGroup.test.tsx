@@ -14,6 +14,9 @@ const _label = "Overworld Pals";
 /** What the group holds. */
 const _description = "All spawns outside of dungeons.";
 
+/** The members of the group. */
+const _members = "The members";
+
 /** What the group of the tests shows. */
 interface IHeldGroupProperties {
     /** The members, or null while nobody knows them. */
@@ -25,10 +28,10 @@ interface IHeldGroupProperties {
 
 /** A group that is mixed and closed at first, and takes over each change of the user. */
 function HeldGroup(properties: IHeldGroupProperties): ReactNode {
-    const { Members: members = "The members", IsDisabled: isDisabled = false } = properties;
+    const { Members: members = _members, IsDisabled: isDisabled = false } = properties;
     const [isOpen, setIsOpen] = useState(false);
     const [isOn, setIsOn] = useState<boolean | null>(null);
-    return <MemberGroup Label={_label} Description={_description} IsDisabled={isDisabled}
+    return <MemberGroup Label={_label} Description={_description} Warning={null} IsDisabled={isDisabled}
         ButtonWords={DescriptionButtonWords(EnglishTexts)}
         State={isOn === null ? "Mixed" : isOn ? "On" : "Off"} OnSwitch={setIsOn} IsOpen={isOpen} OnOpen={setIsOpen}>
         {members}
@@ -47,7 +50,7 @@ function GroupSwitch(): HTMLInputElement {
 
 /** Whether the group shows its members, whether its button tells so, and whether its switch is mixed and on. */
 function Shown(): readonly boolean[] {
-    return [screen.queryByText("The members") !== null, NameButton().getAttribute("aria-expanded") === "true",
+    return [screen.queryByText(_members) !== null, NameButton().getAttribute("aria-expanded") === "true",
         GroupSwitch().indeterminate, GroupSwitch().checked];
 }
 

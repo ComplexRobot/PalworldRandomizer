@@ -81,6 +81,12 @@ function CategoryPanel(categories: PageCategories, properties: IOpenPageProperti
     };
 }
 
+/** The content of a page or a category in a guard, which shows after an error in it that the page failed. */
+function Guarded(content: ReactNode,
+    { Texts: texts, ErrorLog: errorLog }: Pick<ITabPageProperties, "Texts" | "ErrorLog">): ReactNode {
+    return <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>{content}</DrawingGuard>;
+}
+
 /**
  * A page with the categories, which stay in the tab as the user left them. The function draws one of them. Each has a
  * guard of its own, so that an error in a hidden one leaves the one that shows.
@@ -89,10 +95,7 @@ function CategoryPage<Category extends PageCategory>(categories: PageCategories<
     drawCategory: (category: Category, properties: IOpenPageProperties) => ReactNode): IPageDrawing {
     return {
         Main: properties => <KeptCategories Current={CurrentCategory(categories, properties.Tab.Page.History)}
-            Draw={category => <DrawingGuard Texts={properties.Texts} AdviceName="FailedPageText"
-                ErrorLog={properties.ErrorLog}>
-                {drawCategory(category, properties)}
-            </DrawingGuard>} />,
+            Draw={category => Guarded(drawCategory(category, properties), properties)} />,
         Panels: properties => CategoryPanel(categories, properties),
     };
 }
@@ -140,7 +143,7 @@ function WholePage(properties: IOpenPageProperties): ReactNode {
 }
 
 /**
- * The pages with categories that the tab has shown, each as it was last, and the page that is open now. They keep their
+ * The pages with panels that the tab has shown, each as it was last, and the page that is open now. They keep their
  * order, because a page that changes its place in the document loses its scroll position.
  */
 function useKeptPages(page: IPage): readonly IPage[] {
@@ -159,17 +162,16 @@ function useKeptPages(page: IPage): readonly IPage[] {
 
 /**
  * Draws the page that is open in the tab in a frame of its own, with a guard against errors of the page. The pages
- * before it stay hidden in the document, so that their categories are as the user left them once he opens them again.
+ * with panels before it stay hidden in the document, so that their categories are as the user left them once he opens
+ * them again.
  */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
-    const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
+    const { Tab: tab } = properties;
     const [scroll] = useState(() => new ScrollPlaces());
     const pages = useKeptPages(tab.Page);
     return pages.map(page => <Activity key={page.Name} mode={page === tab.Page ? "visible" : "hidden"}>
         <PageFrame TabId={tab.Id} IsInUse={properties.IsInUse} Scroll={scroll} Tabs={properties.Tabs}>
-            <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
-                <WholePage {...properties} Tab={{ ...tab, Page: page }} Scroll={scroll} />
-            </DrawingGuard>
+            {Guarded(<WholePage {...properties} Tab={{ ...tab, Page: page }} Scroll={scroll} />, properties)}
         </PageFrame>
     </Activity>);
 }

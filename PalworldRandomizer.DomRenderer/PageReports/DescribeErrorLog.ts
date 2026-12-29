@@ -1,22 +1,21 @@
+import { ErrorLogEntryEnd } from "../Renderer/ErrorLogEntryEnd.ts";
+
 /** The most entries of each part of the log that the text names, because the browser limits the length of a message. */
 const _mostEntries = 20;
 
 /** The most characters of the text of an entry. */
 const _textLength = 200;
 
-/** What ends an entry of the log. */
-const _entryEnd = "\n\n\n";
-
 /** The time and the first line of each entry in the part of the log, without the stack that can follow it. */
 function EntriesIn(part: string): readonly string[] {
-    return part.split(_entryEnd).filter(entry => entry.trim() !== "").map(entry => {
+    return part.split(ErrorLogEntryEnd).filter(entry => entry.trim() !== "").map(entry => {
         const [time = "", text = ""] = entry.trim().split("\n");
         return `${time} ${text.slice(0, _textLength)}`;
     });
 }
 
 /** The number of the entries in the part of the log, whose place the words name, and the newest of them. */
-function LinesOf(part: string, place: string): readonly string[] {
+function LinesOf(part: string, place: "before" | "after"): readonly string[] {
     const entries = EntriesIn(part);
     return [
         `Entries of the error log from ${place} the start of the report script: ${String(entries.length)}`,

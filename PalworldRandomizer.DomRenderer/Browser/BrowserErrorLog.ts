@@ -1,3 +1,4 @@
+import { ErrorLogEntryEnd } from "../Renderer/ErrorLogEntryEnd.ts";
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
@@ -55,7 +56,7 @@ export class BrowserErrorLog {
      * its oldest text. Writes the entry to the console when the browser refuses the storage.
      */
     public Add(text: string): void {
-        const entry = `${Time()}\n${text}\n\n\n`;
+        const entry = `${Time()}\n${text}${ErrorLogEntryEnd}`;
 
         try {
             const log = `${this._page.localStorage.getItem(ErrorLogKey) ?? ""}${entry}`;

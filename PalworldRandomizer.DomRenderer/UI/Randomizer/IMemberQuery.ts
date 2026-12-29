@@ -16,8 +16,9 @@ export interface IMemberQuery {
     readonly IsReversed: boolean;
 
     /**
-     * The names of the members that were on when the user last changed the search, a filter or the order. The filter
-     * for the selected members goes by these, so that a member that the user turns on or off stays in its place.
+     * The names of the members that were on when the user last changed the search, a filter or the order, or when the
+     * game was loaded, whichever came later. The filter for the selected members goes by these, so that a member that
+     * the user turns on or off stays in its place.
      */
     readonly HeldOn: ReadonlySet<string>;
 }

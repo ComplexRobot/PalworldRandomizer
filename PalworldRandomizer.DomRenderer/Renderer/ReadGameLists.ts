@@ -50,7 +50,7 @@ function IsNumberOrNull(value: unknown): value is number | null {
 }
 
 /** Whether the value is true or false. */
-function IsSwitch(value: unknown): value is boolean {
+function IsBoolean(value: unknown): value is boolean {
     return typeof value === "boolean";
 }
 
@@ -83,13 +83,13 @@ function AreaIn(fields: MessageFields, characters: readonly IGameCharacter[]): I
 function CharacterIn(fields: MessageFields, lists: IReferredLists): IGameCharacter {
     return {
         Symbol: ValueOf(fields, "Symbol", IsText), Group: ValueOf(fields, "Group", IsText),
-        IsBoss: ValueOf(fields, "IsBoss", IsSwitch), Kind: ValueOf(fields, "Kind", IsKindOrNull),
+        IsBoss: ValueOf(fields, "IsBoss", IsBoolean), Kind: ValueOf(fields, "Kind", IsKindOrNull),
         Icon: ValueOf(fields, "Icon", IsTextOrNull),
         Elements: ValueOf(fields, "Elements", IsNumberList)
             .map(place => ItemAt(lists.Elements, place, "ElementTypes")),
-        IsNocturnal: ValueOf(fields, "IsNocturnal", IsSwitch), Rarity: ValueOf(fields, "Rarity", IsNumber),
+        IsNocturnal: ValueOf(fields, "IsNocturnal", IsBoolean), Rarity: ValueOf(fields, "Rarity", IsNumber),
         WorkKinds: lists.WorkKinds(ValueOf(fields, "Work", IsNumber)),
-        IsInPalpedia: ValueOf(fields, "IsInPalpedia", IsSwitch),
+        IsInPalpedia: ValueOf(fields, "IsInPalpedia", IsBoolean),
         Names: ItemAt(lists.Names, ValueOf(fields, "Names", IsNumber), "Names"),
     };
 }

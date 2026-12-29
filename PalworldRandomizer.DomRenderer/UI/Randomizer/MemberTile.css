@@ -172,10 +172,12 @@
 .element-marks {
     --mark-size: 1.125rem;
     --mark-overlap: 0.5625rem;
+    --mark-overhang-below: 0.1875rem;
+    --mark-overhang-beside: 0.3125rem;
 
     position: absolute;
-    inset-block-start: calc(var(--space-s) + var(--icon-size) - var(--mark-size) + 0.1875rem);
-    inset-inline-end: calc(50% - var(--icon-size) / 2 - 0.3125rem);
+    inset-block-start: calc(var(--space-s) + var(--icon-size) - var(--mark-size) + var(--mark-overhang-below));
+    inset-inline-end: calc(50% - var(--icon-size) / 2 - var(--mark-overhang-beside));
     display: flex;
     isolation: isolate;
 }

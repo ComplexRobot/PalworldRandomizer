@@ -1,6 +1,6 @@
 import { memo, type ReactNode, useId } from "react";
 import type { IIconPictures } from "../Icons/IIconPictures.ts";
-import type { VisibleParts } from "../Shared/VisibleParts.ts";
+import type { IVisibleParts } from "../Shared/IVisibleParts.ts";
 import { type Texts, TextWith } from "../Texts/Texts.ts";
 import { BreakableName } from "./BreakableName.tsx";
 import type { IListedMember } from "./IListedMember.ts";
@@ -34,7 +34,7 @@ interface IMemberTileProperties {
     readonly Icons: IIconPictures;
 
     /** Tells whether the tile is near the view. */
-    readonly Visible: VisibleParts;
+    readonly Visible: IVisibleParts;
 
     /** The texts of the UI. */
     readonly Texts: Texts;

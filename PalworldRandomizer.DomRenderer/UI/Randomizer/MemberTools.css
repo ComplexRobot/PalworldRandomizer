@@ -20,13 +20,14 @@
 }
 
 /*
-    The hint gets smaller where the box has no room for the longest one, that of the areas. The pixels and the rem are
-    what SearchBox.css and TextBox.css leave beside it: the line, the space at both ends and the button.
+    The hint gets smaller where the box has no room for the longest one, that of the areas. SearchBox.css and
+    TextBox.css take the rest of the width: the button, the space at both ends and the lines.
 */
 .tool-row .search-box::placeholder {
     --longest-hint: 14;
 
-    font-size: min(1em, (100cqi - 1rem - 38px) / var(--longest-hint));
+    font-size: min(1em, (100cqi - var(--clear-button-width) - 2 * var(--space-s) - var(--space-l)
+        - 2 * var(--line-width)) / var(--longest-hint));
 }
 
 /*

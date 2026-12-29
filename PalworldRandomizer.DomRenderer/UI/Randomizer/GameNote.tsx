@@ -42,8 +42,8 @@ function FilesNote(properties: IFilesNoteProperties): ReactNode {
     const hasFiles = useStore(files.State, IsLoadingGame) && files.Offers.Tests;
     const lacksDotNet = useInstallation(properties.DotNet)?.Kind === "Failed";
     const isLoading = hasFiles && !lacksDotNet;
-    const [text, buttonText] = hasFiles ? ["GameWithoutDotNetText", "OpenDotNetName"]
-        : [MemberTextNames(properties.Kind).MissingGame, "OpenSetupName"];
+    const [text, buttonText] = hasFiles ? ["GameWithoutDotNetText", "OpenSetupName"]
+        : [MemberTextNames(properties.Kind).MissingGame, "ChooseGameFilesName"];
     return <div className="game-note" data-is-loading={isLoading}>
         <p role="status">{TextOf(texts, isLoading ? "GameLoadingText" : text)}</p>
         {!isLoading && <button type="button" className="flat-button framed-button" onClick={properties.OnOpenSetup}>

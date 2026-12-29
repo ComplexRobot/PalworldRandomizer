@@ -8,11 +8,6 @@ export function FirstGroupsView(kind: MemberKind): IGroupsView {
     return { Query: FirstQuery(kind), Game: null, ShowsFilters: false, Opened: new Set(), Closed: new Set() };
 }
 
-/** Whether the text searches for anything, which spaces alone do not. */
-export function IsSearching(searchText: string): boolean {
-    return searchText.trim() !== "";
-}
-
 /** The names with this one among them, or without it. */
 function With(names: ReadonlySet<string>, name: string, isAmong: boolean): ReadonlySet<string> {
     const others = [...names].filter(other => other !== name);

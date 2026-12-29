@@ -3,7 +3,7 @@ import { GameIcon } from "../Icons/GameIcon.tsx";
 import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, TextWith } from "../Texts/Texts.ts";
 import { ChoiceMark } from "./ChoiceMark.tsx";
-import { FilterBeside, FilterFocusOptions } from "./FilterFocus.ts";
+import { ActiveFilterClass, FilterBeside, FilterFocusOptions } from "./FilterFocus.ts";
 import { ChoiceName, FullValueName } from "./FilterTexts.ts";
 import type { IMemberTools } from "./IMemberTools.ts";
 import { WithChoice } from "./MemberQuery.ts";
@@ -30,8 +30,8 @@ export function ActiveFilters(properties: IActiveFiltersProperties): ReactNode {
     return <>
         {active.map(({ Filter: filter, Value: value, Choice: choice }) => {
             const name = FullValueName(filter, value, texts);
-            return <button type="button" className="flat-button framed-button active-filter" data-choice={choice}
-                key={`${filter} ${value.Value}`} onClick={event => {
+            return <button type="button" className={`flat-button framed-button ${ActiveFilterClass}`}
+                data-choice={choice} key={`${filter} ${value.Value}`} onClick={event => {
                     const beside = FilterBeside(event.currentTarget);
 
                     if (beside === null) {

@@ -1,4 +1,5 @@
 import type { ChangedMembers } from "./ChangedMembers.ts";
+import { GroupsAmong } from "./GroupsAmong.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 
 /** The names in the saved list of a group, each once, or none when it is no list. */
@@ -12,6 +13,6 @@ function NamesIn(saved: unknown): readonly string[] {
  * its keys. A group has an empty list when it is missing or no list of names is there.
  */
 export function SavedMembers(settings: readonly IRandomizerSetting[], saved: object): ChangedMembers {
-    return Object.fromEntries(settings.filter(setting => setting.MemberKind !== null)
-        .map(({ Name: group }) => [group, NamesIn(Reflect.get(saved, group))] as const));
+    return Object.fromEntries(GroupsAmong(settings).map(group =>
+        [group, NamesIn(Reflect.get(saved, group))] as const));
 }

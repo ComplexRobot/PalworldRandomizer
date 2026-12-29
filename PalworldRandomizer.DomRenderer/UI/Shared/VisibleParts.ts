@@ -1,3 +1,5 @@
+import type { IVisibleParts } from "./IVisibleParts.ts";
+
 /** How far from the visible part an element counts, above and below: as far as this part is high. */
 const _margin = "100% 0px";
 
@@ -8,7 +10,7 @@ function ScrollingPart(element: Element): Element | null {
 }
 
 /** Tells of each element that it follows, all in one part of the page that scrolls, whether it is near what shows. */
-export class VisibleParts {
+export class VisibleParts implements IVisibleParts {
     /** The function that takes the changes of each element. */
     private readonly _followers = new Map<Element, (isNear: boolean) => void>();
 

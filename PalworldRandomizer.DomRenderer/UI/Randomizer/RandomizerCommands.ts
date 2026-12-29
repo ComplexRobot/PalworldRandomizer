@@ -9,7 +9,6 @@ import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { ISaveListener } from "./ISaveListener.ts";
-import { WithMember } from "./MemberRules.ts";
 import { WithMembers } from "./MemberSwitches.ts";
 import { SameJson } from "./SameJson.ts";
 import { ChangedState } from "./SavedRandomizer.ts";
@@ -95,8 +94,7 @@ export class RandomizerCommands implements IRandomizerCommands {
      * it. Throws for a member that the group does not have in the loaded game, and then changes nothing.
      */
     public ChangeMember(choice: IMemberChoice): void {
-        this.RequireMembers(choice.Group, [choice.Name]);
-        this.ChangeGroups(state => WithMember(state, choice));
+        this.ChangeMembers(new Map([[choice.Group, [choice.Name]]]), choice.IsOn);
     }
 
     /**

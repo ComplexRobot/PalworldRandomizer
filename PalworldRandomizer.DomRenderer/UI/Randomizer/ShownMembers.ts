@@ -1,7 +1,6 @@
 import { MatchesSearch } from "../Shared/MatchesSearch.ts";
 import type { ChosenValues } from "./ChosenValues.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
-import { IsSearching } from "./GroupsView.ts";
 import type { IActiveFilter } from "./IActiveFilter.ts";
 import type { IFilteredMember } from "./IFilteredMember.ts";
 import type { IMemberFacts } from "./IMemberFacts.ts";
@@ -19,6 +18,11 @@ export function ActiveFiltersOf(facts: IMemberFacts, chosen: ChosenValues): read
             const choice = ChoiceOf(chosen, name, value.Value);
             return choice === null ? [] : [{ Filter: name, Value: value, Choice: choice }];
         }));
+}
+
+/** Whether the text searches for anything, which spaces alone do not. */
+function IsSearching(searchText: string): boolean {
+    return searchText.trim() !== "";
 }
 
 /** Whether the search or a filter can hide a member. */

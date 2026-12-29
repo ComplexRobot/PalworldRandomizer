@@ -11,7 +11,7 @@ interface IMemberGroupProperties extends IRowLook, Pick<ComponentProps<typeof Mi
     readonly children: ReactNode;
 
     /** What the user has to know before turning the group or a member on, or null for nothing. */
-    readonly Warning?: string | null;
+    readonly Warning: string | null;
 
     /** Whether the group is open and shows its members. */
     readonly IsOpen: boolean;
@@ -28,7 +28,7 @@ interface IMemberGroupProperties extends IRowLook, Pick<ComponentProps<typeof Mi
  */
 export function MemberGroup(properties: IMemberGroupProperties): ReactNode {
     const { children: members, Label: label, IsOpen: isOpen, OnOpen: onOpen } = properties;
-    const { IsDisabled: isDisabled = false, Warning: warning = null } = properties;
+    const { IsDisabled: isDisabled = false, Warning: warning } = properties;
     const switchId = useId();
     const warningId = useId();
     const nameButton = members === null ? null

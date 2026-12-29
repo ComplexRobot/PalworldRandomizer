@@ -3,6 +3,7 @@ import type { FilterChoice } from "./FilterChoice.ts";
 import type { FilterName } from "./FilterName.ts";
 import type { IMemberQuery } from "./IMemberQuery.ts";
 import type { MemberKind } from "./MemberKind.ts";
+import type { QueryChange } from "./QueryChange.ts";
 
 /** What a list shows first: every member, in the default order. */
 export function FirstQuery(kind: MemberKind): IMemberQuery {
@@ -13,8 +14,7 @@ export function FirstQuery(kind: MemberKind): IMemberQuery {
 }
 
 /** The query after a change of the user, while the members with the names in the last argument are on. */
-export function ChangedQuery(query: IMemberQuery, change: Partial<Omit<IMemberQuery, "HeldOn">>,
-    on: ReadonlySet<string>): IMemberQuery {
+export function ChangedQuery(query: IMemberQuery, change: QueryChange, on: ReadonlySet<string>): IMemberQuery {
     return { ...query, ...change, HeldOn: on };
 }
 

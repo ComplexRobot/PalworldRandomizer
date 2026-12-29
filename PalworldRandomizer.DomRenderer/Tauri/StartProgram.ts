@@ -105,7 +105,8 @@ function LineWriter(child: Child): (line: string) => Promise<void> {
  * launcher cannot use that .NET. Hands logError the end of the process as one error, with what the process wrote to its
  * standard error, unless its launcher found no .NET in those places or none that it could load. Calls tellAnswer after
  * the first line. Hands takeState each later line with a state of a request, and logError each other one, which tells
- * why a .NET that the app no longer needs or a program of another version of the app stays.
+ * why a .NET that the app no longer needs or a program of another version of the app stays, what the game files lack or
+ * that an icon was not saved.
  */
 export async function StartProgram(dotNet: IDotNetCandidate, logError: (error: unknown) => void,
     tellAnswer: () => void, takeState: (line: string) => void): Promise<IAppProgram> {
