@@ -71,7 +71,8 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
     });
     return <>
         {loaded === null
-            ? <GameNote Kind={kind} Files={services.GameFiles} Texts={texts} OnOpenSetup={properties.OnOpenSetup} />
+            ? <GameNote Kind={kind} Files={services.GameFiles} DotNet={services.DotNet} Texts={texts}
+                OnOpenSetup={properties.OnOpenSetup} />
             : <MemberTools Kind={kind} View={viewStore} Loaded={loaded} Disabled={disabled} Words={words}
                 Randomizer={randomizer} Icons={services.Icons} Texts={texts} />}
         <div className="setting-rows" data-members={kind} ref={rows}>

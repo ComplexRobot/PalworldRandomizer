@@ -108,7 +108,9 @@ DeselectShownName: "Deselect all shown ({0})"
 AreasNeedGameText: The app needs the game files to show the single areas of each group.
 CharactersNeedGameText: The app needs the game files to show the single characters of each group.
 GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.
+GameWithoutDotNetText: The app cannot load the game files, because .NET could not be installed. Try again on Setup.
 OpenSetupName: Choose game files
+OpenDotNetName: Open Setup
 ShowMoreText: Show more
 ShowLessText: Show less
 PredatorKindName: Predator

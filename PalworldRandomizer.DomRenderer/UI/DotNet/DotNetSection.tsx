@@ -1,10 +1,10 @@
 import { type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
-import type { DotNetState } from "../Host/DotNetState.js";
 import type { IDotNetSetup } from "../Host/IDotNetSetup.js";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
 import { ToastExtras } from "../Toasts/ToastExtras.tsx";
 import { DotNetContent } from "./DotNetContent.ts";
+import { useInstallation } from "./Installation.tsx";
 import { SectionFocus } from "./SectionFocus.ts";
 
 /** What the section about .NET shows and acts on. */
@@ -51,10 +51,9 @@ function StateSection(properties: IStateSectionProperties): ReactNode {
  */
 export function DotNetSection(properties: IDotNetSectionProperties): ReactNode {
     const { Setup: setup, Texts: texts } = properties;
-    const [state, setState] = useState<DotNetState | null>(null);
+    const state = useInstallation(setup);
     const [focus] = useState(() => new SectionFocus());
     const kind = state?.Kind;
-    useLayoutEffect(() => setup.Watch(setState), [setup]);
     useLayoutEffect(() => {
         focus.Leave();
     }, [focus, kind]);

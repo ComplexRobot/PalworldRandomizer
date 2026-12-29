@@ -16,6 +16,7 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_archive import DOTNET_ARCHIVE, unpack_archive
 from desktop.dotnet_program import PROGRAM_ENDED
 from desktop.limits import START_SECONDS, WAIT_SECONDS
+from desktop.randomizer_steps import open_randomizer_page
 from desktop.setup_texts import READY, WAITING, section_controls
 from desktop.system_traits import EMPTIED_LIBRARY
 from driver.app_data import CLOSE_MESSAGE, DOTNET_VERSION, dotnet_folder
@@ -51,6 +52,9 @@ DAMAGED = " is damaged: "
 
 TRY_AGAIN = "Try again"
 OPEN_PAGE = "Open download page"
+
+# The button in the note over the areas, which shows only while the app has both game files and could not install .NET.
+OPEN_SETUP = "Open Setup"
 
 # The name of the section about .NET on Setup, the first category of the Settings page.
 DOTNET_SECTION = ".NET"
@@ -145,16 +149,17 @@ class DotnetTests(DesktopTestCase):
         program.chmod(0o755)
         return {"PATH": f"{folder}{os.pathsep}{os.environ['PATH']}"}
 
-    # Closes the toast about the failed installation with its X, opens Setup, which says that the game files wait for
-    # .NET, and tries again there. The button on Setup is as high as the one of the toast and can lie below the edge of
-    # the window.
+    # Closes the toast about the failed installation with its X and opens Setup by the note in the place of the areas.
+    # Setup says that the game files wait for .NET, and the test tries again there. The button on Setup is as high as
+    # the one of the toast and can lie below the edge of the window.
     def try_again_on_setup(self, session: Session) -> None:
         steps = self.shared_steps(session)
         step = "open Setup"
         in_toast, = _named(_toast_buttons(session.read_controls()), TRY_AGAIN)
         self.click_in_toast(session, CLOSE_MESSAGE)
         self.wait_for_try_again(session, "click the X of the toast", IN_TOAST, _toast_buttons, False, WAIT_SECONDS)
-        self.open_settings_page(session)
+        open_randomizer_page(steps)
+        steps.click_button("open the areas", OPEN_SETUP)
         self.wait_for_try_again(session, step, ON_SETUP, _dotnet_buttons, True, WAIT_SECONDS)
         self.wait_for_setup(session, step, WAIT_SECONDS, WAITING)
         button = self.scroll_to_try_again(session, steps, in_toast.bounds.height)
