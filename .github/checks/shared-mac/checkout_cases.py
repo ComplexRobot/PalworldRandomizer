@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 
 import checkout
+from case_tools import commit_all
 from git import git
 
 
@@ -21,9 +22,7 @@ class MergeCases(unittest.TestCase):
             git(self.folder, "checkout", "--quiet", parent)
 
         (self.folder / "file.txt").write_text(text)
-        git(self.folder, "add", "file.txt")
-        git(self.folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "text")
-        return git(self.folder, "rev-parse", "HEAD")
+        return commit_all(self.folder)
 
     # Gives each case an empty repo.
     def setUp(self) -> None:

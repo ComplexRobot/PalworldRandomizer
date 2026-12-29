@@ -5,11 +5,11 @@ from collections.abc import Mapping, Set
 from board import NOT_NEEDED, RESULTS, Board, ended_macs, with_ended
 from checks import print_warning
 from commands import FAULTS
+from coordinator_history import CoordinatorHistory
 from coordinator_hub import CoordinatorHub
-from history import History
+from coordinator_merges import CoordinatorMerges
 from mac_run import MacRun
 from mark import Mark
-from merges import Merges
 from pull_request import PullRequest
 from result import SCRIPT_ENDED
 from status import PENDING, SUCCESS, Status
@@ -37,7 +37,7 @@ ENDED_SECONDS = 300
 class Coordinator:
     # Takes the hub, the history and the merges of the heads and the ID of the coordinator's own run. Knows no run yet
     # that has a machine or is about to end.
-    def __init__(self, hub: CoordinatorHub, history: History, merges: Merges, run: int) -> None:
+    def __init__(self, hub: CoordinatorHub, history: CoordinatorHistory, merges: CoordinatorMerges, run: int) -> None:
         self._hub = hub
         self._history = history
         self._merges = merges
@@ -45,8 +45,8 @@ class Coordinator:
         self._machines: set[int] = set()
         self._ending: set[int] = set()
 
-    # Looks again and again until look returns that nothing is left to do. A look that fails says nothing. Returns
-    # whether something is left at the end, in seconds since 1970.
+    # Looks again and again until look returns that nothing is left to do, or until the end, in seconds since 1970. A
+    # look that fails says nothing. Returns whether something may be left.
     def work(self, end: float) -> bool:
         while time.time() < end:
             try:
@@ -98,7 +98,7 @@ class Coordinator:
         return board
 
     # The board after each waiting head that needs no Mac got its result, whose address leads to the log of this run. A
-    # head for which somebody asked for a Mac still gets one.
+    # head still gets a Mac when a person or the coordinator, and not a Tests run, started its newest request.
     def _leave_out(self, board: Board, newest: Mapping[str, MacRun]) -> Board:
         undecided = [each for head, each in board.pull_requests.items() if each.status.mark is Mark.WAITING
             and not (head in newest and newest[head].is_asked_for)]
@@ -221,9 +221,9 @@ def without_end(status: Status, address: str) -> Status:
     return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
-# Whether the pull request with a result needs a new one: somebody asked for a Mac since, it needed none and any request
-# started since, or it lacked something and its Tests run ended green since. A pull request can need a Mac after its
-# base changed, and closing and reopening it starts a Tests run, which brings such a request.
+# Whether the pull request with a result needs a new one: a person or the coordinator asked for a Mac since, it needed
+# none and any request started since, or it lacked something and its Tests run ended green since. A pull request can
+# need a Mac after its base changed, and closing and reopening it starts a Tests run, which brings such a request.
 def is_outdated(pull_request: PullRequest, request: MacRun | None) -> bool:
     written = pull_request.status.written
     is_newer = request is not None and request.started > written

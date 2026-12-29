@@ -2,8 +2,8 @@
 import enum
 
 
-# No Mac had the head, a Mac tests it, all its Mac tests passed, one failed, it lacks something without which no Mac can
-# test it, or a Mac had it and gave no result.
+# No Mac had the head, a Mac tests it, all its Mac tests passed or it needs none, one failed, it lacks something without
+# which no Mac can test it, or a Mac had it and gave no result.
 class Mark(enum.Enum):
     WAITING = ""
     TESTING = "testing"

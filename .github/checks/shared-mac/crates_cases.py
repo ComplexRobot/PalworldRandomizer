@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from case_tools import commit_all
 from checks import CHECKS_FOLDER
 from git import git
 
@@ -42,8 +43,7 @@ class CratesCases(unittest.TestCase):
         (checkout / LOCK).parent.mkdir(parents=True)
         (checkout / LOCK).write_text(lock)
         git(checkout, "init", "--quiet")
-        git(checkout, "add", LOCK)
-        git(checkout, "-c", "user.name=cases", "-c", "user.email=cases@localhost", "commit", "--quiet", "-m", "head")
+        commit_all(checkout)
         return checkout
 
     # Runs the script in the checkout with the crates in the folder of the Mac, and returns its outputs.

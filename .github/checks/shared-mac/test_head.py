@@ -109,8 +109,8 @@ class HeadTest:
         if (folders.CHECKOUT / TEST_GROUPS).exists():
             self._run_script(REMOVAL_SCRIPT, "remove", GROUP)
 
-        self._run_script(SCRIPT, "macOS", "desktop")
-        self._run_script(SCRIPT, "macOS", "platform")
+        for part in ("desktop", "platform"):
+            self._run_script(SCRIPT, "macOS", part)
 
     # Runs the script of the checkout with the arguments and waits for its end. Fails when it ends with an error that no
     # step explains.

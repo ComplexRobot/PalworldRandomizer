@@ -32,7 +32,8 @@ class Status:
         address, _, mark = url.partition("#")
         return Status(state, description, address, Mark(mark), written)
 
-    # The ID of the run in the address, whose Mac tests or tested the head.
+    # The ID of the run in the address. It is the run whose Mac tests or tested the head. For a head that needs no Mac
+    # it is the run of the coordinator, and for one whose other test failed it is its Tests run.
     @property
     def run(self) -> int:
         return int(re.search(r"/runs/(\d+)", self.address)[1])

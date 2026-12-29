@@ -11,6 +11,7 @@ from pathlib import Path
 from unittest import mock
 
 import checkout
+from case_tools import commit_all
 from checks import CHECKS_FOLDER
 from git import git
 
@@ -28,8 +29,7 @@ def changed_repo(path: str) -> Iterator[None]:
         changed = folder / path
         changed.parent.mkdir(parents=True, exist_ok=True)
         changed.write_text("changed")
-        git(folder, "add", path)
-        git(folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "head")
+        commit_all(folder)
         yield
 
 

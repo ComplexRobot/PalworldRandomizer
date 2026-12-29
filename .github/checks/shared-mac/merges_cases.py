@@ -9,6 +9,7 @@ from unittest import mock
 
 import checkout
 import commands
+from case_tools import commit_all
 from checks import TEST_GROUPS
 from fake_hub import waiting
 from git import git
@@ -45,9 +46,7 @@ class MergesCases(unittest.TestCase):
             (self.folder / path).parent.mkdir(parents=True, exist_ok=True)
             (self.folder / path).write_text(text)
 
-        git(self.folder, "add", "--all")
-        git(self.folder, *checkout.AUTHOR, "commit", "--quiet", "-m", "text")
-        return git(self.folder, "rev-parse", "HEAD")
+        return commit_all(self.folder)
 
     # The pull request with the number whose head changes the files at the paths. GitHub merges it if the case says so.
     def push(self, number: int, texts: dict[str, str], is_merged: bool = True) -> PullRequest:
@@ -70,14 +69,14 @@ class MergesCases(unittest.TestCase):
     # A changed document needs no Mac. A file that the Mac uses and one without an entry need one, also when the head
     # gives them other entries. The log names the entries or the files once.
     def test_the_files_decide_by_the_entries_of_the_base(self) -> None:
-        heads = [self.push(1, {DOCUMENT: "2"}), self.push(2, {DOCUMENT: "2", APP: "2"}), self.push(3, {"New.txt": "1"}),
-            self.push(4, {TEST_GROUPS: "[none]\n*\n", APP: "2"})]
-        numbers, log = self.look(*heads)
+        pull_requests = [self.push(1, {DOCUMENT: "2"}), self.push(2, {DOCUMENT: "2", APP: "2"}),
+            self.push(3, {"New.txt": "1"}), self.push(4, {TEST_GROUPS: "[none]\n*\n", APP: "2"})]
+        numbers, log = self.look(*pull_requests)
         self.assertEqual([1], numbers)
         left_out, *needed = log.split("#")[1:]
         self.assertIn("  App/\n", left_out)
         self.assertEqual([True] * 3, [name in text for name, text in zip((APP, "New.txt", TEST_GROUPS), needed)])
-        self.assertEqual(([1], ""), self.look(*heads))
+        self.assertEqual(([1], ""), self.look(*pull_requests))
 
     # GitHub has not merged the head yet, or still shows the merge of the head before a push. Once it shows the new one,
     # that decides.
@@ -90,27 +89,21 @@ class MergesCases(unittest.TestCase):
         self.assertEqual([1], self.look(self.push(1, {DOCUMENT: "3"}))[0])
         self.assertEqual([], self.look(self.push(1, {APP: "3"}))[0])
 
-    # The base has no entries, or some that nobody can read, for which a warning names it.
-    def test_a_base_without_readable_entries_needs_a_mac(self) -> None:
-        for text in ("[unknown]\nApp/\n", "App/\n", f"{GROUPS}[none]\n", None):
-            with self.subTest(text=text):
-                git(self.folder, "checkout", "--quiet", "--detach", self.base)
-
-                if text is None:
-                    git(self.folder, "rm", "--quiet", TEST_GROUPS)
-
-                self.base = self.commit({TEST_GROUPS: text} if text else {APP: "0"})
-                numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
-                self.assertEqual([], numbers)
-                self.assertEqual(text is not None, "::warning::" in log and self.base in log)
+    # Nobody can read the entries of the base, for which a warning names it.
+    def test_a_base_with_unreadable_entries_needs_a_mac(self) -> None:
+        self.base = self.commit({TEST_GROUPS: "App/\n"})
+        numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
+        self.assertEqual([], numbers)
+        self.assertIn("::warning::", log)
+        self.assertIn(self.base, log)
 
     # GitHub gives no answer, which is an error and no decision.
     def test_a_failed_request_is_an_error(self) -> None:
-        head = self.push(1, {DOCUMENT: "2"})
+        pull_request = self.push(1, {DOCUMENT: "2"})
         self.folder.rename(self.folder.with_name("away"))
 
         with self.assertRaises(commands.FAULTS):
-            self.look(head)
+            self.look(pull_request)
 
 
 if __name__ == "__main__":

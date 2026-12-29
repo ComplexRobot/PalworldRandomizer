@@ -11,8 +11,8 @@ from unittest import mock
 
 import folders
 import test_head
-from case_tools import runs
-from checkout import AUTHOR, Conflict
+from case_tools import commit_all, runs
+from checkout import Conflict
 from checks import CHECKS_FOLDER, NOTES_FILE, TEST_GROUPS, Note
 from git import git
 from mark import Mark
@@ -29,6 +29,9 @@ print(sorted(os.environ), flush=True)
 subprocess.Popen(["sleep", "987"])
 time.sleep(987)
 """
+
+# The document in the checkout, which no Mac uses.
+DOCUMENT = "README.md"
 
 # The errors of a command of git or gh that failed.
 FAILURE = subprocess.CalledProcessError(128, "git")
@@ -53,9 +56,7 @@ class HeadCases(unittest.TestCase):
         self.addCleanup(temporary.cleanup)
         self.folder = Path(temporary.name)
         self.hub = mock.Mock(pull_requests=lambda: [TESTED])
-        self.script = self.folder / "checkout" / test_head.SCRIPT
-        self.script.parent.mkdir(parents=True)
-        self.script.write_text("")
+        self.log = self.folder / "log.txt"
 
         for patch in (*(mock.patch.object(folders, name, self.folder / place) for name, place in (("FOLDER", "."),
             ("CHECKOUT", "checkout"), ("TEMP", "temp"), ("RESULT", "result.json"))),
@@ -63,13 +64,16 @@ class HeadCases(unittest.TestCase):
             patch.start()
             self.addCleanup(patch.stop)
 
+        self.script = folders.CHECKOUT / test_head.SCRIPT
+        self.script.parent.mkdir(parents=True)
+        self.script.write_text("")
+
     # The mark and the description of the result. Leaves no temporary folder for the next round of a case.
     def result(self) -> tuple[Mark, str]:
-        log = self.folder / "log.txt"
-        log.touch()
+        self.log.touch()
 
         try:
-            return test_head.HeadTest(self.hub, TESTED, log).run()
+            return test_head.HeadTest(self.hub, TESTED, self.log).run()
         finally:
             shutil.rmtree(folders.TEMP, ignore_errors=True)
 
@@ -83,7 +87,7 @@ class HeadCases(unittest.TestCase):
 
         self.assertEqual((Mark.FAILED, "Failed: Hanging step ran into the limit of 0.05 minutes"), (mark, description))
         self.assertFalse(runs("sleep 987"))
-        log = (self.folder / "log.txt").read_text()
+        log = self.log.read_text()
         self.assertIn("RUNNER_TEMP", log)
         self.assertNotIn("TOKEN", log)
 
@@ -101,46 +105,43 @@ class HeadCases(unittest.TestCase):
             with self.subTest(tests=tests), mock.patch.object(test_head, "LOOK_SECONDS", 0):
                 self.hub = mock.Mock(spec=["pull_requests"], pull_requests=lambda: [replace(TESTED, tests=tests)])
                 self.assertEqual((Mark.PASSED, "Passed"), self.result())
-                log = (self.folder / "log.txt").read_text()
+                log = self.log.read_text()
                 self.assertEqual(["part desktop", "part platform"], log.splitlines()[-2:])
 
     # Commits a checkout with a document, the entries and the real test_groups.py, to which the pull request added the
     # code. The tests print the names of the files and folders that they find.
     def commit_checkout(self, entries: str, added: str = "") -> None:
-        folder = self.folder / "checkout"
-
         for module in CHECKS_FOLDER.glob("*.py"):
             shutil.copy(module, self.script.parent)
 
-        script = folder / test_head.REMOVAL_SCRIPT
+        script = folders.CHECKOUT / test_head.REMOVAL_SCRIPT
         script.write_text(script.read_text().replace("\nif __name__ ==", f"\n{added}\n\nif __name__ =="))
-        (folder / TEST_GROUPS).write_text(entries)
-        (folder / "README.md").touch()
+        (folders.CHECKOUT / TEST_GROUPS).write_text(entries)
+        (folders.CHECKOUT / DOCUMENT).touch()
         self.script.write_text("import os; print(sorted(os.listdir()))")
-
-        for command in (["init"], ["add", "--all"], [*AUTHOR, "commit", "-m", "text"]):
-            git(folder, *command)
+        git(folders.CHECKOUT, "init", "--quiet")
+        commit_all(folders.CHECKOUT)
 
     # Both parts run without the file that has no entry for a Mac, also when the pull request adds a group of tests that
     # the default branch does not know. The script that removes the file sees no token.
     def test_a_file_that_no_mac_uses_is_gone(self) -> None:
         for heading, added in (("mac", ""), ("mac new", 'TESTS["new"] = "New tests"\nprint(sorted(os.environ))')):
             with self.subTest(heading=heading), mock.patch.dict(os.environ, {"GH_TOKEN": "secret"}):
-                self.commit_checkout(f"[{heading}]\n.github/\n\n[none]\nREADME.md\n", added)
+                self.commit_checkout(f"[{heading}]\n.github/\n\n[none]\n{DOCUMENT}\n", added)
                 self.assertEqual((Mark.PASSED, "Passed"), self.result())
-                log = (self.folder / "log.txt").read_text()
+                log = self.log.read_text()
                 self.assertEqual(["['.git', '.github']"] * 2, log.splitlines()[-2:])
                 self.assertNotIn("TOKEN", log)
 
     # The entries of the pull request cannot be read. The head fails without its tests, and the description names the
     # script, whose output in the log says why.
     def test_a_removal_that_fails_fails_the_head(self) -> None:
-        self.commit_checkout("[unknown]\nREADME.md\n")
+        self.commit_checkout(f"[unknown]\n{DOCUMENT}\n")
         self.assertEqual((Mark.FAILED, "Failed: .github/checks/test_groups.py remove mac ended with exit code 1"),
             self.result())
-        log = (self.folder / "log.txt").read_text()
+        log = self.log.read_text()
         self.assertIn("[unknown]", log)
-        self.assertNotIn("README.md'", log)
+        self.assertNotIn(f"{DOCUMENT}'", log)
 
     # A failed step fails the head, and the part after it still runs. After a failed download the head gets no result.
     def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:

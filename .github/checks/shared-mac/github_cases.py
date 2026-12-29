@@ -139,7 +139,7 @@ class HubCases(unittest.TestCase):
 
         self.assertIn("repos/owner/repo/actions/workflows/share-macs.yml/dispatches", self.sent[-1])
 
-    # Only a run that somebody started by hand or that ran again counts as asked for.
+    # Only a run that a person or the coordinator started or repeated counts as asked for.
     def test_only_a_person_or_the_coordinator_asks_again(self) -> None:
         for event, attempt, expected in (("workflow_run", 1, False), ("workflow_run", 2, True),
             ("workflow_dispatch", 1, True)):

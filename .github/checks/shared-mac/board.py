@@ -75,8 +75,8 @@ class Board:
             key=lambda each: (each.tests is not TestsState.GREEN, each.status.mark is Mark.LOST,
             -containing.count(each.head), each.number))
 
-    # The status that the head must show. It is green only when the head and every head that it contains passed, or when
-    # the head needs no Mac.
+    # The status that the head must show. It is green only when the head passed and no head that it contains failed or
+    # still needs a Mac, or when the head itself needs none.
     def shown(self, pull_request: PullRequest, run_url: str) -> Status:
         own = pull_request.status
         failed = self.failed_below(pull_request)

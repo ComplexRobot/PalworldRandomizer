@@ -2,7 +2,6 @@
 # to those above it, the requests for a Mac and what the pull requests show. They run on a stand-in for GitHub.
 import contextlib
 import io
-import subprocess
 import time
 import unittest
 from collections.abc import Callable
@@ -10,18 +9,13 @@ from unittest import mock
 
 import coordinator
 from coordinator import ASK_SECONDS, ENDED_SECONDS, LOST_SECONDS
-from fake_hub import QUEUED, FakeHub, waiting, work
+from fake_hub import GREEN, OUTAGE, QUEUED, RED, WAITING, FakeHub, waiting, work
 from mac_run import COMPLETED, IN_PROGRESS
 from mark import Mark
 from pull_request import PullRequest
 from result import SCRIPT_ENDED
 from status import Status
 from tests_state import TestsState
-
-OUTAGE = subprocess.CalledProcessError(1, "gh", "", "HTTP 502")
-
-# The state and the text that a pull request shows at the end of its way through the Macs.
-GREEN = ("success", "Passed")
 
 
 # The order in which the Macs get the heads.
@@ -76,7 +70,7 @@ class OrderCases(unittest.TestCase):
         run = hub.request(1, IN_PROGRESS)
         macs = hub.coordinator()
         macs.look()
-        self.assertEqual((None, ("pending", "Waits for a Mac")), (hub.tested_by(run), hub.text(1)))
+        self.assertEqual((None, WAITING), (hub.tested_by(run), hub.text(1)))
         hub.add_macs(run)
         macs.look()
         self.assertEqual(1, hub.tested_by(run))
@@ -158,7 +152,7 @@ class DeathCases(unittest.TestCase):
 
         for run in range(1, 6):
             self.lose(hub, run, lambda hub, run: hub.hand_over(run, Mark.LOST))
-            self.assertEqual(("pending", "Waits for a Mac"), hub.text(1))
+            self.assertEqual(WAITING, hub.text(1))
 
     # Gives the head to the Mac of the run, which loses it in the way of the function and ends, and lets the wait pass.
     # Each look belongs to a coordinator of its own.
@@ -249,8 +243,7 @@ class FailureCases(unittest.TestCase):
         hub = FakeHub(waiting(1), waiting(2), waiting(3), waiting(4), contains={2: {1}, 3: {2, 1}})
         self.assertEqual([1, 4], work(hub, 1, failing=(1,)))
         contains = ("error", "Contains the head of #1, which failed on macOS")
-        self.assertEqual([("failure", "failed"), contains, contains, GREEN],
-            [hub.text(number) for number in range(1, 5)])
+        self.assertEqual([RED, contains, contains, GREEN], [hub.text(number) for number in range(1, 5)])
         hub.request(1, is_asked_for=True)
         self.assertEqual([1, 2, 3], work(hub, 2))
         self.assertEqual([GREEN] * 4, [hub.text(number) for number in range(1, 5)])
@@ -275,14 +268,14 @@ class FailureCases(unittest.TestCase):
         hub = FakeHub(waiting(1), waiting(2), waiting(3), contains={2: {1}})
         macs = hub.start(1, 2)
         self.assertEqual(2, hub.tested_by(2))
-        hub.change(1, status=Status("failure", "failed", f"{hub.run_url}/1", Mark.FAILED))
+        hub.change(1, status=Status(*RED, f"{hub.run_url}/1", Mark.FAILED))
         macs.look()
         self.assertIn(3, (hub.tested_by(1), hub.tested_by(2)))
         self.assertEqual("error", hub.text(2)[0])
 
     # Another test turns red during the test on the Mac. The result still counts, and no second test follows.
     def test_a_result_stays_when_another_test_fails_during_the_test(self) -> None:
-        for mark, shown in ((Mark.PASSED, GREEN), (Mark.FAILED, ("failure", "failed"))):
+        for mark, shown in ((Mark.PASSED, GREEN), (Mark.FAILED, RED)):
             hub = FakeHub(waiting(1))
             macs = hub.start(1)
             hub.change(1, tests=TestsState.RED)
@@ -311,8 +304,8 @@ class FailureCases(unittest.TestCase):
         hub.change(1, tests_changed=time.time())
         self.assertEqual([1], work(hub, 3))
 
-    # Only the result of a passed test turns a head green, whatever the state of its other tests.
-    def test_no_head_is_green_without_a_result(self) -> None:
+    # Only the result of a passed test turns a head green that needs a Mac, whatever the state of its other tests.
+    def test_no_head_that_needs_a_mac_is_green_without_a_result(self) -> None:
         for tests in TestsState:
             for mark in set(Mark) - {Mark.PASSED}:
                 hub = FakeHub(waiting(1, tests, status=Status("pending", "", f"{FakeHub.run_url}/1", mark)))

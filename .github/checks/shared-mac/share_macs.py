@@ -19,9 +19,9 @@ def main() -> None:
     repository = os.environ["GITHUB_REPOSITORY"]
     hub = GitHubHub(repository)
     url = f"https://github.com/{repository}.git"
-    macs = Coordinator(hub, History(url), Merges(url), int(os.environ["GITHUB_RUN_ID"]))
+    coordinator = Coordinator(hub, History(url), Merges(url), int(os.environ["GITHUB_RUN_ID"]))
 
-    if macs.work(time.time() + WORK_MINUTES * 60):
+    if coordinator.work(time.time() + WORK_MINUTES * 60):
         hub.start_next()
 
 

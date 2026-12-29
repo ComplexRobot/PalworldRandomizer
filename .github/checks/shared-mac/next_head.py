@@ -25,8 +25,8 @@ def handed(pull_requests: list[PullRequest], run: int, last_test: str) -> PullRe
     return next((each for each in pull_requests if each.is_tested_by(run) and each.test_name != last_test), None)
 
 
-# Whether somebody asked for the Mac of the run after the result of its head, which the next look of the coordinator
-# takes away. A head that passed and contains a failed one gets no Mac even then.
+# Whether a person or the coordinator asked for the Mac of the run after the result of its head, which the next look of
+# the coordinator takes away. A head that passed and contains a failed one gets no Mac even then.
 def is_asked_again(hub: MacHub, pull_requests: list[PullRequest], run: int) -> bool:
     results = {each.head: each.status.written for each in pull_requests if each.is_testable
         and each.status.mark in RESULTS and (each.status.mark, each.status.state) != (Mark.PASSED, ERROR)}

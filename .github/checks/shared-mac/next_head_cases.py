@@ -1,5 +1,4 @@
 # The cases of how a Mac gets its next head, and of the look before its cleaning. They run on a stand-in for GitHub.
-import subprocess
 import time
 import unittest
 from collections.abc import Callable
@@ -9,13 +8,11 @@ from unittest import mock
 
 import folders
 import next_head
-from fake_hub import FakeHub, waiting
+from fake_hub import OUTAGE, RED, FakeHub, waiting
 from mark import Mark
 from pull_request import PullRequest
 from status import Status
 from tests_state import TestsState
-
-OUTAGE = subprocess.CalledProcessError(1, "gh", "", "HTTP 502")
 
 
 # The hand-over of a head to a Mac.
@@ -126,7 +123,7 @@ class NextHeadCases(unittest.TestCase):
 
     # A hub with a head that failed a minute ago, and the run of a Mac for it that started half a minute ago.
     def start_by_hand(self, is_asked_for: bool = True) -> tuple[FakeHub, int]:
-        failed = Status("failure", "failed", f"{FakeHub.run_url}/1", Mark.FAILED, time.time() - 60)
+        failed = Status(*RED, f"{FakeHub.run_url}/1", Mark.FAILED, time.time() - 60)
         hub = FakeHub(waiting(1, status=failed))
         run = hub.request(1, age=30, is_asked_for=is_asked_for)
         hub.add_macs(run)

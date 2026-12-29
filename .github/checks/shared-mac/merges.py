@@ -1,9 +1,9 @@
 # Which heads need no Mac, by the files that their pull requests change.
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
 from checks import GROUP, changes, explanation, used_changes
-from git import fetch, git
+from coordinator_merges import CoordinatorMerges
+from git import fetch, git, start_bare_repo
 from pull_request import PullRequest
 
 # The merges of all open pull requests into their base branches, which GitHub makes.
@@ -11,21 +11,20 @@ MERGE_REFS = "refs/pull/*/merge"
 
 
 # A copy of GitHub's merges with both parents, whose files come from the repo at the url only when they are read.
-class Merges:
+class Merges(CoordinatorMerges):
     # Starts an empty copy of the repo at the url. Knows no merge yet.
     def __init__(self, url: str) -> None:
         self._url = url
-        self._temporary = TemporaryDirectory()
+        self._temporary = start_bare_repo()
         self._folder = Path(self._temporary.name)
         self._needed: dict[str, bool] = {}
-        git(self._folder, "init", "--quiet", "--bare")
 
         # Git fails when GitHub sends less than 1,000 bytes per second for a minute, and does not wait without an end.
         for name, value in (("Limit", "1000"), ("Time", "60")):
             git(self._folder, "config", f"http.lowSpeed{name}", value)
 
     # The heads of the pull requests that change no file which the tests on macOS use. A head that GitHub has not merged
-    # yet is not among them, because the merge that it still shows is that of an older head.
+    # yet is not among them, because GitHub shows no merge for it, or still that of an older head.
     def unneeded(self, pull_requests: list[PullRequest]) -> list[str]:
         if not pull_requests:
             return []

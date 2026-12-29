@@ -1,5 +1,4 @@
 # The cases of a head that needs no Mac, alone and beside others. They run on a stand-in for GitHub.
-import subprocess
 import unittest
 from itertools import product
 from unittest import mock
@@ -7,20 +6,18 @@ from unittest import mock
 import next_head
 from board import NOT_NEEDED
 from commands import FAULTS
-from fake_hub import COORDINATOR_RUN, FakeHub, waiting, work
+from coordinator import ASK_SECONDS
+from fake_hub import COORDINATOR_RUN, GREEN, OUTAGE, RED, WAITING, FakeHub, waiting, work
 from mark import Mark
 from tests_state import TestsState
 
 LEFT_OUT = ("success", NOT_NEEDED)
-GREEN = ("success", "Passed")
-RED = ("failure", "failed")
-OUTAGE = subprocess.CalledProcessError(128, "git")
 
 
 # A hub in which the pull requests with the numbers wait, and the first one needs no Mac.
 def hub_with(*numbers: int, contains: dict[int, set[int]] | None = None) -> FakeHub:
     hub = FakeHub(*map(waiting, numbers), contains=contains)
-    hub.left_out = {numbers[0]}
+    hub.leave_out(numbers[0])
     return hub
 
 
@@ -33,7 +30,7 @@ class LeftOutCases(unittest.TestCase):
             with self.subTest(tests=tests):
                 hub = hub_with(1)
                 hub.change(1, tests=tests)
-                run = hub.request(1)
+                run = hub.request(1, age=ASK_SECONDS + 1)
                 macs = hub.start(1)
                 self.assertEqual((LEFT_OUT, None, [run]), (hub.text(1), hub.tested_by(1), hub.canceled))
                 self.assertEqual(f"{hub.run_url}/{COORDINATOR_RUN}#passed", hub.heads["head1"].status.url)
@@ -48,7 +45,7 @@ class LeftOutCases(unittest.TestCase):
             with self.subTest(contains=contains, failing=failing):
                 hub = hub_with(1, 2, contains=contains)
                 hub.coordinator().look()
-                self.assertEqual((LEFT_OUT, ("pending", "Waits for a Mac")), (hub.text(1), hub.text(2)))
+                self.assertEqual((LEFT_OUT, WAITING), (hub.text(1), hub.text(2)))
                 self.assertEqual([2], work(hub, 1, failing))
                 hub.coordinator().look()
                 self.assertEqual((LEFT_OUT, RED if failing else GREEN), (hub.text(1), hub.text(2)))
@@ -74,13 +71,13 @@ class LeftOutCases(unittest.TestCase):
         hub.coordinator().look()
         hub.age_status(1, 60)
         hub.change(1, base="other")
-        hub.left_out = set()
+        hub.leave_out()
         hub.coordinator().look()
         self.assertEqual(LEFT_OUT, hub.text(1))
         canceled = [*hub.canceled]
         run = hub.request(1, age=30)
         self.assertTrue(hub.coordinator().look())
-        self.assertEqual((("pending", "Waits for a Mac"), canceled), (hub.text(1), hub.canceled))
+        self.assertEqual((WAITING, canceled), (hub.text(1), hub.canceled))
         self.assertEqual([1], work(hub, run))
         self.assertEqual(GREEN, hub.text(1))
 
