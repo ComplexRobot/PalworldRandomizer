@@ -159,8 +159,7 @@ public static class CharacterColumns {
     public const string FirstDefeatRewardItemId = "FirstDefeatRewardItemID";
 
     /// <summary>
-    /// The name of the column with the level of the <paramref name="kind"/> of work suitability, one of
-    /// <see cref="WorkKinds.All"/>.
+    /// The start of the name of each column with the level of a kind of work suitability. The name of the kind follows.
     /// </summary>
-    public static string WorkSuitabilityOf(string kind) => $"WorkSuitability_{kind}";
+    public const string WorkSuitabilityStart = "WorkSuitability_";
 }

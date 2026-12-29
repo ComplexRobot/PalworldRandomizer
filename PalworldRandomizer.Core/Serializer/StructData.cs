@@ -34,11 +34,15 @@ public abstract class StructData {
         (FindPropOrNull(properties, name)?.Tag as EnumProperty)?.Value.Text.SubstringAfterLast(':');
 
     /// <summary>
-    /// Returns the whole number in the column <paramref name="name"/>, ignoring case, or null when the row has no such
-    /// column or no whole number there.
+    /// Returns the whole number in each column whose name begins with <paramref name="start"/>, ignoring case, by the
+    /// rest of the name and in the order of the columns. A column without a whole number is left out.
     /// </summary>
-    protected static int? FindNumber(List<FPropertyTag> properties, string name) =>
-        (FindPropOrNull(properties, name)?.Tag as IntProperty)?.Value;
+    protected static IReadOnlyDictionary<string, int> FindNumbers(List<FPropertyTag> properties, string start) =>
+        properties.Where(property => property.Tag is IntProperty
+            && property.Name.Text.StartsWith(start, StringComparison.OrdinalIgnoreCase))
+            .DistinctBy(property => property.Name.Text)
+            .ToDictionary(property => property.Name.Text[start.Length..],
+                property => ((IntProperty)property.Tag!).Value);
 
     /// <summary>
     /// Returns the property whose name equals <paramref name="name"/>, ignoring case, or null when the row has none.

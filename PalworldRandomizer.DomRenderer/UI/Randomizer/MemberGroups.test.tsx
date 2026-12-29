@@ -12,6 +12,7 @@ import { NewServices } from "../Pages/TestServices.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
+import { NewGroupsViews } from "./GroupsViews.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { LamballArea, SmallGame } from "./TestGameLists.ts";
@@ -45,7 +46,7 @@ function Draw(category: RandomizerCategory, changes: IPageChanges = {}) {
     const openSetup = mock.fn();
     randomizer.UseGameLists(lists);
     render(<RandomizerSettingsPage Category={category} Services={NewServices({ Randomizer: randomizer, ...services })}
-        Texts={EnglishTexts} OnOpenSetup={openSetup} />);
+        Texts={EnglishTexts} Views={NewGroupsViews()} OnOpenSetup={openSetup} />);
     return { Randomizer: randomizer, OpenSetup: openSetup };
 }
 
@@ -67,7 +68,7 @@ function StateOf(name: string): readonly boolean[] {
 
 /** The tile of each member that shows. The switch of a group has the role of a checkbox too. */
 function Tiles(): readonly HTMLElement[] {
-    return screen.queryAllByRole("checkbox").filter(control => control.localName === "button");
+    return screen.queryAllByRole("checkbox").filter(control => control.classList.contains("member-tile"));
 }
 
 /** The accessible name of the tile of each member that shows. */
@@ -124,18 +125,18 @@ await test("a click anywhere in the tile of a member turns it off and on", async
     Assert.deepEqual(MembersOn(), ["true", "true"]);
 });
 
-await test("a tile has the name in the language of the app over the symbol, and marks a boss", async () => {
+await test("a tile has the name in the language of the app over the symbol, and marks an alpha", async () => {
     Draw("PossiblePalSpawns");
-    await Click("Normal Bosses");
+    await Click("Alpha Pals");
     const tile = screen.getByRole("listitem");
-    Assert.deepEqual(["Name of AlphaA", "Boss", "AlphaA"].map(text => within(tile).getAllByText(text).length),
+    Assert.deepEqual(["Name of AlphaA", "Alpha Pal", "AlphaA"].map(text => within(tile).getAllByText(text).length),
         [1, 1, 1]);
     Assert.equal(within(tile).getByText("Name of AlphaA").lang, "en");
-    Assert.deepEqual(Members(), ["Name of AlphaA, AlphaA, Boss"]);
+    Assert.deepEqual(Members(), ["Name of AlphaA, AlphaA, Alpha Pal"]);
     cleanup();
     Draw("PossiblePalSpawns", { Services: { Settings: NewSettings("de") } });
-    await Click("Normal Bosses");
-    Assert.deepEqual(Members(), ["AlphaA, Boss"]);
+    await Click("Alpha Pals");
+    Assert.deepEqual(Members(), ["AlphaA, Alpha Pal"]);
     Assert.equal(screen.getByText("AlphaA").lang, "");
 });
 
@@ -143,11 +144,11 @@ await test("a name and a symbol can wrap between the words in them, but not befo
     const characters = _game.Characters.map(character =>
         ({ ...character, Symbol: `RAID_${character.Symbol}_2`, Names: new Map([["en", "No_Name"]]) }));
     Draw("PossiblePalSpawns", { Lists: { ..._game, Characters: characters } });
-    await Click("Normal Bosses");
+    await Click("Alpha Pals");
     const tile = screen.getByRole("listitem");
     Assert.deepEqual(Array.from(tile.querySelectorAll("wbr"), ({ previousSibling: before }) => before?.textContent),
         ["No_", "RAID_", "Alpha"]);
-    Assert.deepEqual(Members(), ["No_Name, RAID_AlphaA_2, Boss"]);
+    Assert.deepEqual(Members(), ["No_Name, RAID_AlphaA_2, Alpha Pal"]);
 });
 
 await test("a search opens the groups with a match, and shows only the members that match", async () => {
@@ -157,12 +158,12 @@ await test("a search opens the groups with a match, and shows only the members t
     Assert.deepEqual([OpenGroups(), Members()],
         [["Additional Symbols"], ["Name of OtherA, OtherA", "Name of OtherB, OtherB"]]);
     await Search("name of alpha");
-    Assert.deepEqual([OpenGroups(), Members()], [["Normal Bosses"], ["Name of AlphaA, AlphaA, Boss"]]);
-    await Click("Normal Bosses");
+    Assert.deepEqual([OpenGroups(), Members()], [["Alpha Pals"], ["Name of AlphaA, AlphaA, Alpha Pal"]]);
+    await Click("Alpha Pals");
     Assert.deepEqual([OpenGroups(), Members()], [[], []]);
     await Click("Clear the search");
     Assert.deepEqual([OpenGroups(), Members()], [["Pals"], ["Name of PalA, PalA", "Name of PalB, PalB"]]);
-    Assert.equal(screen.getAllByRole("checkbox").length - Tiles().length, 19);
+    Assert.equal(document.querySelectorAll(".member-group").length, 19);
 });
 
 await test("a search finds a character by its symbol, also when its name does not hold it", async () => {
@@ -176,8 +177,8 @@ await test("a search without a match says so, and spaces search for nothing", as
     Draw("AreaSelections");
     Assert.equal(screen.getByRole("status").textContent, "");
     await Search("no such area");
-    Assert.equal(screen.getByRole("status").textContent, "No area matches the search.");
-    Assert.equal(screen.queryByRole("checkbox"), null);
+    Assert.equal(screen.getByText("No area matches.").getAttribute("role"), "status");
+    Assert.equal(document.querySelector(".member-group"), null);
     await Search("  ");
     Assert.deepEqual([screen.getByRole("status").textContent, OpenGroups()], ["", []]);
 });
@@ -218,8 +219,8 @@ await test("the tiles of a disabled group are disabled, and so is the area of La
     Draw("PossiblePalSpawns", { Values: { RandomizeField: false, RandomizeDungeons: false, RandomizeCages: false,
         RandomizeDungeonBosses: false, RandomizeFieldBosses: false, RandomizeEggs: false, RandomizeAllArea: false,
         RandomizeSingleSpawns: false } });
-    await Click("Normal Bosses");
-    Assert.deepEqual([GroupSwitch("Normal Bosses").disabled, MembersDisabled()], [true, [true]]);
+    await Click("Alpha Pals");
+    Assert.deepEqual([GroupSwitch("Alpha Pals").disabled, MembersDisabled()], [true, [true]]);
 });
 
 await test("the area of Lamball At Start shows as off and keeps its choice until that setting is off", async () => {

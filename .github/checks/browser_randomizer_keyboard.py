@@ -1,8 +1,8 @@
 # The check of the Randomizer Settings page with the keyboard alone in a real browser, for browser_subpath.py. In each
 # category, the Tab key gives the focus to the main part of the page and then to each enabled control in it in the order
 # of the page, and passes over the disabled ones. Each shows the focus and changes by its keys. With the game that the
-# browser remembers, two categories have a search box and a button at each group, which are controls here too. So is the
-# link of each long description, also on a disabled row.
+# browser remembers, two categories have tools over the groups and a button at each group, which are controls here too.
+# So is the link of each long description, also on a disabled row.
 from browser_app import APP_RING, IS_INSIDE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
@@ -114,6 +114,11 @@ def change_faults(page, name):
     if kind == "radio":
         return wrong_presses(page, name, f"{ACTIVE}.checked",
             [("ArrowDown", [option, True]) for option in page.value(OPTIONS)])
+
+    if kind == "button" and page.value(f"{ACTIVE}.role") == "checkbox":
+        is_on = page.value(f"{ACTIVE}.ariaChecked")
+        other = "false" if is_on == "true" else "true"
+        return wrong_presses(page, name, f"{ACTIVE}.ariaChecked", [("Space", [name, other]), ("Enter", [name, is_on])])
 
     if kind == "button":
         # Of all buttons, only a link changes its name when it opens something.

@@ -84,6 +84,25 @@ await test("a click on a member changes and saves this member alone, and the nex
     Assert.deepEqual((await Start(texts, null)).State.getState(), state);
 });
 
+await test("a change of several members saves the same as a click on each of them, but in one step", async () => {
+    const members = new Map([["SpawnPals", ["PalA", "PalB"]], ["SpawnAdditionalSymbols", ["OtherB"]]]);
+
+    for (const isOn of [true, false]) {
+        const [single, together]: [string[], string[]] = [[], []];
+        const [clicked, changed] = [await Start(single), await Start(together)];
+        members.forEach((names, group) => {
+            Turn(clicked, group, names, isOn);
+        });
+        await WaitForStorage();
+        const steps: unknown[] = [];
+        changed.State.subscribe(state => steps.push(state));
+        changed.ChangeMembers(members, isOn);
+        await WaitForStorage();
+        Assert.deepEqual([steps.length, together.length], [1, 1]);
+        Assert.equal(together[0], single.at(-1));
+    }
+});
+
 await test("a member that has the state already saves nothing", async () => {
     const texts = [TextWith({}, { SpawnPals: ["PalA", "Gone"] })];
     const randomizer = await Start(texts);

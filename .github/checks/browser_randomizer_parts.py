@@ -48,10 +48,10 @@ SWITCH_ROLE = Role.SWITCH.value
 GROUP_ROLE = "checkbox"
 
 # The selector of the part of the page with the category, that part, and the list of the controls of its settings in the
-# order of the document, which leaves out the search box over the groups.
+# order of the document, which leaves out the tools over the groups.
 CATEGORY_SELECTOR = ".randomizer-category"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
-CONTROLS = f"[...{CATEGORY}.querySelectorAll('input:not(.search-box), select')]"
+CONTROLS = f"[...{CATEGORY}.querySelectorAll(':is(input, select):not(.member-tools *)')]"
 
 # The selector of the link of a long description, and all links of the category.
 LINK_SELECTOR = ".description-link"

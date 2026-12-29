@@ -75,18 +75,45 @@ RandomizerGeneratePageDescription: Order templates, resolve overlaps and generat
 SpawnEditorPageDescription: Inspect and edit spawn tables as YAML or JSON.
 SettingsPageDescription: Set up game files, language, appearance and the text editor.
 NoMatchingPages: No page matches the search.
-SearchAreasHint: Search areas by name
+SearchAreasHint: Search areas by name or character
 SearchCharactersHint: Search characters by name or symbol
 ClearSearchName: Clear the search
-NoMatchingAreas: No area matches the search.
-NoMatchingCharacters: No character matches the search.
+NoMatchingAreas: No area matches.
+NoMatchingCharacters: No character matches.
+OrderName: Order
+ReverseOrderName: Reverse the order
+PalpediaOrderName: Palpedia number
+NameOrderName: Name
+RarityOrderName: Rarity
+LevelOrderName: Lowest level
+FiltersName: Filters
+FiltersCountName: "Filters ({0})"
+ElementFilterName: Element
+AlphaFilterName: Alpha Pal
+NocturnalFilterName: Nocturnal
+RarityFilterName: Rarity
+WorkSuitabilityFilterName: Work Suitability
+LevelFilterName: Level
+StateFilterName: On or off
+AlphaValueName: Alpha Pal
+NocturnalValueName: Nocturnal
+OnValueName: "On"
+OffValueName: "Off"
+RemoveFilterName: "Remove the filter {0}"
+RemoveFiltersName: Remove all filters
+TurnOnMatchesName: "Turn on all matches ({0})"
+TurnOffMatchesName: "Turn off all matches ({0})"
+TurnedOnText: "Turned on: {0}"
+TurnedOffText: "Turned off: {0}"
 AreasNeedGameText: The app needs the game files to show the single areas of each group.
 CharactersNeedGameText: The app needs the game files to show the single characters of each group.
 GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.
 OpenSetupName: Choose game files
 MoreLinkText: more...
 LessLinkText: less
-BossMarker: Boss
+PredatorKindName: Predator
+HumanBossKindName: Human Boss
+TowerBossKindName: Tower Boss
 KeptAreaText: Unchanged by {0}
 AreaSelectionsCategoryName: Area Selections
 AreaGroupTypeCategoryName: Area Group Type
@@ -300,7 +327,7 @@ SpawnTowerBossesSettingDescription: >-
     Bosses found in the Towers, such as Axel & Orserk, Lily & Lyleen, Zoe & Grizzbolt, etc. will be added as possible
     boss spawns. Non-alpha versions will also be added as regular Pal spawns (as of writing, this only includes Zoe &
     Grizzbolt).
-SpawnAlphasSettingName: Normal Bosses
+SpawnAlphasSettingName: Alpha Pals
 SpawnAlphasSettingDescription: Normal boss Pals (Alphas) will be added as possible boss spawns.
 SpawnRaidBossesSettingName: Raid Bosses
 SpawnRaidBossesSettingDescription: Raid versions of Pals normally used in raids will be added as possible boss spawns.
@@ -544,6 +571,7 @@ NewGameVersionTitle: The game has a new version
 TestedGameVersionText: "The game now has the version {0}."
 NewGameVersionText: "The game now has the version {0}. A new version can need a new Mappings.usmap."
 RarityText: "Rarity {0}"
+LevelText: "Level {0}"
 DatesSectionName: Date and time
 DateOrderName: Order of day, month and year
 DateOrderDescription: Follows the language of the app until you choose an order.

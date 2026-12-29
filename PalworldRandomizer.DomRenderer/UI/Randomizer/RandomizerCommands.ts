@@ -10,6 +10,7 @@ import type { IRandomizerRules } from "./IRandomizerRules.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
 import type { ISaveListener } from "./ISaveListener.ts";
 import { WithMember } from "./MemberRules.ts";
+import { WithMembers } from "./MemberSwitches.ts";
 import { SameJson } from "./SameJson.ts";
 import { ChangedState } from "./SavedRandomizer.ts";
 import type { SettingValue } from "./SettingValue.ts";
@@ -94,13 +95,19 @@ export class RandomizerCommands implements IRandomizerCommands {
      * it. Throws for a member that the group does not have in the loaded game, and then changes nothing.
      */
     public ChangeMember(choice: IMemberChoice): void {
-        const { Group: group, Name: name } = choice;
-
-        if (this._members.getState()?.get(group)?.includes(name) !== true) {
-            throw new Error(`The group ${group} of the loaded game has no member with the name ${name}.`);
-        }
-
+        this.RequireMembers(choice.Group, [choice.Name]);
         this.ChangeGroups(state => WithMember(state, choice));
+    }
+
+    /**
+     * Turns the members of each group on or off at once, as a call for each of them would. Throws for a member that its
+     * group does not have in the loaded game, and then changes nothing.
+     */
+    public ChangeMembers(members: GroupMembers, isOn: boolean): void {
+        members.forEach((names, group) => {
+            this.RequireMembers(group, names);
+        });
+        this.ChangeGroups(state => WithMembers(state, members, isOn));
     }
 
     /**
@@ -110,6 +117,16 @@ export class RandomizerCommands implements IRandomizerCommands {
     public ChooseAutoRestore(isOn: boolean): void {
         const present = this._store.getState();
         this.Change(state => isOn ? { ...present, AutoRestore: true } : { ...state, AutoRestore: false });
+    }
+
+    /** Throws unless the group has all of the members in the loaded game. */
+    private RequireMembers(group: string, names: readonly string[]): void {
+        const present = new Set(this._members.getState()?.get(group));
+        const missing = names.find(name => !present.has(name));
+
+        if (missing !== undefined) {
+            throw new Error(`The group ${group} of the loaded game has no member with the name ${missing}.`);
+        }
     }
 
     /** Makes the change, after which the setting of a group takes the state that all of its members then have. */

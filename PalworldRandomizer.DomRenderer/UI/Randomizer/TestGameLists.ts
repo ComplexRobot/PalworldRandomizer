@@ -16,7 +16,7 @@ function AreaOf(key: string, group: string): IGameArea {
 function CharacterOf(symbol: string, group: string): IGameCharacter {
     return {
         Symbol: symbol, Group: group, IsBoss: false, Kind: null, Icon: `PalIcon/${symbol}.png`, Elements: [],
-        IsNocturnal: false, Rarity: 1, WorkKinds: [],
+        IsNocturnal: false, Rarity: 1, WorkKinds: [], IsInPalpedia: true,
         Names: new Map([["en", `Name of ${symbol}`], ["de", null]]),
     };
 }

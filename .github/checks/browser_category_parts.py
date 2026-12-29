@@ -36,7 +36,7 @@ CUT_DROPDOWNS = f"""[...document.querySelectorAll('select')]
             return whole.getBoundingClientRect().width > room + {TOLERANCE};
         }});
         whole.remove();
-        return cut.map(({{ text }}) => `${{dropdown.labels[0].textContent}}: ${{text}}`);
+        return cut.map(({{ text }}) => `${{dropdown.ariaLabel ?? dropdown.labels[0].textContent}}: ${{text}}`);
     }})"""
 
 

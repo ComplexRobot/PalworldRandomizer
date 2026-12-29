@@ -35,6 +35,12 @@ export interface IRandomizerCommands {
     ChangeMember(choice: IMemberChoice): void;
 
     /**
+     * Turns the members of each group on or off at once, as a call for each of them would. Throws for a member that its
+     * group does not have in the loaded game, and then changes nothing.
+     */
+    ChangeMembers(members: GroupMembers, isOn: boolean): void;
+
+    /**
      * Chooses whether each start brings back the saved values. Turning that on saves all present values. While it is
      * off, each start has the default ones.
      */

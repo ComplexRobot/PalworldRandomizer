@@ -17,8 +17,8 @@ public sealed class GameListFactsTests : GameAreaTests {
     private const string _plainPal = "MadeUpPlainPal";
 
     /// <summary>
-    /// A character has the places of its element types, none, one or two. The app leaves out one that it does not know,
-    /// and one that stands in both columns comes once.
+    /// A character has the places of its element types, none, one or two. The app leaves out one that the mapping file
+    /// does not list, and one that stands in both columns comes once.
     /// </summary>
     [TestCase("Fire", "Dragon", new[] { 1, 8 })]
     [TestCase("Dark", "None", new[] { 7 })]
@@ -76,6 +76,20 @@ public sealed class GameListFactsTests : GameAreaTests {
         game.PalData[BossPal].Tribe = Pal;
         GameLists lists = new(game);
         Assert.That(rarities.Select(character => In(lists, character.Character).Rarity), Is.EqualTo([10, 10, 7, 4]));
+    }
+
+    /// <summary>
+    /// A character has a place in the Paldeck by its own number or by that of its species. Without either it has none.
+    /// </summary>
+    [Test]
+    public void ACharacterTellsWhetherItHasAPlace() {
+        Data game = LoadArchive(Archive);
+        game.PalData[BossPal].Tribe = Pal;
+        game.PalData[_plainPal].ZukanIndex = 0;
+        GameLists lists = new(game);
+        Assert.That(((string[])[Pal, BossPal, _nightPal, _plainPal, BossNightPal, Human])
+            .Select(symbol => In(lists, symbol).IsInPalpedia),
+            Is.EqualTo([true, true, true, false, false, false]));
     }
 
     /// <summary>

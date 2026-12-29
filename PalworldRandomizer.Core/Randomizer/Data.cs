@@ -35,9 +35,13 @@ public class Data {
     /// The words of the game that the page shows, in every language of the app, by the code of the language.
     /// </summary>
     public IReadOnlyDictionary<string, GameWords> Words { get; private set; } = null!;
+    /// <summary>The name of every element type in the game data, in the order of the game.</summary>
+    public IReadOnlyList<string> ElementTypes { get; private set; } = [];
+    /// <summary>The name of every kind of work suitability in the game data, in the order of the game.</summary>
+    public IReadOnlyList<string> WorkKinds { get; private set; } = [];
     /// <summary>
-    /// The name in the icon store of the picture of each of <see cref="ElementType.All"/>, in their order, or null for
-    /// one that the game files lack.
+    /// The name in the icon store of the picture of each of <see cref="ElementTypes"/>, in their order, or null for one
+    /// that the game files lack.
     /// </summary>
     public IReadOnlyList<string?> ElementIcons { get; private set; } = [];
     /// <summary>
@@ -110,12 +114,15 @@ public class Data {
         }
 
         ListFaults faults = new();
-        data.Words = new GameWordReader(fileProvider, faults).Read();
+        ListColumns columns = new([.. data.PalData.Where(character => character.Key != UnrealNames.RowName)
+            .Select(character => character.Value)]);
+        data.ElementTypes = ListColumns.ElementTypes(fileProvider);
+        data.WorkKinds = columns.WorkKinds();
+        data.Words = new GameWordReader(fileProvider, data.ElementTypes, data.WorkKinds, faults).Read();
         SymbolReader symbols = new(fileProvider, faults);
-        data.ElementIcons = symbols.SaveElements();
+        data.ElementIcons = symbols.SaveElements(data.ElementTypes);
         data.AlphaIcon = symbols.SaveAlpha();
-        ListColumns.Check([.. data.PalData.Where(character => character.Key != UnrealNames.RowName)
-            .Select(character => character.Value)], faults);
+        columns.Check(data.ElementTypes, faults);
         string[] faultTexts = [.. ((string?[])[icons.Faults.ToText(), faults.ToText()]).OfType<string>()];
         data.FaultText = faultTexts.Length > 0 ? string.Join('\n', faultTexts) : null;
         data.PalName[UnrealNames.RowName] = "<None>";

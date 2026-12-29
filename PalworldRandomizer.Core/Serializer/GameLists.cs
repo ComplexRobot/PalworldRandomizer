@@ -45,7 +45,7 @@ public sealed partial class GameLists {
     /// <summary>
     /// The name of every kind of work suitability, to whose places the characters and the words refer.
     /// </summary>
-    public IReadOnlyList<string> WorkKinds { get; } = PalworldDefinitions.WorkKinds.All;
+    public IReadOnlyList<string> WorkKinds { get; }
 
     /// <summary>
     /// The name under which the icon store has the game's symbol for an alpha, or null when it has none.
@@ -78,15 +78,17 @@ public sealed partial class GameLists {
         Dictionary<string, int> namePlaces = PlacesOf(Names.Select(NamesKey));
         Characters = [.. rows.Zip(nameLists, (character, places) => new Character(character.Symbol,
             groups[character.Symbol], character.Row.IsBoss, KindOf(character.Symbol, character.Row)?.ToString(),
-            data.PalIcon.GetValueOrDefault(character.Symbol), ElementsOf(character.Row), character.Row.Nocturnal,
-            (character.Numbered ?? character.Row).Rarity, WorkOf(character.Row), namePlaces[NamesKey(places)]))];
+            data.PalIcon.GetValueOrDefault(character.Symbol), ElementsOf(data, character.Row),
+            character.Row.Nocturnal, (character.Numbered ?? character.Row).Rarity, WorkOf(data, character.Row),
+            character.Numbered is not null, namePlaces[NamesKey(places)]))];
         Dictionary<string, int> characterPlaces = PlacesOf(Characters.Select(character => character.Symbol),
             StringComparer.OrdinalIgnoreCase);
         Areas = [.. data.AreaData
             .Select(area => AreaOf(area.Key, area.Value, characterPlaces))
             .OrderBy(area => SortKey(area.Name), StringComparer.OrdinalIgnoreCase)
             .ThenBy(area => area.Key, StringComparer.Ordinal)];
-        ElementTypes = [.. ElementType.All.Zip(data.ElementIcons, (element, icon) => new Element(element.Name, icon))];
+        ElementTypes = [.. data.ElementTypes.Zip(data.ElementIcons, (name, icon) => new Element(name, icon))];
+        WorkKinds = data.WorkKinds;
         AlphaIcon = data.AlphaIcon;
         Words = data.Words;
 
@@ -132,19 +134,21 @@ public sealed partial class GameLists {
     }
 
     /// <summary>
-    /// The places in <see cref="ElementType.All"/> of the element types of the character with that
-    /// <paramref name="row"/>, each once. A value that is no known element type is left out.
+    /// The places in <see cref="Data.ElementTypes"/> of the element types of the character with that
+    /// <paramref name="row"/>, each once. A value that is no element type of the game is left out.
     /// </summary>
-    private static IReadOnlyList<int> ElementsOf(CharacterData row) =>
-        [.. ((string?[])[row.ElementType1, row.ElementType2]).Distinct().SelectMany(value => ElementType.All.Index()
-            .Where(element => element.Item.Name == value).Select(element => element.Index))];
+    private static IReadOnlyList<int> ElementsOf(Data data, CharacterData row) =>
+        [.. ((string?[])[row.ElementType1, row.ElementType2]).Distinct().SelectMany(value => data.ElementTypes.Index()
+            .Where(element => element.Item == value).Select(element => element.Index))];
 
     /// <summary>
     /// The kinds of work suitability of the character with that <paramref name="row"/>, as a number with the bit of the
-    /// place of each in <see cref="WorkKinds"/>. That keeps the lists short, because most characters have several.
+    /// place of each in <see cref="Data.WorkKinds"/>. That keeps the lists short, because most characters have several.
+    /// The page reads such a number exactly for up to 53 kinds.
     /// </summary>
-    private static int WorkOf(CharacterData row) =>
-        row.WorkSuitabilities.Index().Where(work => work.Item > 0).Sum(work => 1 << work.Index);
+    private static long WorkOf(Data data, CharacterData row) =>
+        data.WorkKinds.Index().Where(kind => row.WorkSuitabilities.GetValueOrDefault(kind.Item) > 0)
+            .Sum(kind => 1L << kind.Index);
 
     /// <summary>
     /// The row whose number in the Paldeck gives <paramref name="character"/> its place: its own, or else that of its
@@ -205,9 +209,12 @@ public sealed partial class GameLists {
     /// Its kinds of work suitability, as a number in which the lowest bit stands for the first of
     /// <see cref="WorkKinds"/>.
     /// </param>
+    /// <param name="IsInPalpedia">
+    /// Whether it has a place in the Paldeck, by its own number or by that of its pal.
+    /// </param>
     /// <param name="Names">The place of its names in <see cref="GameLists.Names"/>.</param>
     public sealed record Character(string Symbol, string Group, bool IsBoss, string? Kind, string? Icon,
-        IReadOnlyList<int> Elements, bool IsNocturnal, int Rarity, int Work, int Names);
+        IReadOnlyList<int> Elements, bool IsNocturnal, int Rarity, long Work, bool IsInPalpedia, int Names);
 
     /// <summary>
     /// An element type of the game.

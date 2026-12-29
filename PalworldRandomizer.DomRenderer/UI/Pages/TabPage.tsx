@@ -1,6 +1,7 @@
-import { memo, type ReactNode } from "react";
+import { memo, type ReactNode, useState } from "react";
 import { OpenSetup } from "../GameFiles/OpenSetup.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
+import { type GroupsViews, NewGroupsViews } from "../Randomizer/GroupsViews.ts";
 import { CategoriesOf } from "../Settings/CategoriesOf.ts";
 import { CategoryList } from "../Settings/CategoryList.tsx";
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
@@ -39,13 +40,19 @@ interface ITabPageProperties {
     readonly ErrorLog: ErrorLog;
 }
 
+/** What a page draws with: what its tab gives it, and what the tab keeps while it is open. */
+interface IOpenPageProperties extends ITabPageProperties {
+    /** What the user looks for in the lists of the areas and the characters. */
+    readonly Views: GroupsViews;
+}
+
 /** What a page draws. */
 interface IPageDrawing {
     /** The content of the main part of the page in the tab. */
-    readonly Main: (properties: ITabPageProperties) => ReactNode;
+    readonly Main: (properties: IOpenPageProperties) => ReactNode;
 
     /** What the panels of the page in the tab hold, or null for a page without panels. */
-    readonly Panels: ((properties: ITabPageProperties) => PanelContents) | null;
+    readonly Panels: ((properties: IOpenPageProperties) => PanelContents) | null;
 }
 
 /** The New Tab page. */
@@ -61,7 +68,7 @@ const _newTab: IPageDrawing = {
 };
 
 /** The panel of the page in the tab with the list of its categories, which opens each of them in this tab. */
-function CategoryPanel(categories: PageCategories, properties: ITabPageProperties): PanelContents {
+function CategoryPanel(categories: PageCategories, properties: IOpenPageProperties): PanelContents {
     const { Tab: tab, Tabs: tabs, Texts: texts } = properties;
     return {
         Categories: <CategoryList Categories={categories} Current={CurrentCategory(categories, tab.Page.History)}
@@ -73,9 +80,9 @@ function CategoryPanel(categories: PageCategories, properties: ITabPagePropertie
 
 /** The page Randomizer Settings. */
 const _randomizerSettings: IPageDrawing = {
-    Main: ({ Tab: tab, Tabs: tabs, Services: services, Texts: texts }) => <RandomizerSettingsPage
-        Category={CurrentCategory(CategoriesOf.RandomizerSettings, tab.Page.History)} Services={services} Texts={texts}
-        OnOpenSetup={() => {
+    Main: ({ Tab: tab, Tabs: tabs, Services: services, Views: views, Texts: texts }) => <RandomizerSettingsPage
+        Category={CurrentCategory(CategoriesOf.RandomizerSettings, tab.Page.History)} Services={services} Views={views}
+        Texts={texts} OnOpenSetup={() => {
             OpenSetup(tabs);
         }} />,
     Panels: properties => CategoryPanel(CategoriesOf.RandomizerSettings, properties),
@@ -101,7 +108,7 @@ const _pages: Readonly<Record<PageName, IPageDrawing>> = {
 };
 
 /** The page that is open in the tab: its content alone when it has no panels, or else its main part and its panels. */
-function WholePage(properties: ITabPageProperties): ReactNode {
+function WholePage(properties: IOpenPageProperties): ReactNode {
     const { Tab: tab, Tabs: tabs } = properties;
     const { Main: drawMain, Panels: drawPanels } = _pages[tab.Page.Name];
     const content = drawMain(properties);
@@ -121,9 +128,10 @@ function WholePage(properties: ITabPageProperties): ReactNode {
 /** Draws the page that is open in the tab in a frame of its own, with a guard against errors of the page. */
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
+    const [views] = useState(NewGroupsViews);
     return <PageFrame key={tab.Page.Name} TabId={tab.Id} IsInUse={properties.IsInUse} Tabs={properties.Tabs}>
         <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
-            <WholePage {...properties} />
+            <WholePage {...properties} Views={views} />
         </DrawingGuard>
     </PageFrame>;
 }

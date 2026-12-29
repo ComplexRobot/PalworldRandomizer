@@ -215,11 +215,11 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
         = NullCheck(((EnumProperty)FindProp(properties, CharacterColumns.BestWorkSuitability).Tag!).Value)
             ?.SubstringAfterLast(':');
     /// <summary>
-    /// The level of each of <see cref="WorkKinds.All"/> in their order, 0 for work that the character does not do, and
-    /// null when the row has no such column with a number.
+    /// The level of each kind of work suitability for which the row has a column with a number, by the name of the kind
+    /// and in the order of the columns. It is 0 for work that the character does not do.
     /// </summary>
-    public IReadOnlyList<int?> WorkSuitabilities { get; } =
-        [.. WorkKinds.All.Select(kind => FindNumber(properties, CharacterColumns.WorkSuitabilityOf(kind)))];
+    public IReadOnlyDictionary<string, int> WorkSuitabilities { get; } =
+        FindNumbers(properties, CharacterColumns.WorkSuitabilityStart);
     /// <summary>First passive skill the character always has; null when the column is None.</summary>
     public string? PassiveSkill1 { get; set; }
         = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.PassiveSkill1).Tag!).Value);

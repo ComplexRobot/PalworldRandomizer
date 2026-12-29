@@ -18,7 +18,7 @@ const _headings: Readonly<Omit<IGameWords, "Elements" | "WorkKinds">> = {
 /** The Pal without its names as .NET writes it, with two element types and the first and the third kind of work. */
 export const SentPal: Readonly<Record<string, unknown>> = {
     Symbol: "PalA", Group: "SpawnPals", IsBoss: false, Kind: null, Icon: _palIcon, Elements: [1, 0], IsNocturnal: true,
-    Rarity: 5, Work: 5, Names: 0,
+    Rarity: 5, Work: 5, IsInPalpedia: true, Names: 0,
 };
 
 /** An area with both forms of the Pal, as .NET writes it. */
@@ -47,7 +47,7 @@ export function SentLists(): Readonly<Record<string, unknown>> {
             { ...SentPal, Symbol: "BOSS_PalA", Group: "SpawnAlphas", IsBoss: true },
             {
                 Symbol: "BOSS_HumanA", Group: "SpawnHumanBosses", IsBoss: true, Kind: "HumanBoss", Icon: null,
-                Elements: [], IsNocturnal: false, Rarity: 1, Work: 0, Names: 1,
+                Elements: [], IsNocturnal: false, Rarity: 1, Work: 0, IsInPalpedia: false, Names: 1,
             },
         ],
         Texts: ["Pal A", "Human A", "パルA"],
@@ -64,7 +64,7 @@ export function SentLists(): Readonly<Record<string, unknown>> {
 export function ReadLists(): IGameLists {
     const pal: IGameCharacter = {
         Symbol: "PalA", Group: "SpawnPals", IsBoss: false, Kind: null, Icon: _palIcon, Elements: ["Leaf", "Fire"],
-        IsNocturnal: true, Rarity: 5, WorkKinds: ["EmitFlame", "MonsterFarm"],
+        IsNocturnal: true, Rarity: 5, WorkKinds: ["EmitFlame", "MonsterFarm"], IsInPalpedia: true,
         Names: new Map([["en", "Pal A"], ["ja", "パルA"]]),
     };
     const boss: IGameCharacter = { ...pal, Symbol: "BOSS_PalA", Group: "SpawnAlphas", IsBoss: true };
@@ -84,7 +84,7 @@ export function ReadLists(): IGameLists {
             pal, boss,
             {
                 Symbol: "BOSS_HumanA", Group: "SpawnHumanBosses", IsBoss: true, Kind: "HumanBoss", Icon: null,
-                Elements: [], IsNocturnal: false, Rarity: 1, WorkKinds: [],
+                Elements: [], IsNocturnal: false, Rarity: 1, WorkKinds: [], IsInPalpedia: false,
                 Names: new Map([["en", "Human A"], ["ja", null]]),
             },
         ],

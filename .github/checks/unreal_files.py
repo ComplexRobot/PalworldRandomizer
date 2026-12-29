@@ -30,7 +30,8 @@ EMPTY_SUMMARY_FIELDS = bytes(112)
 EMPTY_EXPORT_FIELDS = bytes(52)
 
 
-# The type of a property. The part "of" is the type of the items of an array, or the name of a struct or an enum.
+# The type of a property. The part "of" is the type of the items of an array, the types of the keys and the values of a
+# map, or the name of a struct or an enum.
 class Type(NamedTuple):
     kind: PropertyKind
     of: object = None
@@ -95,6 +96,11 @@ class _Package:
             + numbers(0))
         return -len(self._imports)
 
+    # Imports the texture at the path of an object and returns its number.
+    def texture(self, path):
+        package, name = path.split(".")
+        return self.imported("Texture2D", name, self.imported("Package", package, 0))
+
     # The bytes of the values of a struct or class, which a dict gives by their names. A value that it lacks is zero.
     # None in place of the dict leaves out every value, so that a reader finds none of the properties.
     def values(self, struct_name, given):
@@ -106,11 +112,16 @@ class _Package:
         return values_header([name not in given for name in properties]) + b"".join(
             self.value(value_type, value) for value_type, value in present)
 
-    # The bytes of a value of the type.
+    # The bytes of a value of the type. An object is the number of its import or the path of a texture. The value of an
+    # enum is its place, or its name in a map, where a package keeps the name.
     def value(self, value_type, value):
         match value_type.kind:
+            case PropertyKind.ENUM if isinstance(value, str):
+                return self.name(value)
             case PropertyKind.BOOL | PropertyKind.ENUM:
                 return struct.pack("<B", value)
+            case PropertyKind.OBJECT if isinstance(value, str):
+                return numbers(self.texture(value))
             case PropertyKind.INT | PropertyKind.OBJECT:
                 return numbers(value)
             case PropertyKind.FLOAT:
@@ -125,6 +136,9 @@ class _Package:
                 return self.values(value_type.of, value)
             case PropertyKind.ARRAY:
                 return numbers(len(value)) + b"".join(self.value(value_type.of, item) for item in value)
+            case PropertyKind.MAP:
+                return numbers(0, len(value)) + b"".join(self.value(part_type, part)
+                    for item in value.items() for part_type, part in zip(value_type.of, item, strict=True))
 
         raise ValueError(f"unreal_files.py writes no value of the type {value_type.kind.name}.")
 
@@ -201,6 +215,8 @@ def type_bytes(names, value_type):
     match value_type.kind:
         case PropertyKind.ARRAY:
             return number + type_bytes(names, value_type.of)
+        case PropertyKind.MAP:
+            return number + b"".join(type_bytes(names, part_type) for part_type in value_type.of)
         case PropertyKind.STRUCT:
             return number + numbers(names.place(value_type.of))
         case PropertyKind.ENUM:

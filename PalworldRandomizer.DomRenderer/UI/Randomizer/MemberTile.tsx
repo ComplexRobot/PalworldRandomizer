@@ -4,9 +4,10 @@ import type { VisibleParts } from "../Shared/VisibleParts.ts";
 import { type Texts, TextWith } from "../Texts/Texts.ts";
 import { BreakableName } from "./BreakableName.tsx";
 import type { IListedMember } from "./IListedMember.ts";
+import type { IMemberMarks } from "./IMemberMarks.ts";
 import { MemberIcon } from "./MemberIcon.tsx";
 import type { MemberKind } from "./MemberKind.ts";
-import { MarkerOf, MemberLabel } from "./MemberTexts.ts";
+import { MemberLabel, ShownWords } from "./MemberMarks.ts";
 import { RowName } from "./SettingTexts.ts";
 
 /** What the tile of a member shows and does. */
@@ -26,10 +27,13 @@ interface IMemberTileProperties {
     /** The internal name of the setting that keeps the area as it is in the game, or null when none does. */
     readonly Keeper: string | null;
 
+    /** What marks an alpha and the kinds of bosses. */
+    readonly Marks: IMemberMarks;
+
     /** The pictures of the icons. */
     readonly Icons: IIconPictures;
 
-    /** Tells whether the icon is near the view. */
+    /** Tells whether the tile is near the view. */
     readonly Visible: VisibleParts;
 
     /** The texts of the UI. */
@@ -41,22 +45,24 @@ interface IMemberTileProperties {
 
 /** Draws the tile, a button in the role of a checkbox. */
 function DrawMemberTile(properties: IMemberTileProperties): ReactNode {
-    const { Member: member, Keeper: keeper, Texts: texts } = properties;
+    const { Member: member, Keeper: keeper, Marks: marks, Texts: texts } = properties;
     const isOn = properties.IsOn && keeper === null;
-    const marker = MarkerOf(member, texts);
+    const words = ShownWords(member, marks);
     const reasonId = useId();
     return <button type="button" role="checkbox" className="member-tile" aria-checked={isOn}
-        aria-label={MemberLabel(member, texts)} aria-describedby={keeper === null ? undefined : reasonId}
+        aria-label={MemberLabel(member, marks)} aria-describedby={keeper === null ? undefined : reasonId}
         disabled={properties.IsGroupDisabled || keeper !== null} onClick={() => {
             properties.OnSwitch(member.Name, !isOn);
         }}>
         {properties.Kind === "characters" && <MemberIcon Name={member.Icon} Icons={properties.Icons}
-            Visible={properties.Visible} />}
+            MarkName={member.IsBoss ? marks.AlphaIcon : null} MarkWord={marks.Alpha} Visible={properties.Visible} />}
         <span className="member-title" lang={member.TitleLanguage ?? undefined}>
             <BreakableName Name={member.Title} />
         </span>
         {member.Symbol !== null && <span className="member-symbol"><BreakableName Name={member.Symbol} /></span>}
-        {marker !== null && <span className="boss-marker">{marker}</span>}
+        {words.length !== 0 && <span className="kind-words">
+            {words.map(word => <span className="kind-word" key={word}>{word}</span>)}
+        </span>}
         {keeper !== null && <span className="member-reason" id={reasonId}>
             {TextWith(texts, "KeptAreaText", RowName(keeper, texts))}
         </span>}

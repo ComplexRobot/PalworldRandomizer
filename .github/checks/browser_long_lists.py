@@ -1,5 +1,6 @@
 # The checks of the lists of areas and characters with as many of them as the real game has, in a real browser, for
-# browser_subpath.py: a click shows its result at once, the tiles stand beside each other and wrap, the page reads only
+# browser_subpath.py: a click shows its result at once, also one on an order, on a filter and on the buttons for all
+# matches, the tiles stand beside each other and wrap, the page reads only
 # the icons near the visible part, the keys reach and show each tile, also in a small window with large text, a tile out
 # of sight keeps the focus, and the page is where it was after another tab.
 from statistics import median
@@ -7,8 +8,9 @@ from statistics import median
 from browser_app import SCROLL_ROOM_OF, TOLERANCE
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST
-from browser_member_parts import (GROUPS, LABEL_OF, OPEN_GROUPS, STATE_OF, TILES, group_button, group_of,
-    group_state, load_game, member_tile, open_group)
+from browser_member_filters import REVERSE, SWITCHES, show_filters, value_box
+from browser_member_parts import (GROUPS, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, OPEN_GROUPS, STATE_OF, TILES,
+    group_button, group_of, group_state, load_game, member_tile, open_group)
 from browser_menu import tab_at
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE, shown
 from browser_pages import SCROLLER
@@ -51,18 +53,37 @@ addEventListener('click', event => {{
     }});
 }}, true);"""
 
+# Clicks the element, and gives the milliseconds until the picture with another number of tiles, another first tile or
+# another state of it.
+LOOK = f"{TILES}.length + {TILES}[0].textContent + {STATE_OF}({TILES}[0])"
+CHANGE_TIME = f"""(async element => {{
+    const before = {LOOK};
+    const start = performance.now();
+    element.click();
+
+    do {{
+        await new Promise(done => requestAnimationFrame(() => {{
+            const channel = new MessageChannel();
+            channel.port1.onmessage = done;
+            channel.port2.postMessage(null);
+        }}));
+    }} while ({LOOK} === before && performance.now() - start < 5000);
+
+    return performance.now() - start;
+}})"""
+
 # How many tiles have a part for a picture now, and the most of them that count as near the visible part.
-ICONS = f"{TILES}.filter(tile => tile.querySelector('.game-icon') !== null).length"
+ICONS = f"{TILES}.filter(tile => tile.querySelector('.member-icon > .game-icon') !== null).length"
 MOST_ICONS = 300
 
-# The functions that tell whether the tile lies in the part of the page that shows, or as far from it as the given share
-# of its height, and whether it lacks its picture.
+# The functions that tell whether the place of the tile lies in the part of the page that shows, or as far from it as
+# the given share of its height, and whether it lacks its picture.
 IS_IN_VIEW = f"""((tile, share) => {{
-    const [area, box] = [{SCROLLER}, tile].map(part => part.getBoundingClientRect());
+    const [area, box] = [{SCROLLER}, tile.parentElement].map(part => part.getBoundingClientRect());
     const room = area.height * share;
     return box.bottom > area.top - room && box.top < area.bottom + room;
 }})"""
-LACKS_PICTURE = "(tile => !(tile.querySelector('img')?.naturalWidth > 0))"
+LACKS_PICTURE = "(tile => !(tile.querySelector('.member-icon img')?.naturalWidth > 0))"
 
 # Scrolls the page from the top as fast as told in pixels each second, and back, and gives for each way the share of the
 # tiles that showed no picture, over all drawn frames.
@@ -97,7 +118,7 @@ COLUMNS = f"""(tops => tops.filter(top => top === tops[0]).length)(
 SCREENS = (f"{group_of(FIRST)}.querySelector('.tile-grid').getBoundingClientRect().height"
     f" / {SCROLLER}.clientHeight")
 
-# The least number of characters beside each other in the wide window and on a phone, and of areas there. Each long name
+# The number of characters beside each other in the wide window and on a phone, and of areas there. Each long name
 # makes its line higher, so that the made-up Pals fill more than the five screens of the real ones.
 WIDE_COLUMNS = 9
 PHONE_COLUMNS = 3
@@ -151,11 +172,11 @@ QUICK_PRESSES = 15
 
 # The archive with as many areas and characters as the real game. Each made-up Pal has an icon of its own.
 def long_archive():
-    pal = {"IsPal": 1, "Rarity": 1}
+    pal, boss = {"IsPal": 1}, {"IsBoss": 1, "ZukanIndex": 0}
     names = [f"{PAL}{number}" for number in range(2, MORE_PALS + 2)]
-    pals = {name: {**pal, "ZukanIndex": number} for number, name in enumerate(names, 5)}
-    bosses = {f"{BOSS_PREFIX}{name}": {**pal, "IsBoss": 1} for name in names}
-    others = {f"{start}{name}": {**pal, "IsBoss": 1} for start, count in MORE_OTHERS.items()
+    pals = {name: {**pal, "ZukanIndex": number, "Rarity": 1 + number % 2} for number, name in enumerate(names, 5)}
+    bosses = {f"{BOSS_PREFIX}{name}": {**pals[name], **boss} for name in names}
+    others = {f"{start}{name}": {**pals[name], **boss} for start, count in MORE_OTHERS.items()
         for name in names[:count]}
     humans = {f"MadeUpVisitor{number}": {} for number in range(MORE_HUMANS)}
     spawner = (class_of(SPAWNER), groups((10, [spawn(PAL)]), (5, [spawn(NIGHT_PAL)])))
@@ -204,6 +225,35 @@ def check_click_times(page, results):
 
         if title == AREAS:
             check_areas(page, results)
+        else:
+            check_change_times(page, results)
+
+
+# Checks with every group open the times of the other order, of a filter that half of the Pals match, and of the buttons
+# that turn all matches off and on.
+def check_change_times(page, results):
+    show_filters(page, True)
+    page.value(f"{SCROLLER}.scrollTop = 0")
+    rarity = value_box("2")
+    changes = [("The order turned around", REVERSE, REVERSE), ("A filter chosen and removed", rarity, rarity)]
+
+    for name, *elements in changes:
+        check_change_time(page, results, name, elements)
+
+    page.value(f"{rarity}.click()")
+    page.wait_for(f"{SWITCHES}.length", 2)
+    check_change_time(page, results, "All matches turned off and on", [f"{SWITCHES}[1]", f"{SWITCHES}[0]"])
+    page.value(f"{rarity}.click()")
+    page.wait_for(f"{TILES}.length", CHARACTER_COUNT)
+    show_filters(page, False)
+
+
+# Checks under the name that the middle one of several clicks on the elements by turns shows its result in time.
+def check_change_time(page, results, name, elements):
+    times = [page.value(f"{CHANGE_TIME}({element})") for element in elements * CLICKS]
+    results.check(f"{name} within {MOST_MILLISECONDS} ms",
+        all(median(times[start::2]) <= MOST_MILLISECONDS for start in range(2)),
+        f"the clicks took {[round(time) for time in times]} ms")
 
 
 # Checks at the top, in the middle and at the end of the page that it holds only the icons near what shows, already
@@ -224,15 +274,15 @@ def check_icons(page, results):
 # Checks that the characters stand beside each other in the wide window and on a phone, where nothing is wider than the
 # page, and that their names wrap between the words in them.
 def check_grid(page, results):
-    for size, least in (((PAGE_WIDTH, PAGE_HEIGHT), WIDE_COLUMNS), (PHONE, PHONE_COLUMNS)):
+    for size, count in (((PAGE_WIDTH, PAGE_HEIGHT), WIDE_COLUMNS), (PHONE, PHONE_COLUMNS)):
         page.set_size(*size)
-        fits = page.waits_for(f"{COLUMNS} >= {least}", True)
-        results.check(f"Characters beside each other in a window of {size}", fits, f"{page.value(COLUMNS)} characters")
+        results.check_value(page, f"Characters beside each other in a window of {size}", COLUMNS, count)
         results.check_value(page, f"Words whole in the names in a window of {size}", BROKEN_PARTS, [])
         results.check_value(page, f"Nothing wider than a window of {size}", WIDE_PARTS, [])
         page.save_screenshot(f"Long-lists-{size[0]}")
 
     page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
+    page.wait_for(COLUMNS, WIDE_COLUMNS)
     screens = page.value(SCREENS)
     results.check("Height of the first group", screens <= MOST_SCREENS, f"it fills {screens:.1f} screens")
 
@@ -240,12 +290,12 @@ def check_grid(page, results):
 # Checks that the areas stand beside each other, and that the one of Lamball At Start is gray, shows an empty box while
 # its group is on and says why, also in a contrast theme.
 def check_areas(page, results):
-    for width, least in AREA_COLUMNS.items():
+    for width, count in AREA_COLUMNS.items():
         page.set_size(width, PAGE_HEIGHT)
-        fits = page.waits_for(f"{COLUMNS} >= {least}", True)
-        results.check(f"Areas beside each other in a window {width} wide", fits, f"{page.value(COLUMNS)} areas")
+        results.check_value(page, f"Areas beside each other in a window {width} wide", COLUMNS, count)
 
     page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
+    page.wait_for(COLUMNS, AREA_COLUMNS[PAGE_WIDTH])
     page.click_element(shown(page, control_of(OVERWORLD)))
     page.wait_for(group_state(OVERWORLD), "on")
     results.check_value(page, "State and reason in the tile of the area of Lamball At Start", KEPT_STATE,
@@ -325,6 +375,18 @@ def check_kept_focus(page, results):
     page.wait_for(f"{LANGUAGE_BUTTON} !== null && browserCheckTile.ariaLabel", title)
 
 
+# Checks that the page has its full height at once after another category, before the user scrolled through it.
+def check_whole_height(page, results):
+    open_category(page, AREAS, page.click_element)
+    open_category(page, SPAWNS, page.click_element)
+    first = page.value(f"{SCROLLER}.scrollHeight")
+    page.value(LAY_OUT_ALL)
+    whole = page.value(f"{SCROLLER}.scrollHeight")
+    page.value(LAY_OUT_NEAR)
+    results.check("Full height at once after another category", abs(first - whole) <= TOLERANCE,
+        f"the page is {first} pixels high at first, and {whole} with all tiles laid out")
+
+
 # Checks that the page is where it was after a look at another tab.
 def check_kept_place(page, results):
     page.value(f"{SCROLLER}.scrollTop = {SCROLL_ROOM_OF}({SCROLLER}) / 2")
@@ -348,4 +410,5 @@ def check_long_lists(page, results):
     check_grid(page, results)
     check_keys(page, results)
     check_kept_focus(page, results)
+    check_whole_height(page, results)
     check_kept_place(page, results)

@@ -1,9 +1,23 @@
+import type { IGameLists } from "../Host/IGameLists.js";
+import { English } from "../Languages/LanguageTexts.ts";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 
 /** The name of the row whose first setting has the internal name. */
 export function RowName(row: string, texts: Texts): string {
     return TextOf(texts, `${row}SettingName`);
+}
+
+/** The internal name of the group of the alphas. */
+const _alphaGroup = "SpawnAlphas";
+
+/**
+ * The name of the group in the language of the code. That of the alphas is the word of the loaded game where the game
+ * has one of its own for the language, because the texts of the UI can lack the language.
+ */
+export function GroupLabel(group: string, texts: Texts, lists: IGameLists | null, code: string): string {
+    const [word, englishWord] = [code, English].map(language => lists?.Words.get(language)?.Alpha ?? null);
+    return group === _alphaGroup && word !== englishWord ? word ?? RowName(group, texts) : RowName(group, texts);
 }
 
 /**

@@ -140,15 +140,41 @@
     font-size: var(--tile-symbol-size);
 }
 
-.boss-marker {
+/* The symbol for an alpha, opposite the tick. It is as high as the tick, and its width follows. */
+.alpha-mark {
+    position: absolute;
+    inset-block-start: var(--space-s);
+    inset-inline-start: var(--space-s);
+    height: var(--tick-size);
+}
+
+.alpha-mark > .game-icon,
+.alpha-mark > .game-icon > img {
+    width: auto;
+}
+
+/* The words for the kind stand at the lower edge, so that those of all tiles of a line have the same height. */
+.kind-words {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-xs);
+    margin-block-start: auto;
+    font-size: var(--tile-symbol-size);
+}
+
+.kind-word {
     padding: 0 var(--space-s);
-    border: var(--line-width) solid var(--color-warning);
+    border: var(--line-width) solid currentcolor;
     border-radius: var(--radius-s);
     color: var(--color-warning);
 }
 
-.member-tile:disabled > :is(.member-symbol, .boss-marker) {
-    border-color: currentcolor;
+.member-tile[aria-checked="false"] .kind-word {
+    color: var(--color-text-faint);
+}
+
+.member-tile:disabled :is(.member-symbol, .kind-word) {
     color: var(--color-disabled);
 }
 
@@ -157,7 +183,8 @@
     two lines. A narrow page still holds two tiles beside each other.
 */
 [data-members="areas"] .tile-grid {
-    --least-tile-width: min(10.25rem, max(8rem, 50% - var(--space-s)));
+    --least-tile-width: min(10.25rem, max(8rem, 50% - 2 * var(--space-s)));
+    --likely-tile-height: 2.125rem;
 }
 
 [data-members="areas"] .member-tile {
@@ -194,5 +221,15 @@
     /* The browser would lay the color of the page behind the symbol, over the filled box. */
     .member-tile[aria-checked="true"]::after {
         forced-color-adjust: none;
+    }
+
+    /* The browser would lay the color of the page behind the word, over the line around it. */
+    .member-tile[aria-checked] .kind-word {
+        forced-color-adjust: none;
+        color: CanvasText;
+    }
+
+    .member-tile:disabled .kind-word {
+        color: GrayText;
     }
 }

@@ -5,6 +5,7 @@ import { TileGrid } from "../Shared/TileGrid.tsx";
 import { VisibleParts } from "../Shared/VisibleParts.ts";
 import type { Texts } from "../Texts/Texts.ts";
 import type { IListedMember } from "./IListedMember.ts";
+import type { IMemberMarks } from "./IMemberMarks.ts";
 import type { MemberKind } from "./MemberKind.ts";
 import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
 import { MemberTile } from "./MemberTile.tsx";
@@ -20,6 +21,9 @@ interface IMemberListProperties {
 
     /** The members that show, in their order. */
     readonly Members: readonly IListedMember[];
+
+    /** What marks an alpha and the kinds of bosses. */
+    readonly Marks: IMemberMarks;
 
     /** Whether the whole group is disabled. */
     readonly IsDisabled: boolean;
@@ -45,7 +49,7 @@ function DrawMemberList(properties: IMemberListProperties): ReactNode {
     }, [randomizer, group]);
     return <TileGrid>
         {properties.Members.map(member => <li key={member.Name}>
-            <MemberTile Member={member} Kind={properties.Kind}
+            <MemberTile Member={member} Kind={properties.Kind} Marks={properties.Marks}
                 IsOn={IsMemberOn(values[group] === true, changed, member.Name)} IsGroupDisabled={isDisabled}
                 Keeper={keptAreas.get(member.Name) ?? null} Icons={services.Icons} Visible={visible}
                 Texts={properties.Texts} OnSwitch={onSwitch} />

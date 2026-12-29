@@ -1,20 +1,31 @@
-/* The tiles of a line are as high as the highest one. The gap holds the rings of the focus of two tiles. */
+/* The tiles of a line are as high as the highest one. */
 .tile-grid {
     --least-tile-width: 5.25rem;
+    --likely-tile-height: 7.5rem;
 
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least-tile-width)), 1fr));
-    gap: var(--space-m);
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--least-tile-width) + 2 * var(--space-s)), 1fr));
     margin: 0;
     padding: 0;
     list-style: none;
 }
 
-/* A change in one tile lays out no other one. */
+/*
+    The browser lays out only the tiles near the view, so that another order of hundreds of tiles shows at once. It
+    takes the likely height for a tile that never showed, and cuts off what leaves the place of a tile. The space around
+    each tile so holds the ring of the focus.
+*/
 .tile-grid > li {
-    contain: layout style;
     display: grid;
     min-width: 0;
+    padding: var(--space-s);
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto var(--likely-tile-height);
+}
+
+/* WholeLayout.tsx tells when the page needs the height of every tile. */
+[data-lays-out-all] .tile-grid > li {
+    content-visibility: visible;
 }
 
 /* The ring of the focus shows whole when the browser scrolls to a tile, also to one that almost fills the page. */

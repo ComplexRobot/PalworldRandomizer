@@ -1,3 +1,5 @@
+import type { CharacterKind } from "../Host/CharacterKind.js";
+
 /** A member of a group as its tile shows it. */
 export interface IListedMember {
     /** The key of the area or the symbol of the character, by which the settings know it. */
@@ -12,8 +14,11 @@ export interface IListedMember {
     /** The symbol of the character, or null when the title is all that the tile shows. */
     readonly Symbol: string | null;
 
-    /** Whether the game data calls the character a boss. */
+    /** Whether the game data calls the character a boss, which makes it an alpha. */
     readonly IsBoss: boolean;
+
+    /** The kind of bosses to which the character belongs, or null for none that has a word of its own. */
+    readonly Kind: CharacterKind | null;
 
     /** The name of the icon of the character, or null when it has none. */
     readonly Icon: string | null;

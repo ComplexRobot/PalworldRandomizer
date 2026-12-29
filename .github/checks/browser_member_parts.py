@@ -6,7 +6,7 @@ import json
 from browser_app import PLUS
 from browser_files import ARCHIVE
 from browser_game_data import check_status, drop_pair
-from browser_page import shown
+from browser_page import NEXT_DRAWN, shown
 from browser_randomizer_parts import CATEGORY, control_of, open_category, open_randomizer
 from browsers.loaded_game_data import ready
 
@@ -31,6 +31,15 @@ OPEN_GROUPS = (f"{GROUPS}.filter(group => group.querySelector('.group-button')?.
     f".map({LABEL_OF})")
 
 
+# Has the browser lay out all tiles, also those that a look at the texts of the page would else find at the likely
+# height of a tile, and ends this.
+LAY_OUT_ALL = """(sheet => {
+    sheet.replaceSync('.tile-grid > li { content-visibility: visible; }');
+    document.adoptedStyleSheets.push(sheet);
+})(new CSSStyleSheet())"""
+LAY_OUT_NEAR = "document.adoptedStyleSheets.pop()"
+
+
 # The group with the label.
 def group_of(label):
     return f"{GROUPS}.find(group => {LABEL_OF}(group) === {json.dumps(label)})"
@@ -51,9 +60,17 @@ def member_tile(title):
     return f"{TILES}.find(tile => tile.querySelector('.member-title').textContent === {json.dumps(title)})"
 
 
+# Scrolls the element among the lists into the window, and returns its expression. The browser then lays out the tiles
+# that came near, whose heights can move the element, so this scrolls once more.
+def reached(page, element):
+    shown(page, element)
+    page.value(NEXT_DRAWN)
+    return shown(page, element)
+
+
 # Presses the button of the group with the label, which is then open or closed as told.
 def open_group(page, label, press, is_open=True):
-    press(shown(page, group_button(label)))
+    press(reached(page, group_button(label)))
     page.wait_for(f"{group_button(label)}.ariaExpanded", json.dumps(is_open))
 
 

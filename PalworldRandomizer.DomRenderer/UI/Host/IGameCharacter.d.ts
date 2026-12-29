@@ -29,6 +29,9 @@ export interface IGameCharacter {
     /** The names of its kinds of work suitability in the game data, in the order of the game. */
     readonly WorkKinds: readonly string[];
 
+    /** Whether it has a place in the Palpedia, by a number of its own or by that of its Pal. */
+    readonly IsInPalpedia: boolean;
+
     /** Its name in each language of the app by the code of the language, null where it has no usable one. */
     readonly Names: ReadonlyMap<string, string | null>;
 }

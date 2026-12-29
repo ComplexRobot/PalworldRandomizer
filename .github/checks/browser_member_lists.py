@@ -8,20 +8,20 @@ from browser_app import APP_RING, IS_VISIBLE, PLUS, SHOWN_PAGE, is_focused, rest
 from browser_category_parts import CATEGORIES, categories_with
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import choose_second_language
-from browser_member_parts import (CLEAR_BUTTON, GROUPS, MEMBER_SEARCH, OPEN_GROUPS, STATE_OF, TILES, TITLES,
-    group_of, group_state, load_game, member_tile, open_group, search_members)
+from browser_member_parts import (CLEAR_BUTTON, GROUPS, LAY_OUT_ALL, LAY_OUT_NEAR, MEMBER_SEARCH, OPEN_GROUPS,
+    STATE_OF, TILES, TITLES, group_of, group_state, load_game, member_tile, open_group, search_members)
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH, shown
 from browser_pages import drawn_fonts
 from browser_randomizer_parts import AREAS, CATEGORY, SAVED, SPAWNS, control_of, open_category, open_randomizer
 from browser_randomizer_sizes import OVERLAPS, WIDE_PARTS
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
 from cases.category_cases import SETUP
-from made_up_game_files import NAMES, PAL, groups_archive
+from made_up_game_files import NAMES, PAL, groups_archive, word
 
 # The groups that the checks open, and their members in the made-up archive.
 OVERWORLD = "Overworld Pals"
 NORMAL = "Pals"
-ALPHAS = "Normal Bosses"
+ALPHAS = "Alpha Pals"
 ADDITIONAL_SYMBOLS = "Additional Symbols"
 FIELDS = ["green_A", "plain"]
 
@@ -42,13 +42,15 @@ SHOWS_WARNING = f"{WARNING}.innerText.includes('Many of these symbols do not wor
 # What the page says when a search finds nothing.
 NO_MATCH = f"{CATEGORY}.querySelector('.no-matches').textContent"
 
-# The title, the symbol and the marker of each tile that shows, null for each that it lacks, and the language.
-TILE_TEXTS = f"""{TILES}.map(tile => [...['.member-title', '.member-symbol', '.boss-marker']
-    .map(part => tile.querySelector(part)?.textContent ?? null), tile.querySelector('.member-title').lang])"""
+# The title, the symbol and the word for an alpha of each tile that shows, null for each that it lacks, and the
+# language.
+TILE_TEXTS = f"""{TILES}.map(tile => [...['.member-title', '.member-symbol']
+    .map(part => tile.querySelector(part)?.textContent ?? null), tile.querySelector('.alpha-mark')?.title ?? null,
+    tile.querySelector('.member-title').lang])"""
 
 # The function that tells whether the tile has the picture of an icon, and the width and the height of each place of an
 # icon.
-HAS_PICTURE = "(tile => tile.querySelector('.game-icon img')?.naturalWidth > 0)"
+HAS_PICTURE = "(tile => tile.querySelector('.member-icon img')?.naturalWidth > 0)"
 ICON_SIZES = f"""{TILES}.map(tile => tile.querySelector('.member-icon').getBoundingClientRect())
     .map(({{ width, height }}) => [width, height])"""
 ICON_SIZE = 44
@@ -73,6 +75,15 @@ TILE_LOOKS = f"""['on', 'off'].map(state => {TILES}.find(tile => {STATE_OF}(tile
 WHOLE_ICON = ["none", "1"]
 FADED_STRENGTH = "0.6"
 
+# Whether the place of the second tile, which cuts off all around it, has the room for the ring of the focus.
+HAS_RING_ROOM = f"""(tile => {{
+    const {{ outlineWidth, outlineOffset }} = getComputedStyle(tile);
+    const [inner, outer] = [tile, tile.parentElement].map(part => part.getBoundingClientRect());
+    const ring = Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset);
+    return Math.min(inner.left - outer.left, inner.top - outer.top, outer.right - inner.right,
+        outer.bottom - inner.bottom) >= ring;
+}})({TILES}[1])"""
+
 # The small windows in CSS pixels.
 SMALL_WINDOWS = ((480, 360), (320, 480), (390, 844))
 
@@ -86,7 +97,7 @@ def check_without_game(page, results):
         open_category(page, title, page.click_element)
         results.check_value(page, f"Note of {title} without the game files", f"{IS_VISIBLE}({NOTE})", True)
         results.check_value(page, f"No button of a group of {title}",
-            f"{CATEGORY}.querySelectorAll('.group-button, .search-box').length", 0)
+            f"{CATEGORY}.querySelectorAll('.group-button, .member-tools').length", 0)
         page.save_screenshot(f"Members-{title}-without-game")
         page.click_element(SETUP_BUTTON)
         results.check_value(page, f"Setup opened from the note of {title}", CATEGORIES, categories_with(SETUP))
@@ -125,7 +136,7 @@ def check_choices(page, results, way, press):
         ["on", 0])
 
 
-# Checks the tiles of characters: the name with its language, the symbol, the marker of a boss, and an icon of one size.
+# Checks the tiles of characters: the name with its language, the symbol, the mark of an alpha, and an icon of one size.
 def check_tiles(page, results):
     open_category(page, SPAWNS, page.click_element)
 
@@ -136,8 +147,8 @@ def check_tiles(page, results):
             f"[...{group_of(label)}.querySelectorAll('.member-tile')].every({HAS_PICTURE})", True)
 
     results.check_value(page, "Tile of a Pal with a name", f"{TILE_TEXTS}[0]", [ENGLISH, PAL, None, "en"])
-    results.check_value(page, "Tile of a boss",
-        f"{TILE_TEXTS}.find(texts => texts.includes('BOSS_{PAL}'))?.[2]", "Boss")
+    results.check_value(page, "Tile of an alpha",
+        f"{TILE_TEXTS}.find(texts => texts.includes('BOSS_{PAL}'))?.[2]", word("Alpha", "en"))
     results.check_value(page, "Tile of a Pal without a name",
         f"{TILE_TEXTS}.some(([, symbol,, language]) => symbol === null && language === '')", True)
     results.check_value(page, "Size of each icon", ICON_SIZES, [[ICON_SIZE] * 2] * page.value(f"{TILES}.length"))
@@ -185,7 +196,7 @@ def check_search(page, results):
     results.check_value(page, "Members found by a name", f"{TITLES}.includes({json.dumps(ENGLISH)})", True)
     search_members(page, "nothing of this name")
     results.check_value(page, "Search without a match", f"[{NO_MATCH}, {GROUPS}.length]",
-        ["No character matches the search.", 0])
+        ["No character matches.", 0])
     page.click_element(CLEAR_BUTTON)
     results.check_value(page, "Groups after a search", f"[{NO_MATCH}, {OPEN_GROUPS}]", ["", opened])
     results.check_value(page, "Focus on the emptied search box", is_focused(MEMBER_SEARCH), True)
@@ -210,6 +221,7 @@ def check_shapes(page, results):
         page.value(f"{TILES}[1].focus({{ focusVisible: true }})")
         results.check_value(page, f"Ring of the focus around a tile {look}",
             f"getComputedStyle({TILES}[1]).outlineStyle", APP_RING)
+        results.check_value(page, f"Room for the ring around a tile {look}", HAS_RING_ROOM, True)
         page.save_screenshot(f"Members-mixed-{look.replace(' ', '-')}")
 
     page.emulate_contrast_theme(False)
@@ -218,6 +230,8 @@ def check_shapes(page, results):
 # Checks that in small windows with text of the usual and of double size nothing is wider than the page, cut or over
 # another text, with open and closed groups.
 def check_small_windows(page, results):
+    page.value(LAY_OUT_ALL)
+
     for size in SMALL_WINDOWS:
         page.set_size(*size)
 
@@ -228,6 +242,7 @@ def check_small_windows(page, results):
             shown(page, group_of(ALPHAS))
             page.save_screenshot(f"Members-{size[0]}-{pixels}")
 
+    page.value(LAY_OUT_NEAR)
     page.set_text_size(STANDARD)
     page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
 

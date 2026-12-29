@@ -85,6 +85,7 @@ function CharacterIn(fields: MessageFields, lists: IReferredLists): IGameCharact
             .map(place => ItemAt(lists.Elements, place, "ElementTypes")),
         IsNocturnal: ValueOf(fields, "IsNocturnal", IsSwitch), Rarity: ValueOf(fields, "Rarity", IsNumber),
         WorkKinds: lists.WorkKinds(ValueOf(fields, "Work", IsNumber)),
+        IsInPalpedia: ValueOf(fields, "IsInPalpedia", IsSwitch),
         Names: ItemAt(lists.Names, ValueOf(fields, "Names", IsNumber), "Names"),
     };
 }

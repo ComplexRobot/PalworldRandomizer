@@ -8,24 +8,40 @@ interface IMemberIconProperties {
     /** The name of the icon, or null when the character has none. */
     readonly Name: string | null;
 
+    /** The name of the symbol that marks the character, or null for none. */
+    readonly MarkName: string | null;
+
+    /** The word for this mark. */
+    readonly MarkWord: string;
+
     /** The pictures of the icons. */
     readonly Icons: IIconPictures;
 
-    /** Tells whether the icon is near the view. */
+    /** Tells whether the tile is near the view. */
     readonly Visible: VisibleParts;
 }
 
 /**
- * The icon of a character, or something plain of the same size when it has none or the app cannot read it. The app
- * reads it only while its place is near the view, because a list holds hundreds of them.
+ * The icon of a character, or something plain of the same size when it has none or the app cannot read it, and the
+ * symbol that marks the character in the corner of its tile. Both show only while the tile is near the view, because a
+ * list holds hundreds of them. The place of the tile in the list tells this, because the browser does not lay out the
+ * parts of a tile further away.
  */
 export function MemberIcon(properties: IMemberIconProperties): ReactNode {
-    const { Name: name, Visible: visible } = properties;
+    const { Name: name, MarkName: markName, Icons: icons, Visible: visible } = properties;
     const place = useRef<HTMLSpanElement>(null);
     const [isNear, setIsNear] = useState(false);
-    useLayoutEffect(() => place.current === null ? undefined : visible.Follow(place.current, setIsNear), [visible]);
+    useLayoutEffect(() => {
+        const tile = place.current?.closest("li") ?? null;
+        return tile === null ? undefined : visible.Follow(tile, setIsNear);
+    }, [visible]);
     const standIn = <span className="missing-icon" />;
-    return <span className="member-icon" ref={place}>
-        {name === null ? standIn : isNear && <GameIcon Icons={properties.Icons} Name={name}>{standIn}</GameIcon>}
-    </span>;
+    return <>
+        {isNear && markName !== null && <span className="alpha-mark" title={properties.MarkWord}>
+            <GameIcon Icons={icons} Name={markName}>{null}</GameIcon>
+        </span>}
+        <span className="member-icon" ref={place}>
+            {name === null ? standIn : isNear && <GameIcon Icons={icons} Name={name}>{standIn}</GameIcon>}
+        </span>
+    </>;
 }

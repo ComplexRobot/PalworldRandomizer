@@ -25,6 +25,9 @@ const _reads = 5;
 /** The number of characters in an area of the real game, on average. */
 const _areaCharacters = 7;
 
+/** More kinds of work than the bits that a whole number of 32 bits has. */
+const _manyKinds = 40;
+
 /** Parts of the lists with a fault, by what the error has to say about them. */
 function Faults(): readonly (readonly [Readonly<Record<string, unknown>>, RegExp])[] {
     return [
@@ -62,7 +65,8 @@ const _areaFaults: FieldFaults = {
 /** Wrong values of the fields of a character. */
 const _characterFaults: FieldFaults = {
     Symbol: [null], Group: [1], IsBoss: ["true"], Kind: [undefined, "Alpha", "toString"], Icon: [1, undefined],
-    Elements: [null, [null]], IsNocturnal: [undefined, 1], Rarity: [null], Work: [null], Names: [null],
+    Elements: [null, [null]], IsNocturnal: [undefined, 1], Rarity: [null], Work: [null],
+    IsInPalpedia: [undefined, 0], Names: [null],
 };
 
 /** Wrong values of the words of a language. */
@@ -145,6 +149,19 @@ await test("a place or a number that no list has gives an error", () => {
     ] as const).forEach(([change, told]) => {
         Assert.throws(() => ReadGameLists({ ...SentLists(), ...change }), told);
     });
+});
+
+await test("a character can have the last of more than 32 kinds of work, and an element type new to the app", () => {
+    const kinds = NumbersTo(_manyKinds).map(number => `Kind ${String(number)}`);
+    const words = { ...SentWords, WorkKinds: kinds, Elements: [null, null, null] };
+    const { Characters: [character], Words: read } = ReadGameLists({
+        ...SentLists(), WorkKinds: kinds, Words: Object.fromEntries([["en", words]]),
+        ElementTypes: [{ Name: "Fire", Icon: null }, { Name: "Leaf", Icon: null }, { Name: "New", Icon: "New.png" }],
+        Characters: [{ ...SentPal, Elements: [2], Work: (2 ** (_manyKinds - 1)) + 2 }], Areas: [],
+    });
+    Assert.deepEqual(character?.WorkKinds, ["Kind 1", `Kind ${String(_manyKinds - 1)}`]);
+    Assert.deepEqual(character.Elements, ["New"]);
+    Assert.equal(read.get("en")?.Elements.get("New"), null);
 });
 
 await test("the error of a long message repeats only its start", () => {

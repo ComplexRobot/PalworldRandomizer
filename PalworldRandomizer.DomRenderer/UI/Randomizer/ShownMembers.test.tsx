@@ -1,0 +1,111 @@
+import Assert from "node:assert/strict";
+import { test } from "node:test";
+import type { ChosenValues } from "./ChosenValues.ts";
+import type { FilterName } from "./FilterName.ts";
+import type { IMemberQuery } from "./IMemberQuery.ts";
+import { MemberFactsOf } from "./MemberFacts.ts";
+import type { MemberKind } from "./MemberKind.ts";
+import { ChangedQuery, FirstQuery, WithValue } from "./MemberQuery.ts";
+import { ActiveFiltersOf, IsFiltering, ShownMembers } from "./ShownMembers.ts";
+import { FilteredGame } from "./TestFilteredGame.ts";
+
+/** Values that a test chooses in the filters. */
+type TestValues = readonly (readonly [FilterName, string])[];
+
+/** The query with the chosen values and the text in the search box, while the members of these names are on. */
+function QueryWith(kind: MemberKind, values: TestValues, searchText = "", on: readonly string[] = []): IMemberQuery {
+    const first = FirstQuery(kind);
+    const chosen = values.reduce((before, [filter, value]) => WithValue(before, filter, value, true), first.Chosen);
+    return ChangedQuery(first, { Chosen: chosen, SearchText: searchText }, new Set(on));
+}
+
+/** The names of the members of the small game that show, those of one group after those of another. */
+function Shown(kind: MemberKind, query: IMemberQuery, code = "en"): readonly string[] {
+    const shown = ShownMembers(MemberFactsOf(kind, FilteredGame, code), query);
+    return [...shown.values()].flat().map(name => name.replace("Key of ", ""));
+}
+
+/** Each active filter for the characters of the small game with the word of its value. */
+function ActiveWords(chosen: ChosenValues): readonly (readonly [FilterName, string | null])[] {
+    return ActiveFiltersOf(MemberFactsOf("characters", FilteredGame, "en"), chosen)
+        .map(({ Filter: filter, Value: value }) => [filter, value.Word] as const);
+}
+
+await test("without a filter, every group shows its members in the order that the user chose", () => {
+    const facts = MemberFactsOf("characters", FilteredGame, "en");
+    const query = ChangedQuery(FirstQuery("characters"), { Order: "Name", IsReversed: true }, new Set());
+    Assert.deepEqual([...ShownMembers(facts, query)], [
+        ["SpawnAlphas", ["BOSS_PalC"]], ["SpawnPals", ["PalC", "PalA"]],
+        ["SpawnHumans", ["HumanB9", "HumanB10", "HumanA"]],
+    ]);
+    Assert.equal(IsFiltering(facts, query), false);
+});
+
+await test("each filter for characters finds those with the value", () => {
+    ([
+        [["Element", "Leaf"], ["PalA"]],
+        [["Element", "Fire"], ["PalC", "PalA", "BOSS_PalC"]],
+        [["Alpha", "Alpha"], ["BOSS_PalC"]],
+        [["Nocturnal", "Nocturnal"], ["PalC", "BOSS_PalC"]],
+        [["Rarity", "20"], ["HumanB10"]],
+        [["WorkSuitability", "Haunting"], ["HumanB9"]],
+    ] as const).forEach(([value, names]) => {
+        Assert.deepEqual(Shown("characters", QueryWith("characters", [value])), names);
+    });
+});
+
+await test("each filter for areas finds those with the value, and eggs have no level", () => {
+    ([
+        [["Level", "1\u201310"], ["Field 9", "Field 10", "Meadow"]],
+        [["Level", "11\u201320"], ["Cage", "Field 10"]],
+        [["Level", "21\u201330"], ["Cage"]],
+        [["Element", "Leaf"], ["Egg", "Field 9"]],
+        [["Element", "Fire"], ["Egg", "Field 9", "Field 10"]],
+    ] as const).forEach(([value, names]) => {
+        const shown = Shown("areas", QueryWith("areas", [value]));
+        Assert.deepEqual(shown.map(name => name.includes("SheepBall") ? "Meadow" : name), names);
+    });
+});
+
+await test("one value of a filter is enough, and each filter and the search have to match", () => {
+    const elements: TestValues = [["Element", "Leaf"], ["Element", "Ghost"]];
+    Assert.deepEqual(Shown("characters", QueryWith("characters", elements)), ["PalA", "HumanB10"]);
+    Assert.deepEqual(Shown("characters", QueryWith("characters", [...elements, ["Rarity", "1"]])), ["PalA"]);
+    Assert.deepEqual(Shown("characters", QueryWith("characters", [["Element", "Fire"]], " ZEB ")),
+        ["PalC", "BOSS_PalC"]);
+    Assert.deepEqual(Shown("characters", QueryWith("characters", elements, "zebra")), []);
+});
+
+await test("the search finds an area by its name, and by the name and the symbol of a character there", () => {
+    ([["field", ["Field 9", "Field 10"]], ["ZEBRA", ["Field 10"]], ["humanb", ["Cage"]], ["mia", ["Cage"]],
+        ["boss_", []]] as const).forEach(([text, names]) => {
+        Assert.deepEqual(Shown("areas", QueryWith("areas", [], text)), names);
+    });
+    Assert.deepEqual(Shown("areas", QueryWith("areas", [], "nube"), "es-ES"), ["Egg", "Field 9"]);
+});
+
+await test("the filter for on or off goes by the last change of the query", () => {
+    const before = QueryWith("characters", [["State", "On"]], "", ["PalA", "HumanA"]);
+    Assert.deepEqual(Shown("characters", before), ["PalA", "HumanA"]);
+    const after = ChangedQuery(before, { IsReversed: true }, new Set(["HumanA", "PalC"]));
+    Assert.deepEqual(Shown("characters", after), ["PalC", "HumanA"]);
+    const off = QueryWith("characters", [["State", "Off"], ["Rarity", "1"]], "", ["PalA"]);
+    Assert.deepEqual(Shown("characters", off), ["HumanA", "HumanB9"]);
+});
+
+await test("the active filters stand as the page offers them, and a value of another game filters nothing", () => {
+    const facts = MemberFactsOf("characters", FilteredGame, "en");
+    const { Chosen: chosen } = QueryWith("characters",
+        [["Rarity", "3"], ["Element", "Leaf"], ["Element", "Fire"], ["Element", "Gone"]]);
+    Assert.deepEqual(ActiveWords(chosen), [["Element", "Fire"], ["Element", "Grass"], ["Rarity", "3"]]);
+    const fewer = WithValue(WithValue(chosen, "Element", "Leaf", false), "Rarity", "3", false);
+    Assert.deepEqual(ActiveWords(fewer), [["Element", "Fire"]]);
+    const gone = WithValue(fewer, "Element", "Fire", false);
+    Assert.deepEqual([...gone], [["Element", new Set(["Gone"])]]);
+    const query = QueryWith("characters", [["Element", "Gone"]]);
+    Assert.equal(IsFiltering(facts, query), false);
+    Assert.equal(Shown("characters", query).length, FilteredGame.Characters.length);
+    Assert.equal(WithValue(gone, "Element", "Gone", false).size, 0);
+    Assert.equal(IsFiltering(facts, QueryWith("characters", [], " p ")), true);
+    Assert.equal(IsFiltering(facts, QueryWith("characters", [], "  ")), false);
+});

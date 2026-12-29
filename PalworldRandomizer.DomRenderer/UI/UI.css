@@ -25,6 +25,7 @@
 @import "./Settings/MemberGroup.css";
 @import "./Randomizer/RarityWeights.css";
 @import "./Randomizer/MemberTile.css";
+@import "./Randomizer/MemberTools.css";
 @import "./Randomizer/GameNote.css";
 @import "./Setup/SetupCategory.css";
 @import "./Setup/SetupSection.css";

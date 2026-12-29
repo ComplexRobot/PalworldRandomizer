@@ -1,5 +1,6 @@
 import { type ReactNode, useId } from "react";
 import { AutoRestoreRow } from "../Randomizer/AutoRestoreRow.tsx";
+import type { GroupsViews } from "../Randomizer/GroupsViews.ts";
 import { MemberGroups } from "../Randomizer/MemberGroups.tsx";
 import type { RandomizerCategory } from "../Randomizer/RandomizerCategory.ts";
 import { RandomizerRows } from "../Randomizer/RandomizerRows.tsx";
@@ -15,6 +16,9 @@ interface IRandomizerSettingsPageProperties {
 
     /** What the pages of all tabs show and change together. */
     readonly Services: IPageServices;
+
+    /** What the user looks for in the lists of the tab. */
+    readonly Views: GroupsViews;
 
     /** The texts of the UI. */
     readonly Texts: Texts;
@@ -39,7 +43,7 @@ export function RandomizerSettingsPage(properties: IRandomizerSettingsPageProper
                 <RandomizerRows Category={category} Randomizer={randomizer} Texts={texts} />
                 {category === "AdditionalSettings" && <AutoRestoreRow Randomizer={randomizer} Texts={texts} />}
             </div>
-            : <MemberGroups key={category} Category={category} Kind={kind} Services={services} Texts={texts}
-                OnOpenSetup={properties.OnOpenSetup} />}
+            : <MemberGroups key={category} Category={category} Kind={kind} Services={services}
+                Views={properties.Views} Texts={texts} OnOpenSetup={properties.OnOpenSetup} />}
     </section>;
 }

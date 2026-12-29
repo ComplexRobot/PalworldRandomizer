@@ -1,4 +1,4 @@
-using PalworldRandomizer.Core.PalworldDefinitions;
+using PalworldRandomizer.Core.Randomizer;
 
 namespace PalworldRandomizer.Core.Serializer;
 
@@ -14,10 +14,8 @@ namespace PalworldRandomizer.Core.Serializer;
 /// <param name="WorkSuitability">The heading of the kinds of work suitability.</param>
 /// <param name="Level">The heading of the level.</param>
 /// <param name="PalpediaNumber">The heading of the number in the Palpedia.</param>
-/// <param name="Elements">The word for each of <see cref="ElementType.All"/>, in their order.</param>
-/// <param name="WorkKinds">
-/// The word for each of <see cref="PalworldDefinitions.WorkKinds.All"/>, in their order.
-/// </param>
+/// <param name="Elements">The word for each of <see cref="Data.ElementTypes"/>, in their order.</param>
+/// <param name="WorkKinds">The word for each of <see cref="Data.WorkKinds"/>, in their order.</param>
 public sealed record GameWords(string? Alpha, string? Predator, string? HumanBoss, string? TowerBoss, string? Element,
     string? WorkSuitability, string? Level, string? PalpediaNumber, IReadOnlyList<string?> Elements,
     IReadOnlyList<string?> WorkKinds);

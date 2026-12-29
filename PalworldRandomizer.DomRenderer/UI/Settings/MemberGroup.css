@@ -41,10 +41,9 @@
     container-type: inline-size;
 }
 
-/* The description, the warning and the members begin where the name does. */
+/* The description and the warning begin where the name does. */
 .group-button + .setting-description,
-.group-warning,
-.member-group > .tile-grid {
+.group-warning {
     padding-inline-start: calc(var(--symbol-size) + var(--space-m));
 }
 
@@ -52,9 +51,13 @@
     padding-block: var(--space-l);
 }
 
-/* The tiles keep clear of the line over them, and another line parts them from the next group. */
+/*
+    The tiles, which have a space around them, begin where the name does. They keep clear of the line over them, and
+    another line parts them from the next group.
+*/
 .member-group > .tile-grid {
-    padding-block: var(--space-l) var(--space-xl);
+    padding-block: calc(var(--space-l) - var(--space-s)) calc(var(--space-xl) - var(--space-s));
+    padding-inline-start: calc(var(--symbol-size) + var(--space-m) - var(--space-s));
     border-bottom: var(--line-width) solid var(--color-line);
 }
 

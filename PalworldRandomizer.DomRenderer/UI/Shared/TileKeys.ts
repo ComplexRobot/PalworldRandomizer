@@ -2,32 +2,51 @@ import { HasModifier } from "../Shortcuts/KeyPress.ts";
 import { ScrollWindowTo } from "./ScrollWindowTo.ts";
 import { WatchEvents } from "./WatchEvents.ts";
 
-/** The number of tiles that stand beside each other in a full line. */
-function ColumnCount(tiles: readonly HTMLElement[]): number {
-    const lines = tiles.map(tile => tile.getBoundingClientRect().top);
+/** The number of tiles in a full line, by their places, because the browser lays out only the tiles near the view. */
+function ColumnCount(grid: HTMLElement): number {
+    const lines = Array.from(grid.children, place => place.getBoundingClientRect().top);
     return lines.filter(line => line === lines[0]).length;
 }
 
-/** How many places in the order of the tiles the key moves the focus, below 0 for back, or undefined for no arrow. */
-function StepOf(key: string, tiles: readonly HTMLElement[]): number | undefined {
+/** How many tiles of the grid the key moves the focus onwards, below 0 for back, or undefined for no arrow. */
+function StepOf(key: string, grid: HTMLElement): number | undefined {
     switch (key) {
         case "ArrowLeft":
             return -1;
         case "ArrowRight":
             return 1;
         case "ArrowUp":
-            return -ColumnCount(tiles);
+            return -ColumnCount(grid);
         case "ArrowDown":
-            return ColumnCount(tiles);
+            return ColumnCount(grid);
         default:
             return undefined;
+    }
+}
+
+/** For how many frames the page keeps showing a tile that a key reached. */
+const _settlingFrames = 10;
+
+/**
+ * Scrolls to the tile, and again in each of the next frames while it has the focus. In these, the browser lays out the
+ * tiles that came near the view, whose heights can move this one.
+ */
+function ShowTile(tile: Element, frames = _settlingFrames): void {
+    ScrollWindowTo(tile);
+
+    if (frames > 0) {
+        requestAnimationFrame(() => {
+            if (tile.matches(":focus")) {
+                ShowTile(tile, frames - 1);
+            }
+        });
     }
 }
 
 /** The tile to which the key press moves the focus, past the disabled ones, or undefined when it moves none. */
 function TileAfterKey(grid: HTMLElement, press: KeyboardEvent): HTMLElement | undefined {
     const tiles = Array.from(grid.querySelectorAll("button"));
-    const step = HasModifier(press) ? undefined : StepOf(press.key, tiles);
+    const step = HasModifier(press) ? undefined : StepOf(press.key, grid);
 
     if (step === undefined) {
         return undefined;
@@ -51,13 +70,13 @@ export function WatchTileKeys(grid: HTMLElement): () => void {
         if (tile !== undefined) {
             press.preventDefault();
             tile.focus({ preventScroll: true });
-            ScrollWindowTo(tile);
+            ShowTile(tile);
         }
     });
     const endTab = WatchEvents(grid, "keyup", press => {
         // The Tab key with Control changes the tab of the app, whose page stays where it was.
         if (press.key === "Tab" && !press.ctrlKey && press.target instanceof Element) {
-            ScrollWindowTo(press.target);
+            ShowTile(press.target);
         }
     });
     return () => {

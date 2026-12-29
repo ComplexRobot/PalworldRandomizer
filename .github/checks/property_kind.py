@@ -16,4 +16,5 @@ class PropertyKind(Enum):
     STR = 10
     TEXT = 11
     SOFTOBJECT = 17
+    MAP = 24
     ENUM = 26

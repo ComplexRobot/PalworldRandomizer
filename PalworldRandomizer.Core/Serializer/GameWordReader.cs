@@ -8,14 +8,24 @@ namespace PalworldRandomizer.Core.Serializer;
 /// system stops giving the archive, <see cref="VfsFileProvider.ReadFailure"/> still ends the loading.
 /// </summary>
 /// <param name="files">The game files.</param>
+/// <param name="elementTypes">The names of the element types of the game.</param>
+/// <param name="workKinds">The names of the kinds of work suitability of the game.</param>
 /// <param name="faults">Takes what the game files lack.</param>
-internal sealed class GameWordReader(VfsFileProvider files, ListFaults faults) {
+internal sealed class GameWordReader(VfsFileProvider files, IReadOnlyList<string> elementTypes,
+    IReadOnlyList<string> workKinds, ListFaults faults) {
     /// <summary>The rows with the words in <see cref="AssetPaths.WordTable"/>.</summary>
     private readonly string[] _wordRows = [
         WordRows.Alpha, WordRows.HumanBoss, WordRows.TowerBoss, WordRows.Element, WordRows.WorkSuitability,
         WordRows.Level, WordRows.PalpediaNumber,
-        .. ElementType.All.Select(element => WordRows.ElementRow(element.Name)),
-        .. WorkKinds.All.Select(WordRows.WorkRow),
+        .. elementTypes.Select(WordRows.ElementRow), .. workKinds.Select(WordRows.WorkRow),
+    ];
+
+    /// <summary>
+    /// The rows for element types and kinds of work suitability that are new to the app, which the game need not have.
+    /// </summary>
+    private readonly HashSet<string> _newRows = [
+        .. elementTypes.Except(KnownElementTypes.All).Select(WordRows.ElementRow),
+        .. workKinds.Except(KnownWorkKinds.All).Select(WordRows.WorkRow),
     ];
 
     /// <summary>The codes of the languages of the game that lack a row, by the name of the row.</summary>
@@ -41,12 +51,12 @@ internal sealed class GameWordReader(VfsFileProvider files, ListFaults faults) {
     /// The words of a language with these <paramref name="texts"/> by the names of the rows, and with those of
     /// <paramref name="english"/> for the rows that it lacks.
     /// </summary>
-    private static GameWords WordsIn(Dictionary<string, string> texts, Dictionary<string, string> english) {
+    private GameWords WordsIn(Dictionary<string, string> texts, Dictionary<string, string> english) {
         return new(Word(WordRows.Alpha), Word(WordRows.Predator), Word(WordRows.HumanBoss), Word(WordRows.TowerBoss),
             Word(WordRows.Element), Word(WordRows.WorkSuitability), Word(WordRows.Level),
             Word(WordRows.PalpediaNumber),
-            [.. ElementType.All.Select(element => Word(WordRows.ElementRow(element.Name)))],
-            [.. WorkKinds.All.Select(kind => Word(WordRows.WorkRow(kind)))]);
+            [.. elementTypes.Select(name => Word(WordRows.ElementRow(name)))],
+            [.. workKinds.Select(name => Word(WordRows.WorkRow(name)))]);
 
         string? Word(string row) => texts.GetValueOrDefault(row) ?? english.GetValueOrDefault(row);
     }
@@ -93,9 +103,14 @@ internal sealed class GameWordReader(VfsFileProvider files, ListFaults faults) {
     }
 
     /// <summary>
-    /// Notes that the game lacks the <paramref name="row"/> in the <paramref name="language"/>.
+    /// Notes that the game lacks the <paramref name="row"/> in the <paramref name="language"/>, unless the row is one
+    /// for something new.
     /// </summary>
     private void NoteGap(string row, string language) {
+        if (_newRows.Contains(row)) {
+            return;
+        }
+
         if (!_gaps.TryGetValue(row, out List<string>? languages)) {
             languages = [];
             _gaps.Add(row, languages);

@@ -1,0 +1,124 @@
+/* The tools of a list. They stand beside each other as far as the page has room. */
+.member-tools {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-m);
+    container-type: inline-size;
+}
+
+.tool-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-m);
+}
+
+.tool-row > .clearable-search {
+    flex: 1 1 16rem;
+    min-width: 0;
+}
+
+.order-control {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-s);
+    max-width: 100%;
+}
+
+/*
+    The text of the dropdown gets smaller where the page has no room for its longest choice, which is the number in the
+    Palpedia in Italian. SettingRow.css tells of the 48 pixels.
+*/
+.order-control > .select-box {
+    --longest-choice: 14.8;
+
+    font-size: min(1em, (100cqi - 48px) / var(--longest-choice));
+}
+
+/* The arrow points up while the order goes from the first value to the last, and down once it is turned around. */
+.reverse-button > .symbol {
+    rotate: 90deg;
+}
+
+.reverse-button[aria-checked="true"] > .symbol {
+    rotate: -90deg;
+}
+
+.reverse-button[aria-checked="true"],
+.filter-button[aria-expanded="true"],
+.active-filter {
+    border-color: var(--color-accent);
+    background: var(--color-accent-surface);
+}
+
+/* The filters, each a line of values that wraps. Those with a lone value share a line. */
+.filter-panel {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-m) var(--space-xl);
+    padding: var(--space-l);
+    border: var(--line-width) solid var(--color-line-strong);
+    border-radius: var(--radius-m);
+}
+
+.filter-values {
+    display: flex;
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    gap: 0 var(--space-xl);
+    min-width: 0;
+}
+
+.filter-values[data-is-alone="true"] {
+    flex: none;
+    max-width: 100%;
+}
+
+.filter-heading {
+    flex: 1 1 100%;
+    font-weight: var(--strong-weight);
+}
+
+.filter-value {
+    display: flex;
+    align-items: center;
+    gap: var(--space-s);
+    min-width: 0;
+    min-height: var(--small-control-size);
+}
+
+.filter-value > input {
+    flex: none;
+    width: var(--tick-size);
+    height: var(--tick-size);
+    margin: 0;
+    accent-color: var(--color-accent);
+}
+
+/*
+    The picture beside a word is as high as a symbol. Its place has the width of the widest one, the symbol for an
+    alpha, already before the app has read it, so that nothing moves under the pointer.
+*/
+.filter-value > .game-icon,
+.active-filter > .game-icon {
+    flex: none;
+    width: 1.25rem;
+    height: var(--symbol-size);
+}
+
+/* A button that would change nothing keeps the focus, so it is only told to be disabled. */
+.match-switch[aria-disabled="true"] {
+    border-color: var(--color-line);
+    background: none;
+    color: var(--color-disabled);
+}
+
+.switch-result {
+    color: var(--color-text-dim);
+}
+
+@media (forced-colors: active) {
+    .match-switch[aria-disabled="true"] {
+        border-color: GrayText;
+    }
+}
