@@ -9,7 +9,6 @@ from enum import StrEnum
 from browser_app import SHOWN_PAGE, TEXTS_OF, TOLERANCE, wait_for_start
 from browser_category_parts import CUT_DROPDOWNS, RANDOMIZER_CATEGORIES
 from browser_desktop_window import DRAWN_BUTTONS, show_window
-from browser_page import NEXT_DRAWN
 from browser_phone import CONTROL_FAULTS
 from browser_randomizer_parts import (CATEGORY, CATEGORY_SELECTOR, CONTROL_COUNTS, CONTROLS, LEVELS, NAME_OF,
     NUMBER_ROLE, SWITCH_ROLE, SYMBOL_SELECTOR, WEIGHT_ROW, last_part_of, open_category, open_description,
@@ -141,7 +140,6 @@ def check_places(page, results, state, place):
 # Opens each category with the way to press a button, and checks it in the window of the name and with the text size.
 def check_window(page, results, window, pixels, press, place):
     page.set_text_size(pixels)
-    page.value(NEXT_DRAWN)
 
     for title in RANDOMIZER_CATEGORIES:
         state = f"of {title} in {window} with text of {pixels} pixels"

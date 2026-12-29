@@ -1,10 +1,9 @@
 # The check of the lists of the areas and the characters that .NET hands the page with the end of a loading, for
 # browser_subpath.py: their contents with the made-up files of made_up_game_files.py, and how long the page stands still
 # for lists as long as those of the real game.
-from browser_app import SHOWN_PAGE
 from browser_dates import press_in_view
 from browser_files import ARCHIVE, drop_on
-from browser_game_data import check_status, drop_pair, made_up_folder, start_without_files
+from browser_game_data import TEST_AGAIN_BUTTON, check_status, drop_pair, made_up_folder, start_without_files
 from browsers.loaded_game_data import ICON_NAMES, ready
 from browsers.start_limits import LOAD_SECONDS
 from desktop.told_game import EXPECTED_FACTS, EXPECTED_NAMES, TOLD_FACTS, TOLD_GAMES, TOLD_NAMES
@@ -28,9 +27,6 @@ COUNTS = f"(lists => [lists.Areas.length, lists.Characters.length])({TOLD_GAMES}
 MOST_MILLISECONDS = 50
 LOADINGS = 3
 PAUSES = f"{TOLD_GAMES}.slice(1).map(game => game.pause)"
-
-# The button that tests the files again.
-TEST_AGAIN_BUTTON = f"{SHOWN_PAGE}.querySelector('.files-status button:last-of-type')"
 
 
 # Waits until the page has worked on as many messages about a loaded game as the count says.

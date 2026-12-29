@@ -236,7 +236,8 @@ def cases_of(chromium, failing_chromium, blocked_chromium, servers):
     ]
 
 
-# The cases of the test and the loading of the game files, on a first visit each.
+# The cases of the test and the loading of the game files and of the lists of areas and characters, on a first visit
+# each.
 def game_data_cases(chromium, failing_chromium, servers):
     return [
         Case("First loading case", check_first_loading, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),

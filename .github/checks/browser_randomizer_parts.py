@@ -6,7 +6,7 @@ import json
 import time
 from types import MappingProxyType
 
-from browser_app import IS_VISIBLE, SETTLE_SECONDS, SHOWN_PAGE, page_button
+from browser_app import IS_VISIBLE, NOT_IN_HIDDEN, PLUS, SETTLE_SECONDS, SHOWN_PAGE, page_button
 from browser_category_parts import CATEGORIES, RANDOMIZER_CATEGORIES, categories_with, category_button
 from browser_key_presses import repeat_until
 from browser_page import shown
@@ -49,7 +49,7 @@ GROUP_ROLE = "checkbox"
 
 # The selector of the part of the page with the category that shows, that part, and the list of the controls of its
 # settings in the order of the document, which leaves out the tools over the groups.
-CATEGORY_SELECTOR = ".randomizer-category:not([hidden] *)"
+CATEGORY_SELECTOR = f".randomizer-category{NOT_IN_HIDDEN}"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll(':is(input, select):not(.member-tools *)')]"
 
@@ -132,6 +132,12 @@ def shown_range(ends):
 def open_randomizer(page, press):
     press(page_button(RANDOMIZER_PAGE))
     page.wait_for(CATEGORIES, categories_with(AREAS))
+
+
+# Opens the Randomizer Settings page in a new tab by the mouse.
+def open_new_randomizer(page):
+    page.click_element(PLUS)
+    open_randomizer(page, page.click_element)
 
 
 # Opens the category with the title by the list, with the way to press a button. The list first opens from its strip

@@ -1,6 +1,6 @@
 # The checks of the categories of the Randomizer Settings page in a real browser, for browser_subpath.py. They run on a
 # page with one tab, open each category by the mouse and go through them by the buttons of the history and their lists.
-from browser_app import SHOWN_PAGE, page_button, wait_for_start
+from browser_app import NOT_IN_HIDDEN, SHOWN_PAGE, page_button, wait_for_start
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_history import BACK, FORWARD, button_of, check_open, right_click, row_at
 from browser_page import NEXT_DRAWN
@@ -18,7 +18,7 @@ OTHER_PLACE = 25
 NOTE_FRAMES = f"""(() => {{
     const seen = globalThis.browserCheckFrames = new Set();
     const look = () => {{
-        const title = {SHOWN_PAGE}.querySelector('.main-part h2:not([hidden] *)').textContent;
+        const title = {SHOWN_PAGE}.querySelector('.main-part h2{NOT_IN_HIDDEN}').textContent;
         seen.add(JSON.stringify([title, {SCROLLER}.scrollTop]));
         requestAnimationFrame(look);
     }};

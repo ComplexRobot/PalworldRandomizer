@@ -94,6 +94,10 @@ TEXTS_OF = """(element => {
 # The function that gives the size of the text of the element in CSS pixels.
 FONT_SIZE_OF = "(element => Number.parseFloat(getComputedStyle(element).fontSize))"
 
+# The end of a selector that leaves out what lies in a hidden part. The categories that the user opened stay in the
+# document, all but one of them hidden.
+NOT_IN_HIDDEN = ":not([hidden] *)"
+
 # The style of the ring that the app draws around the element with the focus.
 APP_RING = "solid"
 

@@ -1,13 +1,12 @@
 # The groups of areas and of characters on the Randomizer Settings page as several files of the browser checks use them:
-# the search box of a category, the button and the switch of each group, the tiles of the open lists, and the way to
-# load made-up game files and to open a category with them.
+# the search box of a category, the button and the switch of each group, the tiles of the open lists, the words for the
+# look of the page in the names of checks, and the way to load made-up game files and to open a category with them.
 import json
 
-from browser_app import PLUS
 from browser_files import ARCHIVE
 from browser_game_data import check_status, drop_pair
 from browser_page import NEXT_DRAWN, shown
-from browser_randomizer_parts import CATEGORY, control_of, open_category, open_randomizer
+from browser_randomizer_parts import CATEGORY, control_of, open_category, open_new_randomizer
 from browsers.loaded_game_data import ready
 
 # The search box of the category, and the button that empties it.
@@ -25,8 +24,15 @@ STATE_OF = """(control => control.indeterminate ? 'mixed'
 # The tiles of the members of all open groups.
 TILES = f"[...{CATEGORY}.querySelectorAll('.member-tile')]"
 
+# The functions that give the title of a tile and tell whether it has the picture of an icon.
+TITLE_OF = "(tile => tile.querySelector('.member-title').textContent)"
+HAS_ICON_PICTURE = "(tile => tile.querySelector('.member-icon img')?.naturalWidth > 0)"
+
+# What the page says when a search or a filter finds nothing.
+NO_MATCH = f"{CATEGORY}.querySelector('.no-matches').textContent"
+
 # The title of each member that shows, and the names of the open groups.
-TITLES = f"{TILES}.map(tile => tile.querySelector('.member-title').textContent)"
+TITLES = f"{TILES}.map({TITLE_OF})"
 OPEN_GROUPS = (f"{GROUPS}.filter(group => group.querySelector('.group-button')?.ariaExpanded === 'true')"
     f".map({LABEL_OF})")
 
@@ -57,7 +63,12 @@ def group_state(label):
 
 # The tile of the member with the title.
 def member_tile(title):
-    return f"{TILES}.find(tile => tile.querySelector('.member-title').textContent === {json.dumps(title)})"
+    return f"{TILES}.find(tile => {TITLE_OF}(tile) === {json.dumps(title)})"
+
+
+# The words for the look of the page in a contrast theme or without one, for the names of checks and screenshots.
+def theme_words(has_theme):
+    return "in a contrast theme" if has_theme else "in the usual look"
 
 
 # Scrolls the element among the lists into the window, and returns its expression. The browser then lays out the tiles
@@ -69,7 +80,7 @@ def reached(page, element):
 
 
 # Presses the button of the group with the label, which is then open or closed as told.
-def open_group(page, label, press, is_open=True):
+def press_group(page, label, press, is_open=True):
     press(reached(page, group_button(label)))
     page.wait_for(f"{group_button(label)}.ariaExpanded", json.dumps(is_open))
 
@@ -87,7 +98,6 @@ def load_game(page, results, folder, archive, title):
     (folder / ARCHIVE).write_bytes(archive)
     drop_pair(page, folder)
     check_status(page, results, f"Setup before the lists of {title}", ready())
-    page.click_element(PLUS)
-    open_randomizer(page, page.click_element)
+    open_new_randomizer(page)
     open_category(page, title, page.click_element)
     page.wait_for(f"{MEMBER_SEARCH} !== null", True)

@@ -4,8 +4,8 @@
 # that lie outside the screen, that something covers or that are too small for a finger.
 import json
 
-from browser_app import (CLOSE_TOAST, FONT_SIZE_OF, IS_VISIBLE, NOTE_SCROLL_PLACES, PAGE_AREA, PAGE_ERROR, PLUS,
-    SEARCH_BOX, SHOWN_PAGE, TOLERANCE, meet_error, page_button, wait_for_start)
+from browser_app import (CLOSE_TOAST, FONT_SIZE_OF, IS_VISIBLE, NOT_IN_HIDDEN, NOTE_SCROLL_PLACES, PAGE_AREA,
+    PAGE_ERROR, PLUS, SEARCH_BOX, SHOWN_PAGE, TOLERANCE, meet_error, page_button, wait_for_start)
 from browser_category_parts import (CATEGORIES, CUT_DROPDOWNS, LICENSES_CATEGORY, SETUP, categories_with,
     category_button)
 from browser_dates import NARROW_COLUMNS, check_bad_format, check_letters
@@ -51,7 +51,7 @@ LICENSES_TEXT = f"{SHOWN_PAGE}.querySelector('.licenses-text')"
 SMALL_BOXES = f"""(boxes => boxes.length === 0 ? ['no box'] : boxes
     .filter(box => {FONT_SIZE_OF}(box) < {UNZOOMED_TEXT_SIZE})
     .map(box => box.labels[0].textContent))(
-    [...{SHOWN_PAGE}.querySelectorAll(':is(textarea, select):not([hidden] *)')])"""
+    [...{SHOWN_PAGE}.querySelectorAll(':is(textarea, select){NOT_IN_HIDDEN}')])"""
 
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab

@@ -3,17 +3,18 @@
 # their colors on a tile that is off. They are gray on a disabled one, and in a contrast theme also on one that is off.
 # A character without a type has none, and nothing moves when they arrive.
 from browser_game_data import made_up_folder, start_without_files
-from browser_member_filters import FIRST_TITLE, LONG_NAME, LONG_NUMBER, MORE_PALS, NORMAL, filters_archive
-from browser_member_parts import (LAY_OUT_ALL, LAY_OUT_NEAR, STATE_OF, TILES, load_game, member_tile, open_group,
-    reached)
+from browser_member_filters import (ELEMENT_WORDS, FIRST_TITLE, LONG_NAME, LONG_NUMBER, MORE_PALS, NORMAL, PAL_TITLE,
+    filters_archive)
+from browser_member_parts import (LAY_OUT_ALL, LAY_OUT_NEAR, STATE_OF, TILES, TITLE_OF, load_game, member_tile,
+    press_group, reached, theme_words)
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH
 from browser_randomizer_parts import SPAWNS
 from browser_randomizer_sizes import OVERLAPS, WIDE_PARTS
-from browser_text_size import CUT_TEXTS, LARGE, STANDARD
-from made_up_game_files import ELEMENT_NAMES, KNOWN_ELEMENTS, PAL_ELEMENTS, word
+from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, STANDARD
+from made_up_game_files import KNOWN_ELEMENTS, PAL_ELEMENTS, word
 
 # The title of each tile with symbols, and their tooltips. The words also end what the tile says.
-SYMBOLS = f"""{TILES}.map(tile => [tile.querySelector('.member-title').textContent,
+SYMBOLS = f"""{TILES}.map(tile => [{TITLE_OF}(tile),
     [...tile.querySelectorAll('.element-mark')].map(mark => mark.title)]).filter(([, words]) => words.length > 0)"""
 UNSAID_WORDS = f"""{TILES}.filter(tile => !tile.ariaLabel.endsWith(
     [...tile.querySelectorAll('.element-mark')].map(mark => mark.title).join(', '))).map(tile => tile.ariaLabel)"""
@@ -53,22 +54,21 @@ DIMMED_LOOK = [True, None, "0.65"]
 GRAY_LOOK = [True, "grayscale(1)", "0.6"]
 
 # The last tile with a type, whether it has the picture of a symbol, and its height with the place of the name in it.
-LAST_TILE = member_tile(f"Pal {MORE_PALS - 1} of the check")
+LAST_TILE = member_tile(PAL_TITLE.format(MORE_PALS - 1))
 HAS_PICTURE = f"({LAST_TILE}.querySelector('.element-mark img')?.naturalWidth > 0)"
 HEIGHTS = f"""(tile => [tile, tile.querySelector('.member-title')].map(part => part.getBoundingClientRect())
     .reduce((outer, inner) => [outer.height, inner.top - outer.top]))({LAST_TILE})"""
 
 # The small windows in CSS pixels, of which the first shows only a few tiles at once.
-SMALL_WINDOWS = ((390, 360), (390, 844))
+SMALL_WINDOWS = ((390, 360), LARGER_PHONE)
 
 
 # The tooltips of the symbols of each Pal that the archive adds, by its title. The first one has the types of the usual
 # made-up Pal, and each other one a single type.
 def expected_symbols():
-    first = [word(ELEMENT_NAMES[place], "en") for place in PAL_ELEMENTS.values()]
-    others = [[f"Pal {number} of the check{LONG_NAME if number == LONG_NUMBER else ''}",
+    others = [[f"{PAL_TITLE.format(number)}{LONG_NAME if number == LONG_NUMBER else ''}",
         [word(KNOWN_ELEMENTS[number % len(KNOWN_ELEMENTS)], "en")]] for number in range(1, MORE_PALS)]
-    return [[FIRST_TITLE, first], *others]
+    return [[FIRST_TITLE, ELEMENT_WORDS], *others]
 
 
 # Checks which tiles have symbols, their words and their places. All tiles are near the view.
@@ -92,8 +92,7 @@ def check_looks(page, results):
     for state, *looks in (("on", WHOLE_LOOK, WHOLE_LOOK), ("off", DIMMED_LOOK, GRAY_LOOK)):
         for has_theme, look in zip((False, True), looks, strict=True):
             page.emulate_contrast_theme(has_theme)
-            theme = "in a contrast theme" if has_theme else "in the usual look"
-            results.check_value(page, f"Symbols on a tile that is {state} {theme}",
+            results.check_value(page, f"Symbols on a tile that is {state} {theme_words(has_theme)}",
                 f"[{STATE_OF}({tile}), {LOOKS_OF}({tile})]", [state, [look, GRAY_LOOK]])
             page.save_screenshot(f"Elements-{state}-{'contrast' if has_theme else 'usual'}")
 
@@ -141,7 +140,7 @@ def check_tile_elements(page, results):
         load_game(page, results, folder, filters_archive(), SPAWNS)
 
     page.emulate_focus()
-    open_group(page, NORMAL, page.click_element)
+    press_group(page, NORMAL, page.click_element)
     check_symbols(page, results)
     check_looks(page, results)
     check_small_windows(page, results)

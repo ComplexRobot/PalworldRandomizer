@@ -15,12 +15,12 @@ from browser_game_data import ICONS
 from browsers.database_requests import RESULT_OF
 from browsers.loaded_game_data import ICON_DATABASE
 from browsers.start_limits import DOTNET_SECONDS, LOAD_WITH_DOTNET_SECONDS
+from desktop.told_game import LOOK_MILLISECONDS
 from driver.refused_files import GameFileState
 from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, HUMAN, MAPPINGS_FILE, PAL, write_files
 
-# The milliseconds between two looks at the clock by the script of the check, and the time between two looks at which
-# the check fails, because a page that stands still for a second no longer feels usable.
-LOOK_MILLISECONDS = 5
+# The milliseconds between two looks at the clock by the script of the check at which the check fails, because a page
+# that stands still for a second no longer feels usable.
 TOO_LONG_MILLISECONDS = 1000
 
 # What the script of the check holds: the calls of .NET, the states that .NET told since the last look, the file input,
@@ -37,7 +37,6 @@ CONNECT = f"""(async () => {{
     const check = {{
         calls: program.PalworldRandomizer.Browser.GameDataCalls,
         states: [],
-        logged: [],
         picker,
         loads: [],
         handed: [],
@@ -71,9 +70,7 @@ CONNECT = f"""(async () => {{
     {CHECK} = check;
     await check.calls.Listen(text => {{
         check.states.push(JSON.parse(text));
-    }}, text => {{
-        check.logged.push(text);
-    }});
+    }}, () => undefined);
 }})()"""
 
 # The states that .NET told since the last look. In place of the text of an error stands whether it has one, and in

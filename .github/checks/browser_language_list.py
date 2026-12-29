@@ -4,6 +4,9 @@ from browser_app import MENU
 # The language button.
 LANGUAGE_BUTTON = "document.querySelector('#app button[aria-label=\"Language\"]')"
 
+# The code of European Spanish, the second language of the list.
+SPANISH_CODE = "es-ES"
+
 # The parts of the language list that an expression names.
 LANGUAGE_LIST = f"""const button = {LANGUAGE_BUTTON};
     const list = document.getElementById(button.getAttribute('popovertarget'));
@@ -30,3 +33,9 @@ def choose_second_language(page):
     page.wait_for(f"{second}?.checkVisibility() ?? false", True)
     page.save_screenshot("Language-list")
     page.click_element(second)
+
+
+# Chooses the language with the code in the list, also while the list is closed.
+def choose_language(page, code):
+    row = f"rows.find(row => row.querySelector('[lang={code}]') !== null)"
+    page.value(f"(() => {{ {LANGUAGE_LIST} {row}.click(); }})()")

@@ -1,7 +1,7 @@
 # The checks of the note over the groups of areas and characters in a real browser, for browser_subpath.py: it leads to
 # Setup without the game files and after a refusal, and says that the app is loading them meanwhile. The page ran
 # RECORD_TOLD and HOLD_ICONS, so that the loading waits until the checks end it.
-from browser_app import IS_VISIBLE, PLUS, TOLERANCE
+from browser_app import IS_VISIBLE, TOLERANCE
 from browser_files import ARCHIVE, MAPPINGS, drop_on
 from browser_game_data import (BROKEN_MAPPINGS, IS_HELD, RELEASE, check_status, drop_pair, made_up_folder,
     start_without_files)
@@ -9,7 +9,7 @@ from browser_member_parts import GROUPS, MEMBER_SEARCH, group_state
 from browser_menu import tab_at
 from browser_page import shown
 from browser_pages import SCROLLER
-from browser_randomizer_parts import AREAS, CATEGORY, SPAWNS, control_of, open_category, open_randomizer
+from browser_randomizer_parts import AREAS, CATEGORY, SPAWNS, control_of, open_category, open_new_randomizer
 from desktop.setup_texts import LOADING, WORKS
 from made_up_game_files import DAMAGED_MAPPINGS_FILE
 
@@ -84,8 +84,7 @@ def check_arrival(page, results):
 # Runs the checks of this file on the page of a first visit.
 def check_game_note(page, results):
     start_without_files(page)
-    page.click_element(PLUS)
-    open_randomizer(page, page.click_element)
+    open_new_randomizer(page)
     check_needed(page, results, "without the game files")
 
     with made_up_folder() as folder:

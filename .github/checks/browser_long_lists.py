@@ -9,30 +9,32 @@ from statistics import median
 from browser_app import SCROLL_ROOM_OF, TOLERANCE
 from browser_category_parts import CATEGORIES, categories_with, category_button
 from browser_game_data import made_up_folder, start_without_files
-from browser_language_list import LANGUAGE_BUTTON, LANGUAGE_LIST
-from browser_member_filters import (LAYOUT, LOW_RANGE, REVERSE, SWITCHES, click_value, remove_all, show_filters,
-    value_box)
-from browser_member_parts import (GROUPS, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, OPEN_GROUPS, STATE_OF, TILES,
-    group_button, group_of, group_state, load_game, member_tile, open_group, reached)
+from browser_game_lists import AREA_COUNT, CHARACTER_COUNT
+from browser_game_note import RANDOMIZER_PLACE, SETUP_PLACE
+from browser_language_list import LANGUAGE_BUTTON, SPANISH_CODE, choose_language
+from browser_member_filters import (LAYOUT, LONG_NAME, LOW_RANGE, REVERSE, SWITCHES, click_value, remove_all,
+    show_filters, value_box)
+from browser_member_parts import (GROUPS, HAS_ICON_PICTURE, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, OPEN_GROUPS, STATE_OF,
+    TILES, group_button, group_of, group_state, load_game, member_tile, press_group, reached, theme_words)
 from browser_menu import tab_at
 from browser_page import NEXT_DRAWN, PAGE_HEIGHT, PAGE_WIDTH, WHEEL_DISTANCE, shown
 from browser_pages import SCROLLER
 from browser_randomizer_categories import FRAMES, NOTE_FRAMES
 from browser_randomizer_parts import AREAS, CATEGORY, SPAWNS, control_of, open_category
 from browser_randomizer_sizes import WIDE_PARTS
-from browser_text_size import LARGE, STANDARD
+from browser_text_size import LARGE, LARGER_PHONE, STANDARD
+from desktop.least_window import LEAST_SIZE
 from made_up_game_files import (BOSS_PREFIX, NIGHT_PAL, PAL, PAL_ELEMENTS, SPAWNER, areas_archive, class_of, groups,
     own_icons, spawn)
 
-# The number of areas and of characters in all, which are those of the real game, and of the made-up ones by the start
-# of their symbols. areas_archive adds 7 areas and 10 characters.
-AREA_COUNT = 400
-CHARACTER_COUNT = 1186
+# The number of the made-up characters by the start of their symbols. With the 10 that areas_archive adds, they are
+# CHARACTER_COUNT.
 MORE_PALS = 284
 MORE_OTHERS = {"RAID_": 100, "GYM_": 100, "PREDATOR_": 90}
 MORE_HUMANS = 318
 
-# How many of the areas lie in each kind of place, by a word of their names. The area of Lamball At Start comes besides.
+# How many of the areas lie in each kind of place, by a word of their names. With the area of Lamball At Start and the 7
+# that areas_archive adds, they are AREA_COUNT.
 MORE_AREAS = {"grass": 202, "dungeon": 100, "MadeUpBoss": 90}
 
 # The largest group of areas and of characters, and the first group of characters.
@@ -42,7 +44,13 @@ FIRST = "Pals"
 
 # Every so many Pals, one has a name that takes several lines.
 LONG_NAME_STEP = 7
-LONG_NAME = " with a long name"
+
+# The function that calls the given one once the browser has drawn the next frame.
+AFTER_FRAME = """(act => requestAnimationFrame(() => {
+    const channel = new MessageChannel();
+    channel.port1.onmessage = act;
+    channel.port2.postMessage(null);
+}))"""
 
 # The most milliseconds from a click to the picture with its result, and from one on a category to the picture of its
 # whole list, and how many clicks the check measures. The middle one of them counts, because the machine can be busy
@@ -54,15 +62,12 @@ TIMES = "globalThis.browserCheckTimes"
 MEASURE_CLICKS = f"""{TIMES} = [];
 addEventListener('click', event => {{
     const place = {TIMES}.push(null) - 1;
-    requestAnimationFrame(() => {{
-        const channel = new MessageChannel();
-        channel.port1.onmessage = () => {{ {TIMES}[place] = performance.now() - event.timeStamp; }};
-        channel.port2.postMessage(null);
-    }});
+    {AFTER_FRAME}(() => {{ {TIMES}[place] = performance.now() - event.timeStamp; }});
 }}, true);"""
 
 # Clicks the element, and gives the milliseconds until the picture with another number of tiles, another first tile or
-# another state of it.
+# another state of it, which it awaits for MOST_WAITING at most.
+MOST_WAITING = 5000
 LOOK = f"{TILES}.length + {TILES}[0].textContent + {STATE_OF}({TILES}[0])"
 CHANGE_TIME = f"""(async element => {{
     const before = {LOOK};
@@ -70,28 +75,28 @@ CHANGE_TIME = f"""(async element => {{
     element.click();
 
     do {{
-        await new Promise(done => requestAnimationFrame(() => {{
-            const channel = new MessageChannel();
-            channel.port1.onmessage = done;
-            channel.port2.postMessage(null);
-        }}));
-    }} while ({LOOK} === before && performance.now() - start < 5000);
+        await new Promise({AFTER_FRAME});
+    }} while ({LOOK} === before && performance.now() - start < {MOST_WAITING});
 
     return performance.now() - start;
 }})"""
+
+# The place of the tile in the largest group of a category that the checks click, and that of the tile that keeps the
+# focus out of sight.
+CLICKED_PLACE = 100
+WATCHED_PLACE = 5
 
 # How many tiles have a part for a picture now, and the most of them that count as near the visible part.
 ICONS = f"{TILES}.filter(tile => tile.querySelector('.member-icon > .game-icon') !== null).length"
 MOST_ICONS = 300
 
-# The functions that tell whether the place of the tile lies in the part of the page that shows, or as far from it as
-# the given share of its height, and whether it lacks its picture.
+# The function that tells whether the place of the tile lies in the part of the page that shows, or as far from it as
+# the given share of its height.
 IS_IN_VIEW = f"""((tile, share) => {{
     const [area, box] = [{SCROLLER}, tile.parentElement].map(part => part.getBoundingClientRect());
     const room = area.height * share;
     return box.bottom > area.top - room && box.top < area.bottom + room;
 }})"""
-LACKS_PICTURE = "(tile => !(tile.querySelector('.member-icon img')?.naturalWidth > 0))"
 
 # Scrolls the page from the top as fast as told in pixels each second, and back, and gives for each way the share of the
 # tiles that showed no picture, over all drawn frames.
@@ -111,7 +116,7 @@ EMPTY_WHILE_SCROLLING = f"""(async () => {{
             moved = (performance.now() - begin) / 1000 * {SCROLL_SPEED};
             scroller.scrollTop = Math.abs(start - moved);
             const shown = tiles.filter(tile => {IS_IN_VIEW}(tile, 0));
-            counts.push(shown.length === 0 ? 0 : shown.filter({LACKS_PICTURE}).length / shown.length);
+            counts.push(shown.length === 0 ? 0 : shown.filter(tile => !{HAS_ICON_PICTURE}(tile)).length / shown.length);
         }}
 
         shares.push(counts.reduce((sum, count) => sum + count, 0) / counts.length);
@@ -130,9 +135,8 @@ SCREENS = (f"{group_of(FIRST)}.querySelector('.tile-grid').getBoundingClientRect
 # makes its line higher, so that the made-up Pals fill more than the five screens of the real ones.
 WIDE_COLUMNS = 9
 PHONE_COLUMNS = 3
-AREA_COLUMNS = {PAGE_WIDTH: 5, 390: 2}
+AREA_COLUMNS = {PAGE_WIDTH: 5, LARGER_PHONE[0]: 2}
 MOST_SCREENS = 8
-PHONE = (390, 844)
 
 # The words in the names without spaces that stand in several lines although one line has the room.
 BROKEN_PARTS = f"""{TILES}.flatMap(tile => [...tile.querySelectorAll('.member-title, .member-symbol')])
@@ -177,11 +181,13 @@ IS_SHOWN = f"""(([above, below, beside]) => {{
 MIDDLE_TILE = f"{TILES}.find(tile => tile.getBoundingClientRect().top > {PAGE_HEIGHT} / 2)?.ariaLabel"
 KEPT_LIST = f"[{LAYOUT}, {SCROLLER}.scrollTop, {MIDDLE_TILE}]"
 
+# The tile that has the focus, which the check keeps in the page.
+WATCHED_TILE = "globalThis.browserCheckTile"
+
 # Whether the browser still lays out the tiles far from the view, as it does at the first drawing of a category.
 LAYS_OUT_ALL = f"{CATEGORY}.querySelector('[data-lays-out-all]') !== null"
 
-# The small window with large text, how many tiles the keys go through there, and how many presses follow with no pause.
-SMALL_WINDOW = (480, 360)
+# How many tiles the keys go through in a small window with large text, and how many presses follow with no pause.
 SMALL_STEPS = 40
 QUICK_PRESSES = 15
 
@@ -210,7 +216,7 @@ def open_all(page):
 
     for label in reversed(labels):
         if page.value(f"{group_button(label)} !== null && !{OPEN_GROUPS}.includes({LABEL_OF}({group_of(label)}))"):
-            open_group(page, label, page.click_element)
+            press_group(page, label, page.click_element)
 
 
 # Clicks the element, and waits until the page has the time to the picture with the result. The time of a click before
@@ -245,7 +251,7 @@ def check_click_times(page, results):
         results.check_value(page, f"Members of {title}", f"{TILES}.length", count)
         check_click_time(page, results, f"The switch of the largest group of {title}", control_of(label))
         check_click_time(page, results, f"The tile of a member of {title}",
-            f"{group_of(label)}.querySelectorAll('.member-tile')[100]")
+            f"{group_of(label)}.querySelectorAll('.member-tile')[{CLICKED_PLACE}]")
 
         if title == AREAS:
             check_areas(page, results)
@@ -290,7 +296,7 @@ def check_icons(page, results):
         is_near = page.waits_for(f"0 < {ICONS} && {ICONS} < {MOST_ICONS}", True)
         results.check(f"Only near icons at {place} of the page", is_near, f"{page.value(ICONS)} tiles have an icon")
         results.check_value(page, f"Icons ready half a page before they show at {place} of the page",
-            f"{TILES}.filter(tile => {IS_IN_VIEW}(tile, 0.5) && {LACKS_PICTURE}(tile)).length", 0)
+            f"{TILES}.filter(tile => {IS_IN_VIEW}(tile, 0.5) && !{HAS_ICON_PICTURE}(tile)).length", 0)
 
     shares = page.value(EMPTY_WHILE_SCROLLING)
     results.check("Icons while the page scrolls down and up", max(shares) <= MOST_EMPTY,
@@ -300,7 +306,7 @@ def check_icons(page, results):
 # Checks that the characters stand beside each other in the wide window and on a phone, where nothing is wider than the
 # page, and that their names wrap between the words in them.
 def check_grid(page, results):
-    for size, count in (((PAGE_WIDTH, PAGE_HEIGHT), WIDE_COLUMNS), (PHONE, PHONE_COLUMNS)):
+    for size, count in (((PAGE_WIDTH, PAGE_HEIGHT), WIDE_COLUMNS), (LARGER_PHONE, PHONE_COLUMNS)):
         page.set_size(*size)
         results.check_value(page, f"Characters beside each other in a window of {size}", COLUMNS, count)
         results.check_value(page, f"Words whole in the names in a window of {size}", BROKEN_PARTS, [])
@@ -330,7 +336,7 @@ def check_areas(page, results):
     for has_theme in (False, True):
         page.emulate_contrast_theme(has_theme)
         kept, other = page.value(f"[{KEPT_TILE}, {TILES}.find(tile => !tile.disabled)].map({COLORS_OF})")
-        results.check(f"Colors of a disabled area {'in a contrast theme' if has_theme else 'in the usual look'}",
+        results.check(f"Colors of a disabled area {theme_words(has_theme)}",
             all(gray != usual for gray, usual in zip(kept, other, strict=True)), f"{kept} beside {other}")
 
     page.emulate_contrast_theme(False)
@@ -372,7 +378,7 @@ def check_keys(page, results):
         check_key(page, results, key, first, SMALL_STEPS, "in a wide window")
 
     page.set_text_size(LARGE)
-    page.set_size(*SMALL_WINDOW)
+    page.set_size(*LEAST_SIZE)
 
     for key, first in (("ArrowDown", 0), ("ArrowUp", last), ("ArrowRight", 0), ("ArrowLeft", last), ("Tab", 0)):
         check_key(page, results, key, first, SMALL_STEPS, "in a small window")
@@ -385,20 +391,20 @@ def check_keys(page, results):
 
 # Checks that a tile out of sight keeps the focus, also when its name changes with the language, and still takes a key.
 def check_kept_focus(page, results):
-    page.value(f"(globalThis.browserCheckTile = {TILES}[5]).focus({{ focusVisible: true }})")
+    page.value(f"({WATCHED_TILE} = {TILES}[{WATCHED_PLACE}]).focus({{ focusVisible: true }})")
     page.turn_wheel(page.area_of(SCROLLER).center, WHEEL_DISTANCE)
     page.wait_for(f"{SCROLLER}.scrollTop > {PAGE_HEIGHT}", True)
     before = page.value(f"{STATE_OF}({ACTIVE})")
     title = page.value(f"{ACTIVE}.ariaLabel")
-    page.value(f"(() => {{ {LANGUAGE_LIST} rows[1].click(); }})()")
-    page.wait_for(f"browserCheckTile.ariaLabel !== {title!r}", True)
+    choose_language(page, SPANISH_CODE)
+    page.wait_for(f"{WATCHED_TILE}.ariaLabel !== {title!r}", True)
     results.check_value(page, "Focus of a tile out of sight in another language",
-        f"{ACTIVE} === browserCheckTile", True)
+        f"{ACTIVE} === {WATCHED_TILE}", True)
     page.press_key("Space")
-    results.check_value(page, "Key taken by a tile out of sight", f"{STATE_OF}(browserCheckTile)",
+    results.check_value(page, "Key taken by a tile out of sight", f"{STATE_OF}({WATCHED_TILE})",
         "off" if before == "on" else "on")
-    page.value(f"(() => {{ {LANGUAGE_LIST} rows[0].click(); }})()")
-    page.wait_for(f"{LANGUAGE_BUTTON} !== null && browserCheckTile.ariaLabel", title)
+    choose_language(page, "en")
+    page.wait_for(f"{LANGUAGE_BUTTON} !== null && {WATCHED_TILE}.ariaLabel", title)
 
 
 # Checks that the page has its full height at once after another category, before the user scrolled through it.
@@ -418,8 +424,8 @@ def check_kept_place(page, results):
     page.value(f"{SCROLLER}.scrollTop = {SCROLL_ROOM_OF}({SCROLLER}) / 2")
     tile = f"{TILES}.findIndex(tile => tile.getBoundingClientRect().top > {PAGE_HEIGHT} / 2)"
     before = page.value(tile)
-    page.click_element(tab_at(0))
-    page.click_element(tab_at(1))
+    page.click_element(tab_at(SETUP_PLACE))
+    page.click_element(tab_at(RANDOMIZER_PLACE))
     results.check_value(page, "Tile in the middle after another tab", tile, before)
 
 
@@ -430,13 +436,13 @@ def arrange_list(page, label, value):
     last = page.value(OPEN_GROUPS)[-1]
 
     for group, is_open in ((label, False), (label, True), (last, False)):
-        open_group(page, group, page.click_element, is_open)
+        press_group(page, group, page.click_element, is_open)
 
     opened = page.value(OPEN_GROUPS)
     page.click_element(reached(page, REVERSE))
     show_filters(page, True)
     click_value(page, value)
-    open_group(page, page.value(OPEN_GROUPS)[-1], page.click_element, is_open=False)
+    press_group(page, page.value(OPEN_GROUPS)[-1], page.click_element, is_open=False)
     page.value(f"{SCROLLER}.scrollTop = Math.round({SCROLL_ROOM_OF}({SCROLLER}) / 2)")
     page.wait_for(f"{SCROLLER}.scrollTop > {PAGE_HEIGHT}", True)
     page.value(NEXT_DRAWN)
@@ -488,7 +494,7 @@ def check_times_of_both(page, results):
     click_timed(page, category_button(AREAS))
     check_click_time(page, results, "The switch of a group beside another kept list", control_of(OVERWORLD))
     check_click_time(page, results, "The tile of a member beside another kept list",
-        f"{group_of(OVERWORLD)}.querySelectorAll('.member-tile')[100]")
+        f"{group_of(OVERWORLD)}.querySelectorAll('.member-tile')[{CLICKED_PLACE}]")
     click_timed(page, category_button(SPAWNS))
 
 

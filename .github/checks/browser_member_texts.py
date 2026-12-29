@@ -6,14 +6,14 @@
 from browser_app import TOLERANCE
 from browser_category_parts import CUT_DROPDOWNS
 from browser_game_data import made_up_folder, start_without_files
-from browser_language_list import LANGUAGE_LIST
+from browser_language_list import choose_language
 from browser_member_filters import ORDER
-from browser_member_parts import LAY_OUT_ALL, LAY_OUT_NEAR, MEMBER_SEARCH, TILES, load_game, open_group
+from browser_member_parts import LAY_OUT_ALL, LAY_OUT_NEAR, MEMBER_SEARCH, TILES, load_game, press_group
 from browser_page import PAGE_HEIGHT, PAGE_WIDTH
 from browser_pages import check_text_size
 from browser_randomizer_parts import AREAS, SPAWNS, open_category
-from browser_randomizer_sizes import WIDE_PARTS
-from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, PHONE, STANDARD
+from browser_randomizer_sizes import TEXT_SIZES, WIDE_PARTS
+from browser_text_size import CUT_TEXTS, LARGER_PHONE, PHONE, STANDARD
 from made_up_game_files import PAL, TEXT_ROW, WORDS, areas_archive, localized_path, structs, table_at
 
 # The group with the predator of the archive.
@@ -39,10 +39,9 @@ LONG_ORDER = "Erfundene Registernummern"
 KIND_WORD = f"""(word => [word.textContent, word.lang, getComputedStyle(word).hyphens])(
     {TILES}[0].querySelector('.kind-word'))"""
 
-# The windows of phones in CSS pixels, one of them turned sideways, and the text sizes in which the checks look at the
-# hint of the search box.
+# The windows of phones in CSS pixels, one of them turned sideways, in which the checks look at the hint of the search
+# box.
 PHONES = (PHONE, LARGER_PHONE, (412, 915), (480, 360))
-TEXT_SIZES = (STANDARD, 24, LARGE)
 
 # The text size of the hint of the search box.
 HINT_SIZE = f"getComputedStyle({MEMBER_SEARCH}, '::placeholder').fontSize"
@@ -87,12 +86,6 @@ def long_texts_archive():
         for table, folder, row, text in texts)
     return areas_archive({predator: {"IsPal": 1, "IsBoss": 1, "Rarity": 1}}, more_files=tables,
         more_names={f"PAL_NAME_{predator}": NAME})
-
-
-# Chooses the language with the code in the list of the languages.
-def choose_language(page, code):
-    row = f"rows.find(row => row.querySelector('[lang={code}]') !== null)"
-    page.value(f"(() => {{ {LANGUAGE_LIST} {row}.click(); }})()")
 
 
 # Checks the word for a predator in each language, that it stays in its tile, and the last line of the name.
@@ -151,7 +144,7 @@ def check_member_texts(page, results):
         check_hint(page, results, title, page.set_size)
         page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
 
-    open_group(page, PREDATORS, page.click_element)
+    press_group(page, PREDATORS, page.click_element)
     check_tile_texts(page, results, "a wide window")
     page.become_phone(*LARGER_PHONE)
     check_tile_texts(page, results, "a phone")

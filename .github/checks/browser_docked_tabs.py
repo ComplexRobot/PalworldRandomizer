@@ -7,7 +7,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from browser_app import APP_WINDOW, MENU, NOTE_SCROLL_PLACES, TOLERANCE, close_menu, is_focused
+from browser_app import APP_WINDOW, MENU, NOT_IN_HIDDEN, NOTE_SCROLL_PLACES, TOLERANCE, close_menu, is_focused
 from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_docked_parts import (BOX_OF, DOCK_BOTTOM, DOCK_LEFT, DOCKS, MENU_HAS_FOCUS, PAGE_OF, TABS, WHOLE,
     check_looks, click_row, open_by_mouse, pick, prepare, row_of, scroll_to_row, use_last_tab)
@@ -75,7 +75,7 @@ FOCUSED_ROW = f"""(() => {{
 ENDS_OUT_OF_REACH = f"""(() => {{
     const page = {PAGE_OF}(document.querySelector('.tab[aria-selected=true]'));
     const scrollBack = {NOTE_SCROLL_PLACES}([{APP_WINDOW}, page]);
-    const controls = [...page.querySelectorAll(':is(button, input):not([hidden] *)')];
+    const controls = [...page.querySelectorAll(':is(button, input){NOT_IN_HIDDEN}')];
     const missed = controls.flatMap(control => ['start', 'end'].filter(block => {{
         control.scrollIntoView({{ block }});
         const {{ left, right, top, bottom }} = control.getBoundingClientRect();

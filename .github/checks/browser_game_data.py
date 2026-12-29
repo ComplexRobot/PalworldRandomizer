@@ -32,6 +32,9 @@ from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, BROKEN_ICONS_ARCHIVE
     CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE,
     UPDATED_ARCHIVE_FILE, write_files)
 
+# The button that tests the files again.
+TEST_AGAIN_BUTTON = f"{SHOWN_PAGE}.querySelector('.files-status button:last-of-type')"
+
 # What Setup says about the files.
 STATUS = f"{SHOWN_PAGE}?.querySelector('.files-status [role=\"status\"]')?.textContent"
 TESTING = "Testing the files."
@@ -435,7 +438,7 @@ def check_waiting_files(server, page, results):
         check_boxes(page, results, "Boxes after the archive went away", unopened(ARCHIVE), kept(MAPPINGS))
         check_warning(page, results)
         archive.write_bytes(content)
-        press_in_view(page, f"{SHOWN_PAGE}.querySelector('.files-status button:last-of-type')", page.tap_element)
+        press_in_view(page, TEST_AGAIN_BUTTON, page.tap_element)
         check_status(page, results, "Setup after another test", ready())
 
 

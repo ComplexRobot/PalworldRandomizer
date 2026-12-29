@@ -4,8 +4,8 @@
 # before the start, click and type with the real mouse and keyboard of the browser and read what it draws.
 import json
 
-from browser_app import (APP_RING, CLOSE_TOAST, FONT_SIZE_OF, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS, meet_error,
-    page_button, wait_for_start)
+from browser_app import (APP_RING, CLOSE_TOAST, FONT_SIZE_OF, NOT_IN_HIDDEN, PLUS, SEARCH_BOX, SHOWN_PAGE, TOASTS,
+    meet_error, page_button, wait_for_start)
 from browser_category_parts import LICENSES_CATEGORY, category_button
 from browser_page import CONTROL, NEXT_DRAWN, SHIFT
 from browser_panel_parts import open_in_new_tab
@@ -50,7 +50,7 @@ SELECTED_LINES = """(selection => {
 # The section with the licenses on the Settings page of the selected tab: its name, which opens it, the times in
 # milliseconds at which the page asked for the file with the licenses, and whether the open section shows a text that
 # names a package of the UI and can scroll.
-LICENSES = f"{SHOWN_PAGE}?.querySelector('.licenses:not([hidden] *) > summary')"
+LICENSES = f"{SHOWN_PAGE}?.querySelector('.licenses{NOT_IN_HIDDEN} > summary')"
 LICENSE_REQUESTS = """performance.getEntriesByType('resource')
     .filter(entry => entry.name.endsWith('/Assets/Notices.txt')).map(entry => entry.startTime)"""
 SHOWS_LICENSES = f"""(box => box !== null && /^react-dom [0-9.]+ [(]MIT[)]$/m.test(box.value)
