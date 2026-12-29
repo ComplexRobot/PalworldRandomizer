@@ -5,8 +5,7 @@
 - Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
     Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
     script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
-- Do not land your own pull request or ask the owner. A separate landing agent lands it once its exact head has a green
-    Tests run and the status `Checks on macOS` as `success`, which `share-macs.yml` gives it and the Tests run does not.
+- Do not land your own pull request or ask the owner. A separate landing agent lands it.
 - Reference an issue as `Part of #N.`, with no closing keyword.
 - Give each bug and each feature request that you file one `priority:` label, by the descriptions of the labels. An
     issue about tests or coding standards is always `priority: urgent`.
