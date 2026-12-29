@@ -130,9 +130,15 @@
 }
 
 /* A long word breaks at a syllable where the browser knows the language, which a symbol has not. */
-.member-title[lang] {
+.member-tile [lang] {
     hyphens: auto;
     hyphenate-limit-chars: 10 4 4;
+}
+
+/* No letter of a name stands alone on its last line, for which a long word also takes some of the space beside it. */
+.member-title[lang] {
+    margin-inline: calc(-1 * var(--space-xs));
+    text-wrap: pretty;
 }
 
 .member-symbol {
@@ -164,7 +170,7 @@
 }
 
 .kind-word {
-    padding: 0 var(--space-s);
+    padding: 0 var(--space-xs);
     border: var(--line-width) solid currentcolor;
     border-radius: var(--radius-s);
     color: var(--color-warning);

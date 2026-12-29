@@ -55,13 +55,15 @@ function DrawMemberTile(properties: IMemberTileProperties): ReactNode {
             properties.OnSwitch(member.Name, !isOn);
         }}>
         {properties.Kind === "characters" && <MemberIcon Name={member.Icon} Icons={properties.Icons}
-            MarkName={member.IsBoss ? marks.AlphaIcon : null} MarkWord={marks.Alpha} Visible={properties.Visible} />}
+            MarkName={member.IsBoss ? marks.AlphaIcon : null} MarkWord={marks.Alpha.Text}
+            Visible={properties.Visible} />}
         <span className="member-title" lang={member.TitleLanguage ?? undefined}>
             <BreakableName Name={member.Title} />
         </span>
         {member.Symbol !== null && <span className="member-symbol"><BreakableName Name={member.Symbol} /></span>}
         {words.length !== 0 && <span className="kind-words">
-            {words.map(word => <span className="kind-word" key={word}>{word}</span>)}
+            {words.map(({ Text: word, Language: language }) => <span className="kind-word" key={word}
+                lang={language ?? undefined}>{word}</span>)}
         </span>}
         {keeper !== null && <span className="member-reason" id={reasonId}>
             {TextWith(texts, "KeptAreaText", RowName(keeper, texts))}

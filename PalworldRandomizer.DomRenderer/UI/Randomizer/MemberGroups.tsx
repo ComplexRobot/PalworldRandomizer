@@ -65,7 +65,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
     const isFiltering = loaded?.IsFiltering === true;
     const words = lists?.Words.get(code);
     const alphaIcon = useShownIcon(services.Icons, lists?.AlphaIcon ?? null);
-    const marks = useMemo(() => MarksOf(alphaIcon, words, texts), [alphaIcon, words, texts]);
+    const marks = useMemo(() => MarksOf(alphaIcon, words, code, texts), [alphaIcon, words, code, texts]);
     const disabled = DisabledNow(RandomizerSettings, state, members);
     const shown = SettingsOf(properties.Category).filter(({ Name: group }) => !isFiltering || loaded.Groups.has(group));
     const rows = useWholeLayout();

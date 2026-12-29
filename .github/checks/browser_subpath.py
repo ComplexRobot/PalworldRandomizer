@@ -55,6 +55,7 @@ from browser_long_lists import check_long_lists
 from browser_many_tabs import check_many_tabs
 from browser_member_filters import check_member_filters
 from browser_member_lists import check_member_lists
+from browser_member_texts import check_member_texts
 from browser_menu import check_menu
 from browser_moved_borders import check_moved_borders
 from browser_own_strips import check_own_strips
@@ -263,6 +264,7 @@ def game_data_cases(chromium, failing_chromium, servers):
         Case("Game note case", check_game_note, chromium, servers.app, RECORD_TOLD + HOLD_ICONS, path=FIRST_VISIT),
         Case("Member lists case", check_member_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         Case("Member filters case", check_member_filters, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Member texts case", check_member_texts, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         Case("Long lists case", check_long_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
     ]
 

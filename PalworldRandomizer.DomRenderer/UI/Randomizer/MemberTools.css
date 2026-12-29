@@ -18,20 +18,18 @@
     min-width: 0;
 }
 
+/*
+    The text of the dropdown gets smaller where the page has no room for its longest choice, which is the number in the
+    Palpedia in Italian. SettingRow.css tells of the 48 pixels. The dropdown takes the size from here, so that
+    TouchText.css can stop it at 16 pixels.
+*/
 .order-control {
+    --longest-choice: 14.8;
+
     display: flex;
     flex-wrap: wrap;
     gap: var(--space-s);
     max-width: 100%;
-}
-
-/*
-    The text of the dropdown gets smaller where the page has no room for its longest choice, which is the number in the
-    Palpedia in Italian. SettingRow.css tells of the 48 pixels.
-*/
-.order-control > .select-box {
-    --longest-choice: 14.8;
-
     font-size: min(1em, (100cqi - 48px) / var(--longest-choice));
 }
 

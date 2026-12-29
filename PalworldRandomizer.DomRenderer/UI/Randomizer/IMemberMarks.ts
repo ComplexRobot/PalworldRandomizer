@@ -1,4 +1,5 @@
 import type { CharacterKind } from "../Host/CharacterKind.js";
+import type { IMarkWord } from "./IMarkWord.ts";
 
 /** What marks an alpha and the kinds of bosses on the tiles. */
 export interface IMemberMarks {
@@ -6,8 +7,8 @@ export interface IMemberMarks {
     readonly AlphaIcon: string | null;
 
     /** The word for an alpha. */
-    readonly Alpha: string;
+    readonly Alpha: IMarkWord;
 
     /** The word for each kind of bosses. */
-    readonly Kinds: Readonly<Record<CharacterKind, string>>;
+    readonly Kinds: Readonly<Record<CharacterKind, IMarkWord>>;
 }
