@@ -119,7 +119,7 @@ public sealed class GameListFactsTests : GameAreaTests {
     }
 
     /// <summary>
-    /// The levels of an area go from the lowest to the highest of all its characters, by day and by night. An egg has
+    /// An area has the levels of all its characters, by day and by night, and none of those between them. An egg has
     /// none.
     /// </summary>
     [Test]
@@ -127,12 +127,26 @@ public sealed class GameListFactsTests : GameAreaTests {
         Data game = LoadArchive(Archive);
         SpawnEntry night = game.AreaData[NamedBossArea].SpawnEntries.Last();
         night.NightOnly = true;
-        night.SpawnList[0].MinLevel = 2;
+        night.SpawnList[0].MinLevel = 38;
         night.SpawnList[0].MaxLevel = 40;
         GameLists lists = new(game);
         Assert.That(((string[])[NamedBossArea, BossArea, $"Cage:{Cage}", Egg])
-            .Select(key => (AreaIn(lists, key).MinLevel, AreaIn(lists, key).MaxLevel)),
-            Is.EqualTo(((int?, int?)[])[(2, 40), (5, 11), (3, 4), (null, null)]));
+            .Select(key => AreaIn(lists, key).Levels),
+            Is.EqualTo((int[][][])[[[5, 7], [38, 40]], [[5, 7], [9, 11]], [[3, 4]], []]));
+    }
+
+    /// <summary>
+    /// Levels that overlap or follow each other make one row, in whatever order the spawns stand, and also when a spawn
+    /// has its highest level in the place of the lowest.
+    /// </summary>
+    [Test]
+    public void AnAreaHasEachRowOfLevelsOnce() {
+        Data game = LoadArchive(Archive);
+        (int Min, int Max)[] levels = [(30, 32), (1, 4), (3, 6), (7, 7), (35, 34), (30, 32)];
+        game.AreaData[FieldArea].SpawnEntries = [new() {
+            SpawnList = [.. levels.Select(level => new SpawnData(Pal) { MinLevel = level.Min, MaxLevel = level.Max })],
+        }];
+        Assert.That(AreaIn(new(game), FieldArea).Levels, Is.EqualTo((int[][])[[1, 7], [30, 32], [34, 35]]));
     }
 
     /// <summary>
@@ -147,7 +161,7 @@ public sealed class GameListFactsTests : GameAreaTests {
         GameLists lists = new(game);
         Assert.That(SymbolsIn(lists, FieldArea), Is.EqualTo([Pal, _nightPal, Human]));
         Assert.That(SymbolsIn(lists, Egg), Is.EqualTo([Pal, _nightPal]));
-        Assert.That((AreaIn(lists, FieldArea).MinLevel, AreaIn(lists, FieldArea).MaxLevel), Is.EqualTo((5, 7)));
+        Assert.That(AreaIn(lists, FieldArea).Levels, Is.EqualTo((int[][])[[5, 7]]));
     }
 
     /// <summary>

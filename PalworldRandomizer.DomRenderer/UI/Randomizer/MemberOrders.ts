@@ -52,6 +52,11 @@ export function CharacterOrders(characters: readonly IGameCharacter[], code: str
     ]);
 }
 
+/** The lowest level of the area, or null for one without a level. */
+function LowestLevel({ Levels: [lowest] }: IGameArea): number | null {
+    return lowest?.[0] ?? null;
+}
+
 /** The orders of the areas, whose names stand by the rules of the language of the code. */
 export function AreaOrders(areas: readonly IGameArea[], code: string): MemberOrders<IGameArea> {
     const compare = TextOrder(code);
@@ -59,7 +64,7 @@ export function AreaOrders(areas: readonly IGameArea[], code: string): MemberOrd
     const byName = DirectionsOf(byKey, () => true, (first, second) => compare(first.Name, second.Name));
     return new Map<MemberOrder, IDirections<IGameArea>>([
         ["Name", byName],
-        ["Level", DirectionsOf(byName.Forward, ({ MinLevel: level }) => level !== null,
-            (first, second) => (first.MinLevel ?? 0) - (second.MinLevel ?? 0))],
+        ["Level", DirectionsOf(byName.Forward, area => LowestLevel(area) !== null,
+            (first, second) => (LowestLevel(first) ?? 0) - (LowestLevel(second) ?? 0))],
     ]);
 }

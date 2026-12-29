@@ -9,7 +9,7 @@ export const LamballArea = "BP_PalSpawner_Sheets_green_A_SheepBall.uasset";
 
 /** The area of the key and the group, whose short name is its key. */
 function AreaOf(key: string, group: string): IGameArea {
-    return { Key: key, Name: key, Group: group, MinLevel: 1, MaxLevel: 2, Characters: [] };
+    return { Key: key, Name: key, Group: group, Levels: [[1, 2]], Characters: [] };
 }
 
 /** The character of the symbol and the group, which is no boss and has a name in English and none in German. */

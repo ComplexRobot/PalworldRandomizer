@@ -23,7 +23,7 @@ export const SentPal: Readonly<Record<string, unknown>> = {
 
 /** An area with both forms of the Pal, as .NET writes it. */
 export const SentArea: Readonly<Record<string, unknown>> = {
-    Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField", MinLevel: 3, MaxLevel: 12,
+    Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField", Levels: [[3, 8], [12, 12]],
     Characters: [0, 1],
 };
 
@@ -39,7 +39,7 @@ export const SentWords: Readonly<Record<string, unknown>> = {
 export function SentLists(): Readonly<Record<string, unknown>> {
     return {
         Areas: [
-            { ...SentArea, Key: "Egg:A", Name: "Egg:A", Group: "RandomizeEggs", MinLevel: null, MaxLevel: null },
+            { ...SentArea, Key: "Egg:A", Name: "Egg:A", Group: "RandomizeEggs", Levels: [] },
             SentArea,
         ],
         Characters: [
@@ -69,8 +69,8 @@ export function ReadLists(): IGameLists {
     };
     const boss: IGameCharacter = { ...pal, Symbol: "BOSS_PalA", Group: "SpawnAlphas", IsBoss: true };
     const area: IGameArea = {
-        Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField", MinLevel: 3, MaxLevel: 12,
-        Characters: [pal, boss],
+        Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField",
+        Levels: [[3, 8], [12, 12]], Characters: [pal, boss],
     };
     const words: IGameWords = {
         ..._headings, Elements: new Map([["Fire", "Fire"], ["Leaf", null]]),
@@ -78,7 +78,7 @@ export function ReadLists(): IGameLists {
     };
     return {
         Areas: [
-            { ...area, Key: "Egg:A", Name: "Egg:A", Group: "RandomizeEggs", MinLevel: null, MaxLevel: null }, area,
+            { ...area, Key: "Egg:A", Name: "Egg:A", Group: "RandomizeEggs", Levels: [] }, area,
         ],
         Characters: [
             pal, boss,

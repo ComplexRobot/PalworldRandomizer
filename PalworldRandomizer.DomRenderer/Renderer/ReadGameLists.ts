@@ -39,6 +39,11 @@ function IsNumberList(value: unknown): value is readonly number[] {
     return IsList(value) && value.every(IsNumber);
 }
 
+/** Whether the value is a list of pairs of numbers. */
+function IsPairList(value: unknown): value is readonly (readonly [number, number])[] {
+    return IsList(value) && value.every(pair => IsNumberList(pair) && pair.length === 2);
+}
+
 /** Whether the value is a number or null. */
 function IsNumberOrNull(value: unknown): value is number | null {
     return value === null || IsNumber(value);
@@ -69,8 +74,7 @@ function ItemAt<Item>(items: readonly Item[], place: number, name: string): Item
 function AreaIn(fields: MessageFields, characters: readonly IGameCharacter[]): IGameArea {
     return {
         Key: ValueOf(fields, "Key", IsText), Name: ValueOf(fields, "Name", IsText),
-        Group: ValueOf(fields, "Group", IsText), MinLevel: ValueOf(fields, "MinLevel", IsNumberOrNull),
-        MaxLevel: ValueOf(fields, "MaxLevel", IsNumberOrNull),
+        Group: ValueOf(fields, "Group", IsText), Levels: ValueOf(fields, "Levels", IsPairList),
         Characters: ValueOf(fields, "Characters", IsNumberList).map(place => ItemAt(characters, place, "Characters")),
     };
 }

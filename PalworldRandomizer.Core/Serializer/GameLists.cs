@@ -103,18 +103,27 @@ public sealed partial class GameLists {
         items.Index().ToDictionary(item => item.Item, item => item.Index, comparer);
 
     /// <summary>
-    /// The area with the <paramref name="key"/> and the <paramref name="data"/>. It gets the lowest and the highest
-    /// level of all its spawns, by day and by night, and not the averages that <see cref="AreaData"/> holds. Its
-    /// characters have the places in <paramref name="characterPlaces"/>, each once and in ascending order.
+    /// The area with the <paramref name="key"/> and the <paramref name="data"/>. It gets the levels of all
+    /// its spawns, by day and by night, and not the averages that <see cref="AreaData"/> holds. Its characters have the
+    /// places in <paramref name="characterPlaces"/>, each once and in ascending order.
     /// </summary>
     private static Area AreaOf(string key, AreaData data, Dictionary<string, int> characterPlaces) {
         List<SpawnData> spawns = [.. data.SpawnEntries.SelectMany(entry => entry.SpawnList)
             .Where(spawn => characterPlaces.ContainsKey(spawn.Name))];
-        IEnumerable<SpawnData> levels = data.IsEgg ? [] : spawns;
-        return new(key, data.SimpleName, MemberGroups.GroupOf(data), levels.Min(spawn => (int?)spawn.MinLevel),
-            levels.Max(spawn => (int?)spawn.MaxLevel),
+        return new(key, data.SimpleName, MemberGroups.GroupOf(data), data.IsEgg ? [] : LevelsOf(spawns),
             [.. spawns.Select(spawn => characterPlaces[spawn.Name]).Distinct().Order()]);
     }
+
+    /// <summary>
+    /// The levels that <paramref name="spawns"/> can have, as <see cref="Area.Levels"/> holds them. In the game, some
+    /// spawns have their highest level in the place of the lowest. The levels of an unbroken row are as far from each
+    /// other as their places among all levels, so all of them have the same difference to their place.
+    /// </summary>
+    private static IReadOnlyList<IReadOnlyList<int>> LevelsOf(IEnumerable<SpawnData> spawns) =>
+        [.. spawns.SelectMany(spawn => Enumerable.Range(Math.Min(spawn.MinLevel, spawn.MaxLevel),
+                Math.Abs(spawn.MaxLevel - spawn.MinLevel) + 1))
+            .Distinct().Order().Index().GroupBy(level => level.Item - level.Index, level => level.Item)
+            .Select(row => (IReadOnlyList<int>)[row.First(), row.Last()])];
 
     /// <summary>
     /// The kind of the boss with that <paramref name="symbol"/> and <paramref name="row"/>, or null for a boss without
@@ -178,15 +187,14 @@ public sealed partial class GameLists {
     /// <param name="Key">The key of the area in <see cref="Data.AreaData"/>.</param>
     /// <param name="Name">The short name that the app shows.</param>
     /// <param name="Group">The name of the setting that switches the area.</param>
-    /// <param name="MinLevel">
-    /// The lowest level of a character there, or null for an egg, which has no level, and for an area without a
-    /// character.
+    /// <param name="Levels">
+    /// The levels that a character can have there, as the lowest and the highest of each unbroken row of levels, in
+    /// ascending order. An egg, which has no level, and an area without a character have none.
     /// </param>
-    /// <param name="MaxLevel">The highest level of a character there, or null like the lowest.</param>
     /// <param name="Characters">
     /// The places in <see cref="Characters"/> of those that spawn there in the original game, in ascending order.
     /// </param>
-    public sealed record Area(string Key, string Name, string Group, int? MinLevel, int? MaxLevel,
+    public sealed record Area(string Key, string Name, string Group, IReadOnlyList<IReadOnlyList<int>> Levels,
         IReadOnlyList<int> Characters);
 
     /// <summary>

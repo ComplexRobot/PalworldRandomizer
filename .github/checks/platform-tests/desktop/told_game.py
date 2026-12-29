@@ -55,16 +55,16 @@ EXPECTED_NAMES = [[PAL, *(NAMES[folder][0] for folder in ("en", "de", None))],
 
 # What the last game tells for the sorting and the filters: two words that German has and Dutch takes from English, a
 # word that German takes from English too, one that no language of these has, the element types of the first character,
-# the lowest and the highest level of each area with the places of its characters, and the name of the file of the
-# symbol for an alpha.
+# the rows of levels of each area with the places of its characters, and the name of the file of the symbol for an
+# alpha.
 TOLD_FACTS = f"""(lists => [
     lists.Words.de.Alpha, lists.Words.nl.Alpha, lists.Words.de.TowerBoss, lists.Words.en.Level,
     lists.Characters[0].Elements.map(place => lists.ElementTypes[place].Name),
-    lists.Areas.map(area => [area.MinLevel, area.MaxLevel, area.Characters]),
+    lists.Areas.map(area => [area.Levels, area.Characters]),
     lists.AlphaIcon.replace(/.*[^A-Za-z_.]/, ""),
 ])({TOLD_GAMES}.at(-1).lists)"""
 
 # The same for the made-up archive, whose areas are a cage, an area of the field and an egg.
 EXPECTED_FACTS = [word("Alpha", "de"), word("Alpha", "en"), word("TowerBoss", "en"), None,
-    [ELEMENT_NAMES[place] for place in PAL_ELEMENTS.values()], [[3, 4, [0]], [5, 7, [0, 1]], [None, None, [0]]],
+    [ELEMENT_NAMES[place] for place in PAL_ELEMENTS.values()], [[[[3, 4]], [0]], [[[5, 7]], [0, 1]], [[], [0]]],
     "T_icon_enemy_strong.png"]

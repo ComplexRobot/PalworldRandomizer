@@ -48,12 +48,9 @@ const _characters: readonly IGameCharacter[] = [
 ];
 
 /** The area of the key with the levels and the characters. */
-function AreaOf(key: string, group: string, levels: readonly [number, number] | null,
+function AreaOf(key: string, group: string, levels: IGameArea["Levels"],
     characters: readonly IGameCharacter[]): IGameArea {
-    const [least, greatest] = levels ?? [null, null];
-    return {
-        Key: `Key of ${key}`, Name: key, Group: group, MinLevel: least, MaxLevel: greatest, Characters: characters,
-    };
+    return { Key: `Key of ${key}`, Name: key, Group: group, Levels: levels, Characters: characters };
 }
 
 /** The words of the game in English, which has none for one of the kinds of work. */
@@ -70,11 +67,11 @@ const _words: IGameWords = {
  */
 export const FilteredGame: IGameLists = {
     Areas: [
-        AreaOf("Cage", "RandomizeCages", [18, 21], [_human9]),
-        AreaOf("Egg", "RandomizeEggs", null, [_palA]),
-        AreaOf("Field 9", "RandomizeField", [5, 9], [_palA]),
-        AreaOf("Field 10", "RandomizeField", [5, 12], [_palC, _humanA]),
-        { ...AreaOf("Meadow", "RandomizeField", [1, 3], []), Key: LamballArea },
+        AreaOf("Cage", "RandomizeCages", [[18, 21]], [_human9]),
+        AreaOf("Egg", "RandomizeEggs", [], [_palA]),
+        AreaOf("Field 9", "RandomizeField", [[5, 9]], [_palA]),
+        AreaOf("Field 10", "RandomizeField", [[5, 12]], [_palC, _humanA]),
+        { ...AreaOf("Meadow", "RandomizeField", [[1, 3]], []), Key: LamballArea },
     ],
     Characters: _characters,
     ElementTypes: [
@@ -94,7 +91,7 @@ export function LargeFilteredGame(): IGameLists {
     return {
         ...FilteredGame,
         Areas: areas.map((area, index) => ({
-            ...area, MinLevel: index % 60, MaxLevel: (index % 60) + 9, Characters: named.slice(index, index + 7),
+            ...area, Levels: [[index % 60, (index % 60) + 9]], Characters: named.slice(index, index + 7),
         })),
         Characters: named,
     };

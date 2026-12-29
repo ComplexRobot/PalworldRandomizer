@@ -34,9 +34,13 @@ LONG_NAME = " with a long name"
 # each with the start of their names. Only an alpha may have the same name as its Pal.
 BOSS_STARTS = {BOSS_PREFIX: "", "GYM_": "Tower ", "PREDATOR_": "Wild "}
 
-# The levels of the area for each range of the filter that the checks choose.
-AREA_LEVELS = {"valley_low": (1, 8), "valley_high": (31, 38)}
+# The lowest and the highest level of each spawn in the areas for the filter of the level. The last area has no level in
+# the middle range.
+AREA_LEVELS = {"valley_low": [(1, 8)], "valley_high": [(31, 38)], "valley_middle": [(12, 18)],
+    "valley_gap": [(3, 7), (31, 38)]}
 LOW_RANGE = "1\N{EN DASH}10"
+MIDDLE_RANGE = "11\N{EN DASH}20"
+HIGH_RANGE = "31\N{EN DASH}40"
 
 # What the user can choose for a value, in the order of the clicks, and what the page then says before its name.
 INCLUDED = "Included"
@@ -146,7 +150,7 @@ SMALL_WINDOWS = ((480, 360), (390, 844))
 
 
 # The archive with Pals that differ in all that a filter looks for, with alphas, predators, bosses of a tower, and with
-# areas of two ranges of levels.
+# areas of several ranges of levels.
 def filters_archive():
     names = [f"{PAL}{number}" for number in range(MORE_PALS)]
     pals = {name: {"IsPal": 1, "Rarity": 1 + number % RARITIES, "ZukanIndex": 5 + number,
@@ -155,8 +159,9 @@ def filters_archive():
     pals[names[0]] |= PAL_ELEMENTS
     bosses = {f"{start}{name}": {**pals[name], "IsBoss": 1, "ZukanIndex": 0}
         for start in BOSS_STARTS for name in names[::2]}
-    areas = {f"Spawner/BP_PalSpawner_Sheets_{name}": (class_of(SPAWNER), groups((10, [spawn(pal, levels=levels)])))
-        for pal, (name, levels) in zip(names, AREA_LEVELS.items(), strict=False)}
+    areas = {f"Spawner/BP_PalSpawner_Sheets_{name}":
+        (class_of(SPAWNER), groups((10, [spawn(pal, levels=levels) for levels in spawns])))
+        for pal, (name, spawns) in zip(names, AREA_LEVELS.items(), strict=False)}
     texts = {f"PAL_NAME_{start}{name}": f"{word_before}Pal {number} of the check"
         f"{LONG_NAME if number == LONG_NUMBER else ''}" for start, word_before in {"": "", **BOSS_STARTS}.items()
         for number, name in enumerate(names)}
@@ -487,6 +492,21 @@ def check_small_windows(page, results, title, *values):
     page.value(NEXT_DRAWN)
 
 
+# Checks that a range of the filter for the level shows and hides just the areas that have a level in it, and no area
+# whose levels lie below and above it.
+def check_levels(page, results):
+    shown_areas = f"{json.dumps(list(AREA_LEVELS))}.filter(title => {TITLES}.includes(title))"
+
+    for levels, included, others in ((LOW_RANGE, ["valley_low", "valley_gap"], ["valley_high", "valley_middle"]),
+            (MIDDLE_RANGE, ["valley_middle"], ["valley_low", "valley_high", "valley_gap"]),
+            (HIGH_RANGE, ["valley_high", "valley_gap"], ["valley_low", "valley_middle"])):
+        click_value(page, levels)
+        results.check_value(page, f"Areas with the levels {levels}", shown_areas, included)
+        page.click_element(reached(page, value_box(levels)))
+        results.check_value(page, f"Areas without the levels {levels}", shown_areas, others)
+        remove_all(page)
+
+
 # Checks the order, a filter and the search of the areas, which finds one by a character that spawns there.
 def check_areas(page, results):
     open_category(page, AREAS, page.click_element)
@@ -495,13 +515,7 @@ def check_areas(page, results):
     results.check_value(page, "Areas without the filters of the characters", f"{ACTIVE}.length", 0)
     show_filters(page, True)
     page.save_screenshot("Filters-of-areas")
-    click_value(page, LOW_RANGE)
-    results.check_value(page, "Areas with low levels",
-        f"['valley_low', 'valley_high'].map(title => {TITLES}.includes(title))", [True, False])
-    page.click_element(reached(page, value_box(LOW_RANGE)))
-    results.check_value(page, "Areas without low levels",
-        f"['valley_low', 'valley_high'].map(title => {TITLES}.includes(title))", [False, True])
-    remove_all(page)
+    check_levels(page, results)
     click_value(page, LOW_RANGE)
     search_members(page, "valley_high")
     results.check_value(page, "No area for the filter and the search",
@@ -522,14 +536,14 @@ def check_areas(page, results):
 # that another tab has its own, and that no file holds it.
 def check_tab(page, results):
     click_value(page, LOW_RANGE)
-    click_value(page, "31\N{EN DASH}40", EXCLUDED)
+    click_value(page, HIGH_RANGE, EXCLUDED)
     page.click_element(PLUS)
     open_randomizer(page, page.click_element)
     page.wait_for(f"{TOOLS} !== null", True)
     results.check_value(page, "No filter in another tab", f"{ACTIVE}.length", 0)
     page.click_element(tab_at(1))
     results.check_value(page, "Filters after another tab", ACTIVE_NAMES,
-        [f"{SHOWING} Level {LOW_RANGE}", f"{HIDING} Level 31\N{EN DASH}40"])
+        [f"{SHOWING} Level {LOW_RANGE}", f"{HIDING} Level {HIGH_RANGE}"])
     open_group(page, "Overworld Pals", page.click_element, is_open=False)
     page.click_element(reached(page, REVERSE))
     areas = page.value(LAYOUT)

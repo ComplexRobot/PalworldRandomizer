@@ -15,15 +15,17 @@ function RangeAt(level: number): number {
     return Math.floor((Math.max(level, 1) - 1) / _rangeLength);
 }
 
-/** The ranges that hold a level of the area, such as that from 11 to 20. An area without a level has none. */
-function LevelRanges({ MinLevel: least, MaxLevel: greatest }: IGameArea): readonly string[] {
-    if (least === null || greatest === null) {
-        return [];
-    }
-
+/** The places of the ranges that hold a level from the least to the greatest one. */
+function RangesFrom(least: number, greatest: number): readonly number[] {
     const first = RangeAt(least);
-    return Array.from(Array(RangeAt(greatest) - first + 1).keys(), offset => {
-        const start = (first + offset) * _rangeLength;
+    return Array.from(Array(RangeAt(greatest) - first + 1).keys(), offset => first + offset);
+}
+
+/** The ranges that hold a level of the area, such as that from 11 to 20. An area without a level has none. */
+function LevelRanges({ Levels: levels }: IGameArea): readonly string[] {
+    const places = new Set(levels.flatMap(([least, greatest]) => RangesFrom(least, greatest)));
+    return Array.from(places, place => {
+        const start = place * _rangeLength;
         return `${String(start + 1)}\u2013${String(start + _rangeLength)}`;
     });
 }

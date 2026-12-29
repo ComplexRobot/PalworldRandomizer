@@ -11,11 +11,11 @@ export interface IGameArea {
     /** The internal name of the setting whose switch decides about the area, such as RandomizeField. */
     readonly Group: string;
 
-    /** The lowest level of its characters by day and by night, or null for eggs, which have none. */
-    readonly MinLevel: number | null;
-
-    /** The highest level of its characters by day and by night, or null for eggs. */
-    readonly MaxLevel: number | null;
+    /**
+     * The levels that its characters can have by day and by night, as the lowest and the highest of each unbroken row
+     * of levels, in ascending order. Eggs have none.
+     */
+    readonly Levels: readonly (readonly [number, number])[];
 
     /** The characters that spawn there in the original game, each once, in the order of the characters. */
     readonly Characters: readonly IGameCharacter[];

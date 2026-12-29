@@ -58,7 +58,7 @@ type FieldFaults = Readonly<Record<string, readonly unknown[]>>;
 
 /** Wrong values of the fields of an area. */
 const _areaFaults: FieldFaults = {
-    Key: [1], Name: [undefined], Group: [null], MinLevel: [undefined, "3"], MaxLevel: [undefined, "3"],
+    Key: [1], Name: [undefined], Group: [null], Levels: [null, [3, 12], [[3]], [[3, "12"]]],
     Characters: [null, ["0"]],
 };
 

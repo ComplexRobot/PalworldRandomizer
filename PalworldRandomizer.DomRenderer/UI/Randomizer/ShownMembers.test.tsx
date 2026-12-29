@@ -69,6 +69,24 @@ await test("each filter for areas finds those with the value, and eggs have no l
     });
 });
 
+await test("an area has only the ranges in which one of its levels lies, also when others lie below and above", () => {
+    const [area] = FilteredGame.Areas;
+    Assert.ok(area !== undefined);
+    const areas = { Low: [[1, 2]], Middle: [[14, 15]], Both: [[3, 4], [8, 8], [21, 22]] } as const;
+    const facts = MemberFactsOf("areas", {
+        ...FilteredGame,
+        Areas: Object.entries(areas).map(([name, levels]) => ({ ...area, Key: name, Name: name, Levels: levels })),
+    }, "en");
+    ([
+        [["Level", "1\u201310"], ["Both", "Low"]],
+        [["Level", "11\u201320"], ["Middle"]],
+        [["Level", "21\u201330"], ["Both"]],
+        [["Level", "11\u201320", "Excluded"], ["Both", "Low"]],
+    ] as const).forEach(([value, names]) => {
+        Assert.deepEqual([...ShownMembers(facts, QueryWith("areas", [value])).values()].flat(), names);
+    });
+});
+
 await test("one value of a filter is enough, and each filter and the search have to match", () => {
     const elements: TestValues = [["Element", "Leaf"], ["Element", "Ghost"]];
     Assert.deepEqual(Shown("characters", QueryWith("characters", elements)), ["PalA", "HumanB10"]);
