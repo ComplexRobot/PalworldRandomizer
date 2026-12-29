@@ -27,8 +27,8 @@ class MemberListChecks(GameDataChecks):
         def steps(session: Session) -> str:
             context = CaseContext(session, profile, supplies)
 
-            with tempfile.TemporaryDirectory(dir=Path.home()) as name:
-                files = write_files(name)
+            with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
+                files = write_files(folder)
                 files[ARCHIVE].write_bytes(groups_archive())
                 self._choose_files(session, files.values())
                 self._open_page(session, context)

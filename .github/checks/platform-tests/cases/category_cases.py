@@ -12,6 +12,7 @@ from cases.settings_page import CLICK_SETTINGS_BUTTON, open_settings_page
 from cases.shortcut_action import ShortcutAction
 from cases.shortcuts import shortcut_for
 from cases.tab_menu import pick_in_tab_menu
+from cases.window_cases import TOLERANCE
 from cases.window_edge import DOCK_ROWS, WindowEdge
 from driver.key import Key
 from driver.point import Point
@@ -32,8 +33,8 @@ EMPTY_PLACE = (0.8, 0.8)
 BACK = "Back"
 FORWARD = "Forward"
 
-# How far the place of a category may be from its former one on the screen, because the systems round it.
-PLACE_TOLERANCE = 1
+# What a step that scrolls Setup down waits for.
+FURTHER_UP = f"the dropdown {LANGUAGE_LABEL!r} further up than before"
 
 # The names of the cases of the categories, of their places, of a docked page with a history and of the keys on the
 # buttons.
@@ -77,8 +78,8 @@ def _setup_top(context: CaseContext) -> float:
 def _scroll_by_a_key(context: CaseContext) -> None:
     before = _setup_top(context)
     context.actions.press_keys(Key.DOWN)
-    context.wait("press Down on the opened page", f"the dropdown {LANGUAGE_LABEL!r} further up than before",
-        lambda: _setup_top(context), lambda now: now < before)
+    context.wait("press Down on the opened page", FURTHER_UP, lambda: _setup_top(context),
+        lambda now: now < before)
 
 
 # Turns the wheel over Setup, and returns how far down its first dropdown then is.
@@ -86,8 +87,7 @@ def _scroll_by_the_wheel(context: CaseContext) -> float:
     dropdown = context.locators().dropdown(LANGUAGE_LABEL).bounds
     page = context.locators().page_area(SETTINGS_PAGE)
     context.actions.turn_wheel(Point(dropdown.left - WHEEL_DISTANCE, page.center.top), 1)
-    return context.wait_at_rest("turn the wheel over Setup",
-        f"the dropdown {LANGUAGE_LABEL!r} further up than before", lambda: _setup_top(context),
+    return context.wait_at_rest("turn the wheel over Setup", FURTHER_UP, lambda: _setup_top(context),
         lambda now: now < dropdown.top)
 
 
@@ -105,7 +105,7 @@ def category_opens_where_the_user_left_it(context: CaseContext) -> None:
         _click(context, to_setup)
         _wait_for_category(context, f"click {to_setup!r}", SETUP)
         context.settle(f"click {to_setup!r}", f"the category {SETUP!r} at its place {place}",
-            lambda: _setup_top(context), lambda now: abs(now - place) <= PLACE_TOLERANCE)
+            lambda: _setup_top(context), lambda now: abs(now - place) <= TOLERANCE)
 
 
 # Clicks the button of the name once it shows.

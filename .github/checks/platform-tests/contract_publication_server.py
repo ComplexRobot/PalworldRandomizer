@@ -18,7 +18,7 @@ from browsers.reporting_handler import REPORT_FOLDER
 from browsers.reporting_server import REPORT_SCRIPT, reporting_server
 from driver.driver_error import DriverError
 from fakes.fake_publication import PAGE, FakePublication, request
-from fakes.page_messages import PageMessages
+from fakes.page_messages import LATER_LOAD, PageMessages
 
 # The paths of the report script, of the reports and of the present order below the address of the server.
 SCRIPT_PATH = REPORT_FOLDER + REPORT_SCRIPT
@@ -139,7 +139,7 @@ class PublicationServerTests(unittest.TestCase):
         first = messages.next(ReportKind.KEY_UP, Code="KeyT")
         second = messages.next(ReportKind.FOCUS_LOST)
         third = messages.next(ReportKind.FILE_KEPT, Name="Archive")
-        reloaded = PageMessages(2.5).next(ReportKind.STARTED, Isolated=False)
+        reloaded = PageMessages(LATER_LOAD).next(ReportKind.STARTED, Isolated=False)
 
         for message in (reloaded, third, second, first):
             self.assertEqual(200, request(server.address + REPORTS_PATH, message)[0])

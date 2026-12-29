@@ -83,6 +83,10 @@ class SimulatedTab:
     def scroll_settings(self, notches: int) -> None:
         self.settings_down += notches * NOTCH_PIXELS
 
+    # Scrolls the Settings page to its start.
+    def scroll_settings_to_start(self) -> None:
+        self.settings_down = 0
+
     # Gives the panel of the Settings page the width.
     def resize_settings_panel(self, width: float) -> None:
         self.settings_panel_width = width

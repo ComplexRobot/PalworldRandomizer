@@ -12,7 +12,10 @@ from fakes.controls import SEARCH_BOX, button, content
 from fakes.fake_browser import FakeBrowser
 from fakes.fake_publication import request
 from fakes.leaving_control_reader import LeavingControlReader
-from fakes.page_messages import PageMessages
+from fakes.page_messages import LATER_LOAD, PageMessages
+
+# The text of an error that the page reports.
+TAB_ERROR = "TypeError: tab is undefined"
 
 
 # The target of a browser on fakes.
@@ -87,7 +90,7 @@ class BrowserAppTests(unittest.TestCase):
     def test_a_page_error_fails_the_case(self) -> None:
         with self.assertRaises(StepFailure) as raised:
             with self.session():
-                self.send(ReportKind.ERROR, Text="TypeError: tab is undefined")
+                self.send(ReportKind.ERROR, Text=TAB_ERROR)
 
         self.assertEqual("the end of the case: expected no uncaught error; last observed 1 uncaught errors: TypeError: "
             "tab is undefined", str(raised.exception))
@@ -101,9 +104,9 @@ class BrowserAppTests(unittest.TestCase):
             with self.session():
                 self.messages.next(ReportKind.ERROR, Text="lost")
                 self.send(ReportKind.FOCUS_LOST)
-                self.messages = PageMessages(2.5)
+                self.messages = PageMessages(LATER_LOAD)
                 self.send(ReportKind.STARTED, Isolated=True)
-                self.send(ReportKind.ERROR, Text="TypeError: tab is undefined")
+                self.send(ReportKind.ERROR, Text=TAB_ERROR)
 
         self.assertIn("Output of the numbers of those reports:\nload 1: 2 reports with numbers up to 3, without 2\n"
             "load 2: 2 reports with numbers up to 2, without a gap\n", self.output.getvalue())
@@ -112,7 +115,7 @@ class BrowserAppTests(unittest.TestCase):
     def test_a_new_start_forgets_the_errors_of_the_case_before(self) -> None:
         with self.assertRaises(StepFailure):
             with self.session():
-                self.send(ReportKind.ERROR, Text="TypeError: tab is undefined")
+                self.send(ReportKind.ERROR, Text=TAB_ERROR)
 
         with self.session():
             self.assertEqual((), self.target.app.new_errors())

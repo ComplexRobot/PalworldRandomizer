@@ -1,16 +1,18 @@
 # What .NET tells the page about the game that it loaded, as a script of the tests hears it. The script runs in the page
 # before the app and hears each message that the app reads with JSON.parse.
-from made_up_game_files import ELEMENT_NAMES, HUMAN, NAMES, PAL, PAL_ELEMENTS, word
+from collections.abc import Sequence
+
+from made_up_game_files import ASSETS, ELEMENT_NAMES, HUMAN, NAMES, PAL, PAL_ELEMENTS, object_name, word
 
 # The games that .NET told the page of: the lists of each, and the most milliseconds for which the page stood still from
-# the last look at the clock before the message until some looks after it, or null before that.
+# the last look at the clock before the message until some looks after it.
 TOLD_GAMES = "globalThis.toldGames"
 
 # The milliseconds between two looks at the clock, and those after the message in which the page still works on it.
 LOOK_MILLISECONDS = 5
 WORK_MILLISECONDS = 500
 
-# Run before every document.
+# Runs in the page before the app.
 RECORD_GAMES = f"""{{
     const parse = JSON.parse;
     const working = [];
@@ -50,7 +52,7 @@ TOLD_NAMES = f"""(lists => lists.Characters.map(character => [
 ]))({TOLD_GAMES}.at(-1).lists)"""
 
 # The same for the made-up archive. The human has no name in German.
-EXPECTED_NAMES = [[PAL, *(NAMES[folder][0] for folder in ("en", "de", None))],
+EXPECTED_NAMES: Sequence[object] = [[PAL, *(NAMES[folder][0] for folder in ("en", "de", None))],
     [HUMAN, NAMES["en"][1], None, NAMES[None][1]]]
 
 # What the last game tells for the sorting and the filters: two words that German has and Dutch takes from English, a
@@ -65,6 +67,6 @@ TOLD_FACTS = f"""(lists => [
 ])({TOLD_GAMES}.at(-1).lists)"""
 
 # The same for the made-up archive, whose areas are a cage, an area of the field and an egg.
-EXPECTED_FACTS = [word("Alpha", "de"), word("Alpha", "en"), word("TowerBoss", "en"), None,
+EXPECTED_FACTS: Sequence[object] = [word("Alpha", "de"), word("Alpha", "en"), word("TowerBoss", "en"), None,
     [ELEMENT_NAMES[place] for place in PAL_ELEMENTS.values()], [[[[3, 4]], [0]], [[[5, 7]], [0, 1]], [[], [0]]],
-    "T_icon_enemy_strong.png"]
+    f"{object_name(ASSETS['AlphaSymbol'])}.png"]

@@ -26,7 +26,7 @@ CHARACTER, GERMAN_CHARACTER = (", ".join([NAMES[folder][0], PAL,
 
 # The order that the steps choose, the values of the filters that they include and exclude with what the app says before
 # their names, and a character of the group that matches these. The other one does not. The group of the alphas has a
-# match only as long as no value is excluded.
+# match only as long as no value is excluded. WORK is a value of which the steps look only at the icon.
 ORDER = "Order"
 RARITY = "Rarity"
 FILTERS = "Filters"
@@ -57,9 +57,14 @@ def open_members(context: CaseContext, session: Session, category: str, group: s
 
 # Clicks the tile of the member, and requires that this turned it on or off as told.
 def turn_member(context: CaseContext, member: str, is_on: bool) -> None:
-    tile = scroll_to(context, "tile", member, lambda locators: locators.check_box(member), title=RANDOMIZER_PAGE)
+    tile = _scroll_to_tile(context, member)
     context.actions.click(tile.bounds.center)
     require_member(context, f"click {member!r}", member, is_on)
+
+
+# Scrolls down to the tile of the member, and returns it.
+def _scroll_to_tile(context: CaseContext, member: str) -> Control:
+    return scroll_to(context, "tile", member, lambda locators: locators.check_box(member), title=RANDOMIZER_PAGE)
 
 
 # Requires that the step left the member on or off, as told.
@@ -90,7 +95,7 @@ def filter_characters(context: CaseContext) -> None:
 # Requires the button of a value without a choice, which has no red of its own, to draw the icon of the game.
 def _require_value_icon(context: CaseContext, name: str) -> None:
     step = f"look for the icon of {name!r}"
-    button = _scroll_back(context, "button", name, lambda locators: locators.button(name))
+    button = _scroll_back_to_button(context, name)
     context.wait(step, "red in the button", lambda: context.picture(step, button.bounds).colors(),
         lambda colors: any(map(_is_red, colors)))
 
@@ -103,10 +108,13 @@ def _count_matches(context: CaseContext) -> tuple[int, int]:
 
 # Clicks the button with the name over the lists, and waits for the button with the other name.
 def _press_button(context: CaseContext, name: str, next_name: str) -> None:
-    button = _scroll_back(context, "button", name, lambda locators: locators.button(name))
-    context.actions.click(button.bounds.center)
-    context.wait(f"click {name!r}", f"one button {next_name!r}", lambda: context.locators().buttons(next_name),
-        lambda buttons: len(buttons) == 1)
+    context.actions.click(_scroll_back_to_button(context, name).bounds.center)
+    context.wait_button(f"click {name!r}", next_name)
+
+
+# Scrolls to the button with the name over the lists, as _scroll_back does, and returns it.
+def _scroll_back_to_button(context: CaseContext, name: str) -> Control:
+    return _scroll_back(context, "button", name, lambda locators: locators.button(name))
 
 
 # Scrolls to the control over the lists, as scroll_to does, but also up to it.
@@ -126,8 +134,7 @@ def require_names(context: CaseContext) -> None:
 # of it, where they stick out.
 def require_icons(context: CaseContext) -> None:
     step = "look for the icons"
-    tile = scroll_to(context, "tile", CHARACTER, lambda locators: locators.check_box(CHARACTER),
-        title=RANDOMIZER_PAGE)
+    tile = _scroll_to_tile(context, CHARACTER)
 
     # The first and the last pixel with the color of the icons in each row of pixels that has one.
     def read() -> list[tuple[int, int]]:

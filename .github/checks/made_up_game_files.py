@@ -18,6 +18,13 @@ from unreal_files import Type, blueprint, mappings, table, texture
 
 CORE = Path(__file__).resolve().parents[2] / "PalworldRandomizer.Core"
 
+
+# The text constants of the C# file of that name in the folder PalworldDefinitions, by their names.
+def constants(name):
+    source = read(CORE / "PalworldDefinitions" / f"{name}.cs")
+    return dict(re.findall(r'const string (\w+) =\s*"([^"]*)";', source))
+
+
 # The names of the files that other Python files use too. FILES tells what each of them holds.
 ARCHIVE_FILE = "archive.pak"
 LATER_ARCHIVE_FILE = "archive_later_version.pak"
@@ -34,13 +41,26 @@ DAMAGED_MAPPINGS_FILE = "mappings_damaged.usmap"
 GAME_VERSION = "1.2.3.4"
 LATER_VERSION = "1.2.4.5"
 
+# The prefixes and suffixes of the names of characters and spawners, and the prefix of the ID of the text with a name.
+AFFIXES = constants("NameAffixes")
+BOSS_PREFIX = AFFIXES["BossPrefix"]
+TOWER_BOSS_PREFIX = AFFIXES["TowerBossPrefix"]
+RAID_BOSS_PREFIX = AFFIXES["RaidBossPrefix"]
+PREDATOR_PREFIX = AFFIXES["PredatorPrefix"]
+SUMMON_PREFIX = AFFIXES["SummonPrefix"]
+PAL_TEXT_PREFIX = AFFIXES["PalNameTextPrefix"]
+QUEST_SUFFIX = AFFIXES["QuestSuffix"]
+OILRIG_SUFFIX = AFFIXES["OilrigSuffix"]
+OTOMO_SUFFIX = AFFIXES["OtomoSuffix"]
+SECOND_VARIANT_SUFFIX = AFFIXES["SecondVariantSuffix"]
+SPAWNER_SHEETS_PREFIX = AFFIXES["PalSpawnerSheetsPrefix"]
+
 PAL = "MadeUpPal"
-BOSS_PREFIX = "BOSS_"
 HUMAN = "MadeUpHuman"
 CHOICES = "MadeUpChoice"
 # The names of the choices of CHOICES. The second one is also a species with an icon, and the last two are weapons that
 # the app knows.
-CHOICE_NAMES = ["First", "Second", "MeleeWeapon", "Katana"]
+CHOICE_NAMES = ("First", "Second", "MeleeWeapon", "Katana")
 CHARACTER_ROW = "MadeUpCharacter"
 TEXT_ROW = "MadeUpText"
 PATH_ROW = "MadeUpPath"
@@ -57,7 +77,7 @@ NEW_PAL = "MadeUpNewPal"
 SPAWNER_FOLDER = "/Pal/Blueprint/Spawner/"
 EGG_SPAWNER = "bp_palmapobjectspawner_palegg_madeup"
 # The ID of the text with the name of PAL.
-PAL_TEXT = f"PAL_NAME_{PAL}"
+PAL_TEXT = f"{PAL_TEXT_PREFIX}{PAL}"
 PAL_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpPal.T_MadeUpPal"
 WEAPON_ICON = "Pal/Content/Others/InventoryItemIcon/Texture/T_itemicon_Weapon_Bat.uasset"
 RED = 0xF800
@@ -96,35 +116,46 @@ BOSS_SQUAD_SPAWNER = "BP_SquadNPCSpawnerBossBase_MadeUp"
 SQUAD_POINT = "MadeUpSquadPoint"
 SQUAD_POINTS = ("BP_NPCSpawnPointComponent", "BP_NPCSpawnPointComponent1", "BP_NPCSpawnPointComponent2")
 
-# The characters that only the archive for the tests of the groups holds. Each group that the archive for the tests of
-# the areas leaves empty gets one. BOSS_PREFIX with TOWER_HUMAN is a human boss, although it also has the ending of the
-# humans of the tower bosses. SnowBoss is one of the tower humans whose names the app holds, because the game has none.
-# The Pal with the ending _Otomo is a tower boss by its name only, and the last boss has that ending in another case.
-# The last five bosses, the last four Pals and the last human are additional symbols.
-GROUP_BOSSES = (f"{BOSS_PREFIX}YakushimaMadeUp", f"GYM_{PAL}", f"RAID_{PAL}", f"PREDATOR_{PAL}",
-    f"{BOSS_PREFIX}{UNLISTED_PAL}", f"GYM_{PAL}_2", f"RAID_{PAL}_2", f"PREDATOR_{PAL}_Quest",
-    f"{BOSS_PREFIX}{WHALE}_otomo")
-GROUP_PALS = ("YakushimaMadeUp", f"GYM_{PAL}_Otomo", "WorldTreeDragon", f"POLICE_{PAL}", UNLISTED_PAL,
-    f"SUMMON_{PAL}", f"{PAL}_Oilrig", f"{PAL}_Quest")
-GROUP_HUMANS = ("Hunter_Bat", "Police_Rifle", "Guard_Rifle", "SalesPerson", "PalDealer", "PalPassive_Doctor",
+# Names in the archives for the tests of the groups, of the choices and of the icons.
+YAKUSHIMA_PAL = "YakushimaMadeUp"
+WORLD_TREE_DRAGON = "WorldTreeDragon"
+LOST_PAL = "MadeUpLostPal"
+HUNTER = "Hunter_Bat"
+SECOND_RAID_PAL = f"{RAID_BOSS_PREFIX}{PAL}{SECOND_VARIANT_SUFFIX}"
+RUSH_PAL = f"{BOSS_PREFIX}{PAL}_Rush"
+NUMBERED_HUMAN = f"{HUMAN}_01"
+
+# The characters that the archive for the tests of the groups adds to those of the archive for the tests of the areas.
+# Each group that the latter leaves empty gets one. BOSS_PREFIX with TOWER_HUMAN is a human boss, although it also has
+# the ending of the humans of the tower bosses. SnowBoss is one of the tower humans whose names the app holds, because
+# the game has none. The Pal with OTOMO_SUFFIX is a tower boss by its name only, and the last boss has that ending in
+# another case. The last five bosses, the last four Pals and the last human are additional symbols.
+GROUP_BOSSES = (f"{BOSS_PREFIX}{YAKUSHIMA_PAL}", f"{TOWER_BOSS_PREFIX}{PAL}", f"{RAID_BOSS_PREFIX}{PAL}",
+    f"{PREDATOR_PREFIX}{PAL}", f"{BOSS_PREFIX}{UNLISTED_PAL}", f"{TOWER_BOSS_PREFIX}{PAL}{SECOND_VARIANT_SUFFIX}",
+    SECOND_RAID_PAL, f"{PREDATOR_PREFIX}{PAL}{QUEST_SUFFIX}", f"{BOSS_PREFIX}{WHALE}{OTOMO_SUFFIX.lower()}")
+GROUP_PALS = (YAKUSHIMA_PAL, f"{TOWER_BOSS_PREFIX}{PAL}{OTOMO_SUFFIX}", WORLD_TREE_DRAGON,
+    f"{AFFIXES['PolicePrefix']}{PAL}", UNLISTED_PAL, f"{SUMMON_PREFIX}{PAL}", f"{PAL}{OILRIG_SUFFIX}",
+    f"{PAL}{QUEST_SUFFIX}")
+GROUP_HUMANS = (HUNTER, "Police_Rifle", "Guard_Rifle", "SalesPerson", "PalDealer", "PalPassive_Doctor",
     "Female_Presenter01", "MobuVillager", f"{BOSS_PREFIX}{TOWER_HUMAN}", "SnowBoss", "Visitor_Recruiter")
 LONE_PAL_SPAWNERS = ("allarea", "solo", "dungeon_solo", "dungeon_boss")
 
-# What only the archive for the tests of the choices holds. The first Pals have a number in the Paldeck, and all of them
-# but the two of RARE_PALS have the rarity 1. The rare one of the first Pals is too rare for a cage. The original groups
-# write IceWitch in another case, as those of the game do. The last boss and the last two Pals have no normal form. The
-# second hunter attacks on sight.
+# What the archive for the tests of the choices adds to that for the tests of the areas. The first Pals have a number in
+# the Palpedia, and all of them but the two of RARE_PALS have the rarity 1. The rare one of the first Pals is too rare
+# for a cage. The original groups write IceWitch in another case, as those of the game do. The last boss and the last
+# two Pals have no normal form. The second hunter attacks on sight.
 RARE_PAL = "MadeUpRarePal"
 DARK_PAL = f"{PAL}_Dark"
 PARTNER = "MadeUpPartner"
 CENTAUR, DEER, ICE_WITCH = "BlackCentaur", "WhiteDeer", "IceWitch"
 CHOICE_PALS = (DARK_PAL, PARTNER, CENTAUR, DEER, ICE_WITCH, RARE_PAL)
-RARE_PALS = (RARE_PAL, "WorldTreeDragon")
-CHOICE_BOSSES = (*(f"{BOSS_PREFIX}{name}" for name in CHOICE_PALS[:-1]), "GYM_MadeUpLostPal_2")
-QUEST_PAL = f"Quest_{PAL}"
-OTHER_PALS = (RARE_PALS[1], QUEST_PAL, "SUMMON_MadeUpLostPal", "MadeUpOtherLostPal_Oilrig")
-HUNTERS = ("Hunter_Bat", "Hunter_Rifle")
-INVADER = f"{HUNTERS[0]}_Invader"
+RARE_PALS = (RARE_PAL, WORLD_TREE_DRAGON)
+CHOICE_BOSSES = (*(f"{BOSS_PREFIX}{name}" for name in CHOICE_PALS[:-1]),
+    f"{TOWER_BOSS_PREFIX}{LOST_PAL}{SECOND_VARIANT_SUFFIX}")
+QUEST_PAL = f"{AFFIXES['QuestPrefix']}{PAL}"
+OTHER_PALS = (WORLD_TREE_DRAGON, QUEST_PAL, f"{SUMMON_PREFIX}{LOST_PAL}", f"MadeUpOtherLostPal{OILRIG_SUFFIX}")
+HUNTERS = (HUNTER, "Hunter_Rifle")
+INVADER = f"{HUNTER}_Invader"
 LATER_CAGE = "MadeUpLaterField"
 LATER_EGG_SPAWNER = "bp_palmapobjectspawner_palegg_second"
 
@@ -158,12 +189,12 @@ DECIMAL = Type(PropertyKind.FLOAT)
 NAME = Type(PropertyKind.NAME)
 KEY = Type(PropertyKind.STRUCT, "MadeUpKey")
 
+# The values of a normal Pal and those of a boss that the archives with more characters share.
+NORMAL_PAL = {"IsPal": 1, "Rarity": 1}
+BOSS_VALUES = {"IsBoss": 1}
 
-# The text constants of the C# file of that name in the folder PalworldDefinitions, by their names.
-def constants(name):
-    source = read(CORE / "PalworldDefinitions" / f"{name}.cs")
-    return dict(re.findall(r'const string (\w+) =\s*"([^"]*)";', source))
-
+# The content of a file that no reader takes for a package.
+NO_PACKAGE = b"no package"
 
 ARCHIVE = constants("GameArchive")
 ASSETS = constants("AssetPaths")
@@ -173,35 +204,47 @@ SPAWNER = ASSETS["FirstFieldSpawner"].removesuffix(".uasset")
 
 # The names in the list of the C# file of that name in the folder PalworldDefinitions.
 def known(name):
-    return re.findall(r'"(\w+)"', read(CORE / "PalworldDefinitions" / f"{name}.cs"))
+    return tuple(re.findall(r'"(\w+)"', read(CORE / "PalworldDefinitions" / f"{name}.cs")))
 
 
 KNOWN_ELEMENTS = known("KnownElementTypes")
 WORK_KINDS = known("KnownWorkKinds")
-ELEMENTS = constants("ElementEnum")["Name"]
+ELEMENT_ENUM = constants("ElementEnum")
+ELEMENTS = ELEMENT_ENUM["Name"]
 
-# The choices of ELEMENTS, among them the one for no element type and the one that Unreal Engine adds at the end.
-ELEMENT_NAMES = ["None", *KNOWN_ELEMENTS, NEW_ELEMENT, "MAX"]
+# The first choice of an enum of the game, which stands for no value, and the one that Unreal Engine adds at the end.
+NO_VALUE = ELEMENT_ENUM["None"]
+ENUM_END = ELEMENT_ENUM["End"]
+
+# The choices of ELEMENTS.
+ELEMENT_NAMES = (NO_VALUE, *KNOWN_ELEMENTS, NEW_ELEMENT, ENUM_END)
 PICTURE_MAP = constants("PictureWidget")["PictureMap"]
 
 # The enum of the game with the kinds of work suitability, and its choices. ANY_WORK is no kind, but has a picture too.
 WORK_ENUM = "EPalWorkSuitability"
 ANY_WORK = "Anyone"
-WORK_NAMES = ["None", *WORK_KINDS, ANY_WORK, NEW_WORK, "MAX"]
+WORK_NAMES = (NO_VALUE, *WORK_KINDS, ANY_WORK, NEW_WORK, ENUM_END)
+
+# The names of the columns of the character tables, by the names of their constants.
+CHARACTER_COLUMNS = constants("CharacterColumns")
+
+
+# The name of the column with the level of the kind of work suitability.
+def work_column(kind):
+    return f"{CHARACTER_COLUMNS['WorkSuitabilityStart']}{kind}"
 
 
 # The type of each column that only the lists of the page need, by the name of the column.
 def list_columns():
     return {**dict.fromkeys(PAL_ELEMENTS, Type(PropertyKind.ENUM, ELEMENTS)),
-        **{f"WorkSuitability_{kind}": NUMBER for kind in WORK_KINDS}}
+        **{work_column(kind): NUMBER for kind in WORK_KINDS}}
 
 
 # The type of each column that CharacterData.cs reads from the character tables, by the name of the column.
 def character_columns():
-    names = constants("CharacterColumns")
     source = read(CORE / "Serializer" / "CharacterData.cs")
     found = re.findall(r"\((\w+)Property\)FindProp\(properties, CharacterColumns\.(\w+)\)", source)
-    kinds = [(names[column], PropertyKind[word.upper()]) for word, column in found]
+    kinds = [(CHARACTER_COLUMNS[column], PropertyKind[word.upper()]) for word, column in found]
     return {**list_columns(),
         **{column: Type(kind, CHOICES if kind == PropertyKind.ENUM else None) for column, kind in kinds}}
 
@@ -307,7 +350,7 @@ def first_group():
 # The character tables and the settings file, which are what the test of the app reads.
 def tested_files(version, columns, later_pals):
     types = structs(columns)
-    work = {f"WorkSuitability_{kind}": level for kind, level in PAL_WORK.items()}
+    work = {work_column(kind): level for kind, level in PAL_WORK.items()}
     pals = {PAL: {"IsPal": 1, "ZukanIndex": 1, "Hp": 70, **PAL_ELEMENTS, **work}, **later_pals}
     humans = {HUMAN: {"OverrideNameTextID": HUMAN, "Hp": 80}}
     return dict([
@@ -351,11 +394,21 @@ def word(row, folder):
     return PLACEHOLDERS.get(folder, {}).get(row) or f"Made-up {row} in {folder or 'ja'}"
 
 
+# The name of the row with the word for the element type.
+def element_row(name):
+    return f"{WORDS['_elementStart']}{name}"
+
+
+# The name of the row with the word for the kind of work suitability.
+def work_row(name):
+    return f"{WORDS['_workStart']}{name}"
+
+
 # The rows of the table of the words, by the name of the constant of WordRows.cs with the name of the row, or by the
 # name of the element type or the kind of work suitability.
 WORD_ROWS = {**{name: row for name, row in WORDS.items() if name not in ("Predator", "_elementStart", "_workStart")},
-    **{name: f"{WORDS['_elementStart']}{name}" for name in KNOWN_ELEMENTS},
-    **{name: f"{WORDS['_workStart']}{name}" for name in WORK_KINDS}}
+    **{name: element_row(name) for name in KNOWN_ELEMENTS},
+    **{name: work_row(name) for name in WORK_KINDS}}
 
 
 # The paths of both tables with the words that the page shows, in the folder of a language, with their packages. The
@@ -369,17 +422,21 @@ def word_tables(folder, left_out=(), new_rows=None):
             {WORDS["Predator"]: {"TextData": word("Predator", folder)}})]
 
 
-# The path of the picture of the element type, as the game names an object. The numbers follow the element types.
-def element_picture(name):
-    picture = f"T_Icon_element_s_0{KNOWN_ELEMENTS.index(name)}" if name in KNOWN_ELEMENTS else f"T_{name}"
+# The path of the picture of that name in the folder with those of the element types and the kinds of work suitability,
+# as the game names an object.
+def value_picture(picture):
     return f"/Game/Pal/Texture/UI/InGame/{picture}.{picture}"
+
+
+# The path of the picture of the element type. The numbers follow the element types.
+def element_picture(name):
+    return value_picture(f"T_Icon_element_s_0{KNOWN_ELEMENTS.index(name)}" if name in KNOWN_ELEMENTS else f"T_{name}")
 
 
 # The same for a kind of work suitability. The numbers go the other way round than the kinds, because those of the game
 # do not follow the kinds either.
 def work_picture(name):
-    picture = f"T_icon_palwork_{WORK_KINDS[::-1].index(name):02}" if name in WORK_KINDS else f"T_{name}"
-    return f"/Game/Pal/Texture/UI/InGame/{picture}.{picture}"
+    return value_picture(f"T_icon_palwork_{WORK_KINDS[::-1].index(name):02}" if name in WORK_KINDS else f"T_{name}")
 
 
 # The path in an archive of the widget whose path AssetPaths.cs has under the name, with its package. It leads from the
@@ -402,12 +459,14 @@ def work_widget(names):
 
 # The files of a red picture at each of the paths in an archive, which can have an empty edge.
 def picture_files(*paths, has_empty_edge=False):
-    files = {}
+    return {file: content for path in paths for file, content in zip(
+        (path, path.replace(".uasset", ".ubulk")), texture(object_name(path), RED, has_empty_edge), strict=True)}
 
-    for path in paths:
-        files[path], files[path.replace(".uasset", ".ubulk")] = texture(object_name(path), RED, has_empty_edge)
 
-    return files
+# The first half of the package of a red picture at the path in an archive.
+def half_picture(path):
+    whole, _ = texture(object_name(path), RED)
+    return whole[:len(whole) // 2]
 
 
 # The files that only the loading of the app reads: names, words, icons, a spawner, a cage and an egg.
@@ -456,13 +515,14 @@ def spawners():
     both = groups((10, [spawn(PAL)]), lone_night_pal)
     squad = zip(SQUAD_POINTS, (BOSS_HUMAN, HUMAN, HUMAN), strict=True)
     return {
-        "ABosses/BP_PalSpawner_Sheets_z_F": (pal_class, groups((10, [spawn(BOSS_PAL, levels=(9, 11)), spawn(PAL)]))),
+        f"ABosses/{SPAWNER_SHEETS_PREFIX}z_F": (pal_class,
+            groups((10, [spawn(BOSS_PAL, levels=(9, 11)), spawn(PAL)]))),
         f"Spawner/{SPAWNER}": (pal_class, groups(first_group(), lone_night_pal, (3, [nothing]))),
-        "Spawner/BP_PalSpawner_Sheets_plain": (pal_class,
+        f"Spawner/{SPAWNER_SHEETS_PREFIX}plain": (pal_class,
             groups((10, [spawn(PLAIN_PAL)]), (10, [spawn(TOWER_HUMAN, "NPCID")]))),
-        "Spawner/BP_PalSpawner_Sheets_MadeUpBoss": (pal_class, both),
-        "Spawner/BP_PalSpawner_Sheets_dungeon": (pal_class, both),
-        "Spawner/bp_palspawner_sheets_small": (pal_class, both),
+        f"Spawner/{SPAWNER_SHEETS_PREFIX}MadeUpBoss": (pal_class, both),
+        f"Spawner/{SPAWNER_SHEETS_PREFIX}dungeon": (pal_class, both),
+        f"Spawner/{SPAWNER_SHEETS_PREFIX.lower()}small": (pal_class, both),
         f"Spawner/{LONE_BOSS_SPAWNER}": (class_of(LONE_BOSS_SPAWNER),
             {"HumanName": {"Key": BOSS_HUMAN}, "OtomoName": {}, "Level": 20}),
         f"Spawner/{BOSS_SQUAD_SPAWNER}": (class_of(BOSS_SQUAD_SPAWNER),
@@ -479,12 +539,13 @@ def spawners():
 def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_files=None, more_names=None):
     columns = character_columns()
     types = structs(columns)
-    pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
-    normal = {name: {**pal, "ZukanIndex": number} for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
-    normal[NIGHT_PAL] |= night | {f"WorkSuitability_{NIGHT_WORK}": 1}
+    normal = {name: {**NORMAL_PAL, "ZukanIndex": number}
+        for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
+    normal[NIGHT_PAL] |= {"Nocturnal": 1, work_column(NIGHT_WORK): 1}
     normal[PLAIN_PAL]["Rarity"] = 2
-    bosses = {f"{BOSS_PREFIX}{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
-    humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}
+    bosses = {f"{BOSS_PREFIX}{name}": normal[name] | BOSS_VALUES | {"ZukanIndex": 0}
+        for name in (PAL, NIGHT_PAL, WHALE)}
+    humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: BOSS_VALUES, TOWER_HUMAN: {}}
     all_spawners = spawners() | (more_spawners or {})
     names = {PAL_TEXT: NAMES["en"][0]} | (more_names or {})
     placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in all_spawners}
@@ -506,11 +567,10 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_fil
 # dungeon and a boss.
 def groups_archive():
     lone_pal = (class_of(SPAWNER), groups((10, [spawn(PAL)])))
-    pal, boss = {"IsPal": 1, "Rarity": 1}, {"IsBoss": 1}
-    pals = {PAL: pal | {"ZukanIndex": 1, **PAL_ELEMENTS}, **dict.fromkeys(GROUP_PALS, pal)}
-    return areas_archive(dict.fromkeys(GROUP_BOSSES, pal | boss) | pals,
-        dict.fromkeys(GROUP_HUMANS, {}) | {f"{BOSS_PREFIX}{TOWER_HUMAN}": boss},
-        {f"Spawner/BP_PalSpawner_Sheets_{name}": lone_pal for name in LONE_PAL_SPAWNERS})
+    pals = {PAL: NORMAL_PAL | {"ZukanIndex": 1, **PAL_ELEMENTS}, **dict.fromkeys(GROUP_PALS, NORMAL_PAL)}
+    return areas_archive(dict.fromkeys(GROUP_BOSSES, NORMAL_PAL | BOSS_VALUES) | pals,
+        dict.fromkeys(GROUP_HUMANS, {}) | {f"{BOSS_PREFIX}{TOWER_HUMAN}": BOSS_VALUES},
+        {f"Spawner/{SPAWNER_SHEETS_PREFIX}{name}": lone_pal for name in LONE_PAL_SPAWNERS})
 
 
 # The archive for the tests of the night groups: what the one for the tests of the areas holds, 27 more nocturnal Pals
@@ -521,7 +581,7 @@ def night_archive():
         for number in range(1, 28)}
     pair = [(10, [spawn(PAL)]), (10, [spawn(NIGHT_PAL)])]
     return areas_archive(pals, more_spawners={
-        f"Spawner/BP_PalSpawner_Sheets_{name}": (class_of(SPAWNER), groups(*pair * count))
+        f"Spawner/{SPAWNER_SHEETS_PREFIX}{name}": (class_of(SPAWNER), groups(*pair * count))
         for name, count in (("dense", 6), ("wide", 7))})
 
 
@@ -530,9 +590,8 @@ def night_archive():
 # starting area, groups with companions of a Pal and of a human, the forms for a quest and for invaders, and two bosses
 # with companions.
 def choices_archive():
-    pal, boss = {"IsPal": 1, "Rarity": 1}, {"IsBoss": 1}
-    numbered = {name: {**pal, "ZukanIndex": number} for number, name in enumerate(CHOICE_PALS, 5)}
-    pals = numbered | dict.fromkeys(CHOICE_BOSSES, pal | boss) | dict.fromkeys(OTHER_PALS, pal)
+    numbered = {name: {**NORMAL_PAL, "ZukanIndex": number} for number, name in enumerate(CHOICE_PALS, 5)}
+    pals = numbered | dict.fromkeys(CHOICE_BOSSES, NORMAL_PAL | BOSS_VALUES) | dict.fromkeys(OTHER_PALS, NORMAL_PAL)
     pals |= {name: pals[name] | {"Rarity": 10} for name in RARE_PALS}
     pal_class, types = class_of(SPAWNER), structs({})
     other_case = ICE_WITCH.capitalize()
@@ -545,7 +604,7 @@ def choices_archive():
     }
     cages = [cage(PAL), cage(NIGHT_PAL), cage(PAL, LATER_CAGE), cage(NIGHT_PAL, LATER_CAGE)]
     return areas_archive(pals, {HUNTERS[0]: {}, HUNTERS[1]: {"AIResponse": "Warlike"}, INVADER: {}},
-        {f"Spawner/BP_PalSpawner_Sheets_{name}": (pal_class, groups(*((10, spawns) for spawns in lists)))
+        {f"Spawner/{SPAWNER_SHEETS_PREFIX}{name}": (pal_class, groups(*((10, spawns) for spawns in lists)))
             for name, lists in spawn_lists.items()},
         dict([
             table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {f"{n}": row for n, row in enumerate(cages)}),
@@ -595,7 +654,7 @@ KATANA_ICON = WEAPON_ICON.replace("_Bat.", "_Katana.")
 
 # The rows of the table of the icons that have no path in some archives: that of the first Pal, one of a Pal whose
 # species also has an icon, and that of a human.
-ROWS_WITHOUT_PATH = (PAL, f"{BOSS_PREFIX}{PAL}_Rush", f"{HUMAN}_01")
+ROWS_WITHOUT_PATH = (PAL, RUSH_PAL, NUMBERED_HUMAN)
 
 # How many characters of one archive have an icon whose picture is missing, more than an entry of the error log names.
 MISSING_PICTURES = 12
@@ -610,8 +669,8 @@ def icons_archive(changes=(), more_icon_rows=None):
     types = structs(columns)
     pal, species, bat, katana = {"IsPal": 1}, *({column: CHOICE_NAMES.index(name)} for column, name in (
         ("Tribe", "Second"), ("Weapon", "MeleeWeapon"), ("Weapon", "Katana")))
-    pals = {PAL: pal, f"RAID_{PAL}_2": pal, f"{BOSS_PREFIX}{PAL}_Rush": pal | species, PLAIN_PAL: pal}
-    own_rows = [f"{HUMAN}_01", BOSS_HUMAN, f"{BOSS_HUMAN}_Quest"]
+    pals = {PAL: pal, SECOND_RAID_PAL: pal, RUSH_PAL: pal | species, PLAIN_PAL: pal}
+    own_rows = [NUMBERED_HUMAN, BOSS_HUMAN, f"{BOSS_HUMAN}{QUEST_SUFFIX}"]
     humans = {**dict.fromkeys([HUMAN, *own_rows], {}), "MadeUpFighter": bat, "MadeUpSwordsman": katana}
     icons = {PAL: PAL_ICON, "Second": SPECIES_ICON, **dict.fromkeys(own_rows, HUMAN_ICON)}
     icon_rows = {name: {"Path": icon} for name, icon in icons.items()} | (more_icon_rows or {})
@@ -638,13 +697,13 @@ def damaged_icon_table():
 # one is no package, and one has a pixel format that the app does not read.
 def broken_pictures():
     species, boss = package_path(SPECIES_ICON), package_path(BOSS_ICON)
-    (whole, _), (other, _) = texture(object_name(species), RED), texture(object_name(boss), RED)
+    whole, _ = texture(object_name(boss), RED)
     return {
         package_path(HUMAN_ICON): None,
         KATANA_ICON: None,
-        species: whole[:len(whole) // 2],
-        WEAPON_ICON: b"no package",
-        boss: other.replace(b"PF_DXT5", b"PF_DXT1"),
+        species: half_picture(species),
+        WEAPON_ICON: NO_PACKAGE,
+        boss: whole.replace(b"PF_DXT5", b"PF_DXT1"),
     }
 
 
@@ -665,7 +724,6 @@ def broken_lists():
     types[TEXT_ROW][NEW_COLUMN] = NUMBER
     alpha = {"TextData": "none"}
     fire = package_path(element_picture("Fire"))
-    (whole, _) = texture(object_name(fire), RED)
     return {
         **dict([table_at(types, localized_path("WordTable", "de"), TEXT_ROW,
             {WORDS["Alpha"]: alpha, "Later": {**alpha, NEW_COLUMN: 1}})]),
@@ -674,8 +732,8 @@ def broken_lists():
         localized_path("NamePrefixTextTable", "en"): None,
         **dict([element_widget([name for name in KNOWN_ELEMENTS if name != "Ice"])]),
         package_path(element_picture("Water")): None,
-        fire: whole[:len(whole) // 2],
-        ASSETS["AlphaSymbol"]: b"no package",
+        fire: half_picture(fire),
+        ASSETS["AlphaSymbol"]: NO_PACKAGE,
     }
 
 
@@ -684,18 +742,17 @@ def broken_lists():
 # package.
 def broken_work_pictures():
     seeding = package_path(work_picture("Seeding"))
-    (whole, _) = texture(object_name(seeding), RED)
     return {
         **dict([work_widget([name for name in WORK_KINDS if name != "Cool"])]),
         package_path(work_picture("Mining")): None,
-        seeding: whole[:len(whole) // 2],
-        ASSETS["NightSymbol"]: b"no package",
+        seeding: half_picture(seeding),
+        ASSETS["NightSymbol"]: NO_PACKAGE,
     }
 
 
 # The columns of the character tables without two of those that only the lists need.
 def columns_without_list_columns():
-    left_out = ("ElementType2", "WorkSuitability_Watering")
+    left_out = ("ElementType2", work_column("Watering"))
     return {name: kind for name, kind in character_columns().items() if name not in left_out}
 
 
@@ -703,7 +760,7 @@ def columns_without_list_columns():
 # type of its only Pal either.
 def archive_without_list_columns():
     columns = columns_without_list_columns()
-    pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index(NEW_ELEMENT), "WorkSuitability_MonsterFarm": 1}
+    pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index(NEW_ELEMENT), work_column("MonsterFarm"): 1}
     return archive({**made_up_files(GAME_VERSION, character_columns(), {}), **dict([
         table_at(structs(columns), ARCHIVE["MonsterTable"], CHARACTER_ROW, {PAL: pal}),
         table_at(structs(columns), ARCHIVE["HumanTable"], CHARACTER_ROW, {HUMAN: {}}),
@@ -712,18 +769,18 @@ def archive_without_list_columns():
 
 # The columns of the character tables with one for the new kind of work suitability.
 def columns_with_new_work():
-    return {**character_columns(), f"WorkSuitability_{NEW_WORK}": NUMBER}
+    return {**character_columns(), work_column(NEW_WORK): NUMBER}
 
 
 # An archive as after an update of the game with a new element type and a new kind of work suitability, which only
 # NEW_PAL has. With words, both have one in every language but European Spanish, and a picture.
 def new_values_archive(has_words):
     pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index(NEW_ELEMENT), "ElementType2": ELEMENT_NAMES.index("Fire"),
-        "WorkSuitability_Watering": 1, f"WorkSuitability_{NEW_WORK}": 2}
+        work_column("Watering"): 1, work_column(NEW_WORK): 2}
     files = made_up_files(GAME_VERSION, columns_with_new_work(), {NEW_PAL: pal})
 
     if has_words:
-        rows = {NEW_ELEMENT: f"{WORDS['_elementStart']}{NEW_ELEMENT}", NEW_WORK: f"{WORDS['_workStart']}{NEW_WORK}"}
+        rows = {NEW_ELEMENT: element_row(NEW_ELEMENT), NEW_WORK: work_row(NEW_WORK)}
         files |= dict([element_widget([*KNOWN_ELEMENTS, NEW_ELEMENT]), work_widget([*WORK_KINDS, NEW_WORK]),
             *(table for folder in NAMES if folder != "es" for table in word_tables(folder, new_rows={
                 row: {"TextData": word(name, folder)} for name, row in rows.items()}))])
@@ -733,10 +790,19 @@ def new_values_archive(has_words):
     return archive(files)
 
 
+# The folder in an archive, or none for Japanese, of each language whose folder has another name than its code.
+GAME_LANGUAGES = constants("GameLanguages")
+OTHER_FOLDERS = {
+    GAME_LANGUAGES["_japanese"]: None,
+    GAME_LANGUAGES["_europeanSpanish"]: GAME_LANGUAGES["_europeanSpanishFolder"],
+    GAME_LANGUAGES["_latinAmericanSpanish"]: GAME_LANGUAGES["_latinAmericanSpanishFolder"],
+}
+
+
 # The folder of each language of the app in an archive, or none for Japanese, as GameLanguages.cs finds them.
 def language_folders():
     codes = re.findall(r"^- \{code: ([\w-]+),", read(CORE / "Metadata" / "Languages.yml"), re.MULTILINE)
-    return [{"ja": None, "es-ES": "es", "es-419": "es-MX"}.get(code, code) for code in codes]
+    return [OTHER_FOLDERS.get(code, code) for code in codes]
 
 
 # The number of Pals in each cage of the large archive, about the mean of the areas of the real game.
@@ -744,27 +810,29 @@ LARGE_CAGE_PALS = 7
 
 
 # An archive that passes the test and the loading and has as many areas and characters as the counts say. Each Pal has a
-# name of its own in each language of the app, two element types and several kinds of work suitability. Most areas are
-# cages with LARGE_CAGE_PALS Pals each, beside which stand one spawner and one egg. FILES leaves the archive out for the
-# same reason as archive_with_icons.
+# name of its own in each language of the app and two element types. The bits of a number, which counts the Pals after
+# PAL from 0, choose their kinds of work suitability. Most areas are cages with LARGE_CAGE_PALS Pals each, beside which
+# stand one spawner and one egg. FILES leaves the archive out for the same reason as archive_with_icons.
 def large_archive(area_count, character_count):
     pals = [PAL, *(f"{PAL}{number}" for number in range(2, character_count))]
     cages = {f"{number}_{place}": cage(pals[(number + place) % len(pals)], f"MadeUpField{number}")
         for number in range(2, area_count) for place in range(LARGE_CAGE_PALS)}
-    files = made_up_files(GAME_VERSION, character_columns(), {pal: {"IsPal": 1, "ElementType1": 1 + number % 9,
-        "ElementType2": 1 + (number + 1) % 9, **{f"WorkSuitability_{kind}": number >> place & 1
-            for place, kind in enumerate(WORK_KINDS)}} for number, pal in enumerate(pals[1:])})
+    files = made_up_files(GAME_VERSION, character_columns(), {pal: {"IsPal": 1,
+        "ElementType1": 1 + number % len(KNOWN_ELEMENTS), "ElementType2": 1 + (number + 1) % len(KNOWN_ELEMENTS),
+        **{work_column(kind): number >> place & 1 for place, kind in enumerate(WORK_KINDS)}}
+        for number, pal in enumerate(pals[1:])})
     return archive(files | dict([
         table_at(structs({}), ASSETS["CapturedCageTable"], CAGE_ROW, cages),
         *(table_at(structs({}), localized_path("PalNameTextTable", folder), TEXT_ROW,
-            {f"PAL_NAME_{pal}": {"TextData": f"{pal} in {folder}"} for pal in pals}) for folder in language_folders()),
+            {f"{PAL_TEXT_PREFIX}{pal}": {"TextData": f"{pal} in {folder}"} for pal in pals})
+            for folder in language_folders()),
         *(table for folder in language_folders() for table in word_tables(folder)),
     ]))
 
 
 # A mapping file with the columns of the character tables, or with all of them. It lacks the last ones, as many as the
 # number says, and lists the element types of the names.
-def made_up_mappings(missing=0, columns=None, elements=tuple(ELEMENT_NAMES)):
+def made_up_mappings(missing=0, columns=None, elements=ELEMENT_NAMES):
     columns = list((columns or character_columns()).items())
     return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES, ELEMENTS: elements,
         WORK_ENUM: WORK_NAMES})
@@ -830,7 +898,7 @@ FILES = {
     # Pass the test and the loading with each other, although columns for the lists of the page are missing.
     "archive_without_list_columns.pak": archive_without_list_columns,
     "mappings_without_list_columns.usmap": lambda: made_up_mappings(columns=columns_without_list_columns(),
-        elements=["None", *KNOWN_ELEMENTS]),
+        elements=(NO_VALUE, *KNOWN_ELEMENTS)),
     # Pass the test and the loading with the mapping file after them, and have an element type and a kind of work
     # suitability that are new to the app, with or without words and pictures.
     "archive_new_values.pak": lambda: new_values_archive(has_words=True),
@@ -840,7 +908,7 @@ FILES = {
     "archive_without_element_widget.pak": lambda: changed_archive(ASSETS["ElementWidget"]),
     # The same for the kinds of work suitability, whose widget is missing or no package.
     "archive_without_work_widget.pak": lambda: changed_archive(ASSETS["WorkWidget"]),
-    "archive_damaged_work_widget.pak": lambda: changed_archive(ASSETS["WorkWidget"], b"no package"),
+    "archive_damaged_work_widget.pak": lambda: changed_archive(ASSETS["WorkWidget"], NO_PACKAGE),
     # Passes the test and the loading, although some pictures of the kinds and that of the night cannot be read.
     "archive_broken_work_pictures.pak": lambda: changed_archive_with(broken_work_pictures()),
     # Passes the test and the loading.

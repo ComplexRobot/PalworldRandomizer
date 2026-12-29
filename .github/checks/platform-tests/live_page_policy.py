@@ -15,12 +15,12 @@ import sys
 import unittest
 from pathlib import Path
 
-from browsers.drawn_icons import DRAWN_NAMES, SHOWN_ICONS, bundle_script
+from browsers.drawn_icons import DRAWN_NAMES, SCRIPTS, SHOWN_ICONS, bundle_script
 from browsers.loaded_game_data import ready
 from desktop.kept_files import keep_game_files
 from desktop.live_run import run_live_tests
 from desktop.told_game import EXPECTED_FACTS, EXPECTED_NAMES, RECORD_GAMES, TOLD_FACTS, TOLD_GAMES, TOLD_NAMES
-from driver.app_data import images_folder
+from driver.app_data import app_data_folder, error_log_path, images_folder
 from driver.clock import Clock
 from driver.launched_process import LaunchedProcess
 from driver.synchronizer import wait_until
@@ -73,15 +73,22 @@ BLOCKED_CONTENTS = ["img-src data", "script-src eval", "script-src-attr inline",
 # link step, which optimizes all crates together, then takes a quarter of its time.
 UNOPTIMIZED = 'profile.release.package."palworld-randomizer".opt-level=0'
 
-# The icons as the app names them on this system, and one of them in the data folder.
-ICON_NAMES = [str(Path(name)) for name in DRAWN_NAMES]
-SAVED_ICON = f"Images/{DRAWN_NAMES[0]}"
+# The icons as the app names them on this system.
+DRAWN_PATHS = [str(Path(name)) for name in DRAWN_NAMES]
+
+# The paths in the data folder of the folder of the icons, of one icon and of the error log.
+ICON_FOLDER = images_folder().name
+SAVED_ICON = f"{ICON_FOLDER}/{DRAWN_NAMES[0]}"
+ERROR_LOG_FILE = error_log_path().relative_to(app_data_folder()).as_posix()
 
 # What the page may not do in the data folder: a command of Tauri with the path that it gets. The page may use each
 # command, but not at that path.
-FORBIDDEN_WORK = (("read_file", "Logs/errors.log"), ("read_file", "Images/draft.txt"), ("read_text_file", SAVED_ICON),
-    ("read_dir", "Images"), ("exists", SAVED_ICON), ("stat", SAVED_ICON), ("mkdir", "Images/New"),
-    ("remove", SAVED_ICON))
+FORBIDDEN_WORK = (("read_file", ERROR_LOG_FILE), ("read_file", f"{ICON_FOLDER}/draft.txt"),
+    ("read_text_file", SAVED_ICON), ("read_dir", ICON_FOLDER), ("exists", SAVED_ICON), ("stat", SAVED_ICON),
+    ("mkdir", f"{ICON_FOLDER}/New"), ("remove", SAVED_ICON))
+
+# The text by which the script tells a path that the host refuses from every other error.
+PATH_REFUSAL = "forbidden path"
 
 # The function of the script that waits until the game data is loaded, draws the icons and tries FORBIDDEN_WORK. Its
 # number is that of the app's data folder among the base folders of Tauri.
@@ -89,18 +96,21 @@ ICON_CODE = f"""
 const dataFolder = 15;
 const tryIcons = async () => {{
     await find(".files-status", status => status.textContent.includes({json.dumps(ready())}));
-    const {{ DrawDesktopIcons: draw }} = await import("./PageReports/{ICON_SCRIPT}.js");
-    const icons = draw({json.dumps(ICON_NAMES)});
+    const {{ DrawDesktopIcons: draw }} = await import("./{SCRIPTS}/{ICON_SCRIPT}.js");
+    const icons = draw({json.dumps(DRAWN_PATHS)});
+
     while (icons.Shown().includes("")) {{
-        await new Promise(resolve => setTimeout(resolve, lookPause));
+        await pause();
     }}
     log(`{DREW}${{JSON.stringify(icons.Shown())}}`);
+
     for (const [command, path] of {json.dumps(FORBIDDEN_WORK)}) {{
         try {{
             await __TAURI_INTERNALS__.invoke(`plugin:fs|${{command}}`, {{ path, options: {{ baseDir: dataFolder }} }});
             log(`{PERMITTED}${{command}} ${{path}}`);
         }} catch (error) {{
-            log(`${{String(error).includes("forbidden path") ? "{FORBIDDEN}" : "{PERMITTED}"}}${{command}} ${{path}}`);
+            const start = String(error).includes({json.dumps(PATH_REFUSAL)}) ? "{FORBIDDEN}" : "{PERMITTED}";
+            log(`${{start}}${{command}} ${{path}}`);
         }}
     }}
 }};
@@ -113,7 +123,7 @@ const logValue = (start, value) => log(start + JSON.stringify(value).replace(/[^
     letter => `\\\\u${{letter.charCodeAt(0).toString(16).padStart(4, "0")}}`));
 const tellNames = async () => {{
     while ({TOLD_GAMES}.length === 0) {{
-        await new Promise(resolve => setTimeout(resolve, lookPause));
+        await pause();
     }}
     logValue("{NAMED}", {TOLD_NAMES});
     logValue("{TOLD}", {TOLD_FACTS});
@@ -128,6 +138,7 @@ PLANTED_CODE = """
 const informationLevel = 3;
 const lookPause = 100;
 const lateReports = 2000;
+const pause = () => new Promise(resolve => setTimeout(resolve, lookPause));
 const log = text => __TAURI_INTERNALS__.invoke("plugin:log|log",
     { level: informationLevel, message: `Planted ${text}` });
 const send = globalThis.fetch;
@@ -152,7 +163,7 @@ const find = async (selector, accept = () => true) => {
         if (element !== null && accept(element)) {
             return element;
         }
-        await new Promise(resolve => setTimeout(resolve, lookPause));
+        await pause();
     }
 };
 addEventListener("load", async () => {
@@ -229,10 +240,14 @@ class PlantedPageTests(unittest.TestCase):
         build_planted_host()
         cls.lines = run_planted_host()
 
+    # The rest of each line of the script that starts with the text.
+    def _rests_after(self, start: str) -> list[str]:
+        return [line.removeprefix(start) for line in self.lines if line.startswith(start)]
+
     # The policy blocks every script that comes into the page as text, each once, and nothing that the page itself
     # loads: its styles, fonts, pictures and icons, the connection to the host and the file with the licenses.
     def test_only_the_scripts_of_the_app_run(self) -> None:
-        blocked = sorted(line.removeprefix(BLOCKED) for line in self.lines if line.startswith(BLOCKED))
+        blocked = sorted(self._rests_after(BLOCKED))
         self.assertEqual([], [line for line in self.lines if line.startswith(RAN)])
         self.assertIn(REFUSED, self.lines)
         self.assertEqual(BLOCKED_CONTENTS, blocked)
@@ -240,7 +255,7 @@ class PlantedPageTests(unittest.TestCase):
     # The page shows the picture of each icon that the app saved just now, by the name that .NET gave it on this system,
     # and the text in the place of a missing one.
     def test_the_page_shows_the_saved_icons(self) -> None:
-        drawn, = [line.removeprefix(DREW) for line in self.lines if line.startswith(DREW)]
+        drawn, = self._rests_after(DREW)
         self.assertEqual(SHOWN_ICONS, json.loads(drawn))
 
     # The page may read the icons, and may neither do anything else in their folder nor read the error log.
@@ -250,12 +265,12 @@ class PlantedPageTests(unittest.TestCase):
 
     # .NET hands the page the names of the characters in the languages of the app.
     def test_the_page_gets_the_names_of_the_characters(self) -> None:
-        named, = [line.removeprefix(NAMED) for line in self.lines if line.startswith(NAMED)]
+        named, = self._rests_after(NAMED)
         self.assertEqual(EXPECTED_NAMES, json.loads(named))
 
     # .NET hands the page the words of the game, the element types, the levels and the symbols.
     def test_the_page_gets_the_facts_of_the_lists(self) -> None:
-        told, = [line.removeprefix(TOLD) for line in self.lines if line.startswith(TOLD)]
+        told, = self._rests_after(TOLD)
         self.assertEqual(EXPECTED_FACTS, json.loads(told))
 
     # The host asks a page again whose answer got lost, long before it would tell the user that the app does not

@@ -3,6 +3,9 @@ import json
 
 from browsers.report_kind import ReportKind
 
+# The time of a load that comes after one of the default time.
+LATER_LOAD = 2.5
+
 
 # Writes the messages that the report script sends in one load of a page, numbered from 1 up.
 class PageMessages:

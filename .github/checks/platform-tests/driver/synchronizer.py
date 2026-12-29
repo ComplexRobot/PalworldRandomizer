@@ -119,14 +119,14 @@ class Synchronizer:
         accept: Callable[[Value], bool], limit_seconds: float) -> Value:
         return wait_until(self._clock, step, expected, read, accept, limit_seconds, lambda: self.check_app(step))
 
-    # Waits as wait_until does until two reads with the seconds between them give the same value, which accept takes,
-    # and returns it.
+    # Waits as wait_until does until two reads with pause_seconds between them give the same value, which accept
+    # takes, and returns it.
     def wait_at_rest[Value](self, step: str, expected: str, read: Callable[[], Value],
-        accept: Callable[[Value], bool], seconds: float, limit_seconds: float) -> Value:
+        accept: Callable[[Value], bool], pause_seconds: float, limit_seconds: float) -> Value:
         # Both values.
         def read_twice() -> tuple[Value, Value]:
             before = read()
-            self._clock.sleep(seconds)
+            self._clock.sleep(pause_seconds)
             return before, read()
 
         _, at_rest = self.wait_until(step, expected, read_twice,

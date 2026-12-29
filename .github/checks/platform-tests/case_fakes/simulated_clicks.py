@@ -100,12 +100,12 @@ class SimulatedClicks:
                     tab.categories.open(region.name)
 
                 if Fault.CATEGORY_FROM_THE_LIST_LOSES_ITS_PLACE in self._faults:
-                    tab.settings_down = 0
+                    tab.scroll_settings_to_start()
             case RegionKind.HISTORY_BUTTON, SimulatedTab() as tab:
                 tab.categories.click(region.name, self._faults)
 
                 if Fault.BACK_LOSES_THE_PLACE_OF_THE_CATEGORY in self._faults:
-                    tab.settings_down = 0
+                    tab.scroll_settings_to_start()
             case RegionKind.LANGUAGE_DROPDOWN, _:
                 parts.languages.open_dropdown()
             case RegionKind.DATE_DROPDOWN, _:
