@@ -211,7 +211,9 @@ public class Data {
             } else {
                 TerrariaMonsters.Add(key);
             }
-        } else if (key.EndsWith(NameAffixes.OtomoSuffix, StringComparison.OrdinalIgnoreCase) && !isBoss) {
+        }
+        // The normal form of a tower boss also has the prefix of a boss in its name, so only the game data tells
+        else if (key.EndsWith(NameAffixes.OtomoSuffix, StringComparison.OrdinalIgnoreCase) && !value.IsBoss) {
             TowerNonBossNames.Add(key);
         } else if (isPolice) {
             PolicePalNames.Add(key);

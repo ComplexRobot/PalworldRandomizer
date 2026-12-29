@@ -94,11 +94,13 @@ SQUAD_POINTS = ("BP_NPCSpawnPointComponent", "BP_NPCSpawnPointComponent1", "BP_N
 # The characters that only the archive for the tests of the groups holds. Each group that the archive for the tests of
 # the areas leaves empty gets one. BOSS_PREFIX with TOWER_HUMAN is a human boss, although it also has the ending of the
 # humans of the tower bosses. SnowBoss is one of the tower humans whose names the app holds, because the game has none.
-# The last four bosses and Pals and the last human are in no group of version 2.16.6.
+# The Pal with the ending _Otomo is a tower boss by its name only, and the last boss has that ending in another case.
+# The last five bosses, the last four Pals and the last human are additional symbols.
 GROUP_BOSSES = (f"{BOSS_PREFIX}YakushimaMadeUp", f"GYM_{PAL}", f"RAID_{PAL}", f"PREDATOR_{PAL}",
-    f"{BOSS_PREFIX}{UNLISTED_PAL}", f"GYM_{PAL}_2", f"RAID_{PAL}_2", f"PREDATOR_{PAL}_Quest")
-GROUP_PALS = ("YakushimaMadeUp", f"{PAL}_Otomo", "WorldTreeDragon", f"POLICE_{PAL}", UNLISTED_PAL, f"SUMMON_{PAL}",
-    f"{PAL}_Oilrig", f"{PAL}_Quest")
+    f"{BOSS_PREFIX}{UNLISTED_PAL}", f"GYM_{PAL}_2", f"RAID_{PAL}_2", f"PREDATOR_{PAL}_Quest",
+    f"{BOSS_PREFIX}{WHALE}_otomo")
+GROUP_PALS = ("YakushimaMadeUp", f"GYM_{PAL}_Otomo", "WorldTreeDragon", f"POLICE_{PAL}", UNLISTED_PAL,
+    f"SUMMON_{PAL}", f"{PAL}_Oilrig", f"{PAL}_Quest")
 GROUP_HUMANS = ("Hunter_Bat", "Police_Rifle", "Guard_Rifle", "SalesPerson", "PalDealer", "PalPassive_Doctor",
     "Female_Presenter01", "MobuVillager", f"{BOSS_PREFIX}{TOWER_HUMAN}", "SnowBoss", "Visitor_Recruiter")
 LONE_PAL_SPAWNERS = ("allarea", "solo", "dungeon_solo", "dungeon_boss")

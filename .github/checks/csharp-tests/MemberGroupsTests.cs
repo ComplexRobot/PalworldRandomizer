@@ -9,6 +9,9 @@ namespace CSharpTests;
 /// Tests of the groups of the areas and the characters, and of a generation that turns only some of them on.
 /// </summary>
 public sealed class MemberGroupsTests : GameAreaTests {
+    /// <summary>The normal form of the tower boss, which the game data calls no boss.</summary>
+    private const string _normalTowerPal = $"GYM_{Pal}_Otomo";
+
     /// <inheritdoc/>
     protected override string Archive => MadeUpGameFiles.GroupsArchive;
 
@@ -42,7 +45,7 @@ public sealed class MemberGroupsTests : GameAreaTests {
     [TestCase(SettingNames.SpawnAlphas, BossPal, BossNightPal, "BOSS_KingWhale")]
     [TestCase(SettingNames.SpawnTerraria, "YakushimaMadeUp")]
     [TestCase(SettingNames.SpawnTerrariaBosses, "BOSS_YakushimaMadeUp")]
-    [TestCase(SettingNames.SpawnTowerBosses, $"GYM_{Pal}", $"{Pal}_Otomo")]
+    [TestCase(SettingNames.SpawnTowerBosses, $"GYM_{Pal}", _normalTowerPal)]
     [TestCase(SettingNames.SpawnRaidBosses, $"RAID_{Pal}", CharacterNames.WorldTreeDragon)]
     [TestCase(SettingNames.SpawnPredators, $"PREDATOR_{Pal}")]
     [TestCase(SettingNames.SpawnHumanBosses, $"BOSS_{Human}", "BOSS_MadeUpTowerBoss")]
@@ -65,13 +68,25 @@ public sealed class MemberGroupsTests : GameAreaTests {
     }
 
     /// <summary>
+    /// The normal form of a tower boss spawns in the overworld and in no boss area.
+    /// </summary>
+    [Test]
+    public void TheNormalFormOfATowerBossIsANormalSpawn() {
+        List<AreaData> areas =
+            Generate(OnlyOn(SettingNames.SpawnTowerBosses, new MemberGroups(Game).CharacterGroups.Values));
+        Assert.That(Characters(Named(areas, FieldArea)), Has.Member(_normalTowerPal));
+        Assert.That(Characters(Named(areas, BossArea)), Has.Member($"GYM_{Pal}").And.No.Member(_normalTowerPal));
+    }
+
+    /// <summary>
     /// Additional Symbols holds every character that no other group holds, and a generation with every other group on
     /// spawns none of them.
     /// </summary>
     [Test]
     public void AdditionalSymbolsHoldsTheOtherCharacters() {
         string[] characters = ["BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", $"RAID_{Pal}_2", $"PREDATOR_{Pal}_Quest",
-            "MadeUpUnlistedPal", $"SUMMON_{Pal}", $"{Pal}_Oilrig", $"{Pal}_Quest", Human, "Visitor_Recruiter"];
+            "BOSS_KingWhale_otomo", "MadeUpUnlistedPal", $"SUMMON_{Pal}", $"{Pal}_Oilrig", $"{Pal}_Quest", Human,
+            "Visitor_Recruiter"];
         AssertHolds(new(Game), SettingNames.SpawnAdditionalSymbols, characters);
         Assert.That(SpawnedCharacters(Generate()).Intersect(characters), Is.Empty);
     }

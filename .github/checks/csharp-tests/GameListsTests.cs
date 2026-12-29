@@ -113,8 +113,8 @@ public sealed class GameListsTests : GameAreaTests {
             new GameLists(game).Characters.ToLookup(character => character.Group, character => character.Symbol);
         Assert.That(groups[SettingNames.SpawnAlphas], Is.EqualTo([BossPal, BossNightPal, $"BOSS_{_whale}"]));
         Assert.That(groups[SettingNames.SpawnAdditionalSymbols], Is.EqualTo([$"SUMMON_{Pal}", $"{Pal}_Quest",
-            $"PREDATOR_{Pal}_Quest", "BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", Human, $"{Pal}_Oilrig",
-            "MadeUpUnlistedPal", $"RAID_{Pal}_2", "Visitor_Recruiter"]));
+            $"PREDATOR_{Pal}_Quest", $"BOSS_{_whale}_otomo", "BOSS_MadeUpUnlistedPal", $"GYM_{Pal}_2", Human,
+            $"{Pal}_Oilrig", "MadeUpUnlistedPal", $"RAID_{Pal}_2", "Visitor_Recruiter"]));
     }
 
     /// <summary>
