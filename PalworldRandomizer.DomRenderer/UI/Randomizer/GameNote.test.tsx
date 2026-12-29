@@ -9,7 +9,6 @@ import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
 import { NewServices } from "../Pages/TestServices.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
-import { NewGroupsViews } from "./GroupsViews.ts";
 import { TowerButtons } from "./TestCategory.tsx";
 import { StartFollowedGame } from "./TestFollowedGame.ts";
 import { SmallGame } from "./TestGameLists.ts";
@@ -39,7 +38,7 @@ async function Draw(plan: Parameters<typeof StartFollowedGame>[1] = {}) {
     const { Files: files, Tell: tell } = await StartFollowedGame(randomizer, plan);
     const openSetup = mock.fn();
     render(<RandomizerSettingsPage Category="PossiblePalSpawns" Texts={EnglishTexts} OnOpenSetup={openSetup}
-        Views={NewGroupsViews()} Services={NewServices({ Randomizer: randomizer, GameFiles: files })} />);
+        Services={NewServices({ Randomizer: randomizer, GameFiles: files })} />);
 
     /** Has .NET tell the state. */
     function TellPage(state: GameDataState): void {

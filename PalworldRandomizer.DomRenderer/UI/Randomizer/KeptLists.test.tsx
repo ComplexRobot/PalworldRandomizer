@@ -31,7 +31,7 @@ AddPopovers();
 AddVisibility();
 afterEach(cleanup);
 
-await test("each list keeps its layout while the tab shows another category or another page", async () => {
+await test("each list keeps its layout while another category, another page or another tab shows", async () => {
     const randomizer = NewRandomizer();
     randomizer.UseGameLists(FilteredGame);
     const { Tabs: tabs } = DrawPage("RandomizerSettings", NewServices({ Randomizer: randomizer }));
@@ -60,6 +60,15 @@ await test("each list keeps its layout while the tab shows another category or a
     Assert.equal(screen.queryByRole("combobox", { name: "Order" }), null);
     act(() => {
         tabs.OpenPage(1, "RandomizerSettings");
+    });
+    Assert.deepEqual(Layout(), areas);
+    act(() => {
+        tabs.Add();
+        tabs.OpenPage(2, "RandomizerSettings");
+    });
+    Assert.equal(screen.getByRole<HTMLSelectElement>("combobox", { name: "Order" }).value, "Name");
+    act(() => {
+        tabs.SelectAt(0);
     });
     Assert.deepEqual(Layout(), areas);
     await userEvent.click(CategoryButton("Possible Pal Spawns"));

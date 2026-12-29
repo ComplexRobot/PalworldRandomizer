@@ -53,9 +53,10 @@ CLICKS = 5
 TIMES = "globalThis.browserCheckTimes"
 MEASURE_CLICKS = f"""{TIMES} = [];
 addEventListener('click', event => {{
+    const place = {TIMES}.push(null) - 1;
     requestAnimationFrame(() => {{
         const channel = new MessageChannel();
-        channel.port1.onmessage = () => {{ {TIMES}.push(performance.now() - event.timeStamp); }};
+        channel.port1.onmessage = () => {{ {TIMES}[place] = performance.now() - event.timeStamp; }};
         channel.port2.postMessage(null);
     }});
 }}, true);"""
@@ -212,11 +213,12 @@ def open_all(page):
             open_group(page, label, page.click_element)
 
 
-# Clicks the element, and waits until the page has the time to the picture with the result.
+# Clicks the element, and waits until the page has the time to the picture with the result. The time of a click before
+# this one can still be missing then, because each click has its own place.
 def click_timed(page, element):
-    count = page.value(f"{TIMES}.length")
+    place = page.value(f"{TIMES}.length")
     page.click_element(element)
-    page.wait_for(f"{TIMES}.length", count + 1)
+    page.wait_for(f"typeof {TIMES}[{place}]", "number")
 
 
 # Checks under the name that the middle one of several clicks on the element shows its result in time.

@@ -149,6 +149,27 @@ class SynchronizerTests(unittest.TestCase):
         self.assertEqual("the system refused the permission Accessibility", str(raised.exception))
         self.assertEqual(0, self.fake.clock.seconds)
 
+    # The page starts to scroll after a second and then moves every tenth of one. The wait returns the place at the end,
+    # and neither the one before the scroll nor one on the way, at which two reads in a row can find the page.
+    def test_a_wait_for_rest_returns_the_place_after_a_scroll(self) -> None:
+        # How far down a control on the page is.
+        def top() -> int:
+            return 100 - 10 * min(max(int((self.fake.clock.seconds - 1) * 10), 0), 6)
+
+        place = self.waits.wait_at_rest("turn the wheel", "the page further down", top, lambda now: now < 100, 0.25, 5)
+
+        self.assertEqual(40, place)
+
+    # A fault: the page never stops. The wait fails once its limit passed and names the last two places.
+    def test_a_wait_for_rest_fails_while_the_page_moves(self) -> None:
+        with self.assertRaises(StepFailure) as raised:
+            self.waits.wait_at_rest("turn the wheel", "the page at rest", lambda: int(self.fake.clock.seconds * 10),
+                lambda _: True, 0.25, 5)
+
+        self.assertRegex(str(raised.exception),
+            r"^turn the wheel: expected the page at rest within 5 seconds; last observed \(\d+, \d+\)$")
+        self.assertGreaterEqual(self.fake.clock.seconds, 5)
+
     # A hold passes when the state stays for its seconds, and reads until they passed.
     def test_a_hold_passes_when_the_state_stays_for_its_seconds(self) -> None:
         place = self.waits.hold("release over another window", "the tab at 100", self.reader(100),

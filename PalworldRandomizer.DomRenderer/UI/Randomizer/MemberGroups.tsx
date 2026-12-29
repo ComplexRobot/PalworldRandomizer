@@ -1,5 +1,6 @@
-import { type ReactNode, useDeferredValue, useEffect, useMemo } from "react";
+import { type ReactNode, useDeferredValue, useEffect, useMemo, useState } from "react";
 import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
 import { useShownIcon } from "../Icons/ShownIcon.tsx";
 import type { IPageServices } from "../Pages/IPageServices.ts";
 import { DescriptionButtonWords } from "../Settings/DescriptionButtonWords.ts";
@@ -10,8 +11,7 @@ import { TakeGame } from "./ChangeQuery.ts";
 import { useDrawnTiles } from "./DrawnTiles.tsx";
 import { GameNote } from "./GameNote.tsx";
 import { DisabledNow, GroupStateOf } from "./GroupState.ts";
-import { IsGroupOpen, WithGroupOpen } from "./GroupsView.ts";
-import { type GroupsViews, ViewOf } from "./GroupsViews.ts";
+import { FirstGroupsView, IsGroupOpen, WithGroupOpen } from "./GroupsView.ts";
 import { useLoadedMembers } from "./LoadedMembers.tsx";
 import type { MemberKind } from "./MemberKind.ts";
 import { MemberList } from "./MemberList.tsx";
@@ -33,9 +33,6 @@ interface IMemberGroupsProperties {
     /** What the pages of all tabs show and change together. */
     readonly Services: IPageServices;
 
-    /** What the user looks for in the lists of the tab. */
-    readonly Views: GroupsViews;
-
     /** The texts of the UI. */
     readonly Texts: Texts;
 
@@ -56,7 +53,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
     const lists = useStore(randomizer.Lists);
     const members = useStore(randomizer.Members);
     const { Language: code } = useStore(services.Settings.State);
-    const viewStore = ViewOf(properties.Views, kind);
+    const [viewStore] = useState(() => createStore(() => FirstGroupsView(kind)));
     const view = useStore(viewStore);
     const earlierQuery = useDeferredValue(view.Query);
     const isTyping = earlierQuery.SearchText !== view.Query.SearchText;

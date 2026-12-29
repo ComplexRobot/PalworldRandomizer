@@ -104,8 +104,8 @@ def category_opens_where_the_user_left_it(context: CaseContext) -> None:
         _wait_for_category(context, f"click {to_licenses!r}", LICENSES)
         _click(context, to_setup)
         _wait_for_category(context, f"click {to_setup!r}", SETUP)
-        context.settle(f"click {to_setup!r}", f"the category {SETUP!r} at its place", lambda: _setup_top(context),
-            lambda now: abs(now - place) <= PLACE_TOLERANCE)
+        context.settle(f"click {to_setup!r}", f"the category {SETUP!r} at its place {place}",
+            lambda: _setup_top(context), lambda now: abs(now - place) <= PLACE_TOLERANCE)
 
 
 # Clicks the button of the name once it shows.

@@ -119,6 +119,20 @@ class Synchronizer:
         accept: Callable[[Value], bool], limit_seconds: float) -> Value:
         return wait_until(self._clock, step, expected, read, accept, limit_seconds, lambda: self.check_app(step))
 
+    # Waits as wait_until does until two reads with the seconds between them give the same value, which accept takes,
+    # and returns it.
+    def wait_at_rest[Value](self, step: str, expected: str, read: Callable[[], Value],
+        accept: Callable[[Value], bool], seconds: float, limit_seconds: float) -> Value:
+        # Both values.
+        def read_twice() -> tuple[Value, Value]:
+            before = read()
+            self._clock.sleep(seconds)
+            return before, read()
+
+        _, at_rest = self.wait_until(step, expected, read_twice,
+            lambda values: values[0] == values[1] and accept(values[0]), limit_seconds)
+        return at_rest
+
     # Reads until seconds of real time passed, the last read at or after that moment, and returns the last value.
     # Fails the step at the first value that accept does not take, and at the first read that fails its own step. Reads
     # again after a TransientError, and fails the step with it when no read succeeds until ANSWER_SECONDS later.

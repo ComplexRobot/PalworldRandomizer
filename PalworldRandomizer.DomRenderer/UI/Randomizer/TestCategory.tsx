@@ -4,7 +4,6 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
 import { NewServices } from "../Pages/TestServices.ts";
 import { MoreName } from "../Settings/TestDescriptionButtons.ts";
-import { NewGroupsViews } from "./GroupsViews.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
@@ -27,7 +26,7 @@ export function DrawCategory(category: RandomizerCategory, changes: SettingValue
     texts: string[] = []): IRandomizerCommands {
     const randomizer = NewRandomizer(changes, texts);
     render(<RandomizerSettingsPage Category={category} Services={NewServices({ Randomizer: randomizer })}
-        Texts={EnglishTexts} Views={NewGroupsViews()} OnOpenSetup={Assert.fail} />);
+        Texts={EnglishTexts} OnOpenSetup={Assert.fail} />);
     return randomizer;
 }
 

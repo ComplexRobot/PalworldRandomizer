@@ -6,7 +6,6 @@ import type { IGameLists } from "../Host/IGameLists.js";
 import type { IPageServices } from "../Pages/IPageServices.ts";
 import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
 import { NewServices } from "../Pages/TestServices.ts";
-import { NewGroupsViews } from "./GroupsViews.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
@@ -26,7 +25,7 @@ export function DrawMembers(category: RandomizerCategory, lists: IGameLists,
     changes: IMemberPageChanges = {}): IRandomizerCommands {
     const randomizer = NewRandomizer(changes.Values);
     randomizer.UseGameLists(lists);
-    render(<RandomizerSettingsPage Category={category} Texts={EnglishTexts} Views={NewGroupsViews()}
+    render(<RandomizerSettingsPage Category={category} Texts={EnglishTexts}
         Services={NewServices({ Randomizer: randomizer, ...changes.Services })} OnOpenSetup={Assert.fail} />);
     return randomizer;
 }

@@ -32,6 +32,10 @@ STEP_LIMIT_SECONDS = 10.0
 # The real seconds a state must stay, so that a reaction that comes twice or late is seen.
 SETTLE_SECONDS = 1.0
 
+# The real seconds between two reads that show whether something still moves. A browser moves a scroll with each picture
+# that it draws, 60 times a second, and a busy computer leaves out some of them.
+REST_SECONDS = 0.25
+
 # The word that prepare_tabs types into the search box of each tab, in the tabs' order, which tells the tabs apart.
 TAB_WORDS = ("one", "two", "three")
 
@@ -141,12 +145,10 @@ class CaseContext:
         self.wait(step, expected, read, accept)
         return self.hold(step, expected, read, accept)
 
-    # Waits until two reads in a row give the same value, which accept takes, and returns it.
+    # Waits until two reads with REST_SECONDS between them give the same value, which accept takes, and returns it.
     def wait_at_rest[Value](self, step: str, expected: str, read: Callable[[], Value],
         accept: Callable[[Value], bool]) -> Value:
-        _, at_rest = self.wait(step, expected, lambda: (read(), read()),
-            lambda reads: reads[0] == reads[1] and accept(reads[0]))
-        return at_rest
+        return self._session.waits.wait_at_rest(step, expected, read, accept, REST_SECONDS, STEP_LIMIT_SECONDS)
 
     # Waits until the step left exactly one button of the name, and returns it.
     def wait_button(self, step: str, name: str) -> Control:

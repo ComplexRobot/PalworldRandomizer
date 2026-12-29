@@ -12,7 +12,6 @@ import { NewServices } from "../Pages/TestServices.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
-import { NewGroupsViews } from "./GroupsViews.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { TowerButtons } from "./TestCategory.tsx";
@@ -47,7 +46,7 @@ function Draw(category: RandomizerCategory, changes: IPageChanges = {}) {
     const openSetup = mock.fn();
     randomizer.UseGameLists(lists);
     render(<RandomizerSettingsPage Category={category} Services={NewServices({ Randomizer: randomizer, ...services })}
-        Texts={EnglishTexts} Views={NewGroupsViews()} OnOpenSetup={openSetup} />);
+        Texts={EnglishTexts} OnOpenSetup={openSetup} />);
     return { Randomizer: randomizer, OpenSetup: openSetup };
 }
 

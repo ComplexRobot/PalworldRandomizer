@@ -552,6 +552,8 @@ def check_tab(page, results):
     open_category(page, SPAWNS, page.click_element)
     show_filters(page, False)
     open_group(page, ALPHAS, page.click_element)
+    search_members(page, FIRST_TITLE)
+    page.wait_for(f"{TITLES}.every(title => title.endsWith({json.dumps(FIRST_TITLE)}))", True)
     characters = page.value(LAYOUT)
     open_category(page, AREAS, page.click_element)
     results.check_value(page, "Layout of the areas after another category", LAYOUT, areas)

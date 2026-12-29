@@ -1,7 +1,6 @@
 import { Activity, memo, type ReactNode, useState } from "react";
 import { OpenSetup } from "../GameFiles/OpenSetup.ts";
 import type { ErrorLog } from "../Host/ErrorLog.js";
-import { type GroupsViews, NewGroupsViews } from "../Randomizer/GroupsViews.ts";
 import { CategoriesOf } from "../Settings/CategoriesOf.ts";
 import { CategoryList } from "../Settings/CategoryList.tsx";
 import { CurrentCategory, OpenCategory } from "../Settings/CategoryRules.ts";
@@ -48,9 +47,6 @@ interface ITabPageProperties {
 interface IOpenPageProperties extends ITabPageProperties {
     /** How far the pages of the tab, their categories and the elements in them are scrolled. */
     readonly Scroll: ScrollPlaces;
-
-    /** What the user looks for in the lists of the areas and the characters. */
-    readonly Views: GroupsViews;
 }
 
 /** What a page draws. */
@@ -103,8 +99,8 @@ function CategoryPage<Category extends PageCategory>(categories: PageCategories<
 
 /** The page Randomizer Settings. */
 const _randomizerSettings = CategoryPage(CategoriesOf.RandomizerSettings,
-    (category, { Tabs: tabs, Services: services, Views: views, Texts: texts }) => <RandomizerSettingsPage
-        Category={category} Services={services} Views={views} Texts={texts} OnOpenSetup={() => {
+    (category, { Tabs: tabs, Services: services, Texts: texts }) => <RandomizerSettingsPage Category={category}
+        Services={services} Texts={texts} OnOpenSetup={() => {
             OpenSetup(tabs);
         }} />);
 
@@ -168,12 +164,11 @@ function useKeptPages(page: IPage): readonly IPage[] {
 function DrawTabPage(properties: ITabPageProperties): ReactNode {
     const { Tab: tab, Texts: texts, ErrorLog: errorLog } = properties;
     const [scroll] = useState(() => new ScrollPlaces());
-    const [views] = useState(NewGroupsViews);
     const pages = useKeptPages(tab.Page);
     return pages.map(page => <Activity key={page.Name} mode={page === tab.Page ? "visible" : "hidden"}>
         <PageFrame TabId={tab.Id} IsInUse={properties.IsInUse} Scroll={scroll} Tabs={properties.Tabs}>
             <DrawingGuard Texts={texts} AdviceName="FailedPageText" ErrorLog={errorLog}>
-                <WholePage {...properties} Tab={{ ...tab, Page: page }} Scroll={scroll} Views={views} />
+                <WholePage {...properties} Tab={{ ...tab, Page: page }} Scroll={scroll} />
             </DrawingGuard>
         </PageFrame>
     </Activity>);
