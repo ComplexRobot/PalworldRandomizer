@@ -81,7 +81,7 @@ function OfferedValues(filter: FilterName, held: ReadonlySet<string>, lists: IGa
         case "Level":
             return ByNumber(held);
         case "Nocturnal":
-        case "State":
+        case "Selected":
             return [...held].map(value => Worded(value, null));
     }
 }
@@ -101,8 +101,8 @@ export function FiltersFor(members: readonly IFilteredMember[], lists: IGameList
     const names = new Set(members.flatMap(member => [...member.Values.keys()]));
     const held = new Map<FilterName, ReadonlySet<string>>([...names].map(name =>
         [name, new Set(members.flatMap(member => member.Values.get(name) ?? []))] as const));
-    const states: readonly string[] = members.length === 0 ? [] : ["On", "Off"];
-    return [...held, ["State", new Set(states)] as const].filter(([, values]) => values.size > 0)
+    const selected: readonly string[] = members.length === 0 ? [] : ["Selected"];
+    return [...held, ["Selected", new Set(selected)] as const].filter(([, values]) => values.size > 0)
         .map(([name, values]) => ({
             Name: name, Heading: HeadingOf(name, words), Values: OfferedValues(name, values, lists, words),
         }));

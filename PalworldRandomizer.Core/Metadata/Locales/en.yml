@@ -94,17 +94,17 @@ NocturnalFilterName: Nocturnal
 RarityFilterName: Rarity
 WorkSuitabilityFilterName: Work Suitability
 LevelFilterName: Level
-StateFilterName: On or off
+SelectedFilterName: Selected
 AlphaValueName: Alpha Pal
 NocturnalValueName: Nocturnal
-OnValueName: "On"
-OffValueName: "Off"
-RemoveFilterName: "Remove the filter {0}"
+SelectedValueName: Selected
+IncludedChoiceName: "Showing {0}"
+ExcludedChoiceName: "Hiding {0}"
+NoChoiceName: "No filter for {0}"
+RemoveFilterName: "Remove the filter: {0}"
 RemoveFiltersName: Remove all filters
-TurnOnMatchesName: "Turn on all matches ({0})"
-TurnOffMatchesName: "Turn off all matches ({0})"
-TurnedOnText: "Turned on: {0}"
-TurnedOffText: "Turned off: {0}"
+SelectShownName: "Select all shown ({0})"
+DeselectShownName: "Deselect all shown ({0})"
 AreasNeedGameText: The app needs the game files to show the single areas of each group.
 CharactersNeedGameText: The app needs the game files to show the single characters of each group.
 GameLoadingText: The app is loading the game files. The lists of the groups show once it is done.

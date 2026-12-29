@@ -45,8 +45,7 @@
 }
 
 .reverse-button[aria-checked="true"],
-.filter-button[aria-expanded="true"],
-.active-filter {
+.filter-button[aria-expanded="true"] {
     border-color: var(--color-accent);
     background: var(--color-accent-surface);
 }
@@ -55,7 +54,7 @@
 .filter-panel {
     display: flex;
     flex-wrap: wrap;
-    gap: var(--space-m) var(--space-xl);
+    gap: var(--space-l) var(--space-m);
     padding: var(--space-l);
     border: var(--line-width) solid var(--color-line-strong);
     border-radius: var(--radius-m);
@@ -65,7 +64,7 @@
     display: flex;
     flex: 1 1 100%;
     flex-wrap: wrap;
-    gap: 0 var(--space-xl);
+    gap: var(--space-s) var(--space-m);
     min-width: 0;
 }
 
@@ -79,20 +78,85 @@
     font-weight: var(--strong-weight);
 }
 
-.filter-value {
-    display: flex;
-    align-items: center;
+/*
+    A value of a filter, and an active filter. An included one looks like all that is chosen, and an excluded one stands
+    out as much in a color of its own. Both get a lighter surface under the mouse.
+*/
+.filter-value,
+.active-filter {
     gap: var(--space-s);
     min-width: 0;
-    min-height: var(--small-control-size);
+    padding-block: var(--space-xs);
 }
 
-.filter-value > input {
+.filter-value[data-choice="Included"],
+.active-filter[data-choice="Included"] {
+    border-color: var(--color-accent);
+    background: var(--color-accent-surface);
+    color: var(--color-accent-text);
+}
+
+.filter-value[data-choice="Included"]:hover,
+.active-filter[data-choice="Included"]:hover {
+    background: var(--color-selected);
+}
+
+.filter-value[data-choice="Excluded"],
+.active-filter[data-choice="Excluded"] {
+    border-color: var(--color-excluded);
+    background: var(--color-excluded-surface);
+    color: var(--color-excluded-text);
+}
+
+.filter-value[data-choice="Excluded"]:hover,
+.active-filter[data-choice="Excluded"]:hover {
+    background: color-mix(in srgb, var(--color-excluded) 20%, var(--color-excluded-surface));
+}
+
+/* Each symbol has the same size, so that nothing moves at a click. */
+.choice-mark {
     flex: none;
+    width: var(--symbol-size);
+    height: var(--symbol-size);
+}
+
+.filter-value:not([data-choice]) > .choice-mark {
+    color: var(--color-text-faint);
+}
+
+/* The box for all members that show looks like the tick of a tile, and is filled once it holds a tick or a dash. */
+.shown-switch {
+    padding: var(--space-s);
+}
+
+.tick-box {
+    --tick-line: var(--color-text-dim);
+    --tick-surface: transparent;
+    --tick: var(--color-page);
+
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: center;
     width: var(--tick-size);
     height: var(--tick-size);
-    margin: 0;
-    accent-color: var(--color-accent);
+    border: var(--line-width) solid var(--tick-line);
+    border-radius: var(--radius-s);
+    background: var(--tick-surface);
+    color: var(--tick);
+}
+
+.shown-switch:not([aria-checked="false"]) > .tick-box {
+    --tick-line: var(--color-accent);
+    --tick-surface: var(--color-accent);
+}
+
+.shown-switch:disabled > .tick-box {
+    --tick-line: var(--color-disabled);
+}
+
+.shown-switch:disabled:not([aria-checked="false"]) > .tick-box {
+    --tick-surface: var(--color-disabled);
 }
 
 /*
@@ -106,19 +170,28 @@
     height: var(--symbol-size);
 }
 
-/* A button that would change nothing keeps the focus, so it is only told to be disabled. */
-.match-switch[aria-disabled="true"] {
-    border-color: var(--color-line);
-    background: none;
-    color: var(--color-disabled);
-}
-
-.switch-result {
-    color: var(--color-text-dim);
-}
-
+/*
+    The browser gives a drawn symbol no color of the theme when it has one of its own. And it would lay the color of the
+    page behind the symbol in the tick box, over the filled box.
+*/
 @media (forced-colors: active) {
-    .match-switch[aria-disabled="true"] {
-        border-color: GrayText;
+    .filter-value:not([data-choice]) > .choice-mark {
+        color: inherit;
+    }
+
+    .tick-box {
+        --tick-line: ButtonText;
+        --tick: HighlightText;
+
+        forced-color-adjust: none;
+    }
+
+    .shown-switch:enabled:not([aria-checked="false"]) > .tick-box {
+        --tick-line: Highlight;
+        --tick-surface: Highlight;
+    }
+
+    .shown-switch:disabled > .tick-box {
+        --tick: Canvas;
     }
 }

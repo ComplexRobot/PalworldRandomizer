@@ -9,7 +9,7 @@ import { Click } from "../Shared/TestClicks.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { FilteredGame } from "./TestFilteredGame.ts";
-import { ClickFilters, ClickValue, OpenedGroups, TitlesOn } from "./TestMemberPage.tsx";
+import { ClickFilters, ClickReverse, ClickValue, OpenedGroups, TitlesOn } from "./TestMemberPage.tsx";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
 
 /** What the page shows of the search, the order, the filters and the groups. */
@@ -18,7 +18,8 @@ function Layout(): readonly unknown[] {
         screen.getByRole<HTMLInputElement>("searchbox").value,
         screen.getByRole<HTMLSelectElement>("combobox", { name: "Order" }).value,
         screen.getByRole("checkbox", { name: "Reverse the order" }).getAttribute("aria-checked"),
-        screen.queryAllByRole("button", { name: /^Remove the filter/ }).length,
+        screen.queryAllByRole("button", { name: /^Remove the filter/ })
+            .map(button => button.getAttribute("aria-label")),
         screen.getByRole("button", { name: /^Filters/ }).getAttribute("aria-expanded"),
         OpenedGroups(),
         TitlesOn(),
@@ -38,13 +39,16 @@ await test("each list keeps its layout while the tab shows another category or a
     await userEvent.click(CategoryButton("Possible Pal Spawns"));
     await Click("Alpha Pals");
     await ClickFilters();
-    await ClickValue("Reverse the order");
+    await ClickReverse();
     await ClickValue("Fire");
+    await ClickValue("Ghost");
+    await ClickValue("Ghost");
     await Click("Pals");
     await userEvent.type(screen.getByRole("searchbox"), "Pal");
     await Click("Pals");
     const characters = Layout();
-    Assert.deepEqual(characters.slice(0, -1), ["Pal", "Palpedia", "true", 1, "true", ["Alpha Pals"]]);
+    Assert.deepEqual(characters.slice(0, -1), ["Pal", "Palpedia", "true",
+        ["Remove the filter: Showing Fire", "Remove the filter: Hiding Ghost"], "true", ["Alpha Pals"]]);
     await userEvent.click(CategoryButton("Area Selections"));
     Assert.deepEqual(Layout(), firstAreas);
     await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order" }), "Level");

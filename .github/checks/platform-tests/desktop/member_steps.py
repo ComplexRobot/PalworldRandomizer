@@ -12,7 +12,7 @@ from desktop.randomizer_steps import open_category
 from driver.control import Control
 from driver.picture import Color
 from driver.session import Session
-from made_up_game_files import NAMES, NIGHT_PAL, PAL
+from made_up_game_files import NAMES, NIGHT_PAL, PAL, word
 
 # The two categories with lists, a group of each, an area and a character, whose tile has its name in the language of
 # the app and its symbol.
@@ -23,11 +23,18 @@ CHARACTER_GROUP = "Pals"
 AREA = "green_A"
 CHARACTER, GERMAN_CHARACTER = (f"{NAMES[folder][0]}, {PAL}" for folder in ("en", "de"))
 
-# The order and the filter that the steps choose, and a character of the group that matches it. The other one does not.
+# The order that the steps choose, the values of the filters that they include and exclude with what the app says before
+# their names, and a character of the group that matches these. The other one does not. The group of the alphas has a
+# match only as long as no value is excluded.
 ORDER = "Order"
 RARITY = "Rarity"
 FILTERS = "Filters"
 NOCTURNAL = "Nocturnal"
+ALPHA = word("Alpha", "en")
+ALPHA_GROUP = "Alpha Pals"
+INCLUDED = "Showing"
+EXCLUDED = "Hiding"
+NO_CHOICE = "No filter for"
 NIGHT_CHARACTER = NIGHT_PAL
 
 # The least red and the most green and blue of the made-up icons on any screen. Nothing else in a tile is so red.
@@ -59,17 +66,33 @@ def require_member(context: CaseContext, step: str, member: str, is_on: bool) ->
         lambda: context.locators().check_box(member).selected, lambda selected: selected == is_on)
 
 
-# Chooses the order by rarity and the filter for nocturnal characters over the open list, and requires that only those
-# show.
+# Chooses the order by rarity, includes the nocturnal characters and excludes the alphas over the open list, and
+# requires that only those show which match.
 def filter_characters(context: CaseContext) -> None:
     choose_in_dropdown(context, ORDER, RARITY, lambda steps, label: _scroll_back(steps, "dropdown", label,
         lambda locators: locators.dropdown(label)))
-    button = _scroll_back(context, "button", FILTERS, lambda locators: locators.button(FILTERS))
+    _press_button(context, FILTERS, f"{NO_CHOICE} {NOCTURNAL}")
+    _press_button(context, f"{NO_CHOICE} {NOCTURNAL}", f"{INCLUDED} {NOCTURNAL}")
+    context.wait(f"include {NOCTURNAL!r}", f"no tile {CHARACTER!r}, and the group {ALPHA_GROUP!r}",
+        lambda: _count_matches(context), lambda counts: counts == (0, 1))
+    _press_button(context, f"{NO_CHOICE} {ALPHA}", f"{INCLUDED} {ALPHA}")
+    _press_button(context, f"{INCLUDED} {ALPHA}", f"{EXCLUDED} {ALPHA}")
+    context.wait(f"exclude {ALPHA!r}", f"neither a tile {CHARACTER!r} nor the group {ALPHA_GROUP!r}",
+        lambda: _count_matches(context), lambda counts: counts == (0, 0))
+
+
+# How many tiles the character has that no filter of the steps matches, and how many buttons the group of the alphas.
+def _count_matches(context: CaseContext) -> tuple[int, int]:
+    locators = context.locators()
+    return len(locators.named(CHARACTER)), len(locators.buttons(ALPHA_GROUP))
+
+
+# Clicks the button with the name over the lists, and waits for the button with the other name.
+def _press_button(context: CaseContext, name: str, next_name: str) -> None:
+    button = _scroll_back(context, "button", name, lambda locators: locators.button(name))
     context.actions.click(button.bounds.center)
-    require_member(context, f"click {FILTERS!r}", NOCTURNAL, False)
-    turn_member(context, NOCTURNAL, True)
-    context.wait(f"choose {NOCTURNAL!r}", f"no tile {CHARACTER!r}", lambda: context.locators().named(CHARACTER),
-        lambda tiles: not tiles)
+    context.wait(f"click {name!r}", f"one button {next_name!r}", lambda: context.locators().buttons(next_name),
+        lambda buttons: len(buttons) == 1)
 
 
 # Scrolls to the control over the lists, as scroll_to does, but also up to it.

@@ -44,9 +44,20 @@ export async function ClickFilters(): Promise<void> {
     await userEvent.click(screen.getByRole("button", { name: /^Filters/ }));
 }
 
-/** Chooses the value of a filter, or no longer. */
+/** Turns the order around. */
+export async function ClickReverse(): Promise<void> {
+    await userEvent.click(screen.getByRole("checkbox", { name: "Reverse the order" }));
+}
+
+/** The button for the value of a filter, whatever the user chose for it. */
+export function ValueButton(name: string): HTMLElement {
+    const names = [`No filter for ${name}`, `Showing ${name}`, `Hiding ${name}`];
+    return screen.getByRole("button", { name: text => names.includes(text) });
+}
+
+/** Clicks the value of a filter: from nothing to included, to excluded and back to nothing. */
 export async function ClickValue(name: string): Promise<void> {
-    await userEvent.click(screen.getByRole("checkbox", { name }));
+    await userEvent.click(ValueButton(name));
 }
 
 /** The names of the open groups. */

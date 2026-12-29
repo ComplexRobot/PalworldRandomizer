@@ -1,6 +1,6 @@
 # The checks of the lists of areas and characters with as many of them as the real game has, in a real browser, for
-# browser_subpath.py: a click shows its result at once, also one on an order, on a filter and on the buttons for all
-# matches, the tiles stand beside each other and wrap, the page reads only
+# browser_subpath.py: a click shows its result at once, also one on an order, on a filter and on the box for all that
+# show, the tiles stand beside each other and wrap, the page reads only
 # the icons near the visible part, the keys reach and show each tile, also in a small window with large text, a tile out
 # of sight keeps the focus, and the page is where it was after another tab. Each list also has its groups, its order,
 # its filters and its place again after the other one.
@@ -249,20 +249,22 @@ def check_click_times(page, results):
             check_change_times(page, results)
 
 
-# Checks with every group open the times of the other order, of a filter that half of the Pals match, and of the buttons
-# that turn all matches off and on.
+# Checks with every group open the times of the other order, of a filter that half of the Pals match, and of the tick
+# box that turns all members that show off and on.
 def check_change_times(page, results):
     show_filters(page, True)
     page.value(f"{SCROLLER}.scrollTop = 0")
     rarity = value_box("2")
-    changes = [("The order turned around", REVERSE, REVERSE), ("A filter chosen and removed", rarity, rarity)]
+    changes = [("The order turned around", REVERSE, REVERSE),
+        ("A value of a filter included, excluded and left alone", rarity, rarity, rarity)]
 
     for name, *elements in changes:
         check_change_time(page, results, name, elements)
 
     page.value(f"{rarity}.click()")
-    page.wait_for(f"{SWITCHES}.length", 2)
-    check_change_time(page, results, "All matches turned off and on", [f"{SWITCHES}[1]", f"{SWITCHES}[0]"])
+    page.wait_for(f"{SWITCHES}.length", 1)
+    check_change_time(page, results, "All shown members turned off and on", [f"{SWITCHES}[0]"] * 2)
+    page.value(f"{rarity}.click()")
     page.value(f"{rarity}.click()")
     page.wait_for(f"{TILES}.length", CHARACTER_COUNT)
     show_filters(page, False)
@@ -272,7 +274,7 @@ def check_change_times(page, results):
 def check_change_time(page, results, name, elements):
     times = [page.value(f"{CHANGE_TIME}({element})") for element in elements * CLICKS]
     results.check(f"{name} within {MOST_MILLISECONDS} ms",
-        all(median(times[start::2]) <= MOST_MILLISECONDS for start in range(2)),
+        all(median(times[start::len(elements)]) <= MOST_MILLISECONDS for start in range(len(elements))),
         f"the clicks took {[round(time) for time in times]} ms")
 
 

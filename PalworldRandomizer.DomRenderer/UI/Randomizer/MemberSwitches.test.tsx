@@ -5,8 +5,8 @@ import { SettledGroups } from "./GroupState.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import { MemberFactsOf } from "./MemberFacts.ts";
 import type { MemberKind } from "./MemberKind.ts";
-import { ChangedQuery, FirstQuery, WithValue } from "./MemberQuery.ts";
-import { ChangingMembers, CountOf, MembersOn, WithMembers } from "./MemberSwitches.ts";
+import { ChangedQuery, FirstQuery, WithChoice } from "./MemberQuery.ts";
+import { ChangingMembers, CountOf, MembersOn, ShownSwitchOf, WithMembers } from "./MemberSwitches.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import { ShownMembers } from "./ShownMembers.ts";
 import { FilteredGame, LargeFilteredGame } from "./TestFilteredGame.ts";
@@ -34,7 +34,7 @@ function NamesOn(randomizer: IRandomizerCommands): readonly string[] {
 
 /** The members of the small game that the element type finds. */
 function ShownWith(kind: MemberKind, element: string): ReturnType<typeof ShownMembers> {
-    const chosen = WithValue(new Map(), "Element", element, true);
+    const chosen = WithChoice(new Map(), "Element", element, "Included");
     return ShownMembers(MemberFactsOf(kind, FilteredGame, "en"),
         ChangedQuery(FirstQuery(kind), { Chosen: chosen }, new Set()));
 }
@@ -104,6 +104,18 @@ await test("the area that Lamball holds stays as it is and does not count", () =
     Assert.deepEqual(counts, [0, 4]);
 });
 
+await test("the switch for all shown members leaves out the disabled groups while others show", () => {
+    const { State: state } = Start();
+    const members = MembersIn({ ...FilteredGame, Areas: [] });
+    const all = [...members.keys()];
+    ([[[], "Mixed", true, 3], [["SpawnHumans"], "On", false, 3], [["SpawnPals", "SpawnAlphas"], "Off", true, 3],
+        [all, "Mixed", true, 0]] as const).forEach(([disabled, shown, turnsOn, count]) => {
+        const { State: shownState, TurnsOn: isTurningOn, Changing: changing } =
+            ShownSwitchOf(members, new Set(disabled), RandomizerSettings, state.getState());
+        Assert.deepEqual([shownState, isTurningOn, CountOf(changing)], [shown, turnsOn, count]);
+    });
+});
+
 await test("turning the members on or off together has the result of a click on each of their tiles", () => {
     const lists = [ShownWith("characters", "Fire"), ShownWith("characters", "Ghost"), ShownWith("areas", "Fire"),
         MembersIn({ ...FilteredGame, Characters: [] }), MembersIn(FilteredGame)];
@@ -121,7 +133,9 @@ await test("each step is fast in a game with 400 areas and 1,186 characters", co
     const state = NewRandomizer().State.getState();
     (["areas", "characters"] as const).forEach(kind => {
         const facts = MemberFactsOf(kind, lists, "en");
-        const chosen = WithValue(WithValue(new Map(), "Element", "Fire", true), "State", "On", true);
+        const included = WithChoice(new Map(), "Element", "Fire", "Included");
+        const chosen = WithChoice(WithChoice(included, "Selected", "Selected", "Included"), "Element", "Ghost",
+            "Excluded");
         const query = ChangedQuery(FirstQuery(kind), { Chosen: chosen, SearchText: "made-up", IsReversed: true },
             MembersOn(members, RandomizerSettings, state));
         const shown = ShownMembers(facts, query);
@@ -130,6 +144,8 @@ await test("each step is fast in a game with 400 areas and 1,186 characters", co
         Measure(context, `The members that are on, for the ${kind}`, () =>
             MembersOn(members, RandomizerSettings, state));
         Measure(context, `The shown ${kind}`, () => ShownMembers(facts, query));
+        Measure(context, `The switch for the shown ${kind}`, () =>
+            ShownSwitchOf(shown, new Set(), RandomizerSettings, state));
         Measure(context, `The change of the ${kind}`, () => {
             const changing = ChangingMembers(shown, RandomizerSettings, state, false);
             return SettledGroups(RandomizerSettings, WithMembers(state, changing, false), members);

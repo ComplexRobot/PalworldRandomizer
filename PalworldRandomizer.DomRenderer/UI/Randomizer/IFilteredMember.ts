@@ -11,6 +11,6 @@ export interface IFilteredMember {
     /** The texts in which the search finds it. */
     readonly SearchTexts: readonly string[];
 
-    /** Its values for each filter of its kind, apart from the filter for on or off. */
+    /** Its values for each filter of its kind, apart from the filter for the selected members. */
     readonly Values: ReadonlyMap<FilterName, readonly string[]>;
 }

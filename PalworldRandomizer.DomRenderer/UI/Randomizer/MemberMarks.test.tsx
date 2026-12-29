@@ -11,7 +11,7 @@ import { Click } from "../Shared/TestClicks.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { SmallGame } from "./TestGameLists.ts";
-import { ClickFilters, ClickValue, DrawMembers } from "./TestMemberPage.tsx";
+import { ClickFilters, ClickValue, DrawMembers, ValueButton } from "./TestMemberPage.tsx";
 
 /** The words of the game in English. */
 const _words: IGameWords = {
@@ -88,9 +88,9 @@ await test("an element type shows its picture beside its word, or the word alone
         DrawMembers("PossiblePalSpawns", _game, { Services: { Icons: pictures } });
         await ClickFilters();
         await act(() => NextTurn());
-        Assert.equal(screen.getByText("Fire").querySelectorAll("img").length, count);
+        Assert.equal(ValueButton("Fire").querySelectorAll("img").length, count);
         await ClickValue("Fire");
-        const active = screen.getByRole("button", { name: "Remove the filter Fire" });
+        const active = screen.getByRole("button", { name: "Remove the filter: Showing Fire" });
         Assert.equal(active.querySelectorAll("img").length, count);
         cleanup();
     }

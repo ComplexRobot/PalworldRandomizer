@@ -24,6 +24,9 @@
     --color-accent: #86b4df;
     --color-accent-text: #a7c8e4;
     --color-accent-surface: #273849;
+    --color-excluded: #bd5148;
+    --color-excluded-text: #eb9c93;
+    --color-excluded-surface: #46211e;
     --color-warning: #e8c268;
     --color-drop-area: color-mix(in srgb, var(--color-accent) 25%, transparent);
     --color-close-window: #c42b1c;

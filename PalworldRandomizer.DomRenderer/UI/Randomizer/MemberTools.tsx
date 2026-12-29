@@ -11,11 +11,11 @@ import type { IGroupsView } from "./IGroupsView.ts";
 import type { ILoadedMembers } from "./ILoadedMembers.ts";
 import type { IMemberTools } from "./IMemberTools.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
-import { MatchSwitches } from "./MatchSwitches.tsx";
 import type { MemberKind } from "./MemberKind.ts";
 import { MemberTextNames } from "./MemberTexts.ts";
 import { OrderControl } from "./OrderControl.tsx";
 import { ActiveFiltersOf } from "./ShownMembers.ts";
+import { ShownSwitch } from "./ShownSwitch.tsx";
 
 /** What the tools of a list show and act on. */
 interface IMemberToolsProperties extends Omit<IMemberTools, "Facts" | "Query" | "OnChange"> {
@@ -37,7 +37,7 @@ interface IMemberToolsProperties extends Omit<IMemberTools, "Facts" | "Query" | 
 
 /**
  * The tools of a list: its search box, the control for its order and the button that opens the choice of the filters.
- * While the search or a filter leaves members out, the active filters and the buttons for all matches follow.
+ * While the search or a filter leaves members out, the switch for all that show and the active filters follow.
  */
 export function MemberTools(properties: IMemberToolsProperties): ReactNode {
     const { View: view, Loaded: loaded, Randomizer: randomizer, Texts: texts } = properties;
@@ -70,11 +70,10 @@ export function MemberTools(properties: IMemberToolsProperties): ReactNode {
         </div>
         {showsFilters && <FilterPanel {...tools} Id={panelId} />}
         {loaded.IsFiltering && <div className="tool-row">
+            <ShownSwitch Shown={loaded.Names} Disabled={properties.Disabled} Randomizer={randomizer} Texts={texts} />
             <ActiveFilters {...tools} OnRemoved={() => {
                 filterButton.current?.focus();
             }} />
-            <MatchSwitches Matches={loaded.Names} Disabled={properties.Disabled} Randomizer={randomizer}
-                Texts={texts} />
         </div>}
     </div>;
 }

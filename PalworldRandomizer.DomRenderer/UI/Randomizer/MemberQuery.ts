@@ -1,4 +1,5 @@
 import type { ChosenValues } from "./ChosenValues.ts";
+import type { FilterChoice } from "./FilterChoice.ts";
 import type { FilterName } from "./FilterName.ts";
 import type { IMemberQuery } from "./IMemberQuery.ts";
 import type { MemberKind } from "./MemberKind.ts";
@@ -17,9 +18,25 @@ export function ChangedQuery(query: IMemberQuery, change: Partial<Omit<IMemberQu
     return { ...query, ...change, HeldOn: on };
 }
 
-/** The chosen values with this one of the filter among them, or without it. */
-export function WithValue(chosen: ChosenValues, filter: FilterName, value: string, isChosen: boolean): ChosenValues {
-    const others = [...chosen.get(filter) ?? []].filter(other => other !== value);
-    const changed = new Map(chosen).set(filter, new Set(isChosen ? [...others, value] : others));
+/** What the user chose for the value of the filter, or null for nothing. */
+export function ChoiceOf(chosen: ChosenValues, filter: FilterName, value: string): FilterChoice | null {
+    return chosen.get(filter)?.get(value) ?? null;
+}
+
+/** The choice after a click on a value: from nothing to included, to excluded and back to nothing. */
+export function NextChoice(choice: FilterChoice | null): FilterChoice | null {
+    if (choice === null) {
+        return "Included";
+    }
+
+    return choice === "Included" ? "Excluded" : null;
+}
+
+/** The chosen values with this choice for the value of the filter, or with nothing for it. */
+export function WithChoice(chosen: ChosenValues, filter: FilterName, value: string,
+    choice: FilterChoice | null): ChosenValues {
+    const others = [...chosen.get(filter) ?? []].filter(([other]) => other !== value);
+    const values = new Map(choice === null ? others : [...others, [value, choice] as const]);
+    const changed = new Map(chosen).set(filter, values);
     return new Map([...changed].filter(([, values]) => values.size > 0));
 }

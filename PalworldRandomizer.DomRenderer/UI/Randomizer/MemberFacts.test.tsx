@@ -84,7 +84,7 @@ await test("the filters for characters offer what the game has, also a value tha
             Name: "WorkSuitability", Heading: "Work",
             Values: [Value("Watering"), Value("Mining"), Value("Haunting")],
         },
-        { Name: "State", Heading: null, Values: [Value("On", null), Value("Off", null)] },
+        { Name: "Selected", Heading: null, Values: [Value("Selected", null)] },
     ]);
 });
 
@@ -95,7 +95,7 @@ await test("the filters for areas offer the ranges of their levels and the eleme
             Name: "Element", Heading: "Element type",
             Values: [{ Value: "Fire", Word: "Fire", Icon: "Fire.png" }, Value("Leaf", "Grass")],
         },
-        { Name: "State", Heading: null, Values: [Value("On", null), Value("Off", null)] },
+        { Name: "Selected", Heading: null, Values: [Value("Selected", null)] },
     ]);
 });
 
@@ -103,7 +103,7 @@ await test("a filter without a value is not offered, and a game without words gi
     const [human] = FilteredGame.Characters.filter(({ Symbol: symbol }) => symbol === "HumanB9");
     const facts = MemberFactsOf("characters",
         { ...FilteredGame, Characters: human === undefined ? [] : [human], Words: new Map() }, "en");
-    Assert.deepEqual(facts.Filters.map(({ Name: name }) => name), ["Rarity", "WorkSuitability", "State"]);
+    Assert.deepEqual(facts.Filters.map(({ Name: name }) => name), ["Rarity", "WorkSuitability", "Selected"]);
     Assert.deepEqual(facts.Filters[1], { Name: "WorkSuitability", Heading: null, Values: [Value("Haunting")] });
     Assert.deepEqual(MemberFactsOf("areas", { ...FilteredGame, Areas: [] }, "en").Filters, []);
 });

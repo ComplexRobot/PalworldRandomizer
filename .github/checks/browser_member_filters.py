@@ -1,10 +1,12 @@
 # The checks of the order and the filters of the lists of areas and characters in a real browser, for
-# browser_subpath.py: the user chooses an order and filters by mouse and by keyboard, sees and removes the active ones,
-# and turns all matches on or off. The tiles show the symbol for an alpha and the word for their kind at the same places
-# and as faded as their icons, and small windows show all of it.
+# browser_subpath.py: the user chooses an order, and includes and excludes values of the filters by mouse, by finger and
+# by keyboard, sees and removes the active filters, and turns all members that show on or off. The tiles show the symbol
+# for an alpha and the word for their kind at the same places and as faded as their icons, and small windows show all of
+# it.
 import json
 
 from browser_app import IS_VISIBLE, PLUS, TOLERANCE, is_focused
+from browser_contrast import COMPUTED_COLOR, contrast_of
 from browser_game_data import made_up_folder, start_without_files
 from browser_key_presses import repeat_until
 from browser_member_parts import (GROUPS, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, MEMBER_SEARCH, OPEN_GROUPS, STATE_OF,
@@ -14,8 +16,8 @@ from browser_page import NEXT_DRAWN, PAGE_HEIGHT, PAGE_WIDTH
 from browser_randomizer_parts import AREAS, CATEGORY, SAVED, SPAWNS, open_category, open_randomizer
 from browser_randomizer_sizes import OVERLAPS, WIDE_PARTS
 from browser_text_size import CUT_TEXTS, LARGE, STANDARD
-from made_up_game_files import (BOSS_PREFIX, KNOWN_ELEMENTS, NIGHT_PAL, PAL, PAL_ELEMENTS, PAL_WORK, SPAWNER,
-    areas_archive, class_of, groups, own_icons, spawn, word)
+from made_up_game_files import (BOSS_PREFIX, ELEMENT_NAMES, HUMAN, KNOWN_ELEMENTS, NIGHT_PAL, PAL, PAL_ELEMENTS,
+    PAL_WORK, SPAWNER, areas_archive, class_of, groups, own_icons, spawn, word)
 
 # How many made-up Pals the archive has besides those of areas_archive. Each has an icon and a name of its own, one
 # element type after the other, a rarity from 1 to 5, and is nocturnal when its number is a multiple of four.
@@ -35,6 +37,14 @@ BOSS_STARTS = {BOSS_PREFIX: "", "GYM_": "Tower ", "PREDATOR_": "Wild "}
 AREA_LEVELS = {"valley_low": (1, 8), "valley_high": (31, 38)}
 LOW_RANGE = "1\N{EN DASH}10"
 
+# What the user can choose for a value, in the order of the clicks, and what the page then says before its name.
+INCLUDED = "Included"
+EXCLUDED = "Excluded"
+CHOICES = (INCLUDED, EXCLUDED)
+SHOWING = "Showing"
+HIDING = "Hiding"
+NO_FILTER = "No filter for"
+
 # The names of the groups with matches, and the title of the first Pal that the archive adds.
 NORMAL = "Pals"
 ALPHAS = "Alpha Pals"
@@ -49,10 +59,17 @@ REVERSE = f"{TOOLS}.querySelector('.reverse-button')"
 FILTERS = f"{TOOLS}.querySelector('.filter-button')"
 PANEL = f"{TOOLS}.querySelector('.filter-panel')"
 ACTIVE = f"[...{TOOLS}.querySelectorAll('.active-filter')]"
+ACTIVE_NAMES = f"{ACTIVE}.map(button => button.ariaLabel.replace('Remove the filter: ', ''))"
 REMOVE_ALL = f"{TOOLS}.querySelector('.remove-filters')"
-SWITCHES = f"[...{TOOLS}.querySelectorAll('.match-switch')]"
-SWITCH_TEXTS = f"{SWITCHES}.map(button => button.textContent)"
-RESULT = f"{TOOLS}.querySelector('.switch-result').textContent"
+
+# The tick box for all members that show, or none while nothing filters. And what it shows, with its name, its tooltip,
+# its state for a screen reader, the symbol in it and whether it is disabled.
+SWITCHES = f"[...{TOOLS}.querySelectorAll('.shown-switch')]"
+SWITCH_LOOK = f"""(box => [box.ariaLabel, box.title, box.ariaChecked, box.textContent, box.disabled])({SWITCHES}[0])"""
+
+# How wide the box is and the color in it while all are on, and the same of the tick of a tile that is on.
+BOX_LOOKS = f"""[[{SWITCHES}[0].firstChild], [{TILES}.find(tile => {STATE_OF}(tile) === 'on'), '::before']]
+    .map(part => getComputedStyle(...part)).map(style => [style.width, style.height, style.backgroundColor])"""
 
 # What the page keeps of a list: its open groups, the search, the active filters, the order, whether it is turned around
 # and whether the choice of the filters shows.
@@ -63,6 +80,30 @@ LAYOUT = f"""[{OPEN_GROUPS}, {MEMBER_SEARCH}.value, {ACTIVE}.map(button => butto
 # in all four groups with a match. Those of the bosses of a tower and of the predators lack the first one.
 NIGHT_TITLES = [NIGHT_PAL, *(f"Pal {number} of the check" for number in range(0, MORE_PALS, NIGHT_STEP))]
 NIGHT_COUNT = 4 * len(NIGHT_TITLES) - 2
+
+# What tells the choice of each value and of each active filter apart, in the menu first of the two values with a choice
+# and then of one without: the symbol, and the colors of symbol, word, frame and surface.
+CHOICE_LOOKS = f"""[[...{PANEL}.querySelectorAll('[data-choice]'),
+    {PANEL}.querySelector('.filter-value:not([data-choice])')], {ACTIVE}].map(buttons => buttons.map(button => {{
+    const mark = button.querySelector('.choice-mark');
+    const look = getComputedStyle(button);
+    return [mark.innerHTML, [getComputedStyle(mark).color, look.color, look.borderTopColor, look.backgroundColor]];
+}}))"""
+
+# The colors of UI/Theme.css for an included value, an excluded one and one without a choice, which has no surface of
+# its own. And the least contrast of a text to the surface behind it.
+INCLUDED_COLORS = ("accent-text", "accent-text", "accent", "accent-surface")
+EXCLUDED_COLORS = ("excluded-text", "excluded-text", "excluded", "excluded-surface")
+OTHER_COLORS = ("text-faint", "text", "line-strong")
+TEXT_CONTRAST = 4.5
+
+# The function that gives red, green and blue of a color from 0 to 255, also of one that a style sheet mixes.
+RGB_OF = """(color => {
+    const paint = new OffscreenCanvas(1, 1).getContext('2d');
+    paint.fillStyle = color;
+    paint.fillRect(0, 0, 1, 1);
+    return [...paint.getImageData(0, 0, 1, 1).data].slice(0, 3);
+})"""
 
 # The place of the symbol for an alpha in each tile that has one, its height, whether it has a picture that is wider
 # than high or as wide, its strength and its tooltip, each once.
@@ -121,10 +162,10 @@ def filters_archive():
     return areas_archive(pals | bosses, None, areas, own_icons(names), texts)
 
 
-# The checkbox of the value with the word among the filters.
+# The button for the value with the word among the filters.
 def value_box(value):
-    return (f"[...{PANEL}.querySelectorAll('.filter-value')].find(label => label.textContent === {json.dumps(value)})"
-        ".querySelector('input')")
+    return (f"[...{PANEL}.querySelectorAll('.filter-value')]"
+        f".find(button => button.lastChild.textContent === {json.dumps(value)})")
 
 
 # Opens the choice of the filters or closes it.
@@ -134,17 +175,17 @@ def show_filters(page, is_shown):
         page.wait_for(f"{PANEL} !== null", is_shown)
 
 
-# Clicks the value of a filter, which is then chosen or not as told, and waits until the lists follow it.
-def click_value(page, value, is_chosen=True):
-    page.click_element(reached(page, value_box(value)))
-    page.wait_for(f"{value_box(value)}.checked", is_chosen)
-    page.wait_for(f"({SWITCHES}.length > 0) === ({PANEL}.querySelector(':checked') !== null)", True)
+# Clicks a value without a choice until it has the choice.
+def click_value(page, value, choice=INCLUDED):
+    for reached_choice in CHOICES[:CHOICES.index(choice) + 1]:
+        page.click_element(reached(page, value_box(value)))
+        page.wait_for(f"{value_box(value)}.dataset.choice", reached_choice)
 
 
 # Removes all filters by the button for this.
 def remove_all(page):
     page.click_element(reached(page, REMOVE_ALL))
-    page.wait_for(f"[{ACTIVE}.length, {SWITCHES}.length > 0 === ({MEMBER_SEARCH}.value !== '')]", [0, True])
+    page.wait_for(f"{ACTIVE}.length", 0)
 
 
 # Checks the orders that a list offers, and that the list follows the chosen one and its reverse.
@@ -176,8 +217,8 @@ def check_filter(page, results):
     results.check_value(page, "Nocturnal characters in open groups",
         f"[{OPEN_GROUPS}, {TITLES}.slice(0, {len(NIGHT_TITLES)})]", [[NORMAL, TOWERS, ALPHAS, PREDATORS], NIGHT_TITLES])
     click_value(page, "3")
-    results.check_value(page, "Names of the active filters", f"{ACTIVE}.map(button => button.textContent.slice(0, -1))",
-        ["Nocturnal", "Rarity 3"])
+    results.check_value(page, "Names of the active filters", ACTIVE_NAMES,
+        [f"{SHOWING} Nocturnal", f"{SHOWING} Rarity 3"])
     results.check_value(page, "Characters that match both filters", TITLES,
         [f"{start}Pal 12 of the check" for start in ("", "Tower ", "", "Wild ")])
     page.save_screenshot("Two-filters")
@@ -187,6 +228,85 @@ def check_filter(page, results):
     results.check_value(page, "Groups as before the filters", OPEN_GROUPS, [NORMAL])
 
 
+# Checks that the mouse and a finger take a value from nothing to included, to excluded and back, that the lists follow,
+# and that an excluded value hides a Pal which also has an included one.
+def check_choices(page, results):
+    night = value_box("Nocturnal")
+    has_night, has_day = (f"{TITLES}.includes({json.dumps(title)})" for title in (FIRST_TITLE, "Pal 1 of the check"))
+
+    for way, press in (("the mouse", page.click_element), ("a finger", page.tap_element)):
+        place = page.area_of(reached(page, night))
+
+        for start, shows in ((SHOWING, [True, False]), (HIDING, [False, True]), (NO_FILTER, [True, True])):
+            press(reached(page, night))
+            name = f"{start} Nocturnal"
+            results.check_value(page, f"{name} by {way}", f"[{night}.ariaLabel, {night}.title, {has_night}, {has_day}]",
+                [name, name, *shows])
+            area = page.area_of(night)
+            results.check(f"Value at its place after {name} by {way}", area == place, f"from {place} to {area}")
+
+    first, second = (word(ELEMENT_NAMES[number], "en") for number in PAL_ELEMENTS.values())
+    has_both, has_first = (f"{TITLES}.includes({json.dumps(title)})" for title in (FIRST_TITLE, "Pal 3 of the check"))
+    click_value(page, first)
+    results.check_value(page, "Pals with an included type", f"[{has_both}, {has_first}]", [True, True])
+    click_value(page, second, EXCLUDED)
+    results.check_value(page, "Pal with an included and an excluded type hidden", f"[{has_both}, {has_first}]",
+        [False, True])
+    results.check_value(page, "Names of an included and an excluded filter", ACTIVE_NAMES,
+        [f"{SHOWING} {first}", f"{HIDING} {second}"])
+    check_choice_looks(page, results)
+    show_filters(page, False)
+    results.check_value(page, "Active filters with a closed menu", f"{ACTIVE}.length", 2)
+    page.click_element(reached(page, f"{ACTIVE}[1]"))
+    results.check_value(page, "Excluded filter removed", f"[{ACTIVE_NAMES}, {has_both}]",
+        [[f"{SHOWING} {first}"], True])
+    remove_all(page)
+    show_filters(page, True)
+
+
+# The colors of UI/Theme.css as the browser gives them in a computed style.
+def theme_colors(page, *names):
+    return [page.value(f"{COMPUTED_COLOR}('var(--color-{name})')") for name in names]
+
+
+# Checks that an included value has the colors of what is chosen, an excluded one its own and one without a choice the
+# usual ones, that the text of the first two can be read, also on their other surface under the mouse, that each has a
+# symbol of its own, also in a contrast theme, in the colors of the theme, and that the active filters look the same.
+def check_choice_looks(page, results):
+    page.hover(page.area_of(MEMBER_SEARCH).center)
+    values, active = page.value(CHOICE_LOOKS)
+    expected = [theme_colors(page, *names) for names in (INCLUDED_COLORS, EXCLUDED_COLORS, OTHER_COLORS)]
+    results.check("Colors of the choices", [colors[:len(wanted)] for (_, colors), wanted in
+        zip(values, expected, strict=True)] == expected, f"{values}, expected {expected}")
+    results.check("Same colors of the active filters", active == values[:-1], f"{active}, expected {values}")
+
+    for place, choice in enumerate(CHOICES):
+        surfaces = [values[place][1][-1]]
+        page.hover(page.area_of(f"{ACTIVE}[{place}]").center)
+        surfaces.append(page.value(CHOICE_LOOKS)[1][place][1][-1])
+        page.hover(page.area_of(MEMBER_SEARCH).center)
+        contrasts = [contrast_of(*(page.value(f"{RGB_OF}({json.dumps(color)})")
+            for color in (values[place][1][0], surface))) for surface in surfaces]
+        results.check(f"Contrast of a value: {choice}", surfaces[0] != surfaces[1] and min(contrasts) >= TEXT_CONTRAST,
+            f"{contrasts} on {surfaces}")
+
+    for has_theme in (False, True):
+        page.emulate_contrast_theme(has_theme)
+        look = "in-a-contrast-theme" if has_theme else "in-the-usual-look"
+        values, active = page.value(CHOICE_LOOKS)
+        symbols = [symbol for symbol, _ in values]
+        results.check(f"Symbols of the choices {look}", "" not in symbols and len(set(symbols)) == len(symbols)
+            and (not has_theme or all(mark == name for _, (mark, name, *_) in values)), f"{values}")
+        results.check(f"Same symbols of the active filters {look}", [symbol for symbol, _ in active] == symbols[:-1],
+            f"{active}, expected {values}")
+        results.check_value(page, f"Tick box covered by the theme {look}",
+            f"{SWITCHES}[0].textContent !== '' && getComputedStyle({SWITCHES}[0].firstChild).forcedColorAdjust",
+            "none" if has_theme else "auto")
+        page.save_screenshot(f"Choices-{look}")
+
+    page.emulate_contrast_theme(False)
+
+
 # Checks that the keyboard alone opens the filters, chooses one, turns the matches off and removes the filter.
 def check_keyboard(page, results):
     show_filters(page, False)
@@ -194,13 +314,15 @@ def check_keyboard(page, results):
     page.press_key("Enter")
     page.wait_for(f"{PANEL} !== null", True)
     repeat_until(page, is_focused(value_box("Nocturnal")), lambda: page.press_key("Tab"))
-    page.press_key("Space")
-    page.wait_for(f"{ACTIVE}.length", 1)
-    repeat_until(page, is_focused(f"{SWITCHES}[1]"), lambda: page.press_key("Tab"))
+
+    for names in ([f"{SHOWING} Nocturnal"], [f"{HIDING} Nocturnal"], [], [f"{SHOWING} Nocturnal"]):
+        page.press_key("Space")
+        results.check_value(page, f"Active filters after a press of Space: {names}", ACTIVE_NAMES, names)
+
+    repeat_until(page, is_focused(f"{SWITCHES}[0]"), lambda: page.press_key("Tab"))
     page.press_key("Space")
     results.check_value(page, "Matches turned off by the keyboard", f"new Set({TILES}.map({STATE_OF})).size", 1)
-    results.check_value(page, "Focus on the button without a match left", is_focused(f"{SWITCHES}[1]"), True)
-    page.press_key("Tab", 8)
+    results.check_value(page, "Focus still on the tick box", is_focused(f"{SWITCHES}[0]"), True)
     page.press_key("Space")
     results.check_value(page, "Matches turned on by the keyboard", f"{TILES}.every(tile => {STATE_OF}(tile) === 'on')",
         True)
@@ -209,39 +331,65 @@ def check_keyboard(page, results):
     results.check_value(page, "Filters removed by the keyboard", f"[{ACTIVE}.length, {is_focused(FILTERS)}]", [0, True])
 
 
-# Checks that the buttons turn every match on or off, also in a closed group, and no other member, that they say how
-# many they change, and that a screen reader hears it.
+# What the tick box shows with the name, its state and its symbol.
+def switch_look(name, state, symbol, is_disabled=False):
+    return [name, name, state, symbol, is_disabled]
+
+
+# Checks that the tick box turns every member that shows off and on, also in a closed group, and no other member, that
+# it shows whether all, some or none of them are on, and that it says how many a click changes.
 def check_switches(page, results):
+    results.check_value(page, "No tick box without a filter", f"{SWITCHES}.length", 0)
     click_value(page, "Nocturnal")
-    results.check_value(page, "Members that the buttons change", SWITCH_TEXTS,
-        ["Turn on all matches (0)", f"Turn off all matches ({NIGHT_COUNT})"])
+    tick = page.value(f"{SWITCHES}[0].textContent")
+    all_on = switch_look(f"Deselect all shown ({NIGHT_COUNT})", "true", tick)
+    results.check_value(page, "Tick box with all on", SWITCH_LOOK, all_on)
+    looks = page.value(BOX_LOOKS)
+    results.check("Tick box like the tick of a tile", looks[0] == looks[1], f"the sizes and colors: {looks}")
     open_group(page, ALPHAS, page.click_element, is_open=False)
-    page.click_element(reached(page, f"{SWITCHES}[1]"))
-    results.check_value(page, "Result of the button", f"[{RESULT}, {SWITCHES}[1].ariaDisabled]",
-        [f"Turned off: {NIGHT_COUNT}", "true"])
+    page.click_element(reached(page, f"{SWITCHES}[0]"))
+    results.check_value(page, "Tick box with none on", SWITCH_LOOK,
+        switch_look(f"Select all shown ({NIGHT_COUNT})", "false", ""))
     page.save_screenshot("Matches-turned-off")
+    night_tile = member_tile(FIRST_TITLE)
+    page.click_element(reached(page, night_tile))
+    results.check_value(page, "Tick box with one on", f"{SWITCH_LOOK}.toSpliced(3, 1)",
+        [f"Select all shown ({NIGHT_COUNT - 1})"] * 2 + ["mixed", False])
+    dash = page.value(f"{SWITCH_LOOK}[3]")
+    results.check("Tick and dash in the box", tick != dash and "" not in (tick, dash),
+        f"the box shows {tick!r} with all on and {dash!r} with one on")
+    page.click_element(reached(page, night_tile))
     remove_all(page)
-    results.check_value(page, "Groups after the button", f"[{group_state(NORMAL)}, {group_state(ALPHAS)}]",
+    results.check_value(page, "Groups after the tick box", f"[{group_state(NORMAL)}, {group_state(ALPHAS)}]",
         ["mixed", "mixed"])
     results.check_value(page, "Only the nocturnal Pals off", f"""{TILES}.filter(tile => {STATE_OF}(tile) === 'off')
         .map(tile => tile.querySelector('.member-title').textContent)""", NIGHT_TITLES)
     click_value(page, "Nocturnal")
     page.click_element(reached(page, f"{SWITCHES}[0]"))
-    page.wait_for(f"{TILES}.every(tile => {STATE_OF}(tile) === 'on')", True)
+    results.check_value(page, "Tick box with all on again", SWITCH_LOOK, all_on)
     remove_all(page)
     results.check_value(page, "Groups on again", f"[{group_state(NORMAL)}, {group_state(ALPHAS)}]", ["on", "on"])
 
 
-# Checks that a tile that the user turns off stays while only those that are on show, until the order changes.
+# Checks that the tiles that the user turns off, together or alone, stay while only the selected ones show, until the
+# order changes, and that without the selected ones only those that are off show.
 def check_hold(page, results):
-    click_value(page, "On")
+    click_value(page, "Selected")
     before = page.value(TITLES)
+
+    for state in ("off", "on"):
+        page.click_element(reached(page, f"{SWITCHES}[0]"))
+        results.check_value(page, f"All tiles {state} at their places",
+            f"[{TITLES}, [...new Set({TILES}.map({STATE_OF}))]]", [before, [state]])
+
     page.click_element(reached(page, member_tile(FIRST_TITLE)))
     results.check_value(page, "Tile that was turned off at its place",
         f"[{TITLES}, {STATE_OF}({member_tile(FIRST_TITLE)})]", [before, "off"])
     page.click_element(reached(page, REVERSE))
     results.check_value(page, "Tile gone after another order", f"{TILES}.length", len(before) - 1)
     page.click_element(REVERSE)
+    page.click_element(reached(page, value_box("Selected")))
+    results.check_value(page, "Only the members that are not selected", TITLES, [FIRST_TITLE, HUMAN])
     remove_all(page)
     page.click_element(reached(page, member_tile(FIRST_TITLE)))
     page.wait_for(group_state(NORMAL), "on")
@@ -285,12 +433,13 @@ def check_marks(page, results):
         open_group(page, label, page.click_element, is_open=False)
 
 
-# Checks that small windows with text of the usual and of double size show the filters whole, with active ones.
+# Checks that small windows with text of the usual and of double size show the filters whole, with the first value
+# included and the second one excluded.
 def check_small_windows(page, results, title, *values):
     show_filters(page, True)
 
-    for value in values:
-        click_value(page, value)
+    for value, choice in zip(values, CHOICES, strict=False):
+        click_value(page, value, choice)
 
     page.value(LAY_OUT_ALL)
 
@@ -323,9 +472,16 @@ def check_areas(page, results):
     click_value(page, LOW_RANGE)
     results.check_value(page, "Areas with low levels",
         f"['valley_low', 'valley_high'].map(title => {TITLES}.includes(title))", [True, False])
+    page.click_element(reached(page, value_box(LOW_RANGE)))
+    results.check_value(page, "Areas without low levels",
+        f"['valley_low', 'valley_high'].map(title => {TITLES}.includes(title))", [False, True])
+    remove_all(page)
+    click_value(page, LOW_RANGE)
     search_members(page, "valley_high")
     results.check_value(page, "No area for the filter and the search",
         f"[{CATEGORY}.querySelector('.no-matches').textContent, {GROUPS}.length]", ["No area matches.", 0])
+    results.check_value(page, "Tick box without a match", SWITCH_LOOK,
+        switch_look("Select all shown (0)", "false", "", is_disabled=True))
     page.save_screenshot("Filters-without-a-match")
     remove_all(page)
     search_members(page, "Pal 1 of the check")
@@ -340,12 +496,14 @@ def check_areas(page, results):
 # that another tab has its own, and that no file holds it.
 def check_tab(page, results):
     click_value(page, LOW_RANGE)
+    click_value(page, "31\N{EN DASH}40", EXCLUDED)
     page.click_element(PLUS)
     open_randomizer(page, page.click_element)
     page.wait_for(f"{TOOLS} !== null", True)
     results.check_value(page, "No filter in another tab", f"{ACTIVE}.length", 0)
     page.click_element(tab_at(1))
-    results.check_value(page, "Filter after another tab", f"{ACTIVE}.length", 1)
+    results.check_value(page, "Filters after another tab", ACTIVE_NAMES,
+        [f"{SHOWING} Level {LOW_RANGE}", f"{HIDING} Level 31\N{EN DASH}40"])
     open_group(page, "Overworld Pals", page.click_element, is_open=False)
     page.click_element(reached(page, REVERSE))
     areas = page.value(LAYOUT)
@@ -376,6 +534,7 @@ def check_member_filters(page, results):
     page.emulate_focus()
     check_order(page, results)
     check_filter(page, results)
+    check_choices(page, results)
     check_keyboard(page, results)
     check_switches(page, results)
     check_hold(page, results)

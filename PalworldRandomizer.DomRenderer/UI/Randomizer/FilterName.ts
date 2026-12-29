@@ -1,2 +1,2 @@
-/** What a filter looks at. State is whether a member is on or off, which the user decides and not the game. */
-export type FilterName = "Element" | "Alpha" | "Nocturnal" | "Rarity" | "WorkSuitability" | "Level" | "State";
+/** What a filter looks at. Selected is whether a member is on, which the user decides and not the game. */
+export type FilterName = "Element" | "Alpha" | "Nocturnal" | "Rarity" | "WorkSuitability" | "Level" | "Selected";

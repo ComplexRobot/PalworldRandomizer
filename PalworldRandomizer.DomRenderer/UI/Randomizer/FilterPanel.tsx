@@ -1,9 +1,10 @@
 import { type ReactNode, useId } from "react";
 import { GameIcon } from "../Icons/GameIcon.tsx";
-import { FilterHeading, ValueName } from "./FilterTexts.ts";
+import { ChoiceMark } from "./ChoiceMark.tsx";
+import { ChoiceName, FilterHeading, FullValueName, ValueName } from "./FilterTexts.ts";
 import type { IMemberFilter } from "./IMemberFilter.ts";
 import type { IMemberTools } from "./IMemberTools.ts";
-import { WithValue } from "./MemberQuery.ts";
+import { ChoiceOf, NextChoice, WithChoice } from "./MemberQuery.ts";
 
 /** What the choice of the filters shows. */
 interface IFilterPanelProperties extends IMemberTools {
@@ -17,7 +18,10 @@ interface IFilterValuesProperties extends IMemberTools {
     readonly Filter: IMemberFilter;
 }
 
-/** The values of a filter, each with a checkbox, under the heading of the filter. A lone value says enough itself. */
+/**
+ * The values of a filter, each a button for its three states, under the heading of the filter. A lone value says enough
+ * itself.
+ */
 function FilterValues(properties: IFilterValuesProperties): ReactNode {
     const { Filter: filter, Query: { Chosen: chosen }, Texts: texts } = properties;
     const heading = FilterHeading(filter, texts);
@@ -26,13 +30,18 @@ function FilterValues(properties: IFilterValuesProperties): ReactNode {
     return <div className="filter-values" role="group" data-is-alone={isAlone} data-filter={filter.Name}
         aria-label={isAlone ? heading : undefined} aria-labelledby={isAlone ? undefined : headingId}>
         {!isAlone && <span className="filter-heading" id={headingId}>{heading}</span>}
-        {filter.Values.map(value => <label className="filter-value" key={value.Value}>
-            <input type="checkbox" checked={chosen.get(filter.Name)?.has(value.Value) === true} onChange={event => {
-                properties.OnChange({ Chosen: WithValue(chosen, filter.Name, value.Value, event.target.checked) });
-            }} />
-            {value.Icon !== null && <GameIcon Icons={properties.Icons} Name={value.Icon}>{null}</GameIcon>}
-            {ValueName(value, texts)}
-        </label>)}
+        {filter.Values.map(value => {
+            const choice = ChoiceOf(chosen, filter.Name, value.Value);
+            const name = ChoiceName(FullValueName(filter.Name, value, texts), choice, texts);
+            return <button type="button" className="flat-button framed-button filter-value" key={value.Value}
+                aria-label={name} title={name} data-choice={choice ?? undefined} onClick={() => {
+                    properties.OnChange({ Chosen: WithChoice(chosen, filter.Name, value.Value, NextChoice(choice)) });
+                }}>
+                <ChoiceMark Choice={choice} />
+                {value.Icon !== null && <GameIcon Icons={properties.Icons} Name={value.Icon}>{null}</GameIcon>}
+                {ValueName(value, texts)}
+            </button>;
+        })}
     </div>;
 }
 

@@ -6,7 +6,7 @@ export interface IMemberQuery {
     /** The text in the search box. */
     readonly SearchText: string;
 
-    /** The values that the user chose in the filters. */
+    /** What the user chose in the filters. */
     readonly Chosen: ChosenValues;
 
     /** What the members stand by. */
@@ -17,7 +17,7 @@ export interface IMemberQuery {
 
     /**
      * The names of the members that were on when the user last changed the search, a filter or the order. The filter
-     * for on or off goes by these, so that a member that the user turns on or off stays in its place.
+     * for the selected members goes by these, so that a member that the user turns on or off stays in its place.
      */
     readonly HeldOn: ReadonlySet<string>;
 }

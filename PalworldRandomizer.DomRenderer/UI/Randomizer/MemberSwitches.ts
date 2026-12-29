@@ -1,7 +1,9 @@
+import type { SwitchState } from "../Shared/SwitchState.ts";
 import { WithGroup } from "./ChangedMembers.ts";
 import type { GroupMembers } from "./GroupMembers.ts";
 import type { IRandomizerSetting } from "./IRandomizerSetting.ts";
 import type { IRandomizerState } from "./IRandomizerState.ts";
+import type { IShownSwitch } from "./IShownSwitch.ts";
 import { IsMemberOn, KeptAreas } from "./MemberRules.ts";
 
 /** Those of the members that are on, or those that are off. Neither has an area that stays as it is in the game. */
@@ -30,6 +32,31 @@ export function ChangingMembers(members: GroupMembers, settings: readonly IRando
 /** The number of the members in all groups. */
 export function CountOf(members: GroupMembers): number {
     return [...members.values()].reduce((count, names) => count + names.length, 0);
+}
+
+/**
+ * The switch for the members that show, of which the disabled groups stay as they are. It turns all others on, or off
+ * once all of them are on. When it can change none, it tells of the members that stay.
+ */
+export function ShownSwitchOf(shown: GroupMembers, disabled: ReadonlySet<string>,
+    settings: readonly IRandomizerSetting[], state: IRandomizerState): IShownSwitch {
+    /** Whether the members are on. */
+    function StateOf(members: GroupMembers): SwitchState {
+        const isAnyOn = MembersWith(members, settings, state, true).size > 0;
+        const isAnyOff = MembersWith(members, settings, state, false).size > 0;
+
+        if (isAnyOn && isAnyOff) {
+            return "Mixed";
+        }
+
+        return isAnyOn ? "On" : "Off";
+    }
+
+    const usable = new Map([...shown].filter(([group]) => !disabled.has(group)));
+    const canChange = [true, false].some(isOn => MembersWith(usable, settings, state, isOn).size > 0);
+    const shownState = StateOf(canChange ? usable : shown);
+    const turnsOn = shownState !== "On";
+    return { State: shownState, TurnsOn: turnsOn, Changing: ChangingMembers(usable, settings, state, turnsOn) };
 }
 
 /** The settings after the user turned these members on or off, the same as after a choice for each of them. */

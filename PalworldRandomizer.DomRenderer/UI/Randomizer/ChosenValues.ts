@@ -1,4 +1,5 @@
+import type { FilterChoice } from "./FilterChoice.ts";
 import type { FilterName } from "./FilterName.ts";
 
-/** The values that the user chose in each filter. A filter without any is missing. */
-export type ChosenValues = ReadonlyMap<FilterName, ReadonlySet<string>>;
+/** What the user chose for the values of each filter. A value and a filter without a choice are missing. */
+export type ChosenValues = ReadonlyMap<FilterName, ReadonlyMap<string, FilterChoice>>;
