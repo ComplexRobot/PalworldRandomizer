@@ -58,7 +58,7 @@ await test("a tile shows the symbol for an alpha with its word as the tooltip, a
         _reportVisibility(true);
     });
     await act(() => NextTurn());
-    Assert.deepEqual(Marks(), [["Name of OtherA, OtherA, Alpha, Rampaging", "Rampaging"],
+    Assert.deepEqual(Marks(), [["Name of OtherA, OtherA, Alpha, Rampaging, Fire", "Rampaging"],
         ["Name of OtherB, OtherB, Alpha, Tower Boss", "Tower Boss"]]);
     Assert.deepEqual(["Rampaging", "Tower Boss"].map(word => screen.getByText(word).lang), ["en", ""]);
     Assert.deepEqual(screen.getAllByTitle("Alpha").map(mark => mark.querySelectorAll("img").length), [1, 1]);

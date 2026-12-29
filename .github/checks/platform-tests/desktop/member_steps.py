@@ -12,16 +12,17 @@ from desktop.randomizer_steps import open_category
 from driver.control import Control
 from driver.picture import Color
 from driver.session import Session
-from made_up_game_files import NAMES, NIGHT_PAL, PAL, word
+from made_up_game_files import ELEMENT_NAMES, NAMES, NIGHT_PAL, PAL, PAL_ELEMENTS, word
 
 # The two categories with lists, a group of each, an area and a character, whose tile has its name in the language of
-# the app and its symbol.
+# the app, its symbol and the words for its element types.
 AREAS = "Area Selections"
 CHARACTERS = "Possible Pal Spawns"
 AREA_GROUP = "Overworld Pals"
 CHARACTER_GROUP = "Pals"
 AREA = "green_A"
-CHARACTER, GERMAN_CHARACTER = (f"{NAMES[folder][0]}, {PAL}" for folder in ("en", "de"))
+CHARACTER, GERMAN_CHARACTER = (", ".join([NAMES[folder][0], PAL,
+    *(word(ELEMENT_NAMES[place], folder) for place in PAL_ELEMENTS.values())]) for folder in ("en", "de"))
 
 # The order that the steps choose, the values of the filters that they include and exclude with what the app says before
 # their names, and a character of the group that matches these. The other one does not. The group of the alphas has a
@@ -108,15 +109,23 @@ def require_names(context: CaseContext) -> None:
         require_member(context, f"choose {language!r}", member, True)
 
 
-# Requires the tile of the character to draw its icon.
-def require_icon(context: CaseContext) -> None:
-    step = "look for the icon"
+# Requires the tile of the character to draw its icon, and the symbols of its element types over the lower right corner
+# of it, where they stick out.
+def require_icons(context: CaseContext) -> None:
+    step = "look for the icons"
+    tile = scroll_to(context, "tile", CHARACTER, lambda locators: locators.check_box(CHARACTER),
+        title=RANDOMIZER_PAGE)
 
-    # The colors of the tile.
-    def read() -> tuple[Color, ...]:
-        return context.picture(step, context.locators().check_box(CHARACTER).bounds).colors()
+    # The first and the last pixel with the color of the icons in each row of pixels that has one.
+    def read() -> list[tuple[int, int]]:
+        picture = context.picture(step, tile.bounds)
+        colors = picture.colors()
+        rows = (colors[start:start + picture.width] for start in range(0, len(colors), picture.width))
+        places = ([place for place, color in enumerate(row) if _is_red(color)] for row in rows)
+        return [(row[0], row[-1]) for row in places if row]
 
-    context.wait(step, f"red in the tile {CHARACTER!r}", read, lambda colors: any(map(_is_red, colors)))
+    context.wait(step, f"in the tile {CHARACTER!r}, red that ends lower right than it begins", read,
+        lambda ends: len(ends) > 0 and all(last > first for first, last in zip(ends[0], ends[-1], strict=True)))
 
 
 # Whether the color is that of the made-up icons.

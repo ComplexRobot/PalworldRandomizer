@@ -91,6 +91,7 @@ from browser_strip import check_strip
 from browser_subpages import check_all_subpages
 from browser_tab_drag import check_tab_drag
 from browser_text_size import check_text_size
+from browser_tile_elements import check_tile_elements
 from browser_toast_scrolling import check_toast_scrolling
 from browsers.browser_programs import CHROME_BLOCKED_STORAGE
 from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
@@ -264,6 +265,7 @@ def game_data_cases(chromium, failing_chromium, servers):
         Case("Game note case", check_game_note, chromium, servers.app, RECORD_TOLD + HOLD_ICONS, path=FIRST_VISIT),
         Case("Member lists case", check_member_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         Case("Member filters case", check_member_filters, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
+        Case("Tile elements case", check_tile_elements, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         Case("Member texts case", check_member_texts, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
         Case("Long lists case", check_long_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
     ]

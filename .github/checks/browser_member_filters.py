@@ -440,15 +440,17 @@ def check_marks(page, results):
     page.wait_for(f"{MARKS}.every(([, , , hasPicture]) => hasPicture)", True)
     marks = page.value(MARKS)
     results.check("Symbols for an alpha", {tuple(mark[2:]) for mark in marks}
-        == {(MARK_HEIGHT, True, "1", alpha), (MARK_HEIGHT, True, "0.6", alpha)} and len({tuple(mark[:2])
+        == {(MARK_HEIGHT, True, "1", alpha), (MARK_HEIGHT, True, "0.5", alpha)} and len({tuple(mark[:2])
         for mark in marks}) == 1, f"the places, heights, pictures, strengths and tooltips: {marks}")
     results.check_value(page, "Nothing under the symbol for an alpha", COVERED_MARKS, [])
     results.check_value(page, "Words for the kinds", KIND_WORDS, [word("TowerBoss", "en"), word("Predator", "en")])
     colors = page.value(WORD_COLORS)
     results.check("Words for the kinds fainter while off", colors[0] != colors[1], f"the colors on and off: {colors}")
     results.check_value(page, "Words for the kinds at one height in each line", UNEVEN_LINES, 0)
-    results.check_value(page, "Name of an alpha for a screen reader", f"{TILES}.some(tile => tile.ariaLabel ==="
-        f" {json.dumps(f'{FIRST_TITLE}, {BOSS_PREFIX}{PAL}0, {alpha}')})", True)
+    types = [word(ELEMENT_NAMES[number], "en") for number in PAL_ELEMENTS.values()]
+    name = ", ".join([FIRST_TITLE, f"{BOSS_PREFIX}{PAL}0", alpha, *types])
+    results.check_value(page, "Name of an alpha for a screen reader",
+        f"{TILES}.some(tile => tile.ariaLabel === {json.dumps(name)})", True)
 
     for has_theme in (False, True):
         page.emulate_contrast_theme(has_theme)

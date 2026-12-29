@@ -10,7 +10,7 @@ from cases.settings_page import open_settings_page
 from cases.supplies import Supplies
 from cases.target_profile import TargetProfile
 from desktop.member_steps import (AREA, AREA_GROUP, AREAS, CHARACTER, CHARACTER_GROUP, CHARACTERS, NIGHT_CHARACTER,
-    filter_characters, open_members, require_icon, require_names, turn_member)
+    filter_characters, open_members, require_icons, require_names, turn_member)
 from desktop.randomizer_steps import open_randomizer_page
 from driver.session import Session
 from made_up_game_files import groups_archive
@@ -35,7 +35,7 @@ class MemberListChecks(GameDataChecks):
                 open_members(context, session, AREAS, AREA_GROUP, AREA, True, LOAD_SECONDS)
                 turn_member(context, AREA, False)
                 open_members(context, session, CHARACTERS, CHARACTER_GROUP, CHARACTER, True, LOAD_SECONDS)
-                require_icon(context)
+                require_icons(context)
                 require_names(context)
                 filter_characters(context)
                 turn_member(context, NIGHT_CHARACTER, False)

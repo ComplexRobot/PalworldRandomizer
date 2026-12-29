@@ -7,7 +7,7 @@ import type { ILoadedMembers } from "./ILoadedMembers.ts";
 export type OpenTiles = ReadonlyMap<string, readonly IListedMember[]>;
 
 /** The most tiles that the page adds at once, which are more than most screens hold. */
-const _mostNewTiles = 200;
+const _mostNewTiles = 120;
 
 /** The tiles of the groups that are open, or none before the game is loaded. */
 export function OpenTilesOf(loaded: ILoadedMembers | null, view: IGroupsView): OpenTiles {
@@ -16,12 +16,12 @@ export function OpenTilesOf(loaded: ILoadedMembers | null, view: IGroupsView): O
 }
 
 /**
- * The tiles that the page draws first when others showed before: those that it has already, and the first new ones. The
- * others would hold up the change by more than a tenth of a second.
+ * The tiles that the page draws first while it has the present ones: those of them that stay, and the first new ones.
+ * The others would hold up the change by more than a tenth of a second.
  */
-export function FirstTiles(tiles: OpenTiles, before: OpenTiles): OpenTiles {
-    const present = new Set([...before.values()].flat().map(({ Name: name }) => name));
-    const added = [...tiles.values()].flat().map(({ Name: name }) => name).filter(name => !present.has(name));
+export function FirstTiles(tiles: OpenTiles, present: OpenTiles): OpenTiles {
+    const names = new Set([...present.values()].flat().map(({ Name: name }) => name));
+    const added = [...tiles.values()].flat().map(({ Name: name }) => name).filter(name => !names.has(name));
 
     if (added.length <= _mostNewTiles) {
         return tiles;

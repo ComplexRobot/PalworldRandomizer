@@ -176,7 +176,7 @@ await test("with the filter for the selected members, a tile turned off stays un
     await ClickValue("Selected");
     await ClickValue("Rarity 3");
     Assert.deepEqual(TitlesOn(), ["Zebra*", "Zebra*"]);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Zebra, PalC" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Zebra, PalC, Fire" }));
     Assert.deepEqual(TitlesOn(), ["Zebra", "Zebra*"]);
     await Click("Pals");
     Assert.deepEqual(OpenedGroups(), ["Alpha Pals"]);
@@ -195,7 +195,7 @@ await test("a tick box turns all members that show on or off, also in closed gro
     Assert.deepEqual(ShownLook(), ["false", "Select all shown (3)"]);
     const { ChangedMembers: changed, Values: values } = randomizer.State.getState();
     Assert.deepEqual([values.SpawnPals, values.SpawnAlphas, values.SpawnHumans, changed], [false, false, true, {}]);
-    await userEvent.click(screen.getByRole("checkbox", { name: "Zebra, BOSS_PalC, Alpha Pal" }));
+    await userEvent.click(screen.getByRole("checkbox", { name: "Zebra, BOSS_PalC, Alpha Pal, Fire" }));
     Assert.deepEqual(ShownLook(), ["mixed", "Select all shown (2)"]);
     await ClickShown();
     Assert.deepEqual([ShownLook(), randomizer.State.getState().Values.SpawnPals],

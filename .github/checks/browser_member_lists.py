@@ -74,7 +74,21 @@ TILE_LOOKS = f"""['on', 'off'].map(state => {TILES}.find(tile => {STATE_OF}(tile
     return [tick.content !== 'none' && tick.color !== box.backgroundColor && !isCovered, filter, opacity];
 }})"""
 WHOLE_ICON = ["none", "1"]
-FADED_STRENGTH = "0.6"
+
+# The same of the icon of a tile that is off and of that of a disabled tile, in the usual look, and of both in a
+# contrast theme.
+FADED_ICON = ["grayscale(0.5) brightness(1.2)", "0.5"]
+DISABLED_ICON = ["grayscale(1) brightness(1.4)", "0.6"]
+GRAY_ICON = ["grayscale(1)", "0.6"]
+
+# How much color, light and strength the icon of the same two tiles has while each is disabled.
+DISABLED_LOOKS = f"""['on', 'off'].map(state => {TILES}.find(tile => {STATE_OF}(tile) === state)).map(tile => {{
+    tile.disabled = true;
+    const {{ filter, opacity }} = getComputedStyle(tile.querySelector('.game-icon'));
+    const look = [filter, opacity];
+    tile.disabled = false;
+    return look;
+}})"""
 
 # Whether the place of the second tile, which cuts off all around it, has the room for the ring of the focus.
 HAS_RING_ROOM = f"""(tile => {{
@@ -204,7 +218,8 @@ def check_search(page, results):
 
 
 # Checks that the shape of a switch tells on, mixed and off apart, and the tick and the icon of a tile on and off, in
-# the usual look and in a contrast theme.
+# the usual look and in a contrast theme. The icon of a disabled tile is all gray, in a contrast theme also that of one
+# that is off.
 def check_shapes(page, results):
     page.emulate_focus()
     page.click_element(shown(page, member_tile(ENGLISH)))
@@ -213,12 +228,13 @@ def check_shapes(page, results):
     for has_theme in (False, True):
         look = "in a contrast theme" if has_theme else "in the usual look"
         page.emulate_contrast_theme(has_theme)
-        faded = "grayscale(1)" if has_theme else "grayscale(1) brightness(1.4)"
+        faded, disabled = (GRAY_ICON, GRAY_ICON) if has_theme else (FADED_ICON, DISABLED_ICON)
         shapes = {state: tuple(shape) for state, *shape in page.value(SHAPES)}
         results.check(f"Shapes of the states {look}", len(shapes) == 3 and len(set(shapes.values())) == 3,
             f"the shapes {shapes}")
         results.check_value(page, f"Tick and icon of a tile that is on and of one that is off {look}", TILE_LOOKS,
-            [[True, *WHOLE_ICON], [False, faded, FADED_STRENGTH]])
+            [[True, *WHOLE_ICON], [False, *faded]])
+        results.check_value(page, f"Icons of disabled tiles {look}", DISABLED_LOOKS, [disabled] * 2)
         page.value(f"{TILES}[1].focus({{ focusVisible: true }})")
         results.check_value(page, f"Ring of the focus around a tile {look}",
             f"getComputedStyle({TILES}[1]).outlineStyle", APP_RING)

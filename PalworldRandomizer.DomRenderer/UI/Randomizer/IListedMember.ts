@@ -1,4 +1,5 @@
 import type { CharacterKind } from "../Host/CharacterKind.js";
+import type { IListedElement } from "./IListedElement.ts";
 
 /** A member of a group as its tile shows it. */
 export interface IListedMember {
@@ -22,4 +23,7 @@ export interface IListedMember {
 
     /** The name of the icon of the character, or null when it has none. */
     readonly Icon: string | null;
+
+    /** Its element types in the order of the game data, none, one or two. */
+    readonly Elements: readonly IListedElement[];
 }

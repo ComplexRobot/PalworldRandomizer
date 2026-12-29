@@ -471,13 +471,15 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_fil
     ]) | (more_files or {}))
 
 
-# The archive for the tests of the groups: what the one for the tests of the areas holds, the characters of
-# GROUP_BOSSES, GROUP_PALS and GROUP_HUMANS, and a spawner with one Pal for each of LONE_PAL_SPAWNERS. Their names hold
-# the word for spawn points all over the map, no word, the word for a dungeon, and the words for a dungeon and a boss.
+# The archive for the tests of the groups: what the one for the tests of the areas holds, the element types of PAL, the
+# characters of GROUP_BOSSES, GROUP_PALS and GROUP_HUMANS, and a spawner with one Pal for each of LONE_PAL_SPAWNERS.
+# Their names hold the word for spawn points all over the map, no word, the word for a dungeon, and the words for a
+# dungeon and a boss.
 def groups_archive():
     lone_pal = (class_of(SPAWNER), groups((10, [spawn(PAL)])))
     pal, boss = {"IsPal": 1, "Rarity": 1}, {"IsBoss": 1}
-    return areas_archive(dict.fromkeys(GROUP_BOSSES, pal | boss) | dict.fromkeys(GROUP_PALS, pal),
+    pals = {PAL: pal | {"ZukanIndex": 1, **PAL_ELEMENTS}, **dict.fromkeys(GROUP_PALS, pal)}
+    return areas_archive(dict.fromkeys(GROUP_BOSSES, pal | boss) | pals,
         dict.fromkeys(GROUP_HUMANS, {}) | {f"{BOSS_PREFIX}{TOWER_HUMAN}": boss},
         {f"Spawner/BP_PalSpawner_Sheets_{name}": lone_pal for name in LONE_PAL_SPAWNERS})
 

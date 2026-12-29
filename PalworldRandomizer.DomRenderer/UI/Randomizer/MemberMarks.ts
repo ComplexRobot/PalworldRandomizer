@@ -35,6 +35,6 @@ export function ShownWords(member: IListedMember, marks: IMemberMarks): readonly
 /** Everything that the tile of the member says, as a screen reader tells it. */
 export function MemberLabel(member: IListedMember, marks: IMemberMarks): string {
     const parts = [member.Title, member.Symbol, member.IsBoss ? marks.Alpha.Text : null,
-        member.Kind === null ? null : marks.Kinds[member.Kind].Text];
+        member.Kind === null ? null : marks.Kinds[member.Kind].Text, ...member.Elements.map(({ Word: word }) => word)];
     return parts.filter(part => part !== null).join(", ");
 }

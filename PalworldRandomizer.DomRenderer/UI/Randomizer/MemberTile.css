@@ -1,7 +1,7 @@
 /*
     The tile of a character or an area. A tick in the corner and a filled tile tell that it is on. The icon of a
-    character that is off is gray and faded. The colors of the states stand in variables, which a contrast theme of the
-    system replaces.
+    character that is off is faded and half gray, so that its colors stay recognizable. That of a disabled tile is all
+    gray. The colors of the states stand in variables, which a contrast theme of the system replaces.
 */
 .member-tile {
     --tile-line: var(--color-line-strong);
@@ -10,7 +10,9 @@
     --tick-line: var(--color-text-dim);
     --tick-surface: transparent;
     --tick-top: var(--space-s);
-    --faded-look: grayscale(1) brightness(1.4);
+    --faded-look: grayscale(0.5) brightness(1.2);
+    --faded-strength: 0.5;
+    --icon-size: 2.75rem;
 
     position: relative;
     display: flex;
@@ -51,6 +53,8 @@
     --tile-surface: transparent;
     --tile-text: var(--color-disabled);
     --tick-line: var(--color-disabled);
+    --faded-look: grayscale(1) brightness(1.4);
+    --faded-strength: 0.6;
 }
 
 .member-tile[aria-checked="true"]:disabled {
@@ -92,14 +96,14 @@
 
 .member-icon {
     flex: none;
-    width: 2.75rem;
-    height: 2.75rem;
+    width: var(--icon-size);
+    height: var(--icon-size);
 }
 
 /* The dark icons of the game need more light to show without their colors. */
 .member-tile:is([aria-checked="false"], :disabled) .game-icon {
     filter: var(--faded-look);
-    opacity: 0.6;
+    opacity: var(--faded-strength);
 }
 
 .game-icon,
@@ -159,6 +163,48 @@
     width: auto;
 }
 
+/*
+    The symbols of the element types, over the lower right corner of the icon, where they stick out a little. The first
+    one lies over the second. A shadow along their shape sets them off from the icon. They keep their colors on a tile
+    that is off, because in gray they look alike. On a disabled one and in a contrast theme they are as gray as the
+    icon. Only the tiles near the view have them, so the filter costs little.
+*/
+.element-marks {
+    --mark-size: 1.125rem;
+    --mark-overlap: 0.5625rem;
+
+    position: absolute;
+    inset-block-start: calc(var(--space-s) + var(--icon-size) - var(--mark-size) + 0.1875rem);
+    inset-inline-end: calc(50% - var(--icon-size) / 2 - 0.3125rem);
+    display: flex;
+    isolation: isolate;
+}
+
+.element-mark {
+    width: var(--mark-size);
+    height: var(--mark-size);
+}
+
+.element-mark:first-child {
+    z-index: 1;
+}
+
+.element-mark + .element-mark {
+    margin-inline-start: calc(-1 * var(--mark-overlap));
+}
+
+.member-tile .element-mark > .game-icon {
+    filter: var(--picture-shadow);
+}
+
+.member-tile[aria-checked="false"]:enabled .element-mark > .game-icon {
+    opacity: 0.65;
+}
+
+.member-tile:disabled .element-mark > .game-icon {
+    filter: var(--faded-look) var(--picture-shadow);
+}
+
 /* The words for the kind stand at the lower edge, so that those of all tiles of a line have the same height. */
 .kind-words {
     display: flex;
@@ -210,6 +256,7 @@
         --tick-line: ButtonText;
         --tick-surface: Canvas;
         --faded-look: grayscale(1);
+        --faded-strength: 0.6;
     }
 
     .member-tile[aria-checked="true"]:enabled {
@@ -220,8 +267,14 @@
     }
 
     .member-tile:disabled {
+        --faded-look: grayscale(1);
         --tile-line: GrayText;
         --tick: Canvas;
+    }
+
+    .member-tile[aria-checked="false"]:enabled .element-mark > .game-icon {
+        filter: var(--faded-look) var(--picture-shadow);
+        opacity: var(--faded-strength);
     }
 
     /* The browser would lay the color of the page behind the symbol, over the filled box. */

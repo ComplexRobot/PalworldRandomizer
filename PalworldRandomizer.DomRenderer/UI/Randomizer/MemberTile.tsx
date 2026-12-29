@@ -55,7 +55,7 @@ function DrawMemberTile(properties: IMemberTileProperties): ReactNode {
             properties.OnSwitch(member.Name, !isOn);
         }}>
         {properties.Kind === "characters" && <MemberIcon Name={member.Icon} Icons={properties.Icons}
-            MarkName={member.IsBoss ? marks.AlphaIcon : null} MarkWord={marks.Alpha.Text}
+            Elements={member.Elements} MarkName={member.IsBoss ? marks.AlphaIcon : null} MarkWord={marks.Alpha.Text}
             Visible={properties.Visible} />}
         <span className="member-title" lang={member.TitleLanguage ?? undefined}>
             <BreakableName Name={member.Title} />

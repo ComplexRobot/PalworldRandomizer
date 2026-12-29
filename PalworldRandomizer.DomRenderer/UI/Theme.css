@@ -32,6 +32,7 @@
     --color-close-window: #c42b1c;
     --color-close-window-text: #ffffff;
     --shadow: 0 8px 24px rgb(0 0 0 / 45%);
+    --picture-shadow: drop-shadow(0 0 1px #000000) drop-shadow(0 1px 2px rgb(0 0 0 / 90%));
 
     --text-size: 0.8125rem;
     --small-text-size: 0.75rem;

@@ -7,7 +7,7 @@ import { FirstTiles, type OpenTiles } from "./OpenTiles.ts";
 function Group(name: string, count: number): readonly [string, readonly IListedMember[]] {
     return [name, Array.from(Array(count).keys(), place => ({
         Name: `${name}${String(place)}`, Title: name, TitleLanguage: null, Symbol: null, IsBoss: false, Kind: null,
-        Icon: null,
+        Icon: null, Elements: [],
     }))];
 }
 
@@ -18,12 +18,12 @@ function Counts(tiles: OpenTiles): readonly number[] {
 
 await test("a change that adds hundreds of tiles draws the first of them, and all that showed before", () => {
     const tiles = new Map([Group("First", 150), Group("Second", 150), Group("Third", 150)]);
-    Assert.deepEqual(Counts(FirstTiles(tiles, new Map())), [150, 50, 0]);
-    Assert.deepEqual(Counts(FirstTiles(tiles, new Map([Group("Third", 100)]))), [150, 50, 100]);
+    Assert.deepEqual(Counts(FirstTiles(tiles, new Map())), [120, 0, 0]);
+    Assert.deepEqual(Counts(FirstTiles(tiles, new Map([Group("Third", 100)]))), [120, 0, 100]);
 });
 
 await test("a change that adds few tiles draws all of them at once", () => {
-    const tiles = new Map([Group("First", 150), Group("Second", 150)]);
+    const tiles = new Map([Group("First", 150), Group("Second", 50)]);
     Assert.equal(FirstTiles(tiles, new Map([Group("First", 100)])), tiles);
     Assert.equal(FirstTiles(tiles, tiles), tiles);
 });

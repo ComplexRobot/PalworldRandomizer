@@ -7,7 +7,7 @@ from cases.supplies import Supplies
 from desktop.kept_files import FILE_NAMES, FOLDER
 from desktop.limits import START_SECONDS
 from desktop.member_steps import (AREA, AREA_GROUP, AREAS, CHARACTER, CHARACTER_GROUP, CHARACTERS, NIGHT_CHARACTER,
-    filter_characters, open_members, require_icon, require_names, turn_member)
+    filter_characters, open_members, require_icons, require_names, turn_member)
 from desktop.randomizer_steps import open_randomizer_page
 from desktop.randomizer_test_case import CHANGED_MEMBERS_NAME, RandomizerTestCase
 from driver.screen_picture import take_picture
@@ -45,7 +45,7 @@ class MemberListTests(RandomizerTestCase):
             open_members(steps, session, AREAS, AREA_GROUP, AREA, True, START_SECONDS)
             self.require_saved(session, lambda: turn_member(steps, AREA, False), SAVED_AREAS)
             open_members(steps, session, CHARACTERS, CHARACTER_GROUP, CHARACTER, True, START_SECONDS)
-            require_icon(steps)
+            require_icons(steps)
             require_names(steps)
             filter_characters(steps)
             self.require_saved(session, lambda: turn_member(steps, NIGHT_CHARACTER, False),

@@ -21,7 +21,8 @@ from browser_randomizer_categories import FRAMES, NOTE_FRAMES
 from browser_randomizer_parts import AREAS, CATEGORY, SPAWNS, control_of, open_category
 from browser_randomizer_sizes import WIDE_PARTS
 from browser_text_size import LARGE, STANDARD
-from made_up_game_files import BOSS_PREFIX, NIGHT_PAL, PAL, SPAWNER, areas_archive, class_of, groups, own_icons, spawn
+from made_up_game_files import (BOSS_PREFIX, NIGHT_PAL, PAL, PAL_ELEMENTS, SPAWNER, areas_archive, class_of, groups,
+    own_icons, spawn)
 
 # The number of areas and of characters in all, which are those of the real game, and of the made-up ones by the start
 # of their symbols. areas_archive adds 7 areas and 10 characters.
@@ -188,7 +189,8 @@ QUICK_PRESSES = 15
 def long_archive():
     pal, boss = {"IsPal": 1}, {"IsBoss": 1, "ZukanIndex": 0}
     names = [f"{PAL}{number}" for number in range(2, MORE_PALS + 2)]
-    pals = {name: {**pal, "ZukanIndex": number, "Rarity": 1 + number % 2} for number, name in enumerate(names, 5)}
+    pals = {name: {**pal, "ZukanIndex": number, "Rarity": 1 + number % 2, **PAL_ELEMENTS}
+        for number, name in enumerate(names, 5)}
     bosses = {f"{BOSS_PREFIX}{name}": {**pals[name], **boss} for name in names}
     others = {f"{start}{name}": {**pals[name], **boss} for start, count in MORE_OTHERS.items()
         for name in names[:count]}
