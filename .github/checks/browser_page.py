@@ -136,7 +136,7 @@ class Page:
         self.address = address
         self.send("Page.navigate", {"url": address + path})
 
-    # Gives the page the size in CSS pixels and waits until it has it.
+    # Gives the page the size in CSS pixels and waits until its parts have their places.
     def set_size(self, width=PAGE_WIDTH, height=PAGE_HEIGHT):
         self._set_screen(width, height, 1, False)
 
@@ -147,25 +147,35 @@ class Page:
         self._set_screen(width, height, PHONE_SCALE, True)
 
     # Gives the page the size in CSS pixels, each drawn with as many pixels of the screen as the scale tells across and
-    # down, and the mobile mode or none, and waits until it has the size.
+    # down, and the mobile mode or none, and waits until its parts have their places.
     def _set_screen(self, width, height, scale, is_mobile):
         self.send("Emulation.setDeviceMetricsOverride",
             {"width": width, "height": height, "deviceScaleFactor": scale, "mobile": is_mobile})
         self.wait_for("[innerWidth, innerHeight]", [width, height])
+        self._wait_for_places()
 
-    # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the page has it.
+    # Waits until the app has fitted the page to a change of the window, the text or the colors. The app measures its
+    # areas only as the browser draws the next picture, so until then a control can stand where a click misses it.
+    def _wait_for_places(self):
+        self.wait_for(NEXT_DRAWN, True)
+
+    # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the parts of the page have
+    # their places.
     def set_text_size(self, pixels):
         self.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
         self.wait_for(ROOT_SIZE, f"{pixels}px")
+        self._wait_for_places()
 
     # Makes the page act as if it had the focus of the system, also while another page has it.
     def emulate_focus(self):
         self.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
 
-    # Gives the page a contrast theme, which replaces its colors, or takes the theme away.
+    # Gives the page a contrast theme, which replaces its colors, or takes the theme away, and waits until the parts of
+    # the page have their places.
     def emulate_contrast_theme(self, is_on):
         features = [{"name": "forced-colors", "value": "active"}] if is_on else []
         self.send("Emulation.setEmulatedMedia", {"features": features})
+        self._wait_for_places()
 
     # Makes the page act as on a touch screen inside the with block, which a phone does all the time.
     @contextlib.contextmanager
