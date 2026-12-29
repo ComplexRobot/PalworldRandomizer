@@ -15,8 +15,10 @@ PROBABILITY = "Probability"
 LEVEL_ADJUSTMENT = "Level Adjustment"
 ADDITIONAL_SETTINGS = "Additional Settings"
 
-# The numbers that the cases drag and type, both of which are FIRST_LEVEL at a first start.
-DRAGGED_LEVEL = "Overworld (%)"
+# A setting, the name of its number, which the cases drag, and that of another number, which they type. Both numbers are
+# FIRST_LEVEL at a first start.
+OVERWORLD_LEVEL = "Overworld"
+DRAGGED_LEVEL = f"{OVERWORLD_LEVEL} (%)"
 TYPED_LEVEL = "Dungeon (%)"
 FIRST_LEVEL = "100"
 
@@ -43,8 +45,8 @@ RARITY_WEIGHT = "Weight Of Each Rarity: Rarity 1"
 MORE = "Show more"
 LESS = "Show less"
 WEIGHTS_BUTTON = f"{MORE} {RANDOM_WEIGHTS}"
-CUT_LEVEL = f"{MORE} Overworld"
-WHOLE_LEVEL = f"{LESS} Overworld"
+CUT_LEVEL = f"{MORE} {OVERWORLD_LEVEL}"
+WHOLE_LEVEL = f"{LESS} {OVERWORLD_LEVEL}"
 
 # The switch that chooses whether a start brings the changed values back.
 AUTO_RESTORE = "Auto-Restore Settings"

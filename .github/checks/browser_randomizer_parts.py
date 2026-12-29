@@ -53,15 +53,17 @@ CATEGORY_SELECTOR = ".randomizer-category:not([hidden] *)"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll(':is(input, select):not(.member-tools *)')]"
 
-# The selectors of a long description, of its button and of the symbol in this, which only shows while the description
-# is cut, and all these buttons of the category.
+# The selectors of a long description, of the paragraphs and items in an open one, of its button and of the symbol in
+# this, which only shows while the description is cut, and all these buttons of the category.
 LONG_DESCRIPTION = ".long-description"
+DESCRIPTION_PARTS = "p, li"
 BUTTON_SELECTOR = ".description-button"
 SYMBOL_SELECTOR = ".open-symbol"
 BUTTONS = f"[...{CATEGORY}.querySelectorAll('{BUTTON_SELECTOR}')]"
 
 # The function that gives the last paragraph or item of the open description around the button.
-LAST_PART_OF = f"(button => [...button.closest('{LONG_DESCRIPTION}').querySelectorAll('p, li')].at(-1))"
+LAST_PART_OF = (f"(button => [...button.closest('{LONG_DESCRIPTION}').querySelectorAll('{DESCRIPTION_PARTS}')]"
+    ".at(-1))")
 
 # How many long descriptions each category has at a first start, which are 19 together.
 LONG_COUNTS = MappingProxyType({AREAS: 0, AREA_GROUPS: 2, SPAWN_GROUPS: 2, PROBABILITY: 5, SPAWNS: 2, LEVELS: 8,
@@ -168,6 +170,14 @@ def press_in_description(page, name, press, element, is_open):
 # Opens the long description of the row with the name by its button.
 def open_description(page, name, press):
     press_in_description(page, name, press, button_of(name), True)
+
+
+# Presses Enter on the button of the long description of the row with the name, which then shows whole or cut as told.
+# Leaves the window where it is before the press.
+def press_enter_in_description(page, name, is_open):
+    page.value(f"{button_of(name)}.focus({{ preventScroll: true }})")
+    page.press_key("Enter")
+    page.wait_for(f"{button_of(name)}.ariaExpanded", json.dumps(is_open))
 
 
 # Goes through the choices of the dropdown with the name by the key until it has the choice.

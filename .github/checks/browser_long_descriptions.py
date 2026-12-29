@@ -2,18 +2,20 @@
 # button of a cut description shows the whole one, and a click on the text or a tap shows or cuts it as well, also on a
 # disabled row. None of them changes a setting. A drag over the text selects it and leaves it cut or open, and the
 # second click of a double-click does nothing. The button stands on the line of the last word in windows of many widths,
-# and an open description has no button in sight. The window scrolls to a description that gets cut above it, and an
-# open description is still open after a look at another category. browser_randomizer_keyboard.py uses the buttons by
-# the keyboard.
+# and an open description has no button in sight. The window scrolls to a description that gets cut above it, and shows
+# the whole button with the ring of the focus after a cut by the keyboard past either edge. An open description is still
+# open after a look at another category. browser_randomizer_keyboard.py uses each button by the keyboard.
 import time
 
-from browser_app import IS_INSIDE, IS_VISIBLE, SETTLE_SECONDS, TEXTS_OF, is_focused, wait_for_start
+from browser_app import (APP_RING, IS_INSIDE, IS_VISIBLE, SETTLE_SECONDS, TEXTS_OF, focus_and_ring, is_focused,
+    start_with_focus)
+from browser_contrast import NUMBERS_OF
 from browser_page import AREA_IN_REACH, NEXT_DRAWN, shown
 from browser_pages import SCROLLER
 from browser_panel_parts import strip_of
 from browser_randomizer_parts import (BUTTONS, CONTROLS, COUNTS, LAST_PART_OF, LEVELS, LONG_COUNTS, LONG_DESCRIPTION,
     PROBABILITY, SAVED, SYMBOL_SELECTOR, VALUES, button_of, control_of, description_of, last_part_of, open_category,
-    open_description, open_randomizer, press_in_description)
+    open_description, open_randomizer, press_enter_in_description, press_in_description)
 from browser_text_size import PHONE
 from cases.border_cases import PANEL
 from cases.randomizer_cases import SCALE_MODE
@@ -28,9 +30,14 @@ WHOLE = [1, 7, False, "true"]
 DISABLED_ROW = "Enforce Vanilla w/Boss Levels"
 MIDDLE_ROW = "Group Weight Mode"
 
-# The width and the height of a small window of a computer in CSS pixels, and the widths of the windows in which the
-# checks look for the button at the end of each text.
+# The titles of the categories with a long description.
+LONG_CATEGORIES = tuple(title for title, count in LONG_COUNTS.items() if count > 0)
+
+# The width and the height of a small window of a computer in CSS pixels, those of a low one in which the start of the
+# description of MIDDLE_ROW fits on one line, and the widths of the windows in which the checks look for the button at
+# the end of each text.
 SMALL_WINDOW = (1000, 700)
+LOW_WINDOW = (1400, 420)
 WIDTHS = range(320, 1001, 40)
 
 # How far the middle of a button lies above or below that of the last letter in its line at most, in CSS pixels, and by
@@ -62,9 +69,23 @@ REST_OF = f"""(button => {{
     const description = button.closest('{LONG_DESCRIPTION}').getBoundingClientRect();
     const {{ borderTopWidth, backgroundColor }} = getComputedStyle(button);
     return [Math.round(description.bottom - {LAST_PART_OF}(button).getBoundingClientRect().bottom), borderTopWidth,
-        backgroundColor];
+        {NUMBERS_OF}(backgroundColor)[3] ?? 1];
 }})"""
-NO_REST = [0, "0px", "rgba(0, 0, 0, 0)"]
+NO_REST = [0, "0px", 0]
+
+# The function that gives how many lines high the description is.
+LINES_OF = """(description => description.getBoundingClientRect().height
+    / Number.parseFloat(getComputedStyle(description).lineHeight))"""
+
+# The function that gives the edges of the area that scrolls, upper and lower, past which the button or its ring
+# reaches.
+PASSED_EDGES = f"""(button => {{
+    const [own, view] = [button, {SCROLLER}].map(part => part.getBoundingClientRect());
+    const {{ outlineWidth, outlineOffset }} = getComputedStyle(button);
+    const ring = Math.max(0, Number.parseFloat(outlineWidth) + Number.parseFloat(outlineOffset));
+    return [['upper', own.top - ring < view.top], ['lower', own.bottom + ring > view.bottom]]
+        .filter(([, isPassed]) => isPassed).map(([edge]) => edge);
+}})"""
 
 # The function that gives the names of the buttons of cut descriptions that do not stand right of the last letter, level
 # with it, or that make their line higher than the others.
@@ -75,8 +96,7 @@ WRONG_ENDS = f"""(buttons => buttons.filter(button => {{
     letter.setStart(text, text.length - 1);
     letter.setEnd(text, text.length);
     const [last, own] = [letter, button].map(part => part.getBoundingClientRect());
-    const lines = description.getBoundingClientRect().height
-        / Number.parseFloat(getComputedStyle(description).lineHeight);
+    const lines = {LINES_OF}(description);
     return own.left < last.right || Math.abs(own.top + own.bottom - last.top - last.bottom) > 2 * {MIDDLE_TOLERANCE}
         || Math.abs(lines - Math.round(lines)) > {LINE_TOLERANCE};
 }}).map(button => button.ariaLabel))"""
@@ -169,7 +189,7 @@ def check_drags(page, results):
 
 # Checks in windows of WIDTHS that the button of each cut description stands on the line of its last word.
 def check_lines(page, results):
-    for title in (title for title, count in LONG_COUNTS.items() if count > 0):
+    for title in LONG_CATEGORIES:
         page.set_size(*SMALL_WINDOW)
         open_category(page, title, page.click_element)
 
@@ -183,7 +203,7 @@ def check_lines(page, results):
 
 # Opens a category with a row that ROW_OVER_CONTROL finds, and returns what it gives, or None without one.
 def open_row_over_control(page, press):
-    for title in (title for title, count in LONG_COUNTS.items() if count > 0):
+    for title in LONG_CATEGORIES:
         open_category(page, title, press)
         found = page.value(ROW_OVER_CONTROL)
 
@@ -235,6 +255,28 @@ def check_place(page, results, way, press):
         f"(button => {IS_INSIDE}(button) && {AREA_IN_REACH}(button) !== null)({button_of(MIDDLE_ROW)})", True)
 
 
+# Opens a description by the keyboard and cuts it again while its start lies above the window, and then while it lies
+# below the window. Checks that the window shows the whole button with its ring after each cut.
+def check_keyboard_cuts(page, results):
+    page.set_size(*LOW_WINDOW)
+    open_category(page, PROBABILITY, page.click_element)
+    button, description = button_of(MIDDLE_ROW), description_of(MIDDLE_ROW)
+    results.check_value(page, "Lines of a cut description in a low window", f"Math.round({LINES_OF}({description}))", 1)
+    label = f"{description}.closest('.setting-row').querySelector('.setting-label')"
+
+    for edge, part, side in (("upper", last_part_of(MIDDLE_ROW), "start"), ("lower", label, "end")):
+        press_enter_in_description(page, MIDDLE_ROW, True)
+        page.value(f"{part}.scrollIntoView({{ block: '{side}' }})")
+        results.check_value(page, f"Open description past the {edge} edge", f"{PASSED_EDGES}({button})", [edge])
+        press_enter_in_description(page, MIDDLE_ROW, False)
+        page.value(NEXT_DRAWN)
+        results.check_value(page, f"Button with its ring whole after a cut past the {edge} edge",
+            f"[...{focus_and_ring(button)}, {PASSED_EDGES}({button})]", [True, APP_RING, []])
+        page.save_screenshot(f"Description-cut-past-the-{edge}-edge")
+
+    page.set_size(*SMALL_WINDOW)
+
+
 # Leaves a description open, checks that it is still open after a look at another category, and cuts it again.
 def check_kept_open(page, results):
     open_category(page, LEVELS, page.click_element)
@@ -248,12 +290,13 @@ def check_kept_open(page, results):
 
 # Runs every check of this file on the page once the app runs, first with the mouse and then with a finger on a phone.
 def check_long_descriptions(page, results):
-    wait_for_start(page)
+    start_with_focus(page)
     page.set_size(*SMALL_WINDOW)
     open_randomizer(page, page.click_element)
     check_presses(page, results, "mouse", page.click_element)
     check_drags(page, results)
     check_place(page, results, "mouse", page.click_element)
+    check_keyboard_cuts(page, results)
     check_kept_open(page, results)
     check_lines(page, results)
     page.set_size(*PHONE)

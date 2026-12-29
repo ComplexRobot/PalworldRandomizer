@@ -14,6 +14,7 @@ from browser_languages import BUTTON_FLAG, FIRST_FLAG, SECOND_FLAG
 from browser_page import AREA_IN_REACH
 from browser_panel_parts import strip_of
 from browser_pages import ERROR_TITLE, FIRST_TAB, LICENSES, SHOWS_LICENSES, UNZOOMED_TEXT_SIZE, check_state
+from browser_randomizer_parts import DESCRIPTION_PARTS, LONG_DESCRIPTION
 from browser_strip_layout import LAST_TAB, SETTINGS_BUTTON
 from browser_text_size import CUT_TEXTS, LARGE
 from cases.border_cases import PANEL
@@ -65,8 +66,8 @@ CONTROL_FAULTS = f"""(selector => {{
     const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, select, summary')]
         .filter({IS_VISIBLE});
     const targets = controls.flatMap(control => {{
-        const description = control.closest('.long-description');
-        const parts = [...description?.querySelectorAll('p, li') ?? []];
+        const description = control.closest('{LONG_DESCRIPTION}');
+        const parts = [...description?.querySelectorAll('{DESCRIPTION_PARTS}') ?? []];
         return parts.length === 0 ? [[control, control, control]] : parts.map(part => [control, description, part]);
     }});
     const faults = targets.flatMap(([control, target, part]) => {{

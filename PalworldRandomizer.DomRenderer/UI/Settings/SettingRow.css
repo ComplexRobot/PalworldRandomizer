@@ -39,9 +39,13 @@
     padding-inline-start: var(--space-xl);
 }
 
-/* A click anywhere on a long description opens or cuts it. */
+/*
+    A click anywhere on a long description opens or cuts it. The button reaches beyond its line, so the margin lets it
+    show whole, with the ring of the focus, when the window scrolls to a description that gets cut.
+*/
 .long-description {
     position: relative;
+    scroll-margin-block: var(--space-m);
     cursor: pointer;
 }
 
