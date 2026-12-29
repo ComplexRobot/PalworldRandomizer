@@ -113,7 +113,21 @@ jobs:
         run: python -B .github/checks/system_checks.py "$RUNNER_OS" platform
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
+  # The tests that wait for this job run also when it fails. It sets its outputs only once it decided for both groups.
+  test-choice:
+    runs-on: ubuntu-latest
+    name: Choice of the browser and desktop tests
+    outputs:
+      browser-left-out: ${{ steps.choice.outputs.browser-left-out }}
+      desktop-left-out: ${{ steps.choice.outputs.desktop-left-out }}
+    steps:
+      - *checkout-with-base
+      - name: Look whether the pull request changes a file that the browser or desktop tests use
+        id: choice
+        run: python3 -B .github/checks/test_groups.py decide browser desktop
   desktop-start:
+    needs: test-choice
+    if: ${{ !cancelled() && needs.test-choice.outputs.desktop-left-out != 'yes' }}
     runs-on: ${{ matrix.os }}
     name: Desktop start on ${{ matrix.name }}
     permissions:
@@ -133,6 +147,8 @@ jobs:
             python: /usr/bin/python3
     steps:
       - *checkout-with-base
+      - name: Remove the files that the desktop tests do not use
+        run: python3 -B .github/checks/test_groups.py remove desktop
       - name: Install the Linux desktop tools and the build tools of WebKitGTK and PyGObject
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
@@ -203,6 +219,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 7
   browser-start:
+    needs: test-choice
+    if: ${{ !cancelled() && needs.test-choice.outputs.browser-left-out != 'yes' }}
     runs-on: ubuntu-latest
     name: Browser start in Chromium
     permissions:
@@ -210,6 +228,9 @@ jobs:
       contents: read
     steps:
       - *checkout-with-base
+      - &remove-browser-unused
+        name: Remove the files that the browser tests do not use
+        run: python3 -B .github/checks/test_groups.py remove browser
       - name: Download the browser app of the base commit or an earlier one
         id: base-app
         continue-on-error: true
@@ -277,7 +298,7 @@ jobs:
           base-folder: .build/base-app
   browser-cases:
     needs: browser-start
-    if: ${{ !cancelled() }}
+    if: ${{ !cancelled() && needs.browser-start.result != 'skipped' }}
     runs-on: ${{ matrix.runner }}
     timeout-minutes: ${{ matrix.minutes || 360 }}
     name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
@@ -307,6 +328,7 @@ jobs:
       SCREENSHOTS: ${{ github.workspace }}/.build/case-screenshots
     steps:
       - uses: actions/checkout@v7
+      - *remove-browser-unused
       - name: Download the browser publication
         uses: actions/download-artifact@v8
         with:
@@ -427,6 +449,9 @@ jobs:
       - name: File types
         if: ${{ !cancelled() }}
         run: python -B .github/checks/file_types.py
+      - name: Groups of tests for each file
+        if: ${{ !cancelled() }}
+        run: python -B .github/checks/test_groups.py check
       - name: Publish profiles
         if: ${{ !cancelled() }}
         run: python -B .github/checks/publish_profiles.py
@@ -463,6 +488,9 @@ jobs:
       - name: File types passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/run_cases.sh "File types" bash .github/checks/file_types_cases.sh
+      - name: Groups of tests passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/run_cases.sh "Groups of tests" python -B .github/checks/test_groups_cases.py
       - name: Publish profiles passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/run_cases.sh "Publish profiles" bash .github/checks/publish_profiles_cases.sh

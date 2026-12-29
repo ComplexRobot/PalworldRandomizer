@@ -17,10 +17,10 @@ abbreviations="$checks/Abbreviations.txt"
 typescript=("${packages[@]}" .editorconfig "$renderer/*tsconfig.json" "$renderer/eslint.config.ts" "$renderer/Lint/"
     "$abbreviations")
 libraries=("$checks/cases.sh" "$checks/library_*" "$desktop/deny.toml")
-# The checks in Python import each other, and none of them imports those of the running app.
+# The checks in Python import each other, and none of them imports those of the running app or test_groups.py.
 python=(.editorconfig .gitattributes "$checks/PythonPackages.txt" ":(glob)$checks/*.py" ":!$checks/browser_*"
     ":!$checks/desktop_*" ":!$checks/notices.py" ":!$checks/system_checks.py" ":!$checks/app_changes.py"
-    ":!$checks/start_speed.py")
+    ":!$checks/start_speed.py" ":!$checks/test_groups*")
 
 case "$1" in
     "C# style") files=("${projects[@]}" "$checks/cases.sh" "$checks/csharp_style_cases.sh" "$checks/build.sh") ;;
@@ -46,6 +46,10 @@ case "$1" in
     "File types" | "Publish profiles" | "Inline scripts" | "One macOS job per run")
         files=("${python[@]}" "$checks/cases.sh" "$checks/run_cases.sh" "$checks/file_types_cases.sh"
             "$checks/publish_profiles_cases.sh" "$checks/inline_scripts_cases.sh" "$checks/macos_jobs_cases.sh")
+        ;;
+    "Groups of tests")
+        files=("$checks/test_groups*" "$checks/TestGroups.txt" "$checks/git_command.py" "$checks/report.py"
+            "$checks/text_files.py" "$checks/file_kinds.py" "$checks/run_cases.sh")
         ;;
     "Known faults of the npm packages" | "Licenses of the npm packages")
         files=("${libraries[@]}" "${packages[@]}" "$checks/npm_*" "$checks/NpmLicenses.json")

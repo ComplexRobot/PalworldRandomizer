@@ -1,0 +1,151 @@
+# The groups of tests that use each tracked file, for test_groups.py. A pull request runs the tests of a group only when
+# it changes a file that the group uses.
+#   browser  the jobs browser-start and browser-cases of tests.yml
+#   desktop  the job desktop-start of tests.yml, on Windows and Linux
+#   mac      what a Mac runs of system_checks.py, whose other programs come from the default branch
+#   none     no group, as for a document or for a check that another job runs
+#
+# The heading of a section names the groups of the entries below it. An entry is the path of a file, a folder with a
+# slash at its end, or a pattern in which * stands for any characters. The last entry that covers a file decides.
+#
+# A folder has one entry with every group that any of its files needs, so that a new file in it runs too many tests
+# rather than too few. A narrower entry stands below it only where it saves many runs, or where a file needs one more
+# group. The root of the repo, .github/, .github/checks/ and .github/workflows/ have no entry, because their files
+# differ, so each new file there needs its own entry or a prefix that has one.
+#
+# Before its tests a group removes the files that it does not use, so that a wrong entry makes it fail. A test or a tool
+# that only looks for a file does not fail without it, so give such a file its group. The TypeScript tests need none,
+# because the job build of tests.yml runs them for every pull request.
+
+[browser desktop mac]
+.editorconfig
+.gitattributes
+.github/checks/Abbreviations.txt
+.github/checks/NuGetLicenses.json
+.github/checks/PythonPackages.txt
+.github/checks/TestGroups.txt
+.github/checks/app_changes.py
+.github/checks/base_app.sh
+.github/checks/file_kinds.py
+.github/checks/git_command.py
+.github/checks/made_up_game_files.py
+.github/checks/notices.py
+.github/checks/platform-tests/
+.github/checks/property_kind.py
+.github/checks/report.py
+.github/checks/start_speed.py
+.github/checks/test_groups.py
+.github/checks/text_files.py
+.github/checks/unreal_archive.py
+.github/checks/unreal_files.py
+.gitignore
+Directory.Build.props
+Directory.Packages.props
+PalworldRandomizer.Core/
+PalworldRandomizer.DomRenderer/
+global.json
+
+[browser desktop]
+.github/actions/compared-apps/
+.github/checks/artifact_run.sh
+.github/checks/base_app_download.sh
+.github/checks/linux_packages.sh
+.github/checks/notices_cases.sh
+.github/workflows/tests.yml
+
+[desktop mac]
+.github/checks/CargoFolder.txt
+.github/checks/desktop_*
+.github/checks/platform-tests/live_*
+.github/checks/rust_declarations.py
+.github/checks/rust_syntax.py
+.github/checks/rust_unused.py
+.github/checks/step_notes.py
+.github/checks/system_checks.py
+PalworldRandomizer.Desktop/
+
+[browser]
+.github/checks/browser_*
+PalworldRandomizer.Browser/
+
+[desktop]
+.github/checks/base_app_download_cases.sh
+.github/checks/cases.sh
+.github/checks/rust_unused_cases.sh
+
+[none]
+.github/actions/mac-test/
+.github/checks/FileNames.yml
+.github/checks/NpmLicenses.json
+.github/checks/Spelling.toml
+.github/checks/abbreviation*
+.github/checks/artifact_download.sh
+.github/checks/build.sh
+.github/checks/crate*
+.github/checks/csharp-rules/
+.github/checks/csharp_*
+.github/checks/editorconfig_*
+.github/checks/file_names.sh
+.github/checks/file_types*
+.github/checks/format.sh
+.github/checks/function_limits.py
+.github/checks/inline_scripts*
+.github/checks/library_*
+.github/checks/linux_packages_cases.sh
+.github/checks/macos_jobs*
+.github/checks/npm_*
+.github/checks/nuget_*
+.github/checks/planted_cases.py
+.github/checks/publish_profiles*
+.github/checks/python_rules*
+.github/checks/run_cases.sh
+.github/checks/rust_attributes.py
+.github/checks/rust_bindings.py
+.github/checks/rust_errors.py
+.github/checks/rust_format.py
+.github/checks/rust_layout.py
+.github/checks/rust_modules.py
+.github/checks/rust_names*
+.github/checks/rust_rules*
+.github/checks/rust_size.py
+.github/checks/rust_statics.py
+.github/checks/rust_types.py
+.github/checks/shared-mac/
+.github/checks/spelling*
+.github/checks/step_needed.sh
+.github/checks/test_groups_cases.py
+.github/checks/text_format.sh
+.github/checks/text_settings.py
+.github/checks/tool_download.sh
+.github/checks/typescript_*
+.github/checks/writing*
+.github/workflows/github-pages.yml
+.github/workflows/mac-tests.yml
+.github/workflows/share-macs.yml
+.github/workflows/task-graph.yml
+AGENTS.md
+CODING_STANDARDS.md
+LICENSE
+PalworldRandomizer.DomRenderer/*.test.ts
+PalworldRandomizer.DomRenderer/*.test.tsx
+PalworldRandomizer.DomRenderer/Lint/
+PalworldRandomizer.DomRenderer/RendererTests/
+PalworldRandomizer.DomRenderer/UI/*/Test*
+PalworldRandomizer.DomRenderer/UI/TestApp.tsx
+PalworldRandomizer.DomRenderer/eslint.config.ts
+PalworldRandomizer.slnx
+README.md
+
+# cases_shortcut_table.py reads the two tests of shortcuts, which import TestHistory.ts and TestTabs.ts.
+[mac]
+.github/checks/FileNameDates.json
+.github/checks/csharp-tests/
+.github/checks/platform-tests/case_fakes/
+.github/checks/platform-tests/cases_*
+.github/checks/platform-tests/contract_*
+.github/checks/platform-tests/fakes/
+.github/checks/platform_tests.sh
+PalworldRandomizer.DomRenderer/UI/History/HistoryShortcuts.test.tsx
+PalworldRandomizer.DomRenderer/UI/History/TestHistory.ts
+PalworldRandomizer.DomRenderer/UI/Tabs/TabShortcuts.test.tsx
+PalworldRandomizer.DomRenderer/UI/Tabs/TestTabs.ts
