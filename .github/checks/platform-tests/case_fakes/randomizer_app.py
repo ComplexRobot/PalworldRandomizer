@@ -77,7 +77,9 @@ class RandomizerApp(KeyboardApp):
         dropdowns = tuple(Control(Role.COMBO_BOX, name, area, self._randomizer.shown_value(name),
             expanded=self._randomizer.is_dropdown_open)
             for name, area in self._settings().items() if SETTINGS[name].kind is SettingKind.DROPDOWN)
-        return replace(root, children=(root.children[0], *texts, *buttons, *dropdowns))
+        descriptions = tuple(Control(Role.BUTTON, self._randomizer.button_name(name), area)
+            for name, area in self._settings().items() if SETTINGS[name].kind is SettingKind.DESCRIPTION)
+        return replace(root, children=(root.children[0], *texts, *buttons, *dropdowns, *descriptions))
 
     # The state of the control of the name in the page, as the page itself tells it.
     def control_state(self, name: str) -> ControlState:

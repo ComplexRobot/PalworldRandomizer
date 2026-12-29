@@ -15,7 +15,7 @@ export function LabeledRow(properties: ILabeledRowProperties): ReactNode {
     const descriptionId = useId();
     return <div className="setting-row" data-disabled={isDisabled}>
         <RowTexts Label={label} ControlId={properties.ControlId} Description={properties.Description}
-            DescriptionId={descriptionId} LinkWords={properties.LinkWords} NameButton={properties.NameButton} />
+            DescriptionId={descriptionId} ButtonWords={properties.ButtonWords} NameButton={properties.NameButton} />
         <div className="setting-control">
             {properties.children({ "aria-label": label, "aria-describedby": descriptionId, disabled: isDisabled })}
         </div>

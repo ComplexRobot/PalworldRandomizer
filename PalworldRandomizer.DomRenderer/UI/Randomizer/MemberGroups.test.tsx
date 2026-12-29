@@ -15,6 +15,7 @@ import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { NewGroupsViews } from "./GroupsViews.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
 import type { SettingValues } from "./SettingValues.ts";
+import { TowerButtons } from "./TestCategory.tsx";
 import { LamballArea, SmallGame } from "./TestGameLists.ts";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
 
@@ -238,7 +239,7 @@ await test("without a game, a note leads to Setup, and the switches of the group
     Assert.ok(screen.getByText(/needs the game files to show the single characters/));
     Assert.equal(screen.queryByRole("searchbox"), null);
     Assert.deepEqual(screen.getAllByRole("button").map(button => button.getAttribute("aria-label")),
-        ["more... Tower Bosses", "more... Tower Humans"]);
+        TowerButtons);
     await userEvent.click(GroupSwitch("Pals"));
     Assert.equal(randomizer.State.getState().Values.SpawnPals, false);
     Assert.equal(openSetup.mock.callCount(), 0);

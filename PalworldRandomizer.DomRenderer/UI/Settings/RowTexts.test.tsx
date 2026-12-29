@@ -2,12 +2,12 @@ import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { cleanup, render, screen } from "@testing-library/react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
 import { SettingRow } from "./SettingRow.tsx";
 
 /** Draws a row with the description, and returns each block of it: the name of its element and its texts. */
 function BlocksOf(description: string): readonly (readonly (string | null)[])[] {
-    render(<SettingRow Label="Mode" Description={description} LinkWords={DescriptionLinkWords(EnglishTexts)}>
+    render(<SettingRow Label="Mode" Description={description} ButtonWords={DescriptionButtonWords(EnglishTexts)}>
         {attributes => <input type="text" {...attributes} />}
     </SettingRow>);
     const id = screen.getByRole("textbox", { name: "Mode" }).getAttribute("aria-describedby") ?? "";

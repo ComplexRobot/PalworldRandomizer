@@ -39,7 +39,7 @@ export function MemberGroup(properties: IMemberGroupProperties): ReactNode {
             {label}
         </button>;
     return <div className="member-group">
-        <LabeledRow Label={label} Description={properties.Description} LinkWords={properties.LinkWords}
+        <LabeledRow Label={label} Description={properties.Description} ButtonWords={properties.ButtonWords}
             IsDisabled={isDisabled} ControlId={switchId} NameButton={nameButton}>
             {attributes => <MixedSwitch {...attributes} id={switchId} State={properties.State}
                 OnSwitch={properties.OnSwitch} aria-describedby={warning === null ? attributes["aria-describedby"]

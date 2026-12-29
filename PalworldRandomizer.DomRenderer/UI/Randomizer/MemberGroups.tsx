@@ -2,7 +2,7 @@ import { type ReactNode, useDeferredValue, useEffect, useMemo } from "react";
 import { useStore } from "zustand";
 import { useShownIcon } from "../Icons/ShownIcon.tsx";
 import type { IPageServices } from "../Pages/IPageServices.ts";
-import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "../Settings/DescriptionButtonWords.ts";
 import { MemberGroup } from "../Settings/MemberGroup.tsx";
 import { useWholeLayout } from "../Shared/WholeLayout.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
@@ -80,7 +80,7 @@ export function MemberGroups(properties: IMemberGroupsProperties): ReactNode {
         <div className="setting-rows" data-members={kind} ref={rows}>
             {shown.map(({ Name: group }) => <MemberGroup key={group} Label={GroupLabel(group, texts, lists, code)}
                 Description={RowDescription(group, texts)} Warning={RowWarning(group, texts)}
-                LinkWords={DescriptionLinkWords(texts)} IsDisabled={disabled.has(group)}
+                ButtonWords={DescriptionButtonWords(texts)} IsDisabled={disabled.has(group)}
                 State={GroupStateOf(RandomizerSettings, state, members, group)}
                 OnSwitch={() => {
                     randomizer.SwitchGroup(group);

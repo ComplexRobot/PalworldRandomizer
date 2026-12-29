@@ -2,8 +2,9 @@
 # category, the Tab key gives the focus to the main part of the page and then to each enabled control in it in the order
 # of the page, and passes over the disabled ones. Each shows the focus and changes by its keys. With the game that the
 # browser remembers, two categories have tools over the groups and a button at each group, which are controls here too.
-# So is the link of each long description, also on a disabled row.
-from browser_app import APP_RING, IS_INSIDE, is_focused, start_with_focus
+# So is the button of each long description, also on a disabled row, whose ring goes around the description once it is
+# open.
+from browser_app import APP_RING, IS_INSIDE, TOLERANCE, is_focused, start_with_focus
 from browser_category_parts import RANDOMIZER_CATEGORIES, category_button, check_category
 from browser_contrast import LINE_CONTRAST, contrast_of
 from browser_key_presses import press_to_next
@@ -11,8 +12,8 @@ from browser_member_parts import MEMBER_SEARCH, OPEN_GROUPS
 from browser_page import AREA_IN_REACH, SHIFT
 from browser_pages import SCROLLER
 from browser_randomizer_looks import IS_DISABLED, SHOWN_COLOR, TRANSPARENT
-from browser_randomizer_parts import (AREAS, CATEGORY, CONTROLS, DISABLED, LINK_SELECTOR, NAME_OF, SPAWNS,
-    open_randomizer)
+from browser_randomizer_parts import (AREAS, BUTTON_SELECTOR, CATEGORY, CONTROLS, DISABLED, LONG_DESCRIPTION,
+    NAME_OF, SPAWNS, open_randomizer)
 from cases.randomizer_cases import LESS, MORE
 
 # The function that gives the name of the control, which is the text of a button.
@@ -24,22 +25,32 @@ FOCUSED = f"({CATEGORY}.contains({ACTIVE}) ? {STOP_NAME_OF}({ACTIVE}) : null)"
 
 # The names of the controls at which the Tab key stops: those that the page does not mark as disabled, and of the
 # options of a group the chosen one. They stand in the order of the page, in which a control comes after each one that
-# ends above it or stands left of it in the same line. The place of a link is that of its whole description.
+# ends above it or stands left of it in the same line. The button of a description has the place of the description.
 STOPS = f"""[...{CATEGORY}.querySelectorAll('input, select, button')]
-    .filter(control => (control.matches('{LINK_SELECTOR}') || !{IS_DISABLED}(control))
+    .filter(control => (control.matches('{BUTTON_SELECTOR}') || !{IS_DISABLED}(control))
         && (control.type !== 'radio' || control.checked))
-    .map(control => [control, (control.closest('.long-description') ?? control).getBoundingClientRect()])
+    .map(control => [control, (control.closest('{LONG_DESCRIPTION}') ?? control).getBoundingClientRect()])
     .sort(([, first], [, second]) => first.bottom <= second.top ? -1 : second.bottom <= first.top ? 1
         : first.left - second.left)
     .map(([control]) => {STOP_NAME_OF}(control))"""
 
 # What the element with the focus shows of it: whether the browser counts the focus as visible, the style and the width
 # of the ring, whether the whole element lies in the window and nothing covers it, and the colors of the ring and of the
-# page behind it.
+# page behind it. The button of an open description has to lie around it, and nothing may cover the middle of what the
+# window shows of the description, which can be higher than the window.
 RING = f"""(element => {{
+    const isAroundText = description => {{
+        const [own, whole] = [element, description].map(part => part.getBoundingClientRect());
+        const view = {SCROLLER}.getBoundingClientRect();
+        const [top, bottom] = [Math.max(whole.top, view.top), Math.min(whole.bottom, view.bottom)];
+        return ['left', 'top', 'right', 'bottom'].every(side => Math.abs(own[side] - whole[side]) <= {TOLERANCE})
+            && description.contains(document.elementFromPoint((whole.left + whole.right) / 2, (top + bottom) / 2));
+    }};
+    const isOpenDescription = element.matches('{BUTTON_SELECTOR}[aria-expanded="true"]');
     const {{ outlineStyle, outlineWidth, outlineColor }} = getComputedStyle(element);
     return [element.matches(':focus-visible'), outlineStyle, Number.parseFloat(outlineWidth),
-        {IS_INSIDE}(element) && {AREA_IN_REACH}(element) !== null,
+        isOpenDescription ? isAroundText(element.closest('{LONG_DESCRIPTION}'))
+            : {IS_INSIDE}(element) && {AREA_IN_REACH}(element) !== null,
         ...[outlineColor, '{TRANSPARENT}'].map(color => {SHOWN_COLOR}(color, element.parentElement))];
 }})({ACTIVE})"""
 
@@ -103,6 +114,15 @@ def search_faults(page, name):
     return faults
 
 
+# What is wrong with the look of the control of the name, which has the focus.
+def look_faults(page, name):
+    is_visible, style, width, is_shown, ring, behind = page.value(RING)
+    is_right = (is_visible and style == APP_RING and width >= RING_WIDTH and is_shown
+        and contrast_of(ring, behind) >= LINE_CONTRAST)
+    return [] if is_right else [f"{name}: visible focus {is_visible}, a ring that is {style} and {width} wide in "
+        f"{ring} on {behind}, in the window {is_shown}"]
+
+
 # Changes the control of the name, which has the focus, by its keys and back. Returns what goes wrong.
 def change_faults(page, name):
     kind = page.value(KIND)
@@ -121,10 +141,12 @@ def change_faults(page, name):
         return wrong_presses(page, name, f"{ACTIVE}.ariaChecked", [("Space", [name, other]), ("Enter", [name, is_on])])
 
     if kind == "button":
-        # Of all buttons, only a link changes its name when it opens something.
+        # Of all buttons, only that of a description changes its name when it opens something.
         opened = name.replace(f"{MORE} ", f"{LESS} ", 1)
-        return wrong_presses(page, name, f"{ACTIVE}.ariaExpanded",
-            [("Space", [opened, "true"]), ("Enter", [name, "false"])])
+        faults = wrong_presses(page, name, f"{ACTIVE}.ariaExpanded", [("Space", [opened, "true"])])
+        faults += look_faults(page, opened) if opened != name else []
+        return faults + wrong_presses(page, name, f"{ACTIVE}.ariaExpanded",
+            [("Enter", [name, "false"]), ("Enter", [opened, "true"]), ("Space", [name, "false"])])
 
     if kind == "search":
         return search_faults(page, name)
@@ -133,15 +155,6 @@ def change_faults(page, name):
         return step_faults(page, name, CHOICE, LAST_CHOICE, "ArrowDown", "ArrowUp")
 
     return step_faults(page, name, NUMBER, GREATEST_NUMBER, "ArrowUp", "ArrowDown")
-
-
-# What is wrong with the look of the control of the name, which has the focus.
-def look_faults(page, name):
-    is_visible, style, width, is_shown, ring, behind = page.value(RING)
-    is_right = (is_visible and style == APP_RING and width >= RING_WIDTH and is_shown
-        and contrast_of(ring, behind) >= LINE_CONTRAST)
-    return [] if is_right else [f"{name}: visible focus {is_visible}, a ring that is {style} and {width} wide in "
-        f"{ring} on {behind}, in the window {is_shown}"]
 
 
 # Goes with the Tab key from the last category of the list to the main part, which shows the category with the title,

@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HasFocus } from "../Shared/TestFocus.ts";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
 import type { ISettingOption } from "./ISettingOption.ts";
 import { OptionRows } from "./OptionRows.tsx";
 import { NumberPart } from "./TestParts.tsx";
@@ -23,7 +23,7 @@ interface IHeldOptionsProperties {
 function OptionOf(name: OptionName, isDisabled: boolean): ISettingOption<OptionName> {
     return {
         Name: name, Label: `${name} option`, Description: `What ${name} does.`, IsDisabled: isDisabled,
-        LinkWords: DescriptionLinkWords(EnglishTexts),
+        ButtonWords: DescriptionButtonWords(EnglishTexts),
     };
 }
 

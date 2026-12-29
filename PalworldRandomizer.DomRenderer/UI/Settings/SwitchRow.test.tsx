@@ -5,8 +5,8 @@ import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HasFocus } from "../Shared/TestFocus.ts";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
-import type { IRowLook } from "./IRowLook.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
+import type { IRowTexts } from "./IRowTexts.ts";
 import { SwitchRow } from "./SwitchRow.tsx";
 import { NumberPart } from "./TestParts.tsx";
 
@@ -17,8 +17,8 @@ const _label = "Add To Vanilla";
 const _description = "Adds random groups to those of the game.";
 
 /** The texts of the row of every test. */
-const _texts: Omit<IRowLook, "IsDisabled"> = {
-    Label: _label, Description: _description, LinkWords: DescriptionLinkWords(EnglishTexts),
+const _texts: IRowTexts = {
+    Label: _label, Description: _description, ButtonWords: DescriptionButtonWords(EnglishTexts),
 };
 
 /** The row of a setting that is off at first, with a chance that counts only while it is on. */

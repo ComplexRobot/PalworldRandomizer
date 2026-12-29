@@ -23,7 +23,7 @@ from cases.page_border_cases import BORDER_CONTENTS_CASE_NAME, PAGE_BORDER_CASE_
 from cases.page_cases import KEPT_CONTENTS_CASE_NAME
 from cases.panel_cases import HIDDEN_PANEL_CASE_NAME
 from cases.panel_move_cases import MOVED_CONTENTS_CASE_NAME, PANEL_DRAG_CASE_NAME
-from cases.randomizer_cases import CONTROLS_CASE_NAME, SAVING_CASE_NAME
+from cases.randomizer_cases import CONTROLS_CASE_NAME, DESCRIPTION_CASE_NAME, SAVING_CASE_NAME
 from cases.scroll_cases import GROWN_BOX_CASE_NAME
 from cases.warning_cases import WARNING_CASE_NAME
 from driver.step_failure import StepFailure
@@ -398,8 +398,12 @@ PLANTED = (
         "press Down: expected 'Rarity-Based Weights' with 'On' within"),
     (Fault.WEIGHT_IGNORES_A_NUMBER, SAFARI_ON_MAC, CONTROLS_CASE_NAME,
         "type '75' and press Enter: expected 'Weight Of Each Rarity: Rarity 1' with '75' within"),
-    (Fault.TAB_KEY_LEAVES_OUT_THE_LINK, FIREFOX_ON_WINDOWS, CONTROLS_CASE_NAME,
-        "press Tab in 'Random Weight Range: Minimum': expected 'more... Random Weight Range' with the keys within"),
+    (Fault.TAB_KEY_LEAVES_OUT_THE_DESCRIPTION, FIREFOX_ON_WINDOWS, CONTROLS_CASE_NAME,
+        "press Tab in 'Random Weight Range: Minimum': expected 'Show more Random Weight Range' with the keys within"),
+    (Fault.CLICK_LEAVES_THE_DESCRIPTION_CUT, MAC_DESKTOP, DESCRIPTION_CASE_NAME,
+        "click the button: expected one button 'Show less Overworld' within"),
+    (Fault.CLICK_LEAVES_THE_DESCRIPTION_OPEN, SAFARI_ON_MAC, DESCRIPTION_CASE_NAME,
+        "click the text: expected one button 'Show more Overworld' within"),
     (Fault.RELOAD_FORGETS_THE_RANDOMIZER, CHROME_ON_LINUX, SAVING_CASE_NAME,
         "reload the page: expected 'Overworld (%)' with '250' within"),
     (Fault.WHEEL_LEAVES_THE_RANDOMIZER, FIREFOX_ON_WINDOWS, SAVING_CASE_NAME,

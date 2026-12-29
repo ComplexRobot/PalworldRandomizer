@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { FirstArguments } from "../Shared/TestCalls.ts";
 import { ChoiceRow } from "./ChoiceRow.tsx";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
 
 /** The name of the setting of every test. */
 const _label = "Mode";
@@ -17,7 +17,7 @@ const _description = "What the mode does.";
 function DrawRow(isDisabled: boolean) {
     const onChoose = mock.fn((choice: string) => choice);
     render(<ChoiceRow Label={_label} Description={_description} IsDisabled={isDisabled}
-        LinkWords={DescriptionLinkWords(EnglishTexts)} Choices={["Full", "Random"]} Current="Random"
+        ButtonWords={DescriptionButtonWords(EnglishTexts)} Choices={["Full", "Random"]} Current="Random"
         NameOf={choice => `${choice} mode`} OnChoose={onChoose} />);
     const dropdown: HTMLSelectElement = screen.getByRole("combobox", { name: _label, description: _description });
     return { Dropdown: dropdown, Choices: () => FirstArguments(onChoose) };

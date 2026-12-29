@@ -5,7 +5,8 @@ from case_fakes.marked_place import marked_place
 from case_fakes.setting_kind import SettingKind
 from case_fakes.simulated_setting import FIRST_SCALE_MODE, SETTINGS
 from cases.panel_cases import SPACE
-from cases.randomizer_cases import (AUTO_RESTORE, CHOSEN_SCALE_MODE, LEVEL_CAP, OFF, ON, RARITY_WEIGHT)
+from cases.randomizer_cases import (AUTO_RESTORE, CHOSEN_SCALE_MODE, LESS, LEVEL_CAP, MORE, OFF, ON,
+    RARITY_WEIGHT)
 from driver.key import Key
 
 # How far a drag goes before it changes the number, and then for each step.
@@ -69,6 +70,10 @@ class SimulatedRandomizer:
     def shown_value(self, name: str) -> str:
         return self._entry if name == self.focused and self._entry is not None else self._values[name]
 
+    # The name that the button of the description has now.
+    def button_name(self, name: str) -> str:
+        return name if self._values[name] == OFF else name.replace(MORE, LESS, 1)
+
     # Whether the choices of the dropdown are open.
     @property
     def is_dropdown_open(self) -> bool:
@@ -113,7 +118,7 @@ class SimulatedRandomizer:
         if self.focused is not None and Fault.RELEASE_SELECTS_NOTHING not in self._faults:
             self.selected = self._values[self.focused]
 
-    # Clicks the control: turns a switch, chooses an option or opens a dropdown.
+    # Clicks the control: turns a switch, chooses an option, opens a dropdown, or opens or cuts a description.
     def click(self, name: str) -> None:
         if self.is_disabled(name):
             return
@@ -125,6 +130,13 @@ class SimulatedRandomizer:
                 self._choose_option(name)
             case SettingKind.DROPDOWN:
                 self._marked = self._values[name]
+            case SettingKind.DESCRIPTION if self._description_fault(name) not in self._faults:
+                self._turn(name)
+
+    # The fault with which a click leaves the description as it is now.
+    def _description_fault(self, name: str) -> Fault:
+        return (Fault.CLICK_LEAVES_THE_DESCRIPTION_CUT if self._values[name] == OFF
+            else Fault.CLICK_LEAVES_THE_DESCRIPTION_OPEN)
 
     # Types the text into the number with the keys, in the place of a selected text, else behind it.
     def type_text(self, text: str) -> None:
@@ -192,7 +204,7 @@ class SimulatedRandomizer:
         elif kind is SettingKind.OPTION and Fault.ARROW_KEYS_LEAVE_THE_OPTION not in self._faults:
             self._choose_option(next(option for option in self._options() if option != name))
 
-    # Gives the switch its other value.
+    # Gives the switch or the description its other value.
     def _turn(self, name: str) -> None:
         self._values[name] = TURNED[self._values[name]]
 
@@ -204,8 +216,8 @@ class SimulatedRandomizer:
     def _options(self) -> list[str]:
         return [name for name, setting in SETTINGS.items() if setting.kind is SettingKind.OPTION]
 
-    # Moves the keys by the step to another enabled control of the same category, and passes over a link when the
-    # matching fault is planted.
+    # Moves the keys by the step to another enabled control of the same category, and passes over the button of a
+    # description when the matching fault is planted.
     def _move_keys(self, step: int) -> None:
         self._take_entry()
 
@@ -215,6 +227,7 @@ class SimulatedRandomizer:
         category = SETTINGS[self.focused].category
         names = [name for name, setting in SETTINGS.items() if setting.category == category
             and not self.is_disabled(name)
-            and not (setting.kind is SettingKind.LINK and Fault.TAB_KEY_LEAVES_OUT_THE_LINK in self._faults)]
+            and not (setting.kind is SettingKind.DESCRIPTION
+                and Fault.TAB_KEY_LEAVES_OUT_THE_DESCRIPTION in self._faults)]
         self.focused = names[(names.index(self.focused) + step) % len(names)]
         self.selected = ""

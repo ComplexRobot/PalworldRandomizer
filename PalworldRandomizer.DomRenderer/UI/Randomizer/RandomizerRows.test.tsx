@@ -5,6 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { Settle } from "../GameFiles/TestSettle.ts";
 import { DescriptionStart } from "../Settings/DescriptionStart.ts";
+import { LessName, MoreName } from "../Settings/TestDescriptionButtons.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { TypeAtOnce } from "../Shared/TypeAtOnce.ts";
 import { DisabledSettings } from "./DisabledSettings.ts";
@@ -59,8 +60,8 @@ const _scaleMode = "Scale Mode";
 /** The name of the box that scales the levels in dungeons. */
 const _dungeonLevel = "Dungeon (%)";
 
-/** The selector of the link of a long description. */
-const _link = ".description-link";
+/** The selector of the button of a long description. */
+const _descriptionButton = ".description-button";
 
 /** One change by each kind of control, alone in its row and beside others. */
 const _changes: readonly IControlChange[] = [
@@ -106,10 +107,10 @@ function NameOf(setting: IRandomizerSetting): string {
     return setting.Unit === null ? name : `${name} (${setting.Unit})`;
 }
 
-/** The controls of all settings that show, without the links of descriptions. The editor of the weights is one. */
+/** The controls of all settings that show, without the buttons of descriptions. The editor of the weights is one. */
 function Controls(): readonly HTMLElement[] {
     return Array.from(document.querySelectorAll<HTMLElement>(".setting-row [aria-label]"))
-        .filter(control => !control.matches(`.rarity-weight *, ${_link}`));
+        .filter(control => !control.matches(`.rarity-weight *, ${_descriptionButton}`));
 }
 
 /** The accessible name of the element. */
@@ -147,27 +148,27 @@ function PlainText(description: string): string {
     return description.replaceAll(/\n+(?:- )?/g, "");
 }
 
-/** The text of the description in the row with that of its link, and the name of the link, or undefined without one. */
+/** The description in the row, and the name of its button, or undefined without one. */
 function ShownDescription(row: Element): readonly (string | null | undefined)[] {
     return [row.querySelector(".setting-description")?.textContent,
-        row.querySelector(_link)?.getAttribute("aria-label")];
+        row.querySelector(_descriptionButton)?.getAttribute("aria-label")];
 }
 
 /** Requires the row of the name to show the start of the long description, and the whole one between two clicks. */
 async function RequireLongDescription(row: Element, name: string, whole: string, start: string): Promise<void> {
-    const cut = [`${start}more...`, `more... ${name}`];
-    const link = row.querySelector(_link);
-    Assert.ok(link, name);
+    const cut = [`${start}…`, MoreName(name)];
+    const button = row.querySelector(_descriptionButton);
+    Assert.ok(button, name);
     Assert.deepEqual(ShownDescription(row), cut);
-    await userEvent.click(link);
-    Assert.deepEqual(ShownDescription(row), [`${PlainText(whole)}less`, `less ${name}`]);
-    await userEvent.click(link);
+    await userEvent.click(button);
+    Assert.deepEqual(ShownDescription(row), [PlainText(whole), LessName(name)]);
+    await userEvent.click(button);
     Assert.deepEqual(ShownDescription(row), cut);
 }
 
 /**
- * Requires the row of the name to show the description, or its start with the link when it is long, and each control of
- * the row to name the whole one. Returns whether it is long.
+ * Requires the row of the name to show the description, or its start with the button when it is long, and each control
+ * of the row to name the whole one. Returns whether it is long.
  */
 async function RequireDescription(row: Element, name: string, whole: string): Promise<boolean> {
     const start = DescriptionStart(whole);

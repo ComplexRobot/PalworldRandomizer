@@ -10,6 +10,7 @@ import { NewServices } from "../Pages/TestServices.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { NewGroupsViews } from "./GroupsViews.ts";
+import { TowerButtons } from "./TestCategory.tsx";
 import { StartFollowedGame } from "./TestFollowedGame.ts";
 import { SmallGame } from "./TestGameLists.ts";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
@@ -17,9 +18,8 @@ import { NewRandomizer } from "./TestRandomizerStore.ts";
 /** The start of the text of the note while the app loads the files, and while it needs them. */
 const [_loading, _missing] = ["The app is loading the game files.", "The app needs the game files"];
 
-/** The text of the button in the note, and the names of the links of long descriptions, which show beside it. */
+/** The text of the button in the note, beside which the buttons of long descriptions show. */
 const _openSetup = "Choose game files";
-const _links = ["more... Tower Bosses", "more... Tower Humans"] as const;
 
 /** The states in which the game data comes without a step of the user. */
 const _runningStates: readonly GameDataState[] = [
@@ -58,7 +58,7 @@ function Notes(): readonly HTMLElement[] {
 
 /**
  * Whether the note says that the app loads the files, whether that it needs them, and the texts of the buttons. The
- * links of long descriptions go by their names.
+ * buttons of long descriptions go by their names.
  */
 function LookOfNote(): readonly [boolean, boolean, readonly string[]] {
     const texts = Notes().map(note => note.textContent);
@@ -68,12 +68,12 @@ function LookOfNote(): readonly [boolean, boolean, readonly string[]] {
 
 /** Requires the note to say that the app loads the files, without a button. */
 function RequireLoading(state: string): void {
-    Assert.deepEqual(LookOfNote(), [true, false, _links], state);
+    Assert.deepEqual(LookOfNote(), [true, false, TowerButtons], state);
 }
 
 /** Requires the note to say that the app needs the files, with the button. */
 function RequireMissing(state: string): void {
-    Assert.deepEqual(LookOfNote(), [false, true, [_openSetup, ..._links]], state);
+    Assert.deepEqual(LookOfNote(), [false, true, [_openSetup, ...TowerButtons]], state);
 }
 
 AddLayout();

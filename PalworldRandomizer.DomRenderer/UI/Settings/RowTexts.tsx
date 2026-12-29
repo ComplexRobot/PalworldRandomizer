@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { DescriptionStart } from "./DescriptionStart.ts";
 import { DescriptionText } from "./DescriptionText.tsx";
-import type { IRowLook } from "./IRowLook.ts";
+import type { IRowTexts } from "./IRowTexts.ts";
 import { LongDescription } from "./LongDescription.tsx";
 
 /** What the texts of a row show. */
-interface IRowTextsProperties extends Omit<IRowLook, "IsDisabled"> {
+interface IRowTextsProperties extends IRowTexts {
     /** The id of the control that the name is the label of, or null when the row has a label for each control. */
     readonly ControlId: string | null;
 
@@ -28,6 +28,6 @@ export function RowTexts(properties: IRowTextsProperties): ReactNode {
                 <DescriptionText Description={description} />
             </div>
             : <LongDescription Label={label} Start={start} Description={description} DescriptionId={descriptionId}
-                LinkWords={properties.LinkWords} />}
+                ButtonWords={properties.ButtonWords} />}
     </div>;
 }

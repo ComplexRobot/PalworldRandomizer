@@ -1,7 +1,7 @@
 import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
 import { WarningMark } from "../PopUps/WarningMark.tsx";
-import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "../Settings/DescriptionButtonWords.ts";
 import type { ISettingsCommands } from "../Settings/ISettingsCommands.ts";
 import { SettingRow } from "../Settings/SettingRow.tsx";
 import { useCountedText } from "../Shared/CountedText.tsx";
@@ -43,7 +43,7 @@ export function FileDateFormatRows(properties: IFileDateFormatRowsProperties): R
     const [typed, setTyped] = useState<ITypedFormat | null>(null);
     const text = typed?.Saved === saved ? typed.Text : saved;
     const fault = FileDateFormatFault(text);
-    const linkWords = DescriptionLinkWords(texts);
+    const buttonWords = DescriptionButtonWords(texts);
     const handlers = useCountedText(() => {
         if (fault !== null) {
             return;
@@ -57,7 +57,7 @@ export function FileDateFormatRows(properties: IFileDateFormatRowsProperties): R
     });
     return <>
         <SettingRow Label={TextOf(texts, "FileDateFormatName")}
-            Description={TextOf(texts, "FileDateFormatDescription")} LinkWords={linkWords}>
+            Description={TextOf(texts, "FileDateFormatDescription")} ButtonWords={buttonWords}>
             {attributes => <div className="date-text">
                 <WrappedTextBox {...attributes} value={text} aria-invalid={fault !== null} onChange={event => {
                     setTyped({ Saved: saved, Text: event.target.value.replaceAll("\n", "") });
@@ -69,7 +69,7 @@ export function FileDateFormatRows(properties: IFileDateFormatRowsProperties): R
             {fault !== null && `${fault(texts)} ${TextWith(texts, "FileDateFormatInUseText", saved)}`}
         </p>
         <ExampleRow Label={TextOf(texts, "FileNameExampleName")}
-            Description={TextOf(texts, "FileNameExampleDescription")} LinkWords={linkWords}
+            Description={TextOf(texts, "FileNameExampleDescription")} ButtonWords={buttonWords}
             Example={`${ExampleDate(fault === null ? text : saved)}.csv`} />
         <DateLetters Texts={texts} />
     </>;

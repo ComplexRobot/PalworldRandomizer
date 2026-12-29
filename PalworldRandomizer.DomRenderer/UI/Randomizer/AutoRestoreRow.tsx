@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
-import { DescriptionLinkWords } from "../Settings/DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "../Settings/DescriptionButtonWords.ts";
 import { SwitchRow } from "../Settings/SwitchRow.tsx";
 import { TextOf, type Texts } from "../Texts/Texts.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
@@ -18,7 +18,7 @@ interface IAutoRestoreRowProperties {
 export function AutoRestoreRow({ Randomizer: randomizer, Texts: texts }: IAutoRestoreRowProperties): ReactNode {
     const { AutoRestore: autoRestore } = useStore(randomizer.State);
     return <SwitchRow Label={TextOf(texts, "AutoRestoreName")} Description={TextOf(texts, "AutoRestoreDescription")}
-        LinkWords={DescriptionLinkWords(texts)} IsDisabled={false} IsOn={autoRestore} OnSwitch={isOn => {
+        ButtonWords={DescriptionButtonWords(texts)} IsDisabled={false} IsOn={autoRestore} OnSwitch={isOn => {
             randomizer.ChooseAutoRestore(isOn);
         }} />;
 }

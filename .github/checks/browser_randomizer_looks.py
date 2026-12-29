@@ -4,7 +4,7 @@ from typing import NamedTuple
 
 from browser_app import IS_VISIBLE, TEXTS_OF
 from browser_contrast import NUMBERS_OF
-from browser_randomizer_parts import CATEGORY, CONTROLS, IS_SWITCH_OR_OPTION, LINK_SELECTOR, NAME_OF, WEIGHTS
+from browser_randomizer_parts import CATEGORY, CONTROLS, IS_SWITCH_OR_OPTION, NAME_OF, SYMBOL_SELECTOR, WEIGHTS
 
 # The function that gives the element and all around it, from the inside out.
 LAYERS_OF = """(function layersOf(element) {
@@ -31,13 +31,13 @@ IS_DISABLED = "(element => element.closest('[data-disabled]')?.dataset.disabled 
 OPACITY_OF = f"""(element => {LAYERS_OF}(element)
     .reduce((opacity, part) => opacity * Number(getComputedStyle(part).opacity), 1))"""
 
-# Each text of the category as _TextLook holds it: the names, the descriptions with their links, the captions, the
-# units, and the values in the number boxes and dropdowns.
+# Each text of the category as _TextLook holds it: the names, the descriptions, the captions, the units, and the
+# values in the number boxes and dropdowns. The symbol of a cut description counts as a text too.
 TEXT_LOOKS = f"""(() => {{
     const shownColor = {SHOWN_COLOR};
     const lookOf = (text, owner, isDisabled) => {{
         const {{ color, backgroundColor: behind }} = getComputedStyle(owner);
-        return [text, isDisabled, owner.matches('{LINK_SELECTOR}'), shownColor(color, owner),
+        return [text, isDisabled, owner.matches('{SYMBOL_SELECTOR} *'), shownColor(color, owner),
             shownColor(behind, owner.parentElement), {OPACITY_OF}(owner)];
     }};
     const values = {CONTROLS}.filter(control => !{IS_SWITCH_OR_OPTION}(control))
@@ -45,7 +45,9 @@ TEXT_LOOKS = f"""(() => {{
     const texts = {TEXTS_OF}({CATEGORY})
         .filter(({{ parentElement: owner }}) => owner.closest('h2, select') === null && {IS_VISIBLE}(owner))
         .map(({{ data, parentElement: owner }}) => lookOf(data, owner, {IS_DISABLED}(owner)));
-    return [...values, ...texts];
+    const symbols = [...{CATEGORY}.querySelectorAll('{SYMBOL_SELECTOR} > svg')]
+        .map(symbol => lookOf(symbol.closest('button').ariaLabel, symbol, {IS_DISABLED}(symbol)));
+    return [...values, ...texts, ...symbols];
 }})()"""
 
 # The kinds of the controls that are on or off, and each of the category as _StateLook holds it.
@@ -73,12 +75,12 @@ BAR_LOOKS = f"""[...{CATEGORY}.querySelectorAll('.weight-bar > div')].map(bar =>
 BAR_COUNT = len(WEIGHTS)
 
 
-# A text: whether its row or its control is disabled, whether it is the link of a description, its color, the color
-# behind it and its opacity.
+# A text: whether its row or its control is disabled, whether it is the symbol of a cut description, its color, the
+# color behind it and its opacity.
 class _TextLook(NamedTuple):
     text: str
     is_disabled: bool
-    is_link: bool
+    is_symbol: bool
     color: tuple[float, ...]
     behind: tuple[float, ...]
     opacity: float

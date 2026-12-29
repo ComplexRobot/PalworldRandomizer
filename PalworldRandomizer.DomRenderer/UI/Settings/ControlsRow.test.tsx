@@ -6,7 +6,7 @@ import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.y
 import { Switch } from "../Shared/Switch.tsx";
 import { HasFocus } from "../Shared/TestFocus.ts";
 import { ControlsRow } from "./ControlsRow.tsx";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
 import type { IRowPart } from "./IRowPart.ts";
 import { NumberPart } from "./TestParts.tsx";
 
@@ -16,7 +16,7 @@ const _description = "Sets how many characters a group has.";
 /** Draws the row of the parts, and returns its number boxes. */
 function DrawRow(parts: readonly IRowPart[], isDisabled: boolean): readonly HTMLInputElement[] {
     render(<ControlsRow Label="Group Size" Description={_description} IsDisabled={isDisabled} Parts={parts}
-        LinkWords={DescriptionLinkWords(EnglishTexts)} />);
+        ButtonWords={DescriptionButtonWords(EnglishTexts)} />);
     return screen.getAllByRole("spinbutton", { description: _description });
 }
 

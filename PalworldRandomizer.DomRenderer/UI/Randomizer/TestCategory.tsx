@@ -3,6 +3,7 @@ import { render, screen } from "@testing-library/react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { RandomizerSettingsPage } from "../Pages/RandomizerSettingsPage.tsx";
 import { NewServices } from "../Pages/TestServices.ts";
+import { MoreName } from "../Settings/TestDescriptionButtons.ts";
 import { NewGroupsViews } from "./GroupsViews.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import type { RandomizerCategory } from "./RandomizerCategory.ts";
@@ -14,6 +15,9 @@ export const GroupMinimum = "Randomized Group Size: Minimum";
 
 /** The accessible name of the upper end of the range. */
 export const GroupMaximum = "Randomized Group Size: Maximum";
+
+/** The names of the buttons of the cut descriptions among the groups of characters. */
+export const TowerButtons: readonly string[] = ["Tower Bosses", "Tower Humans"].map(MoreName);
 
 /**
  * Draws the category while the settings have the default values with the changes, and returns the settings. Each saved

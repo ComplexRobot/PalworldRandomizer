@@ -55,28 +55,38 @@ SMALL_BOXES = f"""(boxes => boxes.length === 0 ? ['no box'] : boxes
 # The function that gives what is wrong with each control of the part with the selector, once the page has scrolled to
 # it as far as it must: it leaves the screen, something else takes a press on it, or it is too small. The X of a tab
 # lies over the tab. A disabled control takes no press. The strip of a panel can be higher than the screen, so its title
-# has to lie inside. A control can take the presses beside it too, so a small one passes when it takes them that far. In
-# the end each part that scrolls is back at its place.
+# has to lie inside. A control can take the presses beside it too, so a small one passes when it takes them that far. An
+# open description takes the presses in place of its button. It can be higher than the screen, so the first line of each
+# of its paragraphs and items counts. In the end each part that scrolls is back at its place.
 CONTROL_FAULTS = f"""(selector => {{
     const least = {LEAST_TARGET};
     const scrollBack = {NOTE_SCROLL_PLACES}(
         [...document.querySelectorAll('.window, .page, .docked-part, .panel-body, .pop-up')]);
     const controls = [...document.querySelector(selector).querySelectorAll('button, input, textarea, select, summary')]
         .filter({IS_VISIBLE});
-    const faults = controls.flatMap(control => {{
-        control.scrollIntoView({{ block: 'nearest' }});
-        const {{ left, top, right, bottom, width, height }} = control.getBoundingClientRect();
+    const targets = controls.flatMap(control => {{
+        const description = control.closest('.long-description');
+        const parts = [...description?.querySelectorAll('p, li') ?? []];
+        return parts.length === 0 ? [[control, control, control]] : parts.map(part => [control, description, part]);
+    }});
+    const faults = targets.flatMap(([control, target, part]) => {{
+        const firstLine = document.createRange();
+        firstLine.selectNodeContents(part);
+        part.scrollIntoView({{ block: part === control ? 'nearest' : 'start' }});
+        const area = part === control ? control.getBoundingClientRect() : firstLine.getClientRects()[0];
+        const {{ left, top, right, bottom, width, height }} = area;
+        const size = target.getBoundingClientRect();
         const [middle, center] = [(left + right) / 2, (top + bottom) / 2];
         const takes = (x, y) => {{
             const hit = document.elementFromPoint(x, y);
-            return control.contains(hit) || hit?.closest('.close-tab')?.previousElementSibling === control;
+            return target.contains(hit) || hit?.closest('.close-tab')?.previousElementSibling === control;
         }};
-        const read = (control.querySelector('.panel-strip-title') ?? control).getBoundingClientRect();
+        const read = control.querySelector('.panel-strip-title')?.getBoundingClientRect() ?? area;
         const isInside = Math.min(read.left, read.top, innerWidth - read.right, innerHeight - read.bottom)
             > -{TOLERANCE};
         const isFree = control.disabled || takes(middle, center) && [left + width / 4, right - width / 4]
             .every(x => [top + height / 4, bottom - height / 4].every(y => takes(x, y)));
-        const isLarge = Math.min(width, height) >= least || [-least / 2, least / 2]
+        const isLarge = Math.min(size.width, size.height) >= least || [-least / 2, least / 2]
             .every(distance => takes(middle + distance, center) && takes(middle, center + distance));
         const wrong = [[isInside, 'outside the screen'], [isFree, 'covered'], [isLarge, 'too small']]
             .filter(([isRight]) => !isRight).map(([, fault]) => fault);

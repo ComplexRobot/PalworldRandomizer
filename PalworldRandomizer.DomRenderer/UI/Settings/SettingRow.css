@@ -31,33 +31,76 @@
     margin: 0;
 }
 
-.setting-description > :not(:last-child) {
-    margin-bottom: var(--space-m);
+.setting-description > * + * {
+    margin-top: var(--space-m);
 }
 
 .setting-description > ul {
     padding-inline-start: var(--space-xl);
 }
 
-/* The link of a long description follows the last paragraph after a space. After a list it has a line of its own. */
-.long-description > p:nth-last-child(2) {
-    display: inline;
-}
-
-.long-description > p:nth-last-child(2)::after {
-    content: " ";
-}
-
-/* The paddings make the link large enough for a finger, and the margins keep its line as high as the others. */
-.description-link {
-    min-width: var(--least-target-size);
-    margin-block: calc(-1 * var(--space-s));
-    padding-block: var(--space-s);
-    border-radius: var(--radius-s);
-    color: var(--color-accent-text);
-    text-decoration: underline;
+/* A click anywhere on a long description opens or cuts it. */
+.long-description {
+    position: relative;
     cursor: pointer;
+}
+
+/* No line breaks before an ellipsis, and none between it and the button. */
+.description-end {
+    white-space: nowrap;
+}
+
+/*
+    The button is larger than its symbol by its padding, because a finger needs more room than the symbol has. The
+    symbol is level with the letters, and the margins above and below the button keep its line as high as the others.
+*/
+.description-button {
+    display: inline-block;
+    margin: calc(-1 * var(--space-s)) 0 calc(-2 * var(--space-s)) calc(0.3125rem - var(--space-s));
+    padding: var(--space-s);
+    color: var(--color-text-dim);
+    vertical-align: text-top;
+    cursor: inherit;
+}
+
+/* A contrast theme draws the transparent border. */
+.open-symbol {
+    display: block;
+    width: 1.0625rem;
+    height: 1rem;
+    border: var(--line-width) solid transparent;
+    border-radius: var(--radius-s);
+    background: var(--color-raised);
+}
+
+.open-symbol > svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    fill: none;
+    stroke: currentcolor;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.long-description:hover .description-button {
+    color: var(--color-text);
+}
+
+.long-description:hover .open-symbol {
+    background: var(--color-hover);
+}
+
+/* While the whole description shows, only the ring of the focus shows the button, and the text takes each press. */
+.description-button[aria-expanded="true"] {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+    padding: 0;
     outline-offset: 0;
+    pointer-events: none;
 }
 
 .setting-control {

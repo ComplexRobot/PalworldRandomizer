@@ -5,7 +5,7 @@ import { userEvent } from "@testing-library/user-event";
 import { type ReactNode, useState } from "react";
 import EnglishTexts from "../../../PalworldRandomizer.Core/Metadata/Locales/en.yml";
 import { HasFocus } from "../Shared/TestFocus.ts";
-import { DescriptionLinkWords } from "./DescriptionLinkWords.ts";
+import { DescriptionButtonWords } from "./DescriptionButtonWords.ts";
 import { MemberGroup } from "./MemberGroup.tsx";
 
 /** The name of the group of every test. */
@@ -29,7 +29,7 @@ function HeldGroup(properties: IHeldGroupProperties): ReactNode {
     const [isOpen, setIsOpen] = useState(false);
     const [isOn, setIsOn] = useState<boolean | null>(null);
     return <MemberGroup Label={_label} Description={_description} IsDisabled={isDisabled}
-        LinkWords={DescriptionLinkWords(EnglishTexts)}
+        ButtonWords={DescriptionButtonWords(EnglishTexts)}
         State={isOn === null ? "Mixed" : isOn ? "On" : "Off"} OnSwitch={setIsOn} IsOpen={isOpen} OnOpen={setIsOpen}>
         {members}
     </MemberGroup>;

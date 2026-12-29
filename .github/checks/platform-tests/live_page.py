@@ -1,6 +1,6 @@
-# Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, the
-# licenses, the borders of a page, docking by the keys alone, the keys that a web view would act on itself and what a
-# user drops on the page. live_desktop.py runs them.
+# Live tests of the page of the published desktop app: typed text, the keys that edit it, the New Tab page, a panel, a
+# long description, the licenses, the borders of a page, docking by the keys alone, the keys that a web view would act
+# on itself and what a user drops on the page. live_desktop.py runs them.
 import sys
 from collections.abc import Callable
 
@@ -15,6 +15,7 @@ from cases.new_tab_page import FOUND_PAGE, PAGES, SEARCH
 from cases.panel_cases import hidden_panel_opens_again
 from cases.panel_move_cases import dragging_a_panel_moves_it
 from cases.panel_page import CLICK_PAGE_BUTTON
+from cases.randomizer_cases import clicks_open_and_cut_a_description
 from cases.search_cases import TYPED, typing_needs_no_click
 from cases.settings_page import CLICK_SETTINGS_BUTTON
 from cases.shortcuts import COPY, MARK_ALL, PASTE
@@ -110,6 +111,11 @@ class PageTests(DesktopTestCase):
     def test_a_hidden_panel_opens_again(self) -> None:
         with self.session() as session:
             hidden_panel_opens_again(self.shared_steps(session))
+
+    # A click on the button of a long description shows it whole, and a click on its text cuts it again.
+    def test_a_click_opens_and_cuts_a_description(self) -> None:
+        with self.session() as session:
+            clicks_open_and_cut_a_description(self.shared_steps(session))
 
     # A drag of the header of a panel moves it to the other side of its page, and Escape ends such a drag without a
     # move.

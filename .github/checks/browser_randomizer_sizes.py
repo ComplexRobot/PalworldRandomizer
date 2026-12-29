@@ -12,7 +12,8 @@ from browser_desktop_window import DRAWN_BUTTONS, show_window
 from browser_page import NEXT_DRAWN
 from browser_phone import CONTROL_FAULTS
 from browser_randomizer_parts import (CATEGORY, CATEGORY_SELECTOR, CONTROL_COUNTS, CONTROLS, LEVELS, NAME_OF,
-    NUMBER_ROLE, SWITCH_ROLE, WEIGHT_ROW, open_category, open_randomizer, press_link)
+    NUMBER_ROLE, SWITCH_ROLE, SYMBOL_SELECTOR, WEIGHT_ROW, last_part_of, open_category, open_description,
+    open_randomizer, press_in_description)
 from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, PHONE, STANDARD
 from cases.randomizer_cases import SCALE_MODE
 from desktop.least_window import LEAST_SIZE
@@ -65,10 +66,10 @@ STRAY_SWITCHES = f"""[...{CATEGORY}.querySelectorAll('{ROW_CONTROLS}')].flatMap(
     }}).map({NAME_OF});
 }})"""
 
-# Each two lines of texts, controls or bars of the category that overlap. A text of several lines counts line by line,
-# because the link of a description can stand beside the last one.
+# Each two lines of texts, controls or bars of the category that overlap, where the symbol of a cut description counts
+# as a control. A text of several lines counts line by line, because the symbol stands beside the last one.
 OVERLAPS = f"""(() => {{
-    const controls = [...{CATEGORY}.querySelectorAll('input, select, .weight-bar')]
+    const controls = [...{CATEGORY}.querySelectorAll('input, select, .weight-bar, {SYMBOL_SELECTOR}')]
         .map(part => [part.ariaLabel ?? part.className, part.getBoundingClientRect()]);
     const linesOf = text => {{
         const range = document.createRange();
@@ -150,11 +151,11 @@ def check_window(page, results, window, pixels, press, place):
         page.save_screenshot(f"Randomizer-{title}-{window}-{pixels}")
 
         if title == LEVELS:
-            press_link(page, SCALE_MODE, press, True)
+            open_description(page, SCALE_MODE, press)
             check_whole(page, results, title, f"with an open description {state}")
             check_places(page, results, f"with an open description {state}", place)
             page.save_screenshot(f"Randomizer-open-description-{window}-{pixels}")
-            press_link(page, SCALE_MODE, press, False)
+            press_in_description(page, SCALE_MODE, press, last_part_of(SCALE_MODE), False)
 
 
 # Runs the checks of the windows of a computer on the page once the app runs.

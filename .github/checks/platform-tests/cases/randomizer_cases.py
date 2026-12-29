@@ -2,9 +2,11 @@ from cases.browser import Browser
 from cases.case import Case
 from cases.case_context import CaseContext
 from cases.damaged_settings import DAMAGED_SETTINGS, DAMAGED_TITLE, RANDOMIZER_DEFAULTS
+from cases.new_tab_page import RANDOMIZER_PAGE
 from cases.panel_cases import SPACE
 from cases.randomizer_page import RandomizerPage
 from driver.app_data import CLOSE_MESSAGE, RANDOMIZER_FILE, SETTINGS_FOLDER
+from driver.control import Control
 from driver.key import Key
 from driver.point import Point
 
@@ -35,10 +37,14 @@ LEAST_WEIGHT = "Random Weight Range: Minimum"
 RARITY_WEIGHTS = "Rarity-Based Weights"
 RARITY_WEIGHT = "Weight Of Each Rarity: Rarity 1"
 
-# The two words of the link of a long description, and the name of the link of the first option for a screen reader.
-MORE = "more..."
-LESS = "less"
-WEIGHTS_LINK = f"{MORE} {RANDOM_WEIGHTS}"
+# The words before the name of a setting in the name of the button of its long description, while the description is cut
+# and while it shows whole. The names of the button of the first option and of that of the first level, which also has
+# the other one.
+MORE = "Show more"
+LESS = "Show less"
+WEIGHTS_BUTTON = f"{MORE} {RANDOM_WEIGHTS}"
+CUT_LEVEL = f"{MORE} Overworld"
+WHOLE_LEVEL = f"{LESS} Overworld"
 
 # The switch that chooses whether a start brings the changed values back.
 AUTO_RESTORE = "Auto-Restore Settings"
@@ -67,6 +73,7 @@ MESSAGE_TEXTS = (DAMAGED_TITLE, DAMAGED_RANDOMIZER_TEXT)
 # The names of the cases.
 CONTROLS_CASE_NAME = "Drags, keys and clicks change each kind of setting, but no disabled one"
 SAVING_CASE_NAME = "A reload keeps the changed settings unless Auto-Restore Settings is off"
+DESCRIPTION_CASE_NAME = "A click on its button shows a whole description, and one on the text cuts it again"
 
 
 # The user changes a number by a drag, another one by the keys, and one control of each other kind.
@@ -179,12 +186,12 @@ def _wait_for_keys(page: RandomizerPage, step: str, name: str) -> None:
 
 
 # A click chooses the first option in place of the second one, and Down then the second one again. On the way back from
-# the number to the option, the keys stop at the link of the description.
+# the number to the option, the keys stop at the button of the description.
 def _choose_an_option(context: CaseContext, page: RandomizerPage) -> None:
     page.click(RANDOM_WEIGHTS)
     _wait_for_option(page, f"click {RANDOM_WEIGHTS!r}", RANDOM_WEIGHTS, RARITY_WEIGHTS)
-    _go_from_number(context, page, LEAST_WEIGHT, WEIGHTS_LINK, Key.SHIFT)
-    _press_tab(context, page, WEIGHTS_LINK, RANDOM_WEIGHTS, Key.SHIFT)
+    _go_from_number(context, page, LEAST_WEIGHT, WEIGHTS_BUTTON, Key.SHIFT)
+    _press_tab(context, page, WEIGHTS_BUTTON, RANDOM_WEIGHTS, Key.SHIFT)
     context.actions.press_keys(Key.DOWN)
     _wait_for_option(page, "press Down", RARITY_WEIGHTS, RANDOM_WEIGHTS)
 
@@ -204,7 +211,7 @@ def _go_from_number(context: CaseContext, page: RandomizerPage, number: str, con
 
 
 # Brings the keys from the one control to the other one with the Tab key and the given modifiers. Safari goes to a
-# switch, an option or a link only while Option is held.
+# switch, an option or a button only while Option is held.
 def _press_tab(context: CaseContext, page: RandomizerPage, start: str, control: str, *modifiers: Key) -> None:
     option = (Key.ALT,) if context.profile.browser is Browser.SAFARI else ()
     context.actions.press_keys(*modifiers, *option, Key.TAB)
@@ -261,9 +268,35 @@ def _message(context: CaseContext) -> list[str]:
     return [text for text in MESSAGE_TEXTS if locators.named(text)]
 
 
-# The cases of the settings of the randomizer, the same in every browser. The driver of the desktop app does not read
-# the controls from the page.
+# A click on the button of a cut description shows the whole one. The button then lies invisible around the text and
+# takes no press, so that a click in its middle hits the text, which cuts the description again.
+def clicks_open_and_cut_a_description(context: CaseContext) -> None:
+    for name in (RANDOMIZER_PAGE, LEVEL_ADJUSTMENT):
+        context.click_button(f"look for {name!r}", name)
+
+    _click_description(context, "click the button", CUT_LEVEL, WHOLE_LEVEL)
+    _click_description(context, "click the text", WHOLE_LEVEL, CUT_LEVEL)
+
+
+# Clicks the middle of the button that has the one name, once it is at rest, and requires that it then has the other
+# one.
+def _click_description(context: CaseContext, step: str, before: str, after: str) -> None:
+    button, = context.wait_at_rest(f"look for {before!r}", f"one button {before!r}",
+        lambda: context.locators().buttons(CUT_LEVEL, WHOLE_LEVEL), lambda buttons: _names(buttons) == [before])
+    context.actions.click(button.bounds.center)
+    context.settle(step, f"one button {after!r}", lambda: _names(context.locators().buttons(CUT_LEVEL, WHOLE_LEVEL)),
+        lambda names: names == [after])
+
+
+# The names of the controls.
+def _names(controls: list[Control]) -> list[str]:
+    return [control.name for control in controls]
+
+
+# The cases of the settings of the randomizer. The driver of the desktop app does not read the controls from the page,
+# so only the case of a description is the same on every target.
 RANDOMIZER_CASES = (
     Case(CONTROLS_CASE_NAME, each_kind_of_setting_changes, needs_page_orders=True),
     Case(SAVING_CASE_NAME, reload_keeps_the_changed_settings, needs_page_orders=True),
+    Case(DESCRIPTION_CASE_NAME, clicks_open_and_cut_a_description),
 )

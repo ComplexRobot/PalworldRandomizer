@@ -1,7 +1,7 @@
 # The rows and controls of the Randomizer Settings page as several files of the browser checks read and use them: the
 # controls of the category that shows, by their names, with their values and which of them are disabled, a range of two
-# numbers, how far a drag changes a number, the link of a long description, and the way to open a category, to press a
-# control or a link, to find the place of a number and to choose in a dropdown.
+# numbers, how far a drag changes a number, a long description, its button and its last part, and the way to open a
+# category, to press a control or a description, to find the place of a number and to choose in a dropdown.
 import json
 import time
 from types import MappingProxyType
@@ -53,12 +53,18 @@ CATEGORY_SELECTOR = ".randomizer-category:not([hidden] *)"
 CATEGORY = f"{SHOWN_PAGE}.querySelector('{CATEGORY_SELECTOR}')"
 CONTROLS = f"[...{CATEGORY}.querySelectorAll(':is(input, select):not(.member-tools *)')]"
 
-# The selector of the link of a long description, and all links of the category.
-LINK_SELECTOR = ".description-link"
-LINKS = f"[...{CATEGORY}.querySelectorAll('{LINK_SELECTOR}')]"
+# The selectors of a long description, of its button and of the symbol in this, which only shows while the description
+# is cut, and all these buttons of the category.
+LONG_DESCRIPTION = ".long-description"
+BUTTON_SELECTOR = ".description-button"
+SYMBOL_SELECTOR = ".open-symbol"
+BUTTONS = f"[...{CATEGORY}.querySelectorAll('{BUTTON_SELECTOR}')]"
 
-# How many links each category has at a first start, which are 19 together.
-LINK_COUNTS = MappingProxyType({AREAS: 0, AREA_GROUPS: 2, SPAWN_GROUPS: 2, PROBABILITY: 5, SPAWNS: 2, LEVELS: 8,
+# The function that gives the last paragraph or item of the open description around the button.
+LAST_PART_OF = f"(button => [...button.closest('{LONG_DESCRIPTION}').querySelectorAll('p, li')].at(-1))"
+
+# How many long descriptions each category has at a first start, which are 19 together.
+LONG_COUNTS = MappingProxyType({AREAS: 0, AREA_GROUPS: 2, SPAWN_GROUPS: 2, PROBABILITY: 5, SPAWNS: 2, LEVELS: 8,
     COUNTS: 0, ADDITIONAL: 0})
 
 # The unit at the end of the names of some controls, and the function that gives the name of the control without it.
@@ -83,10 +89,21 @@ def control_of(name):
     return f"{CONTROLS}.find(control => {NAME_OF}(control) === {json.dumps(name)})"
 
 
-# The link in the description of the row with the name, whichever of its two words it has.
-def link_of(name):
-    names = json.dumps([f"{word} {name}" for word in (MORE, LESS)])
-    return f"{LINKS}.find(link => {names}.includes(link.ariaLabel))"
+# The button in the description of the row with the name, whether it shows more or less.
+def button_of(name):
+    names = json.dumps([f"{words} {name}" for words in (MORE, LESS)])
+    return f"{BUTTONS}.find(button => {names}.includes(button.ariaLabel))"
+
+
+# The long description of the row with the name, with its button in it.
+def description_of(name):
+    return f"{button_of(name)}.closest('{LONG_DESCRIPTION}')"
+
+
+# The last paragraph or item of the open description of the row with the name. Its middle can be in reach in a window
+# that is too low for that of the whole description.
+def last_part_of(name):
+    return f"{LAST_PART_OF}({button_of(name)})"
 
 
 # The value of the control with the name.
@@ -140,12 +157,17 @@ def click_control(page, name, is_on):
     page.wait_for(value_of(name), is_on)
 
 
-# Presses the link of the row with the name, which then shows the whole description or its start as told. Waits first,
-# because the page would drop a tap right after another one at the same place as the second one of a double tap.
-def press_link(page, name, press, is_open):
+# Presses the element in the long description of the row with the name, which then shows whole or cut as told. Waits
+# first, because the page would drop a tap right after another one at the same place as the second one of a double tap.
+def press_in_description(page, name, press, element, is_open):
     time.sleep(SETTLE_SECONDS)
-    press(shown(page, link_of(name)))
-    page.wait_for(f"{link_of(name)}.ariaExpanded", json.dumps(is_open))
+    press(shown(page, element))
+    page.wait_for(f"{button_of(name)}.ariaExpanded", json.dumps(is_open))
+
+
+# Opens the long description of the row with the name by its button.
+def open_description(page, name, press):
+    press_in_description(page, name, press, button_of(name), True)
 
 
 # Goes through the choices of the dropdown with the name by the key until it has the choice.
