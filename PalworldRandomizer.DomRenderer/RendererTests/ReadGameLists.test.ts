@@ -11,7 +11,7 @@ const _areaCount = 400;
 const _characterCount = 1186;
 
 /** The number of languages of the app. */
-const _languageCount = 17;
+const _languageCount = 18;
 
 /** The most characters of the error about a long message that the test takes for a short one. */
 const _shortError = 1500;
@@ -170,7 +170,7 @@ await test("the error of a long message repeats only its start", () => {
         && error.message.includes(message.slice(0, 500)) && error.message.length < _shortError);
 });
 
-await test("the page reads the lists of 400 areas and 1,186 characters in 17 languages in less than 50 ms", () => {
+await test("the page reads the lists of 400 areas and 1,186 characters in 18 languages in less than 50 ms", () => {
     const message = MessageWith(LargeLists());
     const times = NumbersTo(_reads).map(() => {
         const start = performance.now();

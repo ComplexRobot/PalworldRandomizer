@@ -9,7 +9,7 @@ public sealed class LanguageListTests {
     /// <summary>
     /// The number of languages the selector offers.
     /// </summary>
-    private const int _languageCount = 17;
+    private const int _languageCount = 18;
 
     /// <summary>
     /// The code of English.

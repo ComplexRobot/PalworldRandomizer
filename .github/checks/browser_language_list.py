@@ -23,7 +23,7 @@ def language_row(place):
     return f"{MENU}?.querySelectorAll('[role=\"menuitemradio\"]')[{place}]"
 
 
-# Opens the language list, saves a screenshot of it and chooses its second language, Español under English.
+# Opens the language list, saves a screenshot of it and chooses its second language, European Spanish.
 def choose_second_language(page):
     second = language_row(1)
     page.click_element(LANGUAGE_BUTTON)

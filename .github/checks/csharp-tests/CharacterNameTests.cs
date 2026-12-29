@@ -16,7 +16,7 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
     /// <summary>The English name of the human.</summary>
     private const string _englishHuman = "Made-up Human";
 
-    /// <summary>The Spanish name of the human.</summary>
+    /// <summary>The European Spanish name of the human.</summary>
     private const string _spanishHuman = "Humano inventado";
 
     /// <summary>A human of a tower boss whose name the app holds.</summary>
@@ -35,13 +35,14 @@ public sealed class CharacterNameTests : MadeUpGameFileTests {
 
     /// <summary>
     /// Each language has its own names once the archive is closed. Japanese comes from the tables outside the folders
-    /// of the languages, es-ES from the folder es, and a language that the game files lack has the English names. A
-    /// placeholder of the game is no name.
+    /// of the languages, es-ES from the folder es, es-419 from the folder es-MX, and a language that the game files
+    /// lack has the English names. A placeholder of the game is no name.
     /// </summary>
     [TestCase("en", _englishPal, _englishHuman)]
     [TestCase("ja", "架空のパル", "架空の人間")]
     [TestCase("de", "Erfundenes Pal", null)]
     [TestCase("es-ES", "Pal inventado", _spanishHuman)]
+    [TestCase("es-419", "Pal imaginario", "Humano imaginario")]
     [TestCase("nl", _englishPal, _englishHuman)]
     [TestCase("fr", _englishPal, _englishHuman)]
     public void EachLanguageHasItsNames(string language, string pal, string? human) {

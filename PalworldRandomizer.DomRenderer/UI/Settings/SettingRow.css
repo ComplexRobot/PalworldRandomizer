@@ -4,7 +4,7 @@
     choice of the dropdowns on a page needs.
 */
 .setting-row {
-    --longest-choice: 8.7;
+    --longest-choice: 11.5;
 
     container-type: inline-size;
     display: flex;

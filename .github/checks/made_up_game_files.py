@@ -70,6 +70,7 @@ NAMES = {
     "en": ("Made-up Pal", "Made-up Human"),
     "de": ("Erfundenes Pal", "de_Text"),
     "es": ("Pal inventado", "Humano inventado"),
+    "es-MX": ("Pal imaginario", "Humano imaginario"),
 }
 
 # The places in ELEMENT_NAMES of the element types of PAL, and the kinds of work suitability that it has with their
@@ -330,8 +331,8 @@ def name_tables():
         for name, text_id, text in (("PalNameTextTable", PAL_TEXT, pal), ("HumanNameTextTable", HUMAN, human))]
 
 
-# The path of the table of the Spanish names of the Pals with its package, whose second row uses a column that the
-# mapping file lacks.
+# The path of the table of the European Spanish names of the Pals with its package, whose second row uses a column that
+# the mapping file lacks.
 def damaged_name_table():
     types = structs({})
     types[TEXT_ROW][NEW_COLUMN] = NUMBER
@@ -625,9 +626,9 @@ def missing_pictures_archive():
 
 
 # The changes that break what only the lists of the page need. The German table of the words cannot be read to its end,
-# and the Japanese one is missing. The Spanish one lacks the word for an alpha, and the English table with the word for
-# a predator is missing. The picture of water is missing, that of fire ends too early, the widget leads to none of ice,
-# and the symbol for an alpha is no package.
+# and the Japanese one is missing. The European Spanish one lacks the word for an alpha, and the English table with the
+# word for a predator is missing. The picture of water is missing, that of fire ends too early, the widget leads to none
+# of ice, and the symbol for an alpha is no package.
 def broken_lists():
     types = structs({})
     types[TEXT_ROW][NEW_COLUMN] = NUMBER
@@ -670,7 +671,7 @@ def columns_with_new_work():
 
 
 # An archive as after an update of the game with a new element type and a new kind of work suitability, which only
-# NEW_PAL has. With words, both have one in every language but Spanish, and the type has a picture.
+# NEW_PAL has. With words, both have one in every language but European Spanish, and the type has a picture.
 def new_values_archive(has_words):
     pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index(NEW_ELEMENT), "ElementType2": ELEMENT_NAMES.index("Fire"),
         "WorkSuitability_Watering": 1, f"WorkSuitability_{NEW_WORK}": 2}
@@ -689,7 +690,7 @@ def new_values_archive(has_words):
 # The folder of each language of the app in an archive, or none for Japanese, as GameLanguages.cs finds them.
 def language_folders():
     codes = re.findall(r"^- \{code: ([\w-]+),", read(CORE / "Metadata" / "Languages.yml"), re.MULTILINE)
-    return [{"ja": None, "es-ES": "es"}.get(code, code) for code in codes]
+    return [{"ja": None, "es-ES": "es", "es-419": "es-MX"}.get(code, code) for code in codes]
 
 
 # The number of Pals in each cage of the large archive, about the mean of the areas of the real game.
@@ -753,8 +754,8 @@ FILES = {
     # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
     # because the row of a cage uses a column that the mapping file lacks.
     "archive_updated_cages.pak": lambda: changed_archive(*cage_table(has_new_column=True)),
-    # Pass the test and the loading, although the table of the Spanish names of the Pals cannot be read to its end or
-    # has no rows.
+    # Pass the test and the loading, although the table of the European Spanish names of the Pals cannot be read to its
+    # end or has no rows.
     "archive_damaged_names.pak": lambda: changed_archive(*damaged_name_table()),
     "archive_empty_names.pak": lambda: changed_archive(*table_at(structs({}), SPANISH_PAL_NAMES, TEXT_ROW, {})),
     # Passes the test and the loading, and its characters find their icons in every way.

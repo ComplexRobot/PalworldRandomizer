@@ -25,7 +25,8 @@ ALPHAS = "Alpha Pals"
 ADDITIONAL_SYMBOLS = "Additional Symbols"
 FIELDS = ["green_A", "plain"]
 
-# The names of the first Pal in English and in Spanish, the second language of the list, and the code of that one.
+# The names of the first Pal in English and in European Spanish, the second language of the list, and the code of that
+# one.
 ENGLISH, SPANISH = (NAMES[folder][0] for folder in ("en", "es"))
 SPANISH_CODE = "es-ES"
 

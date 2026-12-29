@@ -3,6 +3,7 @@
 # of the game, which begin with the word for language that CLDR leaves out.
 - {code: en, country: US, name: "English"}
 - {code: es-ES, country: ES, name: "Español (España)"}
+- {code: es-419, country: MX, name: "Español (Latinoamérica)"}
 - {code: fr, country: FR, name: "Français"}
 - {code: de, country: DE, name: "Deutsch"}
 - {code: pt-BR, country: BR, name: "Português (Brasil)"}

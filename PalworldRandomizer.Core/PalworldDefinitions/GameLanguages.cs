@@ -20,8 +20,14 @@ public static class GameLanguages {
     /// <summary>The code of European Spanish.</summary>
     private const string _europeanSpanish = "es-ES";
 
-    /// <summary>The folder of European Spanish in the archive, beside <c>es-MX</c>.</summary>
+    /// <summary>The folder of European Spanish in the archive.</summary>
     private const string _europeanSpanishFolder = "es";
+
+    /// <summary>The code of Latin American Spanish.</summary>
+    private const string _latinAmericanSpanish = "es-419";
+
+    /// <summary>The folder of Latin American Spanish in the archive.</summary>
+    private const string _latinAmericanSpanishFolder = "es-MX";
 
     /// <summary>Reads the codes of the languages from <c>Metadata/Languages.yml</c>, in file order.</summary>
     public static IReadOnlyList<string> ReadCodes() {
@@ -38,6 +44,7 @@ public static class GameLanguages {
     public static string PathIn(string language, string path) => language switch {
         _japanese => path,
         _europeanSpanish => PathInFolder(_europeanSpanishFolder, path),
+        _latinAmericanSpanish => PathInFolder(_latinAmericanSpanishFolder, path),
         _ => PathInFolder(language, path),
     };
 

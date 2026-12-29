@@ -39,6 +39,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         AssertWords(words["en"], "en", ("Level", null));
         AssertWords(words["ja"], "ja");
         AssertWords(words["es-ES"], "es");
+        AssertWords(words["es-419"], "es-MX");
         AssertWords(words["de"], "de", ("Level", null), ("TowerBoss", "Made-up TowerBoss in en"));
         AssertWords(words["nl"], "en", ("Level", null));
     }

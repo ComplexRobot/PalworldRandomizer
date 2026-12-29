@@ -35,7 +35,7 @@ LIST_KEY_PRESSES = [("Space", 0, [True, 0, False, 0]), ("ArrowDown", 0, [True, 1
 
 # The place of the last language. The key presses that choose it from the closed list with the second language chosen
 # and open the list again, which opens at the current language each time, and those that then choose the second one.
-LAST_LANGUAGE = 16
+LAST_LANGUAGE = 17
 LAST_KEY_PRESSES = [("Enter", 0, [True, 1, False, 1]), ("Tab", SHIFT, [True, 0, False, 1]),
     ("Tab", SHIFT, [True, LAST_LANGUAGE, False, 1]), ("Enter", 0, [False, -1, True, LAST_LANGUAGE]),
     ("Enter", 0, [True, LAST_LANGUAGE, False, LAST_LANGUAGE])]
@@ -65,7 +65,7 @@ CURRENT_ROW_SHOWN = f"""(() => {{
 PAGE_LANGUAGE = "document.documentElement.lang"
 
 # The file name of the flag that the language button shows, or null while its picture is not loaded, and those of the
-# flags of the first and the second language, English and Español.
+# flags of the first and the second language, English and European Spanish.
 BUTTON_FLAG = (f"(flag => flag?.naturalWidth > 0 ? flag.src.split('/').pop() : null)"
     f"({LANGUAGE_BUTTON}?.querySelector('img'))")
 FIRST_FLAG = "US.png"
