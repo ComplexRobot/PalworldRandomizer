@@ -20,12 +20,8 @@ from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
 from macos.mac_file_dialog import mac_file_dialog
 from macos.mac_window_reader import MacWindowReader
-from macos.quartz_input_device import QuartzInputDevice
+from macos.quartz_input_device import SHORT_EVENT_GAP_SECONDS, QuartzInputDevice
 from macos.safari_processes import STORAGE_BLOCKED, SafariProcesses
-
-# The seconds after each key and mouse event. Safari takes the events in their order without the longer pause of the
-# desktop driver.
-SAFARI_EVENT_GAP_SECONDS = 0.01
 
 # The place among three opened addresses of the one whose tab Safari selects.
 OPENED_TAB = 2
@@ -51,7 +47,7 @@ def mac_browser_driver(application: Path, blocks_storage: bool, clock: Clock, ca
     driver = tabbed_browser_driver(OperatingSystem.MACOS, processes,
         AccessibilityControlReader(accessibility, core, window),
         MacWindowReader(accessibility, window, graphics, processes),
-        AppOnlyInputDevice(graphics, clock, accessibility, processes, SAFARI_EVENT_GAP_SECONDS),
+        AppOnlyInputDevice(graphics, clock, accessibility, processes, SHORT_EVENT_GAP_SECONDS),
         TAB_MODIFIERS[OperatingSystem.MACOS], window.activate, window.set_bounds, clock, camera, OPENED_TAB)
     dialog = mac_file_dialog(accessibility, core, window, QuartzInputDevice(graphics, clock), clock)
     return replace(driver, unseen_chords=UNSEEN_CHORDS, hard_reload=HARD_RELOAD, blocked_storage_title=DAMAGED_TITLE,

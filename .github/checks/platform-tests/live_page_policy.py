@@ -84,8 +84,8 @@ ERROR_LOG_FILE = error_log_path().relative_to(app_data_folder()).as_posix()
 # What the page may not do in the data folder: a command of Tauri with the path that it gets. The page may use each
 # command, but not at that path.
 FORBIDDEN_WORK = (("read_file", ERROR_LOG_FILE), ("read_file", f"{ICON_FOLDER}/draft.txt"),
-    ("read_text_file", SAVED_ICON), ("read_dir", ICON_FOLDER), ("exists", SAVED_ICON), ("stat", SAVED_ICON),
-    ("mkdir", f"{ICON_FOLDER}/New"), ("remove", SAVED_ICON))
+    ("read_text_file", SAVED_ICON), ("open", SAVED_ICON), ("read_dir", ICON_FOLDER), ("exists", SAVED_ICON),
+    ("stat", SAVED_ICON), ("mkdir", f"{ICON_FOLDER}/New"), ("remove", SAVED_ICON))
 
 # The text by which the script tells a path that the host refuses from every other error.
 PATH_REFUSAL = "forbidden path"

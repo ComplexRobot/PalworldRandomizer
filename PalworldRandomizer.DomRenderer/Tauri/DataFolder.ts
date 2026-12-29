@@ -1,5 +1,5 @@
 import { appLocalDataDir, join } from "@tauri-apps/api/path";
-import { exists, mkdir, readDir, readFile, remove, stat, writeFile } from "@tauri-apps/plugin-fs";
+import { exists, mkdir, open, readDir, readFile, remove, stat, writeFile } from "@tauri-apps/plugin-fs";
 import { AppDataPlace } from "./AppDataPlace.ts";
 import { FullDiskError } from "./FullDiskError.ts";
 import type { IDataFolder } from "./IDataFolder.js";
@@ -7,6 +7,41 @@ import { IsSystemError } from "./IsSystemError.ts";
 
 /** The errors of the system for a full disk, on Linux and macOS and on Windows. */
 const _fullDisk: readonly number[] = [28, 112];
+
+/**
+ * The most bytes that go to or from a file in one go. The thread of the window hands them over, and takes no key and no
+ * click while it does.
+ */
+export const PieceSize = 2_097_152;
+
+/** The start of each piece of that many bytes. Data without a byte has one piece too. */
+function PieceStarts(size: number): readonly number[] {
+    return [...Array.from({ length: Math.max(1, Math.ceil(size / PieceSize)) }).keys()]
+        .map(index => index * PieceSize);
+}
+
+/** What the file holds, read piece by piece. A file that gets shorter meanwhile gives what is left. */
+async function ReadPieces(path: string, size: number): Promise<Uint8Array> {
+    const data = new Uint8Array(size);
+    const file = await open(path, { ...AppDataPlace, read: true });
+    let length = 0;
+
+    try {
+        while (length < size) {
+            const count = await file.read(data.subarray(length, length + PieceSize));
+
+            if (count === null) {
+                break;
+            }
+
+            length += count;
+        }
+    } finally {
+        await file.close();
+    }
+
+    return data.subarray(0, length);
+}
 
 /** The app's own data folder of the user, through Tauri. The capability of the page allows the folder DotNet in it. */
 export class DataFolder implements IDataFolder {
@@ -42,8 +77,9 @@ export class DataFolder implements IDataFolder {
     }
 
     /** What the file holds. */
-    public Read(path: string): Promise<Uint8Array> {
-        return readFile(path, AppDataPlace);
+    public async Read(path: string): Promise<Uint8Array> {
+        const { size } = await stat(path, AppDataPlace);
+        return size > PieceSize ? ReadPieces(path, size) : readFile(path, AppDataPlace);
     }
 
     /**
@@ -53,7 +89,10 @@ export class DataFolder implements IDataFolder {
     public async Write(path: string, data: Uint8Array): Promise<void> {
         try {
             await mkdir(path.slice(0, path.lastIndexOf("/")), { ...AppDataPlace, recursive: true });
-            await writeFile(path, data, AppDataPlace);
+
+            for (const start of PieceStarts(data.byteLength)) {
+                await writeFile(path, data.subarray(start, start + PieceSize), { ...AppDataPlace, append: start > 0 });
+            }
         } catch (error: unknown) {
             throw IsSystemError(error, _fullDisk) ? new FullDiskError(error) : error;
         }

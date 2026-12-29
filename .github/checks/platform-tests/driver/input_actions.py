@@ -73,14 +73,29 @@ class InputActions:
 
     # Presses the keys in order and releases them in reverse order, also when a press fails.
     def press_keys(self, *keys: Key | str) -> None:
+        self._check_keys("+", keys)
+
+        with self._holding(*keys):
+            pass
+
+    # Presses and releases one key after the other, after a single check of the foreground, for a test that measures how
+    # quickly the app answers.
+    def press_in_turn(self, *keys: Key | str) -> None:
+        self._check_keys(", ", keys)
+
+        for key in keys:
+            with self._holding(key):
+                pass
+
+    # Fails for a key given as text of more than one character, and fails the step unless the app window is in the
+    # foreground. The step names the keys with the separator between them.
+    def _check_keys(self, separator: str, keys: tuple[Key | str, ...]) -> None:
         for key in keys:
             if isinstance(key, str) and len(key) != 1:
                 raise ValueError(f"A key given as text is one character, not {key!r}.")
 
-        self.require_foreground("press " + "+".join(key.value if isinstance(key, Key) else key for key in keys))
-
-        with self._holding(*keys):
-            pass
+        names = separator.join(key.value if isinstance(key, Key) else key for key in keys)
+        self.require_foreground(f"press {names}")
 
     # Presses the keys in order, holds them for the time of the block and releases them in reverse order, also when a
     # press or the release of another one fails.

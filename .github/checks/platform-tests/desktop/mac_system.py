@@ -10,14 +10,16 @@ from driver.desktop_target import DesktopTarget
 from driver.input_device import InputDevice
 from driver.rectangle import Rectangle
 from macos.accessibility import Accessibility
+from macos.app_only_input_device import AppOnlyInputDevice
 from macos.app_window import AppWindow
 from macos.core_foundation import CoreFoundation
 from macos.core_graphics import CoreGraphics
+from macos.exact_clock import ExactClock
 from macos.mac_app_process import MacAppProcess
 from macos.mac_file_dialog import MacFileDialog, mac_file_dialog
 from macos.mac_other_window import MacOtherWindow
 from macos.mac_target import mac_target
-from macos.quartz_input_device import QuartzInputDevice
+from macos.quartz_input_device import SHORT_EVENT_GAP_SECONDS, QuartzInputDevice
 from macos.visible_area import read_visible_area
 
 
@@ -42,6 +44,17 @@ class MacSystem(DesktopSystem[MacAppProcess]):
     # DesktopSystem: input without the check of the driver, which refuses a press on the window of another program.
     def free_input_device(self, target: DesktopTarget[MacAppProcess]) -> InputDevice:
         return QuartzInputDevice(CoreGraphics(CoreFoundation()), self._clock)
+
+    # DesktopSystem: a clock whose short waits last no longer than told.
+    def quick_clock(self) -> ExactClock:
+        return ExactClock()
+
+    # DesktopSystem: the driver's input with a shorter pause after each event, because the pauses of the keys would
+    # otherwise take longer than the answer of the app.
+    def quick_input_device(self, target: DesktopTarget[MacAppProcess]) -> InputDevice:
+        core = CoreFoundation()
+        return AppOnlyInputDevice(CoreGraphics(core), self.quick_clock(), Accessibility(core, self._clock), target.app,
+            SHORT_EVENT_GAP_SECONDS)
 
     # DesktopSystem: the sheet of macOS.
     def file_dialog(self, target: DesktopTarget[MacAppProcess]) -> MacFileDialog:

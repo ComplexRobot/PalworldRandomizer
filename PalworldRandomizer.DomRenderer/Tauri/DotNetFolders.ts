@@ -77,11 +77,13 @@ export class DotNetFolders implements IDotNetFolders {
         try {
             await this.RemoveRemains();
 
+            const lines: string[] = [];
+
             for (const file of files) {
-                await this._data.Write(`${folder}/${file.Path}`, file.Data);
+                const [line] = await Promise.all([LineOf(file), this._data.Write(`${folder}/${file.Path}`, file.Data)]);
+                lines.push(line);
             }
 
-            const lines = await Promise.all(files.map(LineOf));
             await this._data.Write(MarkIn(folder), new TextEncoder().encode(lines.join("\n")));
         } catch (error: unknown) {
             await this.TryRemove(folder);

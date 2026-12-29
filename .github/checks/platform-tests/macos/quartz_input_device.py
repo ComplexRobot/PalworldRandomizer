@@ -10,7 +10,13 @@ from driver.point import Point
 from macos.core_graphics import BOUNDS, LAYER, OWNER_ID, OWNER_NAME, CoreGraphics
 from macos.places import window_area
 
+# The seconds after each key and mouse event.
 EVENT_GAP_SECONDS = 0.05
+
+# The same in Safari and in a test that measures how quickly the desktop app answers. Both apps take the events in their
+# order without the longer pause.
+SHORT_EVENT_GAP_SECONDS = 0.01
+
 FLAGS_CHANGED = 12
 MOUSE_MOVED = 5
 # The lines by which a notch of the wheel toward the user turns.

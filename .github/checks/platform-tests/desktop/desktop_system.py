@@ -52,6 +52,15 @@ class DesktopSystem[App: DesktopApp](ABC):
     def free_input_device(self, target: DesktopTarget[App]) -> InputDevice:
         return target.input_device
 
+    # The clock for the waits of a test that measures how quickly the app answers. It is that of the other tests unless
+    # the system overrides this.
+    def quick_clock(self) -> Clock:
+        return self._clock
+
+    # The input for such a test of the app of the target. It is the target's own unless the system overrides this.
+    def quick_input_device(self, target: DesktopTarget[App]) -> InputDevice:
+        return target.input_device
+
     # The dialog in which the user chooses a file for the app of the target.
     @abstractmethod
     def file_dialog(self, target: DesktopTarget[App]) -> FileDialog:

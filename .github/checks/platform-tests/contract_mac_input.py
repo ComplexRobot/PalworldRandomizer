@@ -1,6 +1,6 @@
-# Contract tests of the input of the macOS driver: the turns of the wheel, and what the driver does when the system
-# fails the question which app is under the pointer or the sending of a key. They run the driver's own code on every
-# system, on stand-ins for the system calls.
+# Contract tests of the input of the macOS driver: the turns of the wheel, what the driver does when the system fails
+# the question which app is under the pointer or the sending of a key, and the clock of its exact waits. They run the
+# driver's own code on every system, on stand-ins for the system calls.
 import unittest
 from contextlib import nullcontext
 from types import SimpleNamespace
@@ -16,6 +16,7 @@ from driver.synchronizer import POLL_SECONDS
 from fakes.fake_clock import FakeClock
 from macos.app_only_input_device import ANSWER_SECONDS, AppOnlyInputDevice
 from macos.core_graphics import BOUNDS, LAYER, OWNER_ID, OWNER_NAME
+from macos.exact_clock import ExactClock
 from macos.quartz_input_device import KEY_CODES, QuartzInputDevice
 
 APP = 7
@@ -113,3 +114,11 @@ class MacInputTests(unittest.TestCase):
                 self.graphics.post_key.side_effect = None
                 device.press_key("t")
                 self.assertEqual(flags, self.graphics.post_key.call_args.args[FLAGS])
+
+    # The exact clock looks at the time until the wait is over, and never hands the system a time to sleep.
+    def test_the_exact_clock_stays_awake_until_the_wait_is_over(self) -> None:
+        with mock.patch("driver.clock.time") as system_time:
+            system_time.monotonic.side_effect = [5, 5.25, 5.5, 5.75, 6]
+            ExactClock().sleep(1)
+
+        self.assertEqual([mock.call(0)] * 3, system_time.sleep.call_args_list)

@@ -15,6 +15,7 @@ export const EntryPoints: readonly string[] = [
     "PageReports/DesktopIcons.tsx",
     "PageReports/ReportPage.ts",
     "RendererTests/FailOnLoggedErrors.ts",
+    "Tauri/ArchiveWorker.ts",
     "Tauri/Host.ts",
     "UI/StartUI.tsx",
 ];

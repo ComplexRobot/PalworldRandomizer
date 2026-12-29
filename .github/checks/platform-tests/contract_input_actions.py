@@ -57,6 +57,21 @@ class InputActionsTests(unittest.TestCase):
         self.assertEqual(["read window", "press Shift", "press Command", "press ]", "release ]", "release Command",
             "release Shift"], self.fake.events)
 
+    # Keys in turn come up before the next one goes down, and the foreground is checked once before the first.
+    def test_keys_in_turn_follow_one_check_of_the_foreground(self) -> None:
+        self.actions.press_in_turn(Key.ENTER, "a")
+
+        self.assertEqual(["read window", "press Enter", "release Enter", "press a", "release a"], self.fake.events)
+
+    # A fault: another window is in the foreground. None of the keys in turn is sent.
+    def test_no_key_in_turn_is_sent_while_another_window_is_in_the_foreground(self) -> None:
+        self.fake.window_reader.set_foreground(False)
+
+        with self.assertRaisesRegex(StepFailure, "press Enter, a: expected the app window in the foreground"):
+            self.actions.press_in_turn(Key.ENTER, "a")
+
+        self.assertEqual(["read window"], self.fake.events)
+
     # Control goes down before the pointer moves and comes up after the click, after a check of the foreground.
     def test_control_is_held_around_a_control_click(self) -> None:
         self.actions.control_click(Point(10, 20))

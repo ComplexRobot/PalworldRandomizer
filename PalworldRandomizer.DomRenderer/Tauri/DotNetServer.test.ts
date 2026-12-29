@@ -5,8 +5,10 @@ import { test } from "node:test";
 import { createTarGzip } from "nanotar";
 import { DotNetServer } from "./DotNetServer.ts";
 import type { FetchFile } from "./FetchFile.js";
+import type { IArchiveTask } from "./IArchiveTask.js";
 import type { IDotNetFile } from "./IDotNetFile.js";
 import { LoadFile, LongestSilence } from "./LoadFile.ts";
+import { FilesIn, UnpackArchive } from "./UnpackArchive.ts";
 
 /** The folder of Microsoft's server that holds what the tests ask for. */
 const _server = "https://builds.dotnet.microsoft.com/dotnet";
@@ -81,10 +83,15 @@ async function StaySilent(...request: Parameters<FetchFile>): Promise<Response> 
     throw new Error("Request cancelled");
 }
 
+/** Unpacks the archive as the worker does, whose answer reaches the page as a copy. */
+async function Unpack(task: IArchiveTask): Promise<readonly IDotNetFile[]> {
+    return FilesIn(structuredClone(await UnpackArchive(task)));
+}
+
 /** Loads the newest patch for the system from the server, and tells the part that arrived. */
 async function Download(fetchFile: FetchFile, runtimeId = _runtimeId,
     progressed: (percent: number | null) => void = () => undefined): Promise<readonly IDotNetFile[]> {
-    const server = new DotNetServer(fetchFile, runtimeId);
+    const server = new DotNetServer(fetchFile, Unpack, runtimeId);
     return server.Load(await server.Newest(), progressed);
 }
 
