@@ -6,6 +6,7 @@ import { SymbolText } from "../Shared/SymbolText.tsx";
 import { TextOf, TextWith } from "../Texts/Texts.ts";
 import { ActiveFilters } from "./ActiveFilters.tsx";
 import { ChangeQuery } from "./ChangeQuery.ts";
+import { FilterFocusOptions } from "./FilterFocus.ts";
 import { FilterPanel } from "./FilterPanel.tsx";
 import type { IGroupsView } from "./IGroupsView.ts";
 import type { ILoadedMembers } from "./ILoadedMembers.ts";
@@ -71,8 +72,8 @@ export function MemberTools(properties: IMemberToolsProperties): ReactNode {
         {showsFilters && <FilterPanel {...tools} Id={panelId} />}
         {loaded.IsFiltering && <div className="tool-row">
             <ShownSwitch Shown={loaded.Names} Disabled={properties.Disabled} Randomizer={randomizer} Texts={texts} />
-            <ActiveFilters {...tools} OnRemoved={() => {
-                filterButton.current?.focus();
+            <ActiveFilters {...tools} OnNoneLeft={() => {
+                filterButton.current?.focus(FilterFocusOptions);
             }} />
         </div>}
     </div>;

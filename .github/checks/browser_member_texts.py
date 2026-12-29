@@ -1,18 +1,19 @@
 # The checks of long texts at the lists of areas and characters in a real browser, for browser_subpath.py. On the tiles,
 # the browser may break the word for a kind at a syllable of its language, a word as long as some languages need stays
 # whole, and no letter of a name stands alone on its last line. On a phone with a touch screen, the control for the
-# order has text as large as that of the search box and shows its longest choice whole, as the search box shows its
-# hint.
+# order has text as large as that of the search box and shows its longest choice whole. The search box shows its hint
+# whole in small windows, also with large text.
 from browser_app import TOLERANCE
 from browser_category_parts import CUT_DROPDOWNS
 from browser_game_data import made_up_folder, start_without_files
 from browser_language_list import LANGUAGE_LIST
 from browser_member_filters import ORDER
 from browser_member_parts import LAY_OUT_ALL, LAY_OUT_NEAR, MEMBER_SEARCH, TILES, load_game, open_group
+from browser_page import PAGE_HEIGHT, PAGE_WIDTH
 from browser_pages import check_text_size
 from browser_randomizer_parts import AREAS, SPAWNS, open_category
 from browser_randomizer_sizes import WIDE_PARTS
-from browser_text_size import CUT_TEXTS, LARGER_PHONE
+from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, PHONE, STANDARD
 from made_up_game_files import PAL, TEXT_ROW, WORDS, areas_archive, localized_path, structs, table_at
 
 # The group with the predator of the archive.
@@ -38,12 +39,21 @@ LONG_ORDER = "Erfundene Registernummern"
 KIND_WORD = f"""(word => [word.textContent, word.lang, getComputedStyle(word).hyphens])(
     {TILES}[0].querySelector('.kind-word'))"""
 
-# Whether the search box shows its hint whole. A copy of the box holds the hint as its text, which it can scroll once
-# the text is too long.
+# The windows of phones in CSS pixels, one of them turned sideways, and the text sizes in which the checks look at the
+# hint of the search box.
+PHONES = (PHONE, LARGER_PHONE, (412, 915), (480, 360))
+TEXT_SIZES = (STANDARD, 24, LARGE)
+
+# The text size of the hint of the search box.
+HINT_SIZE = f"getComputedStyle({MEMBER_SEARCH}, '::placeholder').fontSize"
+
+# Whether the search box shows its hint whole. A copy of the box holds the hint as its text in the size of the hint,
+# and can scroll once the text is too long.
 IS_HINT_WHOLE = f"""(box => {{
     const copy = box.cloneNode();
     box.after(copy);
     copy.value = box.placeholder;
+    copy.style.fontSize = {HINT_SIZE};
     const isWhole = copy.value !== '' && copy.scrollWidth <= copy.clientWidth;
     copy.remove();
     return isWhole;
@@ -109,8 +119,24 @@ def check_tile_texts(page, results, window):
 def check_tools(page, results, title):
     check_text_size(page, results, f"Text size of the order of {title} on a phone", ORDER)
     results.check_value(page, f"Orders of {title} whole on a phone", CUT_DROPDOWNS, [])
-    results.check_value(page, f"Hint of the search box of {title} whole on a phone", IS_HINT_WHOLE, True)
     page.save_screenshot(f"Tools-of-{title}-on-a-phone")
+
+
+# Checks that the hint of the search box of the open list is whole in each window that the function gives the page, with
+# each text size, and that it is as large as the text of the box on an upright phone with text of the usual size.
+def check_hint(page, results, title, resize):
+    for size, pixels in ((size, pixels) for size in PHONES for pixels in TEXT_SIZES):
+        resize(*size)
+        page.set_text_size(pixels)
+        state = f"of {title} in a window of {size} with text of {pixels} pixels by {resize.__name__}"
+        results.check_value(page, f"Hint whole {state}", IS_HINT_WHOLE, True)
+
+        if pixels == STANDARD and size[0] < size[1]:
+            results.check_value(page, f"Hint as large as the text {state}",
+                f"{HINT_SIZE} === getComputedStyle({MEMBER_SEARCH}).fontSize", True)
+
+    page.save_screenshot(f"Hint-of-{title}-by-{resize.__name__}")
+    page.set_text_size(STANDARD)
 
 
 # Runs the checks of this file on the page of a first visit.
@@ -120,6 +146,11 @@ def check_member_texts(page, results):
     with made_up_folder() as folder:
         load_game(page, results, folder, long_texts_archive(), SPAWNS)
 
+    for title in (AREAS, SPAWNS):
+        open_category(page, title, page.click_element)
+        check_hint(page, results, title, page.set_size)
+        page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
+
     open_group(page, PREDATORS, page.click_element)
     check_tile_texts(page, results, "a wide window")
     page.become_phone(*LARGER_PHONE)
@@ -127,5 +158,8 @@ def check_member_texts(page, results):
     choose_language(page, LONG_ORDER_LANGUAGE)
     page.wait_for(f"{ORDER}.options[0].text", LONG_ORDER)
     check_tools(page, results, SPAWNS)
+    check_hint(page, results, SPAWNS, page.become_phone)
+    page.become_phone(*LARGER_PHONE)
     open_category(page, AREAS, page.tap_element)
     check_tools(page, results, AREAS)
+    check_hint(page, results, AREAS, page.become_phone)

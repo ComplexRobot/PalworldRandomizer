@@ -5,7 +5,7 @@
 # it.
 import json
 
-from browser_app import IS_VISIBLE, PLUS, TOLERANCE, is_focused
+from browser_app import IS_VISIBLE, PLUS, SCROLL_ROOM_OF, TOLERANCE, is_focused
 from browser_contrast import COMPUTED_COLOR, contrast_of
 from browser_game_data import made_up_folder, start_without_files
 from browser_key_presses import repeat_until
@@ -13,9 +13,10 @@ from browser_member_parts import (GROUPS, LABEL_OF, LAY_OUT_ALL, LAY_OUT_NEAR, M
     TILES, TITLES, group_state, load_game, member_tile, open_group, reached, search_members)
 from browser_menu import tab_at
 from browser_page import NEXT_DRAWN, PAGE_HEIGHT, PAGE_WIDTH
+from browser_pages import SCROLLER
 from browser_randomizer_parts import AREAS, CATEGORY, SAVED, SPAWNS, open_category, open_randomizer
 from browser_randomizer_sizes import OVERLAPS, WIDE_PARTS
-from browser_text_size import CUT_TEXTS, LARGE, STANDARD
+from browser_text_size import CUT_TEXTS, LARGE, LARGER_PHONE, STANDARD
 from made_up_game_files import (BOSS_PREFIX, ELEMENT_NAMES, HUMAN, KNOWN_ELEMENTS, NIGHT_PAL, PAL, PAL_ELEMENTS,
     PAL_WORK, SPAWNER, areas_archive, class_of, groups, own_icons, spawn, word)
 
@@ -223,7 +224,7 @@ def check_filter(page, results):
         [f"{start}Pal 12 of the check" for start in ("", "Tower ", "", "Wild ")])
     page.save_screenshot("Two-filters")
     page.click_element(reached(page, f"{ACTIVE}[0]"))
-    results.check_value(page, "One filter left", f"[{ACTIVE}.length, {is_focused(FILTERS)}]", [1, True])
+    results.check_value(page, "One filter left", f"[{ACTIVE}.length, {is_focused(f'{ACTIVE}[0]')}]", [1, True])
     remove_all(page)
     results.check_value(page, "Groups as before the filters", OPEN_GROUPS, [NORMAL])
 
@@ -329,6 +330,31 @@ def check_keyboard(page, results):
     page.value(f"{REMOVE_ALL}.focus()")
     page.press_key("Enter")
     results.check_value(page, "Filters removed by the keyboard", f"[{ACTIVE}.length, {is_focused(FILTERS)}]", [0, True])
+
+
+# Checks in a window as small as a phone, with the open menu, that the page keeps its place when a filter goes, as far
+# as it stays long enough. The focus goes to the next active filter, from the last one to that before it, and from the
+# only one to the button of the menu.
+def check_removal(page, results):
+    page.set_size(*LARGER_PHONE)
+    show_filters(page, True)
+
+    for name in KNOWN_ELEMENTS[:3]:
+        click_value(page, word(name, "en"))
+
+    for removed, focused, left in ((0, f"{ACTIVE}[0]", 2), (1, f"{ACTIVE}[0]", 1), (0, FILTERS, 0)):
+        button = reached(page, f"{ACTIVE}[{removed}]")
+        down = page.value(f"{SCROLLER}.scrollTop")
+        page.click_element(button)
+        results.check_value(page, f"Focus with {left} filters left", f"[{ACTIVE}.length, {is_focused(focused)}]",
+            [left, True])
+        results.check_value(page, f"Place of the page with {left} filters left", f"[{down} > 0, Math.abs("
+            f"{SCROLLER}.scrollTop - Math.min({down}, {SCROLL_ROOM_OF}({SCROLLER}))) < {TOLERANCE}]", [True, True])
+        page.save_screenshot(f"Removed-filter-{left}-left")
+
+    page.set_size(PAGE_WIDTH, PAGE_HEIGHT)
+    page.wait_for(f"{TOOLS}.clientWidth > {PAGE_WIDTH / 2}", True)
+    page.value(NEXT_DRAWN)
 
 
 # What the tick box shows with the name, its state and its symbol.
@@ -536,6 +562,7 @@ def check_member_filters(page, results):
     check_filter(page, results)
     check_choices(page, results)
     check_keyboard(page, results)
+    check_removal(page, results)
     check_switches(page, results)
     check_hold(page, results)
     check_marks(page, results)

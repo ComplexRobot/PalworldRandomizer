@@ -16,6 +16,17 @@
 .tool-row > .clearable-search {
     flex: 1 1 16rem;
     min-width: 0;
+    container-type: inline-size;
+}
+
+/*
+    The hint gets smaller where the box has no room for the longest one, that of the areas. The pixels and the rem are
+    what SearchBox.css and TextBox.css leave beside it: the line, the space at both ends and the button.
+*/
+.tool-row .search-box::placeholder {
+    --longest-hint: 14;
+
+    font-size: min(1em, (100cqi - 1rem - 38px) / var(--longest-hint));
 }
 
 /*

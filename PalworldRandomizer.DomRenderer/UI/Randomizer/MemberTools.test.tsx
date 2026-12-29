@@ -81,10 +81,28 @@ await test("filters open the groups with a match, and the user removes one or al
     Assert.ok(screen.getByRole("button", { name: "Filters (2)" }));
     await Click("Remove the filter: Showing Fire");
     Assert.deepEqual([ActiveFilters(), NameOf(ValueButton("Fire"))], [["Showing Rarity 3"], "No filter for Fire"]);
-    Assert.ok(HasFocus(screen.getByRole("button", { name: "Filters (1)" })));
+    Assert.ok(HasFocus(screen.getByRole("button", { name: "Remove the filter: Showing Rarity 3" })));
     await Click("Remove all filters");
     Assert.deepEqual([ActiveFilters(), OpenedGroups()], [[], ["Humans (Aggressive)"]]);
     Assert.ok(HasFocus(screen.getByRole("button", { name: "Filters" })));
+});
+
+await test("a removed filter hands the focus to the one beside it, and the only one to Filters", async () => {
+    DrawMembers("PossiblePalSpawns", FilteredGame);
+    await ClickFilters();
+
+    for (const value of ["Fire", "Nocturnal", "Rarity 3"]) {
+        await ClickValue(value);
+    }
+
+    for (const [removed, focused] of [
+        ["Remove the filter: Showing Nocturnal", "Remove the filter: Showing Rarity 3"],
+        ["Remove the filter: Showing Rarity 3", "Remove the filter: Showing Fire"],
+        ["Remove the filter: Showing Fire", "Filters"],
+    ] as const) {
+        await Click(removed);
+        Assert.ok(HasFocus(screen.getByRole("button", { name: focused })), focused);
+    }
 });
 
 await test("each click or press of Space takes a value from nothing to included, to excluded and back", async () => {
