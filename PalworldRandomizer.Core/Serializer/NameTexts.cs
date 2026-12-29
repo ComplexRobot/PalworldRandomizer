@@ -17,15 +17,8 @@ public sealed class NameTexts(IReadOnlyDictionary<string, string?> pals, IReadOn
         string? text = character.IsPal
             ? TextOf(pals, character.OverrideNameTextId) ?? TextOf(pals, $"{NameAffixes.PalNameTextPrefix}{key}")
             : TextOf(humans, character.OverrideNameTextId);
-        return Usable(text);
+        return GameText.Usable(text);
     }
-
-    /// <summary>
-    /// The <paramref name="text"/> of the game without spaces around it, or null when it is missing, empty or only a
-    /// placeholder.
-    /// </summary>
-    internal static string? Usable(string? text) =>
-        text?.Trim() is { Length: > 0 } trimmed && !NamePatterns.PlaceholderRegex().IsMatch(trimmed) ? trimmed : null;
 
     /// <summary>
     /// The text of <paramref name="texts"/> with that ID, or null when the ID is null or has no text.

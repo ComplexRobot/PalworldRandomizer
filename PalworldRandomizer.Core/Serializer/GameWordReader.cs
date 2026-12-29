@@ -96,7 +96,7 @@ internal sealed class GameWordReader(VfsFileProvider files, IReadOnlyList<string
         foreach (string row in rows) {
             if (!texts.TryGetValue(row, out string? text)) {
                 NoteGap(row, language);
-            } else if (NameTexts.Usable(text) is string word) {
+            } else if (GameText.Usable(text) is string word) {
                 words.Add(row, word);
             }
         }

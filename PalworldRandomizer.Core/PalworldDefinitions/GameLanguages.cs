@@ -52,5 +52,5 @@ public static class GameLanguages {
     /// The path of the copy of the table at <paramref name="path"/> in the <paramref name="folder"/> of a language.
     /// </summary>
     private static string PathInFolder(string folder, string path) =>
-        $"{GameArchive.ContentRoot}/L10N/{folder}{path[GameArchive.ContentRoot.Length..]}";
+        $"{GameArchive.ContentRoot}/{GameArchive.LanguagesFolder}/{folder}{path[GameArchive.ContentRoot.Length..]}";
 }

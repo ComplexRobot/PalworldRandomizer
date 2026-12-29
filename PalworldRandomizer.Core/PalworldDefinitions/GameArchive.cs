@@ -21,6 +21,11 @@ public static partial class GameArchive {
     public const string SoftPathRoot = "/Game";
     /// <summary>The folder in the archive that <see cref="SoftPathRoot"/> stands for.</summary>
     public const string ContentRoot = "Pal/Content";
+    /// <summary>
+    /// The folder below <see cref="ContentRoot"/> with a folder for each language but Japanese, which holds the copies
+    /// of the tables in that language.
+    /// </summary>
+    public const string LanguagesFolder = "L10N";
     /// <summary>The value type of a data table column that holds soft object paths.</summary>
     public const string SoftObjectValueType = "SoftObjectProperty";
     /// <summary>The value type of a data table column that holds text.</summary>

@@ -3,14 +3,14 @@ using PalworldRandomizer.Core.Randomizer.PalSpawn;
 namespace PalworldRandomizer.Core.Randomizer;
 
 /// <summary>
-/// The areas that a run changes and the characters that it may use: the members of each group whose setting is on,
+/// The areas that a run may change and the characters that it may use: the members of each group whose setting is on,
 /// except where the changed members say otherwise.
 /// </summary>
 public sealed class MemberChoices {
     /// <summary>The group of each area and each character.</summary>
     private readonly MemberGroups _groups;
 
-    /// <summary>The names of the groups whose setting is on.</summary>
+    /// <summary>The names of the settings that are on, those of the groups among them.</summary>
     private readonly HashSet<string> _switchedOn;
 
     /// <summary>

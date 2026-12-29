@@ -58,10 +58,10 @@ public static partial class NamePatterns {
     public static partial Regex PlaceholderRegex();
 
     /// <summary>
-    /// Matches a species name and splits it into an optional <c>Quest_</c> or <c>Quest_X_</c> prefix (group
-    /// <c>prefix</c>) and the rest (group <c>name</c>). Case-insensitive.
+    /// Matches a species name. The <c>name</c> group holds the name without its optional <c>Quest_</c> or
+    /// <c>Quest_X_</c> prefix. Case-insensitive.
     /// </summary>
-    [GeneratedRegex("^(?<prefix>Quest(_[^_]+)?_)?(?<name>.+)$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
+    [GeneratedRegex("^(Quest(_[^_]+)?_)?(?<name>.+)$", RegexOptions.IgnoreCase | RegexOptions.ExplicitCapture)]
     public static partial Regex QuestNameRegex();
 
     /// <summary>

@@ -21,7 +21,7 @@ public sealed partial class GameLists {
     public IReadOnlyList<Area> Areas { get; }
 
     /// <summary>
-    /// Every character in the order of the Paldeck, in which a form without a number of its own has the place of its
+    /// Every character in the order of the Palpedia, in which a form without a number of its own has the place of its
     /// pal. Characters with the same place, and after all others those without one, have the order of their symbols, in
     /// which a number counts by its value and case does not matter.
     /// </summary>
@@ -80,7 +80,7 @@ public sealed partial class GameLists {
         Names = [.. nameLists.DistinctBy(NamesKey)];
         Dictionary<string, int> namePlaces = PlacesOf(Names.Select(NamesKey));
         Characters = [.. rows.Zip(nameLists, (character, places) => new Character(character.Symbol,
-            groups[character.Symbol], character.Row.IsBoss, KindOf(character.Symbol, character.Row)?.ToString(),
+            groups[character.Symbol], character.Row.IsBoss, KindOf(data, character.Symbol, character.Row)?.ToString(),
             data.PalIcon.GetValueOrDefault(character.Symbol), ElementsOf(data, character.Row),
             character.Row.Nocturnal, (character.Numbered ?? character.Row).Rarity, WorkOf(data, character.Row),
             character.Numbered is not null, namePlaces[NamesKey(places)]))];
@@ -137,10 +137,10 @@ public sealed partial class GameLists {
     /// a word of its own in the game and for a character that is no boss. The symbol decides, because
     /// <c>IsTowerBoss</c> is also true for <c>BOSS_KingWhale</c>, which is no boss of a tower.
     /// </summary>
-    private static CharacterKind? KindOf(string symbol, CharacterData row) {
+    private static CharacterKind? KindOf(Data data, string symbol, CharacterData row) {
         return !row.IsBoss ? null
             : HasPrefix(NameAffixes.PredatorPrefix) ? CharacterKind.Predator
-            : HasPrefix(NameAffixes.BossPrefix) && !row.IsPal ? CharacterKind.HumanBoss
+            : data.HumanBossNames.Contains(symbol) ? CharacterKind.HumanBoss
             : HasPrefix(NameAffixes.TowerBossPrefix)
                 || symbol.EndsWith(NameAffixes.TowerSuffix, StringComparison.OrdinalIgnoreCase)
                 ? CharacterKind.TowerBoss
@@ -167,7 +167,7 @@ public sealed partial class GameLists {
             .Sum(kind => 1L << kind.Index);
 
     /// <summary>
-    /// The row whose number in the Paldeck gives <paramref name="character"/> its place: its own, or else that of its
+    /// The row whose number in the Palpedia gives <paramref name="character"/> its place: its own, or else that of its
     /// species in <see cref="CharacterData.Tribe"/>. Null when neither has a number.
     /// </summary>
     private static CharacterData? NumberedRow(Data data, CharacterData character) {
@@ -217,7 +217,7 @@ public sealed partial class GameLists {
     /// <param name="Elements">The places of its element types in <see cref="ElementTypes"/>, at most two.</param>
     /// <param name="IsNocturnal">Whether it is active at night.</param>
     /// <param name="Rarity">
-    /// The rarity of the pal whose place in the Paldeck it has, or its own when it has no such place, because a boss
+    /// The rarity of the pal whose place in the Palpedia it has, or its own when it has no such place, because a boss
     /// form has another number than its pal.
     /// </param>
     /// <param name="Work">
@@ -225,7 +225,7 @@ public sealed partial class GameLists {
     /// <see cref="WorkKinds"/>.
     /// </param>
     /// <param name="IsInPalpedia">
-    /// Whether it has a place in the Paldeck, by its own number or by that of its pal.
+    /// Whether it has a place in the Palpedia, by its own number or by that of its pal.
     /// </param>
     /// <param name="Names">The place of its names in <see cref="GameLists.Names"/>.</param>
     public sealed record Character(string Symbol, string Group, bool IsBoss, string? Kind, string? Icon,

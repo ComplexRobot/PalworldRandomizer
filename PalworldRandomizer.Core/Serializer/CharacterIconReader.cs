@@ -36,7 +36,7 @@ internal sealed class CharacterIconReader {
         _characterIcons = ReadTable(AssetPaths.CharacterIconTable);
         _bossNpcIcons = ReadTable(AssetPaths.BossNpcIconTable);
         _weaponIcons = files.Files.Keys.Where(path => GameArchive.WeaponIconRegex().IsMatch(path))
-            .ToDictionary(path => $"{Path.GetFileNameWithoutExtension(path)}.png");
+            .ToDictionary(path => $"{Path.GetFileNameWithoutExtension(path)}{PngFile.Extension}");
         Save(AssetPaths.UnknownIcon, UAssetData.PalIconPath());
         Save(AssetPaths.CommonHumanIcon, UAssetData.PalIconPath(_humanFolder));
 
@@ -54,7 +54,7 @@ internal sealed class CharacterIconReader {
     /// <param name="pal">The row of the pal.</param>
     /// <param name="hasPrefix">Whether the part of the key up to its first <c>_</c> is an addition.</param>
     public string? PalIcon(string key, CharacterData pal, bool hasPrefix) {
-        string baseKey = NamePatterns.ResourceKeyRegex().Match(key).Groups["name"].Value;
+        string baseKey = WithoutAdditions(key);
         string folder = UAssetData.PalIconPath();
         return FromCharacterIcons(key, folder, key, hasPrefix ? baseKey[(baseKey.IndexOf('_') + 1)..] : baseKey,
                 pal.Tribe)
@@ -63,18 +63,26 @@ internal sealed class CharacterIconReader {
 
     /// <summary>
     /// Saves the icon of the human with the internal name <paramref name="key"/> and returns its name in the icon
-    /// store. It is the one that the boss NPC icon table has for a <c>BOSS_</c> human, else the one that the icon table
-    /// has for the key, else for the key without its additions, else the icon of the human's weapon, else the common
-    /// human icon. Returns null when that cannot be read either.
+    /// store. It is the one that the boss NPC icon table has for a boss, else the one that the icon table has for the
+    /// key, else for the key without its additions, else the icon of the human's weapon, else the common human icon.
+    /// Returns null when that cannot be read either.
     /// </summary>
-    public string? HumanIcon(string key, CharacterData human) {
-        bool isBoss = key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase);
+    /// <param name="key">The internal name.</param>
+    /// <param name="human">The row of the human.</param>
+    /// <param name="isBoss">Whether the human is a boss.</param>
+    public string? HumanIcon(string key, CharacterData human, bool isBoss) {
         string folder = UAssetData.PalIconPath(_humanFolder);
         return (isBoss ? FromTable(_bossNpcIcons, key, key, UAssetData.NpcIconPath()) : null)
-            ?? FromCharacterIcons(key, folder, key, NamePatterns.ResourceKeyRegex().Match(key).Groups["name"].Value)
+            ?? FromCharacterIcons(key, folder, key, WithoutAdditions(key))
             ?? WeaponIcon(key, human)
             ?? Picture(key, AssetPaths.CommonHumanIcon, folder);
     }
+
+    /// <summary>
+    /// The <paramref name="key"/> without the additions that <see cref="NamePatterns.ResourceKeyRegex"/> names.
+    /// </summary>
+    private static string WithoutAdditions(string key) =>
+        NamePatterns.ResourceKeyRegex().Match(key).Groups["name"].Value;
 
     /// <summary>
     /// Saves the first icon that the icon table has for one of <paramref name="rowNames"/>, in their order, and returns

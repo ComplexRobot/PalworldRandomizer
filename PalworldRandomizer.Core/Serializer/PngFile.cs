@@ -10,6 +10,9 @@ namespace PalworldRandomizer.Core.Serializer;
 /// system and for the browser.
 /// </summary>
 internal static class PngFile {
+    /// <summary>The extension in the name of a PNG file.</summary>
+    public const string Extension = ".png";
+
     /// <summary>The number of bytes of a pixel, one each for red, green, blue and alpha.</summary>
     private const int _pixelLength = 4;
 

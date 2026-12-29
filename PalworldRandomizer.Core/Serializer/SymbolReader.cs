@@ -70,15 +70,13 @@ internal sealed class SymbolReader(VfsFileProvider files, ListFaults faults) {
         UScriptMap pictures = files.LoadAsset(widget)
             .Select(export => export.GetOrDefault<UScriptMap?>(PictureWidget.PictureMap)).OfType<UScriptMap>()
             .FirstOrDefault() ?? throw new InvalidDataException($"It has no '{PictureWidget.PictureMap}'.");
-        Dictionary<string, string> paths = [];
-
-        foreach ((FPropertyTagType key, FPropertyTagType? value) in pictures.Properties) {
-            if (key is EnumProperty name && value is ObjectProperty { Value.ResolvedObject: { } picture }) {
-                paths[name.Value.Text.SubstringAfterLast(':')] = HardPath(picture.GetPathName());
-            }
-        }
-
-        return paths;
+        return pictures.Properties
+            .Select(pair => pair.Key is EnumProperty name
+                && pair.Value is ObjectProperty { Value.ResolvedObject: { } picture }
+                ? (Name: StructData.EnumText(name), Path: HardPath(picture.GetPathName()))
+                : ((string Name, string Path)?)null)
+            .OfType<(string Name, string Path)>()
+            .ToDictionary(picture => picture.Name, picture => picture.Path);
     }
 
     /// <summary>

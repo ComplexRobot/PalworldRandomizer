@@ -59,7 +59,8 @@ public class Data {
     public string? NightIcon { get; private set; }
     /// <summary>
     /// The text for the error log about what the game files lack, or what cannot be read, for the icons and for
-    /// the lists of the page, or null when they hold it all.
+    /// the lists of the page, or null when they hold it all. It leaves out a name table of another language than
+    /// English that is missing or cannot be read, for which the English names stand in.
     /// </summary>
     public string? FaultText { get; private set; }
     /// <summary>List of valid non-boss pals.</summary>
@@ -323,14 +324,15 @@ public class Data {
     /// <paramref name="icons"/>, and adds a name that ends in <c>Boss</c> to <see cref="TowerHumanNames"/>.
     /// </summary>
     private void ClassifyHuman(string key, CharacterData value, CharacterIconReader icons) {
+        bool isBoss = key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase);
         SimpleName.Add(key, key);
         PalName.Add(key, NameIn(GameLanguages.English, key) ?? "-");
 
-        if (key.StartsWith(NameAffixes.BossPrefix, StringComparison.OrdinalIgnoreCase)) {
+        if (isBoss) {
             HumanBossNames.Add(key);
         }
 
-        AddIcon(key, icons.HumanIcon(key, value));
+        AddIcon(key, icons.HumanIcon(key, value, isBoss));
 
         if (key.EndsWith(NameAffixes.TowerHumanSuffix)) {
             TowerHumanNames.Add(key);

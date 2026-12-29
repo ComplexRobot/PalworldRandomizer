@@ -31,7 +31,12 @@ public abstract class StructData {
     /// null when the row has no such column or no enum value there.
     /// </summary>
     protected static string? FindEnumText(List<FPropertyTag> properties, string name) =>
-        (FindPropOrNull(properties, name)?.Tag as EnumProperty)?.Value.Text.SubstringAfterLast(':');
+        FindPropOrNull(properties, name)?.Tag is EnumProperty property ? EnumText(property) : null;
+
+    /// <summary>
+    /// Returns the enum value of <paramref name="property"/> without the enum type prefix.
+    /// </summary>
+    internal static string EnumText(EnumProperty property) => property.Value.Text.SubstringAfterLast(':');
 
     /// <summary>
     /// Returns the whole number in each column whose name begins with <paramref name="start"/>, ignoring case, by the

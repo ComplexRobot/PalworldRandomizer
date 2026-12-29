@@ -409,12 +409,9 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
             .Concat(choices.ChosenOf(SettingNames.SpawnTerrariaBosses))
             .ToLookup(name => name is necromus or celesdir);
 
-        foreach (string name in names[false]) {
-            _bossSpawns.Add(name, ChosenPart(VanillaBossEntry(name, normalNames)));
-        }
-
-        foreach (string name in names[true].Where(name =>
-            !_bossSpawns.Values.Any(entry => entry.SpawnList.Exists(spawnData => spawnData.Name == name)))) {
+        // The condition runs only after the loop has added the bosses of the first part
+        foreach (string name in names[false].Concat(names[true].Where(name =>
+            !_bossSpawns.Values.Any(entry => entry.SpawnList.Exists(spawnData => spawnData.Name == name))))) {
             _bossSpawns.Add(name, ChosenPart(VanillaBossEntry(name, normalNames)));
         }
     }
@@ -540,8 +537,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     }
 
     /// <summary>
-    /// Whether <paramref name="name"/> is a chosen human or police species. Only these take their groups from the
-    /// vanilla spawn data.
+    /// Whether <paramref name="name"/> is a chosen human or police species. Of the humans, only these take their
+    /// groups from the vanilla spawn data.
     /// </summary>
     private bool IsVanillaGroupedHuman(string name) => choices.IsChosen(name)
         && groups.CharacterGroups[name] is SettingNames.SpawnHumans or SettingNames.SpawnPolice;
@@ -761,6 +758,7 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
         SelectAreas();
 
         SortAreas();
+        FindFirstAreas();
 
         (_palsAdded, _pals8UpAdded) = (0, 0);
         (_bossesAdded, _bosses8UpAdded) = (0, 0);
@@ -923,9 +921,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     /// Sorts <see cref="_subList"/> into the order the areas are randomized: areas that are no egg first, then those
     /// that are no cage, then those without a <c>~</c> in front of the file name, then those that are no boss area,
     /// then those outside dungeons, then all-area areas, then those that are not <see cref="NightOnly"/>, and the rest
-    /// by file name. Then finds the first cage, egg and field boss area, and sets <see cref="_equalizeAreaRarity"/> to
-    /// the form's option to equalize area rarity, unless the form's method is no randomization, all species or global
-    /// swap, or its vanilla restriction is on.
+    /// by file name. Then sets <see cref="_equalizeAreaRarity"/> to the form's option to equalize area rarity, unless
+    /// the form's method is no randomization, all species or global swap, or its vanilla restriction is on.
     /// </summary>
     private void SortAreas() {
         _subList.Sort((x, y) => {
@@ -965,12 +962,19 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
 
             return string.Compare(x.Filename, y.Filename);
         });
-        _firstCage = _subList.Find(area => area.IsCage);
-        _firstEgg = _subList.Find(area => area.IsEgg);
-        _firstFieldBoss = _subList.Find(area => area.IsFieldBoss);
         _equalizeAreaRarity = settings.Bool(SettingNames.EqualizeAreaRarity) && !settings.Bool(SettingNames.MethodNone)
             && !settings.Bool(SettingNames.MethodFull) && !settings.Bool(SettingNames.MethodGlobalSwap)
             && !settings.Bool(SettingNames.VanillaRestrict);
+    }
+
+    /// <summary>
+    /// Finds the first cage, egg and field boss area in <see cref="_subList"/>, after <see cref="SortAreas"/> has
+    /// sorted it.
+    /// </summary>
+    private void FindFirstAreas() {
+        _firstCage = _subList.Find(area => area.IsCage);
+        _firstEgg = _subList.Find(area => area.IsEgg);
+        _firstFieldBoss = _subList.Find(area => area.IsFieldBoss);
     }
 
     /// <summary>
@@ -1241,8 +1245,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     /// <summary>
     /// Generates the entries of <paramref name="area"/>. Outside the form's no randomization method it randomizes the
     /// area with <see cref="RandomizeArea"/>, passing <see cref="NightOnly"/> of the area.
-    /// Under that method it fits the entries of the area with <see cref="FilterVanillaSpawns"/> and writes the area
-    /// with <see cref="WriteAreaAsset"/>, which marks it as modified when the fit changed anything.
+    /// Under that method it fits the entries of the area with <see cref="FilterVanillaSpawns"/>, marks the area with
+    /// <see cref="MarkModified"/> when the fit changed anything, and logs it with <see cref="LogArea"/>.
     /// </summary>
     private void GenerateArea(AreaData area) {
         bool nightOnly = NightOnly(area);
@@ -1253,7 +1257,11 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
         }
         // No Randomization
         else {
-            WriteAreaAsset(area, FilterVanillaSpawns(area.SpawnEntries, area));
+            if (FilterVanillaSpawns(area.SpawnEntries, area)) {
+                MarkModified(area);
+            }
+
+            LogArea(area);
         }
     }
 
@@ -1360,7 +1368,7 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
         }
 
         // An area where nothing may spawn stays empty
-        if ((area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal).Count != 0) {
+        if (OriginalPool(area).Count != 0) {
             // All Species Everywhere
             if (settings.Bool(SettingNames.MethodFull)) {
                 AddAllSpecies(area, nightOnly, spawnEntries, ref weightSum);
@@ -1375,6 +1383,12 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
             PostProcessArea(area, weightSum, nightOnly);
         }
     }
+
+    /// <summary>
+    /// Returns the original pool from which <paramref name="area"/> draws: that of the bosses for a boss area, else the
+    /// basic one.
+    /// </summary>
+    private List<SpawnEntry> OriginalPool(AreaData area) => area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
 
     /// <summary>
     /// Returns <paramref name="name"/> without its <c>Quest_</c> or <c>Quest_X_</c> prefix.
@@ -1499,12 +1513,11 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
         int speciesCount = 0;
         int maxSpecies = area.IsFieldBoss && !settings.Bool(SettingNames.FieldBossExtended)
             ? 1
-            : (area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal)
-                .Sum(entry => entry.SpawnList.Count);
+            : OriginalPool(area).Sum(entry => entry.SpawnList.Count);
 
         if (settings.Bool(SettingNames.GroupVanilla)) {
             List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-            List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+            List<SpawnEntry> original = OriginalPool(area);
 
             while (speciesCount < maxSpecies) {
                 if (spawns.Count == 0) {
@@ -1613,8 +1626,7 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
         if (!_swapMap.ContainsKey(spawnEntry.SpawnList[0].Name)) {
             if (settings.Bool(SettingNames.GroupVanilla)) {
                 List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-                List<SpawnEntry> original = area.IsBoss
-                    ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+                List<SpawnEntry> original = OriginalPool(area);
 
                 if (spawns.Count == 0) {
                     spawns.AddRange(original);
@@ -1641,7 +1653,7 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     private void AddDrawnEntry(AreaData area, bool nightOnly, List<SpawnEntry> spawnEntries, ref long weightSum) {
         if (settings.Bool(SettingNames.GroupVanilla)) {
             List<SpawnEntry> spawns = area.IsBoss ? _bossSpawnsCurrent : _basicSpawnsCurrent;
-            List<SpawnEntry> original = area.IsBoss ? _bossSpawnsOriginal : _basicSpawnsOriginal;
+            List<SpawnEntry> original = OriginalPool(area);
 
             if (spawns.Count == 0) {
                 spawns.AddRange(original);
@@ -2277,20 +2289,22 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     }
 
     /// <summary>
-    /// With <paramref name="saveData"/> set, marks <paramref name="area"/> as modified, and empties it when it holds
-    /// only entries of the placeholder <c>RowName</c>. With <c>outputLog</c> set, appends the simple name of
-    /// <paramref name="area"/>, each of its entries and an empty line to the output log, and adds the species count of
-    /// each entry to the total species count.
+    /// Marks <paramref name="area"/> as modified, and empties it when it holds only entries of the placeholder
+    /// <c>RowName</c>.
     /// </summary>
-    private void WriteAreaAsset(AreaData area, bool saveData = true) {
-        if (saveData) {
-            area.Modified = true;
+    private static void MarkModified(AreaData area) {
+        area.Modified = true;
 
-            if (area.SpawnEntries.TrueForAll(entry => entry.SpawnList[0].Name == UnrealNames.RowName)) {
-                area.SpawnEntries = [];
-            }
+        if (area.SpawnEntries.TrueForAll(entry => entry.SpawnList[0].Name == UnrealNames.RowName)) {
+            area.SpawnEntries = [];
         }
+    }
 
+    /// <summary>
+    /// With <c>outputLog</c> set, appends the simple name of <paramref name="area"/>, each of its entries and an empty
+    /// line to the output log, and adds the species count of each entry to the total species count.
+    /// </summary>
+    private void LogArea(AreaData area) {
         if (outputLog) {
             _outputLogBuilder.AppendLine(area.SimpleName);
             area.SpawnEntries.ForEach(entry => {
@@ -2689,9 +2703,9 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
     /// entries in front with <see cref="InsertVanillaSpawns"/>. Then fixes an overflow of
     /// <paramref name="weightSum"/> with <see cref="IntOverflowFix"/>, sorts the generated entries with
     /// <see cref="SortGeneratedEntries"/>, and with the form's vanilla merge option, outside cages and eggs, merges
-    /// vanilla groups into them with <see cref="MergeVanillaSpawns"/>. Last, writes the area with
-    /// <see cref="WriteAreaAsset"/>, except an added boss area and, outside the form's no randomization method, an
-    /// area with bosses everywhere that is no boss area and no cage.
+    /// vanilla groups into them with <see cref="MergeVanillaSpawns"/>. Last, marks the area with
+    /// <see cref="MarkModified"/> and logs it with <see cref="LogArea"/>, except an added boss area and, outside the
+    /// form's no randomization method, an area with bosses everywhere that is no boss area and no cage.
     /// </summary>
     private void PostProcessArea(AreaData area, long weightSum, bool nightOnly) {
         List<SpawnEntry> spawnEntries = area.SpawnEntries;
@@ -2717,7 +2731,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
 
         if (!area.Filename.StartsWith('~')
             && (settings.Bool(SettingNames.MethodNone) || !BossesEverywhere(area) || area.IsBoss || area.IsCage)) {
-            WriteAreaAsset(area);
+            MarkModified(area);
+            LogArea(area);
         }
     }
 
@@ -3151,14 +3166,15 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
 
     /// <summary>
     /// Merges into <paramref name="area"/> the boss area of <see cref="_subList"/> whose file name is that of
-    /// <paramref name="area"/> with a <c>~</c> in front, then writes the area with <see cref="WriteAreaAsset"/>. At a
-    /// <see cref="BossesEverywhereChance"/> of 1 the area takes the boss area's entries. Otherwise the boss area's day
-    /// entries are scaled with <see cref="SelectiveScale"/> to that chance against the area's day entries, or against
-    /// all its entries with the form's vanilla plus option, and added. When the area has no day entries, they are
-    /// scaled against a placeholder entry of weight 1, which is added with them. Without vanilla plus, when the area
-    /// has night and day entries, its night entries are scaled against the day entries to the share that
-    /// <see cref="_weightNightOnly"/> sets. The boss area's night entries are scaled to the chance against all the
-    /// area's entries and added, and <see cref="IntOverflowFix"/> runs on the area's entries.
+    /// <paramref name="area"/> with a <c>~</c> in front, then marks the area with <see cref="MarkModified"/> and logs
+    /// it with <see cref="LogArea"/>. At a <see cref="BossesEverywhereChance"/> of 1 the area takes the boss area's
+    /// entries. Otherwise the boss area's day entries are scaled with <see cref="SelectiveScale"/> to that chance
+    /// against the area's day entries, or against all its entries with the form's vanilla plus option, and added.
+    /// When the area has no day entries, they are scaled against a placeholder entry of weight 1, which is added with
+    /// them. Without vanilla plus, when the area has night and day entries, its night entries are scaled against the
+    /// day entries to the share that <see cref="_weightNightOnly"/> sets. The boss area's night entries are scaled to
+    /// the chance against all the area's entries and added, and <see cref="IntOverflowFix"/> runs on the area's
+    /// entries.
     /// </summary>
     private void MergeBossesEverywhere(AreaData area) {
         AreaData addedBosses = _subList.Find(x => x.Filename == $"~{area.Filename}")!;
@@ -3204,7 +3220,8 @@ public sealed class Randomize(Data data, SettingValues settings, MemberGroups gr
             IntOverflowFix(area.SpawnEntries, area.SpawnEntries.Sum(x => (long)x.Weight), NightOnly(area));
         }
 
-        WriteAreaAsset(area);
+        MarkModified(area);
+        LogArea(area);
     }
 
     /// <summary>

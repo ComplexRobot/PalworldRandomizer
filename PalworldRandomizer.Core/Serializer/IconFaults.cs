@@ -55,7 +55,7 @@ internal sealed class IconFaults {
     /// <summary>
     /// What is wrong with an asset.
     /// </summary>
-    /// <param name="Reason">The message of the failed read.</param>
+    /// <param name="Reason">A sentence about the fault, such as the message of the failed read.</param>
     private sealed record Fault(string Reason) {
         /// <summary>The internal names of the characters that need the asset.</summary>
         public HashSet<string> Characters { get; } = [];

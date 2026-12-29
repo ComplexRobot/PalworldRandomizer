@@ -9,8 +9,8 @@ export interface IGameLists {
     readonly Areas: readonly IGameArea[];
 
     /**
-     * Every character, each once, in the order of the Paldeck, where a form without a number of its own has the place
-     * of its Pal. The characters without a place there follow by their symbols.
+     * Every character, each once, in the order of the Palpedia, where a form without a number of its own has the
+     * place of its Pal. The characters without a place there follow by their symbols.
      */
     readonly Characters: readonly IGameCharacter[];
 

@@ -13,6 +13,12 @@ public static class TexturePng {
     private const int _pixelBytes = 4;
 
     /// <summary>
+    /// The highest opacity in a picture divided by this number is the lowest one of a visible pixel. Half of it is
+    /// enough to leave out the faint glow around a symbol.
+    /// </summary>
+    private const int _visibleDivisor = 2;
+
+    /// <summary>
     /// Decodes the mip that <see cref="UTexture.GetFirstMip"/> returns for <paramref name="texture"/> and encodes its
     /// pixels as a PNG file. Throws <see cref="InvalidDataException"/> when the texture is not DXT5 or that mip is
     /// missing.
@@ -30,7 +36,8 @@ public static class TexturePng {
         FTexture2DMipMap mip = Decode(texture, out byte[] pixels);
         int width = mip.SizeX;
         int mostOpaque = Enumerable.Range(0, width * mip.SizeY).Max(Opacity);
-        int[] visible = [.. Enumerable.Range(0, width * mip.SizeY).Where(pixel => 2 * Opacity(pixel) >= mostOpaque)];
+        int[] visible = [.. Enumerable.Range(0, width * mip.SizeY)
+            .Where(pixel => _visibleDivisor * Opacity(pixel) >= mostOpaque)];
         int left = visible.Min(pixel => pixel % width);
         int right = visible.Max(pixel => pixel % width) + 1;
         int top = visible[0] / width;

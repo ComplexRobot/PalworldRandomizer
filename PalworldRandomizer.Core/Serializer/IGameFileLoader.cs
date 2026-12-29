@@ -39,7 +39,8 @@ public interface IGameFileLoader {
     /// provider that <see cref="Open"/> returned. The data reads nothing from the provider later, so the caller can
     /// dispose it. Throws when it cannot read an asset, and the type of the exception depends on the fault. A fault in
     /// what the game holds only for the icons or the lists of the page throws nothing, and <see cref="Data.FaultText"/>
-    /// tells it.
+    /// tells it. A name table of another language than English that cannot be read throws nothing either, and gives the
+    /// English names without a note.
     /// </summary>
     Data Load(VfsFileProvider files);
 }

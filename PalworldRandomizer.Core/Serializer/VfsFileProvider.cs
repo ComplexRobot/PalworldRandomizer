@@ -134,7 +134,7 @@ public class VfsFileProvider(IIconStore icons)
     /// <param name="cutsEdges">Whether the icon lacks the edges in which the texture shows nothing.</param>
     /// <returns>The name of the icon in the icon store.</returns>
     public string SaveTexturePng(string path, string saveFolder, bool forceOverwrite, bool cutsEdges = false) {
-        string name = Path.Combine(saveFolder, this[path].NameWithoutExtension + ".png");
+        string name = Path.Combine(saveFolder, this[path].NameWithoutExtension + PngFile.Extension);
 
         if (_savedImagePaths.Add(name) && (forceOverwrite || !icons.Exists(name))) {
             UTexture texture = LoadAsset(path).OfType<UTexture>().FirstOrDefault()

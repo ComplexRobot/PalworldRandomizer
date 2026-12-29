@@ -31,9 +31,9 @@ public class CharacterData(List<FPropertyTag> properties) : StructData {
     /// <summary>Name of the blueprint class the character uses; null when the column is None.</summary>
     public string? BPClass { get; set; }
         = NullCheck(((NameProperty)FindProp(properties, CharacterColumns.BPClass).Tag!).Value);
-    /// <summary>Number of the character in the Paldeck (Zukan).</summary>
+    /// <summary>Number of the character in the Palpedia (Zukan).</summary>
     public int ZukanIndex { get; set; } = ((IntProperty)FindProp(properties, CharacterColumns.ZukanIndex).Tag!).Value;
-    /// <summary>Letter or text appended to the Paldeck number to tell variants apart.</summary>
+    /// <summary>Letter or text appended to the Palpedia number to tell variants apart.</summary>
     public string? ZukanIndexSuffix { get; set; }
         = ((StrProperty)FindProp(properties, CharacterColumns.ZukanIndexSuffix).Tag!).Value;
     /// <summary>Size category enum value, without the enum type prefix.</summary>
