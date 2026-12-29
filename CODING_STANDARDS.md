@@ -174,7 +174,7 @@ comment.
 
 - Signal a failure with an exception or an `Err`, never with null or a special return value.
 - Catch an exception only where the code can do something about it. In C#, catch its specific type.
-- Never leave a catch empty.
+- Never leave a catch block empty.
 - In TypeScript, throw `Error` objects. Treat caught values as `unknown`, handle only the cases the code can resolve and
     rethrow the rest. A catch must contain more than comments or empty statements.
 
