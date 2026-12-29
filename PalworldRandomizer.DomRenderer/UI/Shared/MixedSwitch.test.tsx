@@ -7,6 +7,9 @@ import { MixedSwitch } from "./MixedSwitch.tsx";
 import type { SwitchState } from "./SwitchState.ts";
 import { FirstArguments } from "./TestCalls.ts";
 
+/** The accessible name of the switch. */
+const _name = "Pals";
+
 /** What the switch of the tests shows at first and which changes it reports. */
 interface IHeldSwitchProperties {
     /** The state at first. */
@@ -19,7 +22,7 @@ interface IHeldSwitchProperties {
 /** A switch that takes over each change of the user. */
 function HeldSwitch({ First: first, OnSwitch: onSwitch }: IHeldSwitchProperties): ReactNode {
     const [state, setState] = useState(first);
-    return <MixedSwitch aria-label="Pals" State={state} OnSwitch={isOn => {
+    return <MixedSwitch aria-label={_name} State={state} OnSwitch={isOn => {
         onSwitch(isOn);
         setState(isOn ? "On" : "Off");
     }} />;
@@ -27,7 +30,7 @@ function HeldSwitch({ First: first, OnSwitch: onSwitch }: IHeldSwitchProperties)
 
 /** The switch of the test. */
 function ShownSwitch(): HTMLInputElement {
-    return screen.getByRole("checkbox", { name: "Pals" });
+    return screen.getByRole("checkbox", { name: _name });
 }
 
 /** The state that the browser tells of the switch. */
@@ -40,10 +43,10 @@ function ShownState(): SwitchState {
 afterEach(cleanup);
 
 await test("the switch shows each state, also after a change by the page", () => {
-    const { rerender } = render(<MixedSwitch aria-label="Pals" State="Mixed" OnSwitch={mock.fn()} />);
+    const { rerender } = render(<MixedSwitch aria-label={_name} State="Mixed" OnSwitch={mock.fn()} />);
     Assert.equal(ShownState(), "Mixed");
     (["On", "Mixed", "Off", "Mixed"] as const).forEach(state => {
-        rerender(<MixedSwitch aria-label="Pals" State={state} OnSwitch={mock.fn()} />);
+        rerender(<MixedSwitch aria-label={_name} State={state} OnSwitch={mock.fn()} />);
         Assert.equal(ShownState(), state);
     });
 });
@@ -68,7 +71,7 @@ await test("the space bar turns a mixed switch on", async () => {
 
 await test("a disabled switch stays mixed at a click", async () => {
     const onSwitch = mock.fn();
-    render(<MixedSwitch aria-label="Pals" State="Mixed" OnSwitch={onSwitch} disabled />);
+    render(<MixedSwitch aria-label={_name} State="Mixed" OnSwitch={onSwitch} disabled />);
     await userEvent.click(ShownSwitch());
     Assert.equal(ShownState(), "Mixed");
     Assert.equal(onSwitch.mock.callCount(), 0);

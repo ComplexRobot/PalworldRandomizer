@@ -7,11 +7,7 @@ import { Settle } from "../GameFiles/TestSettle.ts";
 import { GameIcon } from "./GameIcon.tsx";
 import { IconPictures } from "./IconPictures.ts";
 import type { IIconPictures } from "./IIconPictures.ts";
-import { TestIconFiles, TextAt } from "./TestIconFiles.ts";
-
-/** The names of icons. */
-const _pal = "PalIcon/Pal.png";
-const _human = "NPC/Human.png";
+import { HumanIcon, PalIcon, TestIconFiles, TextAt } from "./TestIconFiles.ts";
 
 /** A list with an icon for each name, which shows a star in the place of one without a picture. */
 function IconList(icons: IIconPictures, ...names: readonly string[]): ReactNode {
@@ -32,29 +28,29 @@ function Shown(): Promise<readonly (string | null)[]> {
 afterEach(cleanup);
 
 await test("an icon shows its picture once the app has read it, and another content when it has none", async () => {
-    const icons = new IconPictures(new TestIconFiles({ [_pal]: "pal" }), Assert.ifError);
-    render(IconList(icons, _pal, _human));
+    const icons = new IconPictures(new TestIconFiles({ [PalIcon]: "pal" }), Assert.ifError);
+    render(IconList(icons, PalIcon, HumanIcon));
     Assert.deepEqual(Array.from(document.querySelectorAll(".game-icon"), icon => icon.innerHTML), ["", ""]);
     await Settle();
     Assert.deepEqual(await Shown(), ["pal", "*"]);
 });
 
 await test("a row that comes back or takes another name shows a picture in memory at once", async () => {
-    const files = new TestIconFiles({ [_pal]: "pal", [_human]: "human" });
+    const files = new TestIconFiles({ [PalIcon]: "pal", [HumanIcon]: "human" });
     const icons = new IconPictures(files, Assert.ifError);
-    const { rerender: draw } = render(IconList(icons, _pal, _human));
+    const { rerender: draw } = render(IconList(icons, PalIcon, HumanIcon));
     await Settle();
-    draw(IconList(icons, _human));
+    draw(IconList(icons, HumanIcon));
     Assert.deepEqual(await Shown(), ["human"]);
-    draw(IconList(icons, _human, _pal));
+    draw(IconList(icons, HumanIcon, PalIcon));
     Assert.deepEqual(await Shown(), ["human", "pal"]);
-    Assert.deepEqual(files.Asked, [_pal, _human]);
+    Assert.deepEqual(files.Asked, [PalIcon, HumanIcon]);
 });
 
 await test("each row shows another content once the browser cannot draw the picture of one", async () => {
     const errors = CollectErrors();
-    const icons = new IconPictures(new TestIconFiles({ [_pal]: "damaged" }), errors.Log);
-    render(IconList(icons, _pal, _pal));
+    const icons = new IconPictures(new TestIconFiles({ [PalIcon]: "damaged" }), errors.Log);
+    render(IconList(icons, PalIcon, PalIcon));
     await Settle();
     const picture = document.querySelector("img");
     Assert.ok(picture);

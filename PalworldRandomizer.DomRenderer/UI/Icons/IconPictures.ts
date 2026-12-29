@@ -6,7 +6,7 @@ import type { IIconPictures } from "./IIconPictures.ts";
  * The most icons in memory that nothing shows, so that a list which scrolls back reads none of them again. This holds
  * those of all characters of the game. An icon has about 19 KB, so they take about 23 MB.
  */
-const _mostUnused = 1200;
+export const MostUnused = 1200;
 
 /** The state of an icon that the app has not read yet. */
 const _reading: IconState = { Kind: "Reading" };
@@ -113,7 +113,7 @@ export class IconPictures implements IIconPictures {
         this._icons.delete(name);
         this._icons.set(name, icon);
         const unused = [...this._icons].filter(([, held]) => held.Watchers.size === 0);
-        unused.slice(0, -_mostUnused).forEach(([oldName, held]) => {
+        unused.slice(0, -MostUnused).forEach(([oldName, held]) => {
             this.Drop(oldName, held);
         });
     }

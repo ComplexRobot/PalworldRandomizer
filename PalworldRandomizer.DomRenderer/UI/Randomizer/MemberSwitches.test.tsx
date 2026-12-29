@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
-import { MembersIn } from "./GroupMembers.ts";
+import { TimesOf } from "../Shared/TestSpeed.ts";
+import { type GroupMembers, MembersIn } from "./GroupMembers.ts";
 import { SettledGroups } from "./GroupState.ts";
 import type { IRandomizerCommands } from "./IRandomizerCommands.ts";
 import { MemberFactsOf } from "./MemberFacts.ts";
@@ -11,7 +12,7 @@ import { RandomizerSettings } from "./RandomizerSettings.ts";
 import { ShownMembers } from "./ShownMembers.ts";
 import { FilteredGame, LargeFilteredGame } from "./TestFilteredGame.ts";
 import { LamballArea } from "./TestGameLists.ts";
-import { NewRandomizer } from "./TestRandomizerStore.ts";
+import { NewRandomizer, Turn } from "./TestRandomizerStore.ts";
 
 /** The milliseconds within which each step of the rules ends in a game as large as the real one. */
 const _limit = 50;
@@ -19,7 +20,7 @@ const _limit = 50;
 /** How often the test of the speed does each step. The fastest time counts, because the machine can be busy. */
 const _rounds = 7;
 
-/** The settings with the small game loaded, whose Pals are on and whose humans are off. */
+/** The settings with FilteredGame loaded, whose Pals are on and whose humans are off. */
 function Start(): IRandomizerCommands {
     const randomizer = NewRandomizer({ StartSheepBall: true, SpawnPals: true, SpawnAlphas: true, SpawnHumans: false,
         RandomizeField: true, RandomizeCages: true, RandomizeEggs: true });
@@ -27,29 +28,27 @@ function Start(): IRandomizerCommands {
     return randomizer;
 }
 
-/** The names of the members of the small game that are on. */
+/** The names of the members of FilteredGame that are on. */
 function NamesOn(randomizer: IRandomizerCommands): readonly string[] {
     return [...MembersOn(MembersIn(FilteredGame), RandomizerSettings, randomizer.State.getState())];
 }
 
-/** The members of the small game that the element type finds. */
-function ShownWith(kind: MemberKind, element: string): ReturnType<typeof ShownMembers> {
+/** The members of FilteredGame that the element type finds. */
+function ShownWith(kind: MemberKind, element: string): GroupMembers {
     const chosen = WithChoice(new Map(), "Element", element, "Included");
     return ShownMembers(MemberFactsOf(kind, FilteredGame, "en"),
         ChangedQuery(FirstQuery(kind), { Chosen: chosen }, new Set()));
 }
 
 /** Turns the members on or off as a click on each tile does. */
-function ClickEach(randomizer: IRandomizerCommands, members: ReturnType<typeof ShownMembers>, isOn: boolean): void {
+function ClickEach(randomizer: IRandomizerCommands, members: GroupMembers, isOn: boolean): void {
     members.forEach((names, group) => {
-        names.forEach(name => {
-            randomizer.ChangeMember({ Group: group, Name: name, IsOn: isOn });
-        });
+        Turn(randomizer, group, names, isOn);
     });
 }
 
 /** Asserts that the change of the shown members gives the same settings as clicks, after these names were switched. */
-function AssertSameAsClicks(switched: readonly string[], shown: ReturnType<typeof ShownMembers>, isOn: boolean): void {
+function RequireSameAsClicks(switched: readonly string[], shown: GroupMembers, isOn: boolean): void {
     const randomizer = Start();
     const members = MembersIn(FilteredGame);
     members.forEach((names, group) => {
@@ -63,13 +62,9 @@ function AssertSameAsClicks(switched: readonly string[], shown: ReturnType<typeo
         randomizer.State.getState());
 }
 
-/** The fastest time of the step in milliseconds, which the report of the test tells and which has to be short. */
-function Measure(context: TestContext, name: string, step: () => unknown): void {
-    const times = Array.from(Array(_rounds).keys(), () => {
-        const start = performance.now();
-        step();
-        return performance.now() - start;
-    });
+/** Reports how long each run of the step takes, and fails when even the fastest is not under the limit. */
+function RequireFast(context: TestContext, name: string, step: () => unknown): void {
+    const times = TimesOf(_rounds, step);
     const fastest = Math.min(...times);
     context.diagnostic(`${name}: ${times.map(time => time.toFixed(1)).join(", ")} ms`);
     Assert.ok(fastest < _limit, `${name} took ${String(fastest)} ms.`);
@@ -121,8 +116,8 @@ await test("turning the members on or off together has the result of a click on 
         MembersIn({ ...FilteredGame, Characters: [] }), MembersIn(FilteredGame)];
     [[], ["PalC"], ["PalA"], ["BOSS_PalC", "HumanA"], ["HumanB9", "HumanB10"], ["Key of Field 9"]].forEach(names => {
         lists.forEach(shown => {
-            AssertSameAsClicks(names, shown, true);
-            AssertSameAsClicks(names, shown, false);
+            RequireSameAsClicks(names, shown, true);
+            RequireSameAsClicks(names, shown, false);
         });
     });
 });
@@ -140,13 +135,13 @@ await test("each step is fast in a game with 400 areas and 1,186 characters", co
             MembersOn(members, RandomizerSettings, state));
         const shown = ShownMembers(facts, query);
         Assert.ok(CountOf(shown) > 0);
-        Measure(context, `The facts of the ${kind}`, () => MemberFactsOf(kind, lists, "en"));
-        Measure(context, `The members that are on, for the ${kind}`, () =>
+        RequireFast(context, `The facts of the ${kind}`, () => MemberFactsOf(kind, lists, "en"));
+        RequireFast(context, `The members that are on, for the ${kind}`, () =>
             MembersOn(members, RandomizerSettings, state));
-        Measure(context, `The shown ${kind}`, () => ShownMembers(facts, query));
-        Measure(context, `The switch for the shown ${kind}`, () =>
+        RequireFast(context, `The shown ${kind}`, () => ShownMembers(facts, query));
+        RequireFast(context, `The switch for the shown ${kind}`, () =>
             ShownSwitchOf(shown, new Set(), RandomizerSettings, state));
-        Measure(context, `The change of the ${kind}`, () => {
+        RequireFast(context, `The change of the ${kind}`, () => {
             const changing = ChangingMembers(shown, RandomizerSettings, state, false);
             return SettledGroups(RandomizerSettings, WithMembers(state, changing, false), members);
         });

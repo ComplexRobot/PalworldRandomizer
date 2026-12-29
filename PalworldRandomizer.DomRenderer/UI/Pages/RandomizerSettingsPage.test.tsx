@@ -35,6 +35,11 @@ function RequireShown(title: string): void {
     Assert.deepEqual(Headings(), [title]);
 }
 
+/** The box with the level of the dungeons. */
+function DungeonLevelBox(): HTMLInputElement {
+    return screen.getByRole("spinbutton", { name: "Dungeon (%)" });
+}
+
 AddLayout();
 AddPopovers();
 afterEach(cleanup);
@@ -116,7 +121,7 @@ await test("a hidden category follows the language and the settings", async () =
     page.DrawIn({ ...EnglishTexts, LevelAdjustmentCategoryName: "Stufen" });
     await userEvent.click(CategoryButton("Stufen"));
     Assert.deepEqual(Headings(), ["Stufen"]);
-    Assert.equal(screen.getByRole<HTMLInputElement>("spinbutton", { name: "Dungeon (%)" }).value, "77");
+    Assert.equal(DungeonLevelBox().value, "77");
 });
 
 await test("a page or a category that opens gives the focus to no number box", async () => {
@@ -139,7 +144,7 @@ await test("an unfinished entry counts for its own setting when the way back ope
     const { Tabs: tabs } = DrawPage("RandomizerSettings", services);
     await userEvent.click(CategoryButton("Individual Count Multiplier"));
     await userEvent.click(CategoryButton("Level Adjustment"));
-    TypeAtOnce(screen.getByRole("spinbutton", { name: "Dungeon (%)" }), "77");
+    TypeAtOnce(DungeonLevelBox(), "77");
     act(() => {
         tabs.ChangeHistory(1, GoBack);
     });

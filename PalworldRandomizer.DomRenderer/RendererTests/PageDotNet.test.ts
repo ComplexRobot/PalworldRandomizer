@@ -33,14 +33,14 @@ const _files: GameFilePair = {
 };
 
 /** The text for the error log that the program of the tests tells for the version _faultyVersion. */
-const _iconText = "Characters concerned: 6.";
+const _missingText = "Characters concerned: 6.";
 
-/** The saved version of the game at which the program of the tests tells _iconText. */
+/** The saved version of the game at which the program of the tests tells _missingText. */
 const _faultyVersion = "0.9";
 
 /**
  * The calls of a program that tells at once that the game data is loaded, and what came in. At the saved version
- * _faultyVersion it tells _iconText for the error log before that.
+ * _faultyVersion it tells _missingText for the error log before that.
  */
 function NewCalls(): readonly [IGameDataExports, string[]] {
     const came: string[] = [];
@@ -61,7 +61,7 @@ function NewCalls(): readonly [IGameDataExports, string[]] {
             came.push(`Load ${contents.join(" ")} ${savedGameVersion}`);
 
             if (savedGameVersion === _faultyVersion) {
-                logInPage?.(_iconText);
+                logInPage?.(_missingText);
             }
 
             tellPage?.(JSON.stringify({
@@ -218,7 +218,7 @@ await test("a text of .NET for the error log goes there, and the files still loa
     await page.Run();
     page.Load(_files, _faultyVersion);
     await page.Wait("Ready");
-    Assert.deepEqual(page.Log, [_iconText]);
+    Assert.deepEqual(page.Log, [_missingText]);
 });
 
 await test("a failed start stops the files, which go on when .NET runs after all", async () => {

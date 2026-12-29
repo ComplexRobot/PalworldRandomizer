@@ -13,6 +13,7 @@ import { TowerButtons } from "./TestCategory.tsx";
 import { StartFollowedGame } from "./TestFollowedGame.ts";
 import { SmallGame } from "./TestGameLists.ts";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
+import { TellInPage } from "./TestTell.ts";
 
 /** The start of the text of the note while the app loads the files, and while it needs them. */
 const [_loading, _missing] = ["The app is loading the game files.", "The app needs the game files"];
@@ -20,16 +21,20 @@ const [_loading, _missing] = ["The app is loading the game files.", "The app nee
 /** The text of the button in the note, beside which the buttons of long descriptions show. */
 const _openSetup = "Choose game files";
 
+/** The state while .NET loads the game. */
+const _loadingState: GameDataState = { Kind: "Loading", GameVersion: "1.0" };
+
+/** The state after the loading ended with an error. */
+const _failedState: GameDataState = { Kind: "LoadingFailed", GameVersion: "1.0", Error: "planted" };
+
 /** The states in which the game data comes without a step of the user. */
-const _runningStates: readonly GameDataState[] = [
-    { Kind: "Waiting" }, { Kind: "Testing" }, { Kind: "Loading", GameVersion: "1.0" },
-];
+const _runningStates: readonly GameDataState[] = [{ Kind: "Waiting" }, { Kind: "Testing" }, _loadingState];
 
 /** The states in which the user has to do something first. */
 const _endedStates: readonly GameDataState[] = [
     { Kind: "Stopped" },
     { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.0", Error: null },
-    { Kind: "LoadingFailed", GameVersion: "1.0", Error: "planted" },
+    _failedState,
 ];
 
 /** Starts the game files as planned and draws the characters, with what the test then acts on. */
@@ -39,15 +44,7 @@ async function Draw(plan: Parameters<typeof StartFollowedGame>[1] = {}) {
     const openSetup = mock.fn();
     render(<RandomizerSettingsPage Category="PossiblePalSpawns" Texts={EnglishTexts} OnOpenSetup={openSetup}
         Services={NewServices({ Randomizer: randomizer, GameFiles: files })} />);
-
-    /** Has .NET tell the state. */
-    function TellPage(state: GameDataState): void {
-        act(() => {
-            tell(state);
-        });
-    }
-
-    return { Files: files, OpenSetup: openSetup, Randomizer: randomizer, Tell: TellPage };
+    return { Files: files, OpenSetup: openSetup, Randomizer: randomizer, Tell: TellInPage(tell) };
 }
 
 /** The elements with the text of the note, which a screen reader tells when it changes. */
@@ -105,7 +102,7 @@ await test("the note leads to Setup after a test or a loading that ended without
 
 await test("another test of the files shows that the app is loading them again", async () => {
     const { Files: files, Tell: tell } = await Draw();
-    tell({ Kind: "LoadingFailed", GameVersion: "1.0", Error: "planted" });
+    tell(_failedState);
     act(() => {
         files.Test();
     });
@@ -151,7 +148,7 @@ await test("a screen reader hears each change of the note once, because the text
 
 await test("the switch of a group works while the app loads the files", async () => {
     const { Randomizer: randomizer, Tell: tell } = await Draw();
-    tell({ Kind: "Loading", GameVersion: "1.0" });
+    tell(_loadingState);
     await userEvent.click(screen.getByRole("checkbox", { name: "Pals" }));
     Assert.equal(randomizer.State.getState().Values.SpawnPals, false);
 });

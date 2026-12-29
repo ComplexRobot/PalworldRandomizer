@@ -1,5 +1,3 @@
-import { mock } from "node:test";
-
 /** What an observer reports of an element. */
 type ObservedPart = Pick<IntersectionObserverEntry, "target" | "isIntersecting">;
 
@@ -22,9 +20,9 @@ export function AddVisibility(): (isVisible: boolean) => void {
             },
 
             /** Reports no more for the element. */
-            unobserve: mock.fn((target: Element) => {
+            unobserve(target) {
                 observers.delete(target);
-            }),
+            },
         };
     }
 

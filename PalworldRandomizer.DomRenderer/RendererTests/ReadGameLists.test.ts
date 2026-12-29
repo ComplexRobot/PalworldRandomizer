@@ -2,13 +2,9 @@ import Assert from "node:assert/strict";
 import { test } from "node:test";
 import { ReadGameDataMessage } from "../Renderer/ReadGameDataMessage.ts";
 import { ReadGameLists } from "../Renderer/ReadGameLists.ts";
+import { AreaCharacters, AreaCount, CharacterCount } from "../UI/Randomizer/TestGameSize.ts";
+import { TimesOf } from "../UI/Shared/TestSpeed.ts";
 import { ReadLists, SentArea, SentLists, SentPal, SentWords } from "./TestLists.ts";
-
-/** The number of areas of the real game. */
-const _areaCount = 400;
-
-/** The number of characters of the real game. */
-const _characterCount = 1186;
 
 /** The number of languages of the app. */
 const _languageCount = 18;
@@ -16,17 +12,20 @@ const _languageCount = 18;
 /** The most characters of the error about a long message that the test takes for a short one. */
 const _shortError = 1500;
 
+/** The number of characters from the start of a long message that the error has to repeat. */
+const _repeatedCharacters = 500;
+
 /** The milliseconds for which the page may stand still. */
 const _limit = 50;
 
 /** How often the test of the speed reads the message. The fastest time counts, because the machine can be busy. */
 const _reads = 5;
 
-/** The number of characters in an area of the real game, on average. */
-const _areaCharacters = 7;
-
 /** More kinds of work than the bits that a whole number of 32 bits has. */
 const _manyKinds = 40;
+
+/** The number of combinations of the three kinds of work in the lists, each of which a character can have or lack. */
+const _workCombinations = 8;
 
 /** Parts of the lists with a fault, by what the error has to say about them. */
 function Faults(): readonly (readonly [Readonly<Record<string, unknown>>, RegExp])[] {
@@ -105,20 +104,20 @@ function NumbersTo(count: number): readonly number[] {
  * most of the real ones are the same.
  */
 function LargeLists(): unknown {
-    const characters = NumbersTo(_characterCount);
+    const characters = NumbersTo(CharacterCount);
     const languages = NumbersTo(_languageCount);
     return {
         ...SentLists(),
-        Areas: NumbersTo(_areaCount).map(number => ({
+        Areas: NumbersTo(AreaCount).map(number => ({
             ...SentArea, Key: `Area ${String(number)}`,
-            Characters: NumbersTo(_areaCharacters).map(place => number + place),
+            Characters: NumbersTo(AreaCharacters).map(place => number + place),
         })),
         Characters: characters.map(number => ({
-            ...SentPal, Symbol: `Character ${String(number)}`, Names: number, Work: number % 8,
+            ...SentPal, Symbol: `Character ${String(number)}`, Names: number, Work: number % _workCombinations,
         })),
-        Texts: NumbersTo(_characterCount * _languageCount).map(number => `Made-up name ${String(number)}`),
+        Texts: NumbersTo(CharacterCount * _languageCount).map(number => `Made-up name ${String(number)}`),
         Languages: languages.map(language => `language-${String(language)}`),
-        Names: characters.map(number => languages.map(language => (language * _characterCount) + number)),
+        Names: characters.map(number => languages.map(language => (language * CharacterCount) + number)),
         Words: Object.fromEntries(languages.map(language => [`language-${String(language)}`, SentWords] as const)),
     };
 }
@@ -171,16 +170,11 @@ await test("a character can have the last of more than 32 kinds of work, and an 
 await test("the error of a long message repeats only its start", () => {
     const message = MessageWith({ ...SentLists(), Texts: ["long".repeat(_shortError), 1] });
     Assert.throws(() => ReadGameDataMessage(message), (error: unknown) => error instanceof Error
-        && error.message.includes(message.slice(0, 500)) && error.message.length < _shortError);
+        && error.message.includes(message.slice(0, _repeatedCharacters)) && error.message.length < _shortError);
 });
 
 await test("the page reads the lists of 400 areas and 1,186 characters in 18 languages in less than 50 ms", () => {
     const message = MessageWith(LargeLists());
-    const times = NumbersTo(_reads).map(() => {
-        const start = performance.now();
-        ReadGameDataMessage(message);
-        return performance.now() - start;
-    });
-    const fastest = Math.min(...times);
+    const fastest = Math.min(...TimesOf(_reads, () => ReadGameDataMessage(message)));
     Assert.ok(fastest < _limit, `The fastest of ${String(_reads)} reads took ${String(fastest)} ms.`);
 });

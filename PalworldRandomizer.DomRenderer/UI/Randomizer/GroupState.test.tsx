@@ -4,12 +4,11 @@ import type { SwitchState } from "../Shared/SwitchState.ts";
 import type { ChangedMembers } from "./ChangedMembers.ts";
 import { type GroupMembers, MembersIn } from "./GroupMembers.ts";
 import { DisabledNow, GroupStateOf } from "./GroupState.ts";
-import type { IRandomizerState } from "./IRandomizerState.ts";
 import { KeptAreas } from "./MemberRules.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { LamballArea, SmallGame } from "./TestGameLists.ts";
-import { ValuesWith } from "./TestRandomizerValues.ts";
+import { AllOff, StateWith, ValuesWith } from "./TestRandomizerValues.ts";
 
 /**
  * The values that are no defaults and the changed members, then a group, and what its switch shows with the lists of
@@ -49,20 +48,13 @@ const _lamball: readonly Case[] = [
 ];
 
 /** The changes that turn off every group of areas. */
-const _noAreas: SettingValues = Object.fromEntries(RandomizerSettings
-    .filter(setting => setting.MemberKind === "areas").map(setting => [setting.Name, false] as const));
+const _noAreas: SettingValues = AllOff("areas");
 
 /** The changes that turn off every group of characters. */
-const _noCharacters: SettingValues = Object.fromEntries(RandomizerSettings
-    .filter(setting => setting.MemberKind === "characters").map(setting => [setting.Name, false] as const));
-
-/** The settings with the changes of the default values and with the changed members. */
-function StateWith(changes: SettingValues, changed: ChangedMembers): IRandomizerState {
-    return { AutoRestore: true, Values: ValuesWith(changes), ChangedMembers: changed };
-}
+const _noCharacters: SettingValues = AllOff("characters");
 
 /** Fails when the switch of a group shows another state than its case tells. */
-function CheckCases(cases: readonly Case[]): void {
+function RequireCases(cases: readonly Case[]): void {
     cases.forEach(([changes, changed, group, loaded, unloaded]) => {
         const state = StateWith(changes, changed);
         const shown = [_members, null].map(members => GroupStateOf(RandomizerSettings, state, members, group));
@@ -77,15 +69,15 @@ function DisabledWith(name: string, changes: SettingValues, changed: ChangedMemb
 }
 
 await test("a group shows on, off or mixed by all of its members, and without the game by what is saved", () => {
-    CheckCases(_groups);
+    RequireCases(_groups);
 });
 
 await test("a name counts only in the group that has it in the game, and an empty group shows its switch", () => {
-    CheckCases(_others);
+    RequireCases(_others);
 });
 
 await test("the area of Lamball At Start does not count for its group while that setting is on", () => {
-    CheckCases(_lamball);
+    RequireCases(_lamball);
 });
 
 await test("a condition takes a group for on while one of its members is on", () => {

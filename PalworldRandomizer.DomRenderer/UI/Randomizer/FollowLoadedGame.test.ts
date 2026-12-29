@@ -4,17 +4,14 @@ import { setImmediate as NextTurn } from "node:timers/promises";
 import type { GameDataState } from "../Host/GameDataState.js";
 import type { IGameLists } from "../Host/IGameLists.js";
 import { StartFollowedGame } from "./TestFollowedGame.ts";
+import { AreaOf, GameOf } from "./TestGameParts.ts";
+
+/** The state while .NET loads the game. */
+const _loading: GameDataState = { Kind: "Loading", GameVersion: "1.0" };
 
 /** The last state of a loading that went well, whose lists hold one area with the key. */
 function LoadedGame(key: string): GameDataState & { readonly Kind: "Ready" } {
-    return {
-        Kind: "Ready", GameVersion: "1.0",
-        Lists: {
-            Areas: [{ Key: key, Name: key, Group: "RandomizeField", Levels: [[1, 2]], Characters: [] }],
-            Characters: [], ElementTypes: [], WorkKinds: [], AlphaIcon: null, NightIcon: null,
-            Words: new Map(),
-        },
-    };
+    return { Kind: "Ready", GameVersion: "1.0", Lists: GameOf([AreaOf(key, "RandomizeField")], []) };
 }
 
 /** Starts the app with both files of the last session, and returns it with the lists that the settings got so far. */
@@ -27,7 +24,7 @@ async function Start() {
 await test("the settings get the lists once with the end of the loading, and nothing before", async () => {
     const { Handed: handed, Tell: tell } = await Start();
     tell({ Kind: "Testing" });
-    tell({ Kind: "Loading", GameVersion: "1.0" });
+    tell(_loading);
     Assert.deepEqual(handed, []);
     const game = LoadedGame("A");
     tell(game);
@@ -41,7 +38,7 @@ await test("the settings get null once the files are tested again, and then the 
     files.Test();
     Assert.deepEqual(handed, [first.Lists, null]);
     await NextTurn();
-    tell({ Kind: "Loading", GameVersion: "1.0" });
+    tell(_loading);
     tell(second);
     files.Type("Archive", "");
     Assert.deepEqual(handed, [first.Lists, null, second.Lists, null]);
@@ -54,12 +51,11 @@ await test("a failed loading, refused files and an end of .NET leave the setting
         { Kind: "Stopped" },
         { Kind: "Waiting" },
     ];
-
-    for (const end of ends) {
+    await Promise.all(ends.map(async end => {
         const { Handed: handed, Tell: tell } = await Start();
         const game = LoadedGame("A");
         tell(game);
         tell(end);
         Assert.deepEqual(handed, [game.Lists, null], end.Kind);
-    }
+    }));
 });

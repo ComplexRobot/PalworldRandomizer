@@ -7,6 +7,12 @@ import { SearchBox } from "./SearchBox.tsx";
 import { FirstArguments } from "./TestCalls.ts";
 import { HasFocus } from "./TestFocus.ts";
 
+/** The hint of the box, which is its accessible name too. */
+const _hint = "Search areas";
+
+/** The accessible name of the button that empties the box. */
+const _clearLabel = "Clear search";
+
 /** What the box of the tests reports. */
 interface IHeldBoxProperties {
     /** Takes each text that the box gets. */
@@ -16,7 +22,7 @@ interface IHeldBoxProperties {
 /** A search box that keeps its text. */
 function HeldBox({ OnSearch: onSearch }: IHeldBoxProperties): ReactNode {
     const [text, setText] = useState("");
-    return <SearchBox Hint="Search areas" ClearLabel="Clear search" Text={text} OnSearch={changed => {
+    return <SearchBox Hint={_hint} ClearLabel={_clearLabel} Text={text} OnSearch={changed => {
         onSearch(changed);
         setText(changed);
     }} />;
@@ -24,12 +30,12 @@ function HeldBox({ OnSearch: onSearch }: IHeldBoxProperties): ReactNode {
 
 /** The search box. */
 function ShownBox(): HTMLInputElement {
-    return screen.getByRole("searchbox", { name: "Search areas" });
+    return screen.getByRole("searchbox", { name: _hint });
 }
 
 /** The button that empties the box, or null while the box has none. */
 function ClearButton(): HTMLElement | null {
-    return screen.queryByRole("button", { name: "Clear search" });
+    return screen.queryByRole("button", { name: _clearLabel });
 }
 
 afterEach(cleanup);
@@ -58,7 +64,7 @@ await test("the button empties the box, by the mouse as by the keyboard, and lea
     }
 
     await CheckClearing(async () => {
-        await userEvent.click(screen.getByRole("button", { name: "Clear search" }));
+        await userEvent.click(screen.getByRole("button", { name: _clearLabel }));
     });
     await CheckClearing(async () => {
         await userEvent.tab();

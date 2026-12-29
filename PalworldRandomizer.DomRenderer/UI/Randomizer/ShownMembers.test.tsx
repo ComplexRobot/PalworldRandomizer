@@ -8,7 +8,17 @@ import { MemberFactsOf } from "./MemberFacts.ts";
 import type { MemberKind } from "./MemberKind.ts";
 import { ChangedQuery, FirstQuery, WithChoice } from "./MemberQuery.ts";
 import { ActiveFiltersOf, IsFiltering, ShownMembers } from "./ShownMembers.ts";
-import { FilteredGame } from "./TestFilteredGame.ts";
+import { FilteredGame, WithoutKeyPrefix } from "./TestFilteredGame.ts";
+import { LamballArea } from "./TestGameLists.ts";
+
+/** The first range of levels that the filter offers. */
+const _lowLevels = "1\u201310";
+
+/** The second range. */
+const _middleLevels = "11\u201320";
+
+/** The third range. */
+const _highLevels = "21\u201330";
 
 /** Values that a test chooses in the filters, to be included when it does not say otherwise. */
 type TestValues = readonly (readonly [FilterName, string, FilterChoice?])[];
@@ -21,13 +31,13 @@ function QueryWith(kind: MemberKind, values: TestValues, searchText = "", on: re
     return ChangedQuery(first, { Chosen: chosen, SearchText: searchText }, new Set(on));
 }
 
-/** The names of the members of the small game that show, those of one group after those of another. */
+/** The names of the members of FilteredGame that show, those of one group after those of another. */
 function Shown(kind: MemberKind, query: IMemberQuery, code = "en"): readonly string[] {
     const shown = ShownMembers(MemberFactsOf(kind, FilteredGame, code), query);
-    return [...shown.values()].flat().map(name => name.replace("Key of ", ""));
+    return [...shown.values()].flat().map(WithoutKeyPrefix);
 }
 
-/** Each active filter for the characters of the small game with the word of its value. */
+/** Each active filter for the characters of FilteredGame with the word of its value. */
 function ActiveWords(chosen: ChosenValues): readonly (readonly [FilterName, string | null])[] {
     return ActiveFiltersOf(MemberFactsOf("characters", FilteredGame, "en"), chosen)
         .map(({ Filter: filter, Value: value }) => [filter, value.Word] as const);
@@ -58,14 +68,14 @@ await test("each filter for characters finds those with the value", () => {
 
 await test("each filter for areas finds those with the value, and eggs have no level", () => {
     ([
-        [["Level", "1\u201310"], ["Field 9", "Field 10", "Meadow"]],
-        [["Level", "11\u201320"], ["Cage", "Field 10"]],
-        [["Level", "21\u201330"], ["Cage"]],
+        [["Level", _lowLevels], ["Field 9", "Field 10", "Meadow"]],
+        [["Level", _middleLevels], ["Cage", "Field 10"]],
+        [["Level", _highLevels], ["Cage"]],
         [["Element", "Leaf"], ["Egg", "Field 9"]],
         [["Element", "Fire"], ["Egg", "Field 9", "Field 10"]],
     ] as const).forEach(([value, names]) => {
         const shown = Shown("areas", QueryWith("areas", [value]));
-        Assert.deepEqual(shown.map(name => name.includes("SheepBall") ? "Meadow" : name), names);
+        Assert.deepEqual(shown.map(name => name === LamballArea ? "Meadow" : name), names);
     });
 });
 
@@ -78,10 +88,10 @@ await test("an area has only the ranges in which one of its levels lies, also wh
         Areas: Object.entries(areas).map(([name, levels]) => ({ ...area, Key: name, Name: name, Levels: levels })),
     }, "en");
     ([
-        [["Level", "1\u201310"], ["Both", "Low"]],
-        [["Level", "11\u201320"], ["Middle"]],
-        [["Level", "21\u201330"], ["Both"]],
-        [["Level", "11\u201320", "Excluded"], ["Both", "Low"]],
+        [["Level", _lowLevels], ["Both", "Low"]],
+        [["Level", _middleLevels], ["Middle"]],
+        [["Level", _highLevels], ["Both"]],
+        [["Level", _middleLevels, "Excluded"], ["Both", "Low"]],
     ] as const).forEach(([value, names]) => {
         Assert.deepEqual([...ShownMembers(facts, QueryWith("areas", [value])).values()].flat(), names);
     });
@@ -109,7 +119,7 @@ await test("a member with an excluded value never shows, and without an included
     ] as const).forEach(([values, names]) => {
         Assert.deepEqual(Shown("characters", QueryWith("characters", values)), names);
     });
-    Assert.deepEqual(Shown("areas", QueryWith("areas", [["Level", "1\u201310", "Excluded"]])), ["Cage", "Egg"]);
+    Assert.deepEqual(Shown("areas", QueryWith("areas", [["Level", _lowLevels, "Excluded"]])), ["Cage", "Egg"]);
 });
 
 await test("the search finds an area by its name, and by the name and the symbol of a character there", () => {

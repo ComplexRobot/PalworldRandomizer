@@ -14,7 +14,9 @@ import { RandomizerSettings } from "./RandomizerSettings.ts";
 import { ReadRandomizer } from "./ReadRandomizer.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { LamballArea, LargeGame, SmallGame } from "./TestGameLists.ts";
-import { ValuesWith } from "./TestRandomizerValues.ts";
+import { AreaCount, CharacterCount } from "./TestGameSize.ts";
+import { Turn } from "./TestRandomizerStore.ts";
+import { StateWith, ValuesWith } from "./TestRandomizerValues.ts";
 
 /** Wrong forms of the changed members in a file, the good ones that stay, and what the error tells of the others. */
 const _wrong: readonly (readonly [object | number | null, ChangedMembers, string])[] = [
@@ -62,21 +64,13 @@ function AreOn(state: IRandomizerState, group: string, names: readonly string[])
     return names.map(name => IsMemberOn(state.Values[group] === true, changed, name));
 }
 
-/** Turns the members of the group on or off, one after the other. */
-function Turn(randomizer: IRandomizerCommands, group: string, names: readonly string[], isOn: boolean): void {
-    names.forEach(name => {
-        randomizer.ChangeMember({ Group: group, Name: name, IsOn: isOn });
-    });
-}
-
 await test("a click on a member changes and saves this member alone, and the next start brings it back", async () => {
     const texts: string[] = [];
     const randomizer = await Start(texts);
     Turn(randomizer, "SpawnPals", ["PalA"], false);
     Turn(randomizer, "SpawnAdditionalSymbols", ["OtherB"], true);
     const state = randomizer.State.getState();
-    Assert.deepEqual(state, { AutoRestore: true, Values: ValuesWith({}),
-        ChangedMembers: { SpawnPals: ["PalA"], SpawnAdditionalSymbols: ["OtherB"] } });
+    Assert.deepEqual(state, StateWith({}, { SpawnPals: ["PalA"], SpawnAdditionalSymbols: ["OtherB"] }));
     Assert.deepEqual(AreOn(state, "SpawnPals", ["PalA", "PalB"]), [false, true]);
     Assert.deepEqual(AreOn(state, "SpawnAdditionalSymbols", ["OtherA", "OtherB"]), [false, true]);
     await WaitForStorage();
@@ -86,8 +80,7 @@ await test("a click on a member changes and saves this member alone, and the nex
 
 await test("a change of several members saves the same as a click on each of them, but in one step", async () => {
     const members = new Map([["SpawnPals", ["PalA", "PalB"]], ["SpawnAdditionalSymbols", ["OtherB"]]]);
-
-    for (const isOn of [true, false]) {
+    await Promise.all([true, false].map(async isOn => {
         const [single, together]: [string[], string[]] = [[], []];
         const [clicked, changed] = [await Start(single), await Start(together)];
         members.forEach((names, group) => {
@@ -100,7 +93,7 @@ await test("a change of several members saves the same as a click on each of the
         await WaitForStorage();
         Assert.deepEqual([steps.length, together.length], [1, 1]);
         Assert.equal(together[0], single.at(-1));
-    }
+    }));
 });
 
 await test("a member that has the state already saves nothing", async () => {
@@ -123,25 +116,26 @@ await test("Auto-Restore Settings decides about the changed members as it does a
 });
 
 await test("a click on a group sets all members and drops its changed ones, also before the game loads", async () => {
-    for (const [lists, isOn] of [[SmallGame, true], [SmallGame, false], [null, true], [null, false]] as const) {
+    const cases = [[SmallGame, true], [SmallGame, false], [null, true], [null, false]] as const;
+    await Promise.all(cases.map(async ([lists, isOn]) => {
         const texts = [TextWith({}, { SpawnPals: ["PalA", "Gone"], RandomizeCages: ["Cage:A"] })];
         const randomizer = await Start(texts, lists);
         randomizer.ChangeValue("SpawnPals", isOn);
         await WaitForStorage();
         Assert.deepEqual(ChoicesIn(randomizer.State.getState(), "SpawnPals"), [isOn, { RandomizeCages: ["Cage:A"] }]);
         Assert.deepEqual((await Start(texts)).State.getState(), randomizer.State.getState());
-    }
+    }));
 });
 
 await test("a click on the switch of a group turns all members on, unless all of them are on", async () => {
-    for (const lists of [SmallGame, null]) {
+    await Promise.all([SmallGame, null].map(async lists => {
         const randomizer = await Start([TextWith({}, { RandomizeCages: ["Cage:A"] })], lists);
         const seen = [1, 2, 3].map(() => {
             randomizer.SwitchGroup("RandomizeCages");
             return ChoicesIn(randomizer.State.getState(), "RandomizeCages");
         });
         Assert.deepEqual(seen, [[true, {}], [false, {}], [true, {}]]);
-    }
+    }));
 });
 
 await test("the switch of a group takes the state that all of its members have", async () => {
@@ -181,8 +175,7 @@ await test("a wrong form of the changed members is reported and costs no other s
     await Promise.all(_wrong.map(async ([held, good, told]) => {
         const errors: string[] = [];
         const randomizer = await Start([TextWith({ GroupMax: 9 }, held)], SmallGame, errors);
-        Assert.deepEqual(randomizer.State.getState(),
-            { AutoRestore: true, Values: ValuesWith({ GroupMax: 9 }), ChangedMembers: good });
+        Assert.deepEqual(randomizer.State.getState(), StateWith({ GroupMax: 9 }, good));
         Assert.deepEqual(errors, [`RandomizerSettings.json holds wrong values: ${told}.`]);
     }));
 });
@@ -192,9 +185,7 @@ await test("a file without changed members or with those of an unknown group loa
     const texts = [JSON.stringify({ AutoRestore: true, Values: { SpawnPals: false } }),
         TextWith({ SpawnPals: false }, { Unknown: ["PalA"], RandomizeCages: [] })];
     const started = await Promise.all(texts.map(text => Start([text], SmallGame, errors)));
-    const expected: IRandomizerState = {
-        AutoRestore: true, Values: ValuesWith({ SpawnPals: false }), ChangedMembers: {},
-    };
+    const expected = StateWith({ SpawnPals: false }, {});
     Assert.deepEqual(started.map(randomizer => randomizer.State.getState()), [expected, expected]);
     Assert.deepEqual(errors, []);
 });
@@ -243,7 +234,7 @@ await test("a click takes less than 100 ms with 400 areas and 1,186 characters, 
     const half = Array.from(MembersIn(lists), ([group, names]) =>
         [group, names.slice(0, names.length / 2)] as const);
     const randomizer = await Start([TextWith({}, Object.fromEntries(half))], lists);
-    Assert.deepEqual([lists.Areas.length, lists.Characters.length], [400, 1186]);
+    Assert.deepEqual([lists.Areas.length, lists.Characters.length], [AreaCount, CharacterCount]);
     const clicked = half.slice(0, _clicks);
     const onMembers = await FastestOf(randomizer, clicked.map(([group, names]) => () => {
         Turn(randomizer, group, names.slice(0, 1), true);

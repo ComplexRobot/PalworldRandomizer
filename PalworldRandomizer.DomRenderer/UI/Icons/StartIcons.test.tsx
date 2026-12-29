@@ -8,10 +8,7 @@ import { SmallGame } from "../Randomizer/TestGameLists.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import type { IPoint } from "../Shared/IPoint.ts";
 import { StartIcons } from "./StartIcons.ts";
-import { TestIconFiles } from "./TestIconFiles.ts";
-
-/** The name of an icon. */
-const _pal = "PalIcon/Pal.png";
+import { PalIcon, TestIconFiles } from "./TestIconFiles.ts";
 
 /** The version of the game. */
 const _version = "1.2.3";
@@ -31,12 +28,12 @@ const _states: readonly (readonly [GameDataState, boolean])[] = [
 ];
 
 await test("the app reads the icons anew after .NET ended its work, and after no other change", async () => {
-    const icons = new TestIconFiles({ [_pal]: "pal" });
+    const icons = new TestIconFiles({ [PalIcon]: "pal" });
     const data = TestGameData();
     const host = TestHost({ Icons: icons });
     const files = new GameFilesCommands(TestGameFiles({ ReadKept: name => Promise.resolve({ Text: name }) }), data,
         NewSettings("en"), { Log: () => undefined, Show: Assert.ifError });
-    StartIcons(host, files).Follow(_pal, () => undefined);
+    StartIcons(host, files).Follow(PalIcon, () => undefined);
     files.Start();
     await NextTurn();
     files.ShowPage();
@@ -55,9 +52,9 @@ await test("the app reads the icons anew after .NET ended its work, and after no
 await test("the host gets the error of an icon that it cannot read", async () => {
     const reported: string[] = [];
     const host = TestHost({
-        Icons: new TestIconFiles({ [_pal]: new Error("planted") }), ReportError: text => reported.push(text),
+        Icons: new TestIconFiles({ [PalIcon]: new Error("planted") }), ReportError: text => reported.push(text),
     });
-    StartIcons(host, null).Follow(_pal, () => undefined);
+    StartIcons(host, null).Follow(PalIcon, () => undefined);
     await NextTurn();
     Assert.equal(reported.length, 1);
     Assert.match(reported[0] ?? "", /^Error: planted/);

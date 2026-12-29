@@ -9,20 +9,21 @@ import { Click } from "../Shared/TestClicks.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { FilteredGame } from "./TestFilteredGame.ts";
-import { ClickFilters, ClickReverse, ClickValue, OpenedGroups, TitlesOn } from "./TestMemberPage.tsx";
+import {
+    ActiveFilters, ClickFilters, ClickReverse, ClickValue, FiltersButton, OpenedGroups, OrderBox, StarredTitles,
+} from "./TestMemberPage.tsx";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
 
 /** What the page shows of the search, the order, the filters and the groups. */
 function Layout(): readonly unknown[] {
     return [
         screen.getByRole<HTMLInputElement>("searchbox").value,
-        screen.getByRole<HTMLSelectElement>("combobox", { name: "Order" }).value,
+        OrderBox().value,
         screen.getByRole("checkbox", { name: "Reverse the order" }).getAttribute("aria-checked"),
-        screen.queryAllByRole("button", { name: /^Remove the filter/ })
-            .map(button => button.getAttribute("aria-label")),
-        screen.getByRole("button", { name: /^Filters/ }).getAttribute("aria-expanded"),
+        ActiveFilters(),
+        FiltersButton().getAttribute("aria-expanded"),
         OpenedGroups(),
-        TitlesOn(),
+        StarredTitles(),
     ];
 }
 
@@ -48,10 +49,10 @@ await test("each list keeps its layout while another category, another page or a
     await Click("Pals");
     const characters = Layout();
     Assert.deepEqual(characters.slice(0, -1), ["Pal", "Palpedia", "true",
-        ["Remove the filter: Showing Fire", "Remove the filter: Hiding Ghost"], "true", ["Alpha Pals"]]);
+        ["Showing Fire", "Hiding Ghost"], "true", ["Alpha Pals"]]);
     await userEvent.click(CategoryButton("Area Selections"));
     Assert.deepEqual(Layout(), firstAreas);
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order" }), "Level");
+    await userEvent.selectOptions(OrderBox(), "Level");
     await Click("Overworld Pals");
     const areas = Layout();
     act(() => {
@@ -66,7 +67,7 @@ await test("each list keeps its layout while another category, another page or a
         tabs.Add();
         tabs.OpenPage(2, "RandomizerSettings");
     });
-    Assert.equal(screen.getByRole<HTMLSelectElement>("combobox", { name: "Order" }).value, "Name");
+    Assert.equal(OrderBox().value, "Name");
     act(() => {
         tabs.SelectAt(0);
     });

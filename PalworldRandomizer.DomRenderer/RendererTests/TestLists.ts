@@ -12,6 +12,9 @@ const _alphaIcon = String.raw`Symbol\T_Alpha.png`;
 /** The name of the symbol for the night. */
 const _nightIcon = String.raw`Symbol\T_Night.png`;
 
+/** The element types of the small game, of which the second has no picture. */
+const _elementTypes: IGameLists["ElementTypes"] = [{ Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }];
+
 /** The kinds of work suitability of the small game, of which the second has no picture. */
 const _workKinds: IGameLists["WorkKinds"] = [
     { Name: "EmitFlame", Icon: "Flame.png" }, { Name: "Watering", Icon: null },
@@ -24,6 +27,11 @@ const _headings: Readonly<Omit<IGameWords, "Elements" | "WorkKinds">> = {
     WorkSuitability: "Work", Level: null, PalpediaNumber: "Number",
 };
 
+/** The area with both forms of the Pal, without its characters. */
+const _area: Readonly<Omit<IGameArea, "Characters">> = {
+    Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField", Levels: [[3, 8], [12, 12]],
+};
+
 /** The Pal without its names as .NET writes it, with two element types and the first and the third kind of work. */
 export const SentPal: Readonly<Record<string, unknown>> = {
     Symbol: "PalA", Group: "SpawnPals", IsBoss: false, Kind: null, Icon: _palIcon, Elements: [1, 0], IsNocturnal: true,
@@ -31,10 +39,7 @@ export const SentPal: Readonly<Record<string, unknown>> = {
 };
 
 /** An area with both forms of the Pal, as .NET writes it. */
-export const SentArea: Readonly<Record<string, unknown>> = {
-    Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField", Levels: [[3, 8], [12, 12]],
-    Characters: [0, 1],
-};
+export const SentArea: Readonly<Record<string, unknown>> = { ..._area, Characters: [0, 1] };
 
 /** The words of a language, as .NET writes them. */
 export const SentWords: Readonly<Record<string, unknown>> = {
@@ -62,7 +67,7 @@ export function SentLists(): Readonly<Record<string, unknown>> {
         Texts: ["Pal A", "Human A", "パルA"],
         Languages: ["en", "ja"],
         Names: [[0, 2], [1, null]],
-        ElementTypes: [{ Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }],
+        ElementTypes: _elementTypes,
         WorkKinds: _workKinds,
         AlphaIcon: _alphaIcon,
         NightIcon: _nightIcon,
@@ -78,10 +83,7 @@ export function ReadLists(): IGameLists {
         Names: new Map([["en", "Pal A"], ["ja", "パルA"]]),
     };
     const boss: IGameCharacter = { ...pal, Symbol: "BOSS_PalA", Group: "SpawnAlphas", IsBoss: true };
-    const area: IGameArea = {
-        Key: "BP_PalSpawner_Sheets_green_A.uasset", Name: "green_A", Group: "RandomizeField",
-        Levels: [[3, 8], [12, 12]], Characters: [pal, boss],
-    };
+    const area: IGameArea = { ..._area, Characters: [pal, boss] };
     const words: IGameWords = {
         ..._headings, Elements: new Map([["Fire", "Fire"], ["Leaf", null]]),
         WorkKinds: new Map([["EmitFlame", "Kindling"], ["Watering", "Watering"], ["MonsterFarm", "Farming"]]),
@@ -98,7 +100,7 @@ export function ReadLists(): IGameLists {
                 Names: new Map([["en", "Human A"], ["ja", null]]),
             },
         ],
-        ElementTypes: [{ Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }],
+        ElementTypes: _elementTypes,
         WorkKinds: _workKinds,
         AlphaIcon: _alphaIcon,
         NightIcon: _nightIcon,

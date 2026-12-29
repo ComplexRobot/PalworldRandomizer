@@ -3,6 +3,28 @@ import type { IGameCharacter } from "../Host/IGameCharacter.js";
 import type { IGameLists } from "../Host/IGameLists.js";
 import type { IGameWords } from "../Host/IGameWords.js";
 import { LamballArea, LargeGame } from "./TestGameLists.ts";
+import { AreaCharacters } from "./TestGameSize.ts";
+
+/** What stands before the name of an area in its key, for all areas but that of Lamball At Start. */
+const _keyPrefix = "Key of ";
+
+/** How many characters of the large game come to one boss. */
+const _bossShare = 3;
+
+/** The number of rarities in the large game. */
+const _rarityCount = 11;
+
+/** The step from the number in the name of a character of the large game to that in the next name. */
+const _nameStep = 7;
+
+/** The number of numbers in the names of the large game, after which they repeat. */
+const _nameCount = 1000;
+
+/** The number of lowest levels that the areas of the large game have. */
+const _lowestLevels = 60;
+
+/** How far the highest level of an area in the large game is above its lowest one. */
+const _levelSpan = 9;
 
 /** The names of a character in English and in Spanish, in which ñ is a letter of its own after n. */
 function NamesOf(english: string | null, spanish: string | null): IGameCharacter["Names"] {
@@ -50,7 +72,12 @@ const _characters: readonly IGameCharacter[] = [
 /** The area of the key with the levels and the characters. */
 function AreaOf(key: string, group: string, levels: IGameArea["Levels"],
     characters: readonly IGameCharacter[]): IGameArea {
-    return { Key: `Key of ${key}`, Name: key, Group: group, Levels: levels, Characters: characters };
+    return { Key: `${_keyPrefix}${key}`, Name: key, Group: group, Levels: levels, Characters: characters };
+}
+
+/** The name of the member of FilteredGame, without what stands before it in the key of an area. */
+export function WithoutKeyPrefix(name: string): string {
+    return name.replace(_keyPrefix, "");
 }
 
 /** The words of the game in English, which has none for one of the kinds of work. */
@@ -83,17 +110,22 @@ export const FilteredGame: IGameLists = {
     Words: new Map([["en", _words]]),
 };
 
-/** A made-up game as large as the real one, with a name of its own and values for each filter in every member. */
+/**
+ * A made-up game as large as the real one, in which every character has a name of its own, element types and kinds of
+ * work.
+ */
 export function LargeFilteredGame(): IGameLists {
     const { Areas: areas, Characters: characters } = LargeGame();
     const named = characters.map((character, index) => ({
-        ..._palA, Symbol: character.Symbol, Group: character.Group, IsBoss: index % 3 === 0, Rarity: index % 11,
-        Names: NamesOf(`Name ${String((index * 7) % 1000)} of ${character.Symbol}`, null),
+        ..._palA, Symbol: character.Symbol, Group: character.Group, IsBoss: index % _bossShare === 0,
+        Rarity: index % _rarityCount,
+        Names: NamesOf(`Name ${String((index * _nameStep) % _nameCount)} of ${character.Symbol}`, null),
     }));
     return {
         ...FilteredGame,
         Areas: areas.map((area, index) => ({
-            ...area, Levels: [[index % 60, (index % 60) + 9]], Characters: named.slice(index, index + 7),
+            ...area, Levels: [[index % _lowestLevels, (index % _lowestLevels) + _levelSpan]],
+            Characters: named.slice(index, index + AreaCharacters),
         })),
         Characters: named,
     };

@@ -14,12 +14,17 @@ import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { StartFollowedGame } from "./TestFollowedGame.ts";
 import { SmallGame } from "./TestGameLists.ts";
 import { NewRandomizer } from "./TestRandomizerStore.ts";
+import { TellInPage } from "./TestTell.ts";
 
-/** The text of the note and that of its button, while the app loads the files, needs them and needs .NET. */
+/** The text of the note while the app loads the files, when it has no button. */
 const _loading = ["The app is loading the game files. The lists of the groups show once it is done.", null] as const;
+
+/** The text of the note and that of its button while the app needs the files. */
 const _missing = [
     "The app needs the game files to show the single areas of each group.", "Choose game files",
 ] as const;
+
+/** The text of the note and that of its button while the app needs .NET. */
 const _withoutDotNet = [
     "The app cannot load the game files, because .NET could not be installed. Try again on Setup.", "Open Setup",
 ] as const;
@@ -49,15 +54,7 @@ async function Draw(changes: Partial<IGameFiles> = {}) {
     const { Files: files, Tell: tell } = await StartFollowedGame(randomizer, { Files: changes });
     const { Tabs: tabs } = DrawPage("RandomizerSettings",
         NewServices({ Randomizer: randomizer, GameFiles: files, DotNet: dotNet }));
-
-    /** Has .NET tell the state of the test. */
-    function TellPage(state: GameDataState): void {
-        act(() => {
-            tell(state);
-        });
-    }
-
-    return { DotNet: dotNet, Tabs: tabs, Tell: TellPage };
+    return { DotNet: dotNet, Tabs: tabs, Tell: TellInPage(tell) };
 }
 
 /** The text of the note that shows, and that of its button, or null without one. */

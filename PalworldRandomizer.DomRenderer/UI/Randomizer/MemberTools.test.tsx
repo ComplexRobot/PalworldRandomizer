@@ -8,18 +8,20 @@ import { AddLayout } from "../Shared/TestLayout.ts";
 import { AddVisibility } from "../Shared/TestVisibility.ts";
 import { FilteredGame } from "./TestFilteredGame.ts";
 import {
-    ClickFilters, ClickReverse, ClickValue, DrawMembers, OpenedGroups, TitlesOn, ValueButton,
+    ActiveFilters, ClickFilters, ClickReverse, ClickValue, DrawMembers, OpenedGroups, OrderBox, StarredTitles,
+    ValueButton,
 } from "./TestMemberPage.tsx";
+import { AllOff } from "./TestRandomizerValues.ts";
+
+/** The part of the name of the tick box for all members that show that it has in each state. */
+const _shownBoxName = /elect all shown/;
+
+/** The value of the filter for the lowest levels. */
+const _lowLevels = "Level 1\u201310";
 
 /** Chooses the order. */
-async function Order(name: string): Promise<void> {
-    await userEvent.selectOptions(screen.getByRole("combobox", { name: "Order" }), name);
-}
-
-/** The names of the active filters, by the buttons that remove them. */
-function ActiveFilters(): readonly (string | undefined)[] {
-    return screen.queryAllByRole("button", { name: /^Remove the filter/ })
-        .map(button => NameOf(button)?.replace("Remove the filter: ", ""));
+async function ChooseOrder(name: string): Promise<void> {
+    await userEvent.selectOptions(OrderBox(), name);
 }
 
 /** The name of the button for a screen reader. */
@@ -35,7 +37,7 @@ function PartsOf(value: string): readonly (string | null)[] {
 
 /** The tick box for all members that show, or null while nothing filters. */
 function ShownBox(): HTMLElement | null {
-    return screen.queryByRole("checkbox", { name: /elect all shown/ });
+    return screen.queryByRole("checkbox", { name: _shownBoxName });
 }
 
 /** The state of the tick box and what a click on it would do, by its name, which is also its tooltip. */
@@ -47,7 +49,7 @@ function ShownLook(): readonly (string | null | undefined)[] {
 
 /** Clicks the tick box for all members that show. */
 async function ClickShown(): Promise<void> {
-    await userEvent.click(screen.getByRole("checkbox", { name: /elect all shown/ }));
+    await userEvent.click(screen.getByRole("checkbox", { name: _shownBoxName }));
 }
 
 AddLayout();
@@ -59,13 +61,13 @@ await test("the user chooses the order of the characters and turns it around", a
     Assert.deepEqual(screen.getAllByRole("option").map(option => option.textContent),
         ["Palpedia number", "Name", "Rarity"]);
     await Click("Pals");
-    Assert.deepEqual(TitlesOn(), ["Zebra*", "apple*"]);
-    await Order("Name");
-    Assert.deepEqual(TitlesOn(), ["apple*", "Zebra*"]);
+    Assert.deepEqual(StarredTitles(), ["Zebra*", "apple*"]);
+    await ChooseOrder("Name");
+    Assert.deepEqual(StarredTitles(), ["apple*", "Zebra*"]);
     await ClickReverse();
-    Assert.deepEqual(TitlesOn(), ["Zebra*", "apple*"]);
-    await Order("Rarity");
-    Assert.deepEqual(TitlesOn(), ["Zebra*", "apple*"]);
+    Assert.deepEqual(StarredTitles(), ["Zebra*", "apple*"]);
+    await ChooseOrder("Rarity");
+    Assert.deepEqual(StarredTitles(), ["Zebra*", "apple*"]);
 });
 
 await test("the word of the game names the order by level", () => {
@@ -78,9 +80,9 @@ await test("filters open the groups with a match, and the user removes one or al
     await Click("Humans (Aggressive)");
     await ClickFilters();
     await ClickValue("Fire");
-    Assert.deepEqual([OpenedGroups(), TitlesOn()], [["Pals", "Alpha Pals"], ["Zebra*", "apple*", "Zebra*"]]);
+    Assert.deepEqual([OpenedGroups(), StarredTitles()], [["Pals", "Alpha Pals"], ["Zebra*", "apple*", "Zebra*"]]);
     await ClickValue("Rarity 3");
-    Assert.deepEqual([ActiveFilters(), TitlesOn()], [["Showing Fire", "Showing Rarity 3"], ["Zebra*", "Zebra*"]]);
+    Assert.deepEqual([ActiveFilters(), StarredTitles()], [["Showing Fire", "Showing Rarity 3"], ["Zebra*", "Zebra*"]]);
     await ClickFilters();
     Assert.deepEqual(ActiveFilters(), ["Showing Fire", "Showing Rarity 3"]);
     await ClickFilters();
@@ -124,7 +126,7 @@ await test("each click or press of Space takes a value from nothing to included,
 
     for (const press of ways.flatMap(way => states.map(() => way))) {
         await press();
-        reached.push([NameOf(ValueButton("Fire")), TitlesOn(), ActiveFilters()]);
+        reached.push([NameOf(ValueButton("Fire")), StarredTitles(), ActiveFilters()]);
     }
 
     Assert.deepEqual(reached, [...states, ...states]);
@@ -162,18 +164,18 @@ await test("the filter for the selected members shows these or the others", asyn
     });
     await ClickFilters();
     await ClickValue("Selected");
-    Assert.ok(!TitlesOn().includes("Zebra"));
+    Assert.ok(!StarredTitles().includes("Zebra"));
     await ClickValue("Selected");
-    Assert.deepEqual([TitlesOn(), ActiveFilters()], [["Zebra"], ["Hiding Selected"]]);
+    Assert.deepEqual([StarredTitles(), ActiveFilters()], [["Zebra"], ["Hiding Selected"]]);
     await Click("Remove the filter: Hiding Selected");
-    Assert.deepEqual([TitlesOn(), ActiveFilters()], [[], []]);
+    Assert.deepEqual([StarredTitles(), ActiveFilters()], [[], []]);
 });
 
 await test("filters without a match say so, together with the search", async () => {
     DrawMembers("AreaSelections", FilteredGame);
     await ClickFilters();
-    await ClickValue("Level 1\u201310");
-    Assert.deepEqual(ActiveFilters(), ["Showing Level 1\u201310"]);
+    await ClickValue(_lowLevels);
+    Assert.deepEqual(ActiveFilters(), [`Showing ${_lowLevels}`]);
     await userEvent.type(screen.getByRole("searchbox"), "Cage");
     Assert.equal(screen.getByText("No area matches.").getAttribute("role"), "status");
     Assert.deepEqual(OpenedGroups(), []);
@@ -182,7 +184,7 @@ await test("filters without a match say so, together with the search", async () 
 await test("the search finds an area by a character that spawns there", async () => {
     DrawMembers("AreaSelections", FilteredGame);
     await userEvent.type(screen.getByRole("searchbox"), "zebra");
-    Assert.deepEqual(TitlesOn(), ["Field 10*"]);
+    Assert.deepEqual(StarredTitles(), ["Field 10*"]);
 });
 
 await test("with the filter for the selected members, a tile turned off stays until the next change", async () => {
@@ -190,13 +192,13 @@ await test("with the filter for the selected members, a tile turned off stays un
     await ClickFilters();
     await ClickValue("Selected");
     await ClickValue("Rarity 3");
-    Assert.deepEqual(TitlesOn(), ["Zebra*", "Zebra*"]);
+    Assert.deepEqual(StarredTitles(), ["Zebra*", "Zebra*"]);
     await userEvent.click(screen.getByRole("checkbox", { name: "Zebra, PalC, Fire" }));
-    Assert.deepEqual(TitlesOn(), ["Zebra", "Zebra*"]);
+    Assert.deepEqual(StarredTitles(), ["Zebra", "Zebra*"]);
     await Click("Pals");
     Assert.deepEqual(OpenedGroups(), ["Alpha Pals"]);
     await ClickReverse();
-    Assert.deepEqual(TitlesOn(), ["Zebra*"]);
+    Assert.deepEqual(StarredTitles(), ["Zebra*"]);
 });
 
 await test("a tick box turns all members that show on or off, also in closed groups, and nothing else", async () => {
@@ -229,27 +231,24 @@ await test("with the filter for the selected members, all tiles stay after a cli
     DrawMembers("PossiblePalSpawns", FilteredGame);
     await ClickFilters();
     await ClickValue("Selected");
-    const before = TitlesOn();
+    const before = StarredTitles();
     await ClickShown();
-    Assert.deepEqual(TitlesOn(), before.map(title => title.replace("*", "")));
+    Assert.deepEqual(StarredTitles(), before.map(title => title.replace("*", "")));
     await ClickShown();
-    Assert.deepEqual(TitlesOn(), before);
+    Assert.deepEqual(StarredTitles(), before);
 });
 
 await test("the tick box leaves the area of Lamball At Start and the members of a disabled group alone", async () => {
     DrawMembers("AreaSelections", FilteredGame);
     await ClickFilters();
-    await ClickValue("Level 1\u201310");
-    Assert.deepEqual([TitlesOn(), ShownLook()],
+    await ClickValue(_lowLevels);
+    Assert.deepEqual([StarredTitles(), ShownLook()],
         [["Field 9*", "Field 10*", "Meadow"], ["true", "Deselect all shown (2)"]]);
     cleanup();
-    DrawMembers("PossiblePalSpawns", FilteredGame, { Values: {
-        RandomizeField: false, RandomizeDungeons: false, RandomizeCages: false, RandomizeDungeonBosses: false,
-        RandomizeFieldBosses: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false,
-    } });
+    DrawMembers("PossiblePalSpawns", FilteredGame, { Values: AllOff("areas") });
     await ClickFilters();
     await ClickValue("Alpha Pal");
-    Assert.deepEqual([TitlesOn(), ShownLook(), ShownBox()?.matches(":disabled")],
+    Assert.deepEqual([StarredTitles(), ShownLook(), ShownBox()?.matches(":disabled")],
         [["Zebra*"], ["true", "Deselect all shown (0)"], true]);
 });
 
@@ -261,7 +260,7 @@ await test("after another game is loaded, the filter for the selected members go
         randomizer.UseGameLists({ ...FilteredGame, Characters: FilteredGame.Characters.map(character =>
             ({ ...character, Symbol: `New${character.Symbol}` })) });
     });
-    Assert.equal(TitlesOn().length, FilteredGame.Characters.length);
+    Assert.equal(StarredTitles().length, FilteredGame.Characters.length);
 });
 
 await test("a member that the group lacks in the loaded game changes nothing", () => {

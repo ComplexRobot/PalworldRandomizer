@@ -45,8 +45,7 @@ function RequireMoves(moves: readonly (readonly [string, string])[]): void {
 
 /** Lays the tiles out by the letter of their line, and returns the calls that scroll to an element. */
 function LayOut() {
-    const scroll = mock.fn();
-    Object.defineProperty(Element.prototype, "scrollIntoView", { value: scroll, configurable: true, writable: true });
+    const scroll = mock.method(Element.prototype, "scrollIntoView");
     mock.method(Element.prototype, "getBoundingClientRect", function Place(this: Element) {
         return new DOMRect(0, this.textContent.codePointAt(0), 10, 1);
     });

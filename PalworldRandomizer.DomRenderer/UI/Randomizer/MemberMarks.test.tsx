@@ -1,11 +1,10 @@
 import Assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { setImmediate as NextTurn } from "node:timers/promises";
 import { act, cleanup, screen } from "@testing-library/react";
+import { Settle } from "../GameFiles/TestSettle.ts";
 import type { IGameLists } from "../Host/IGameLists.js";
 import type { IGameWords } from "../Host/IGameWords.js";
-import { IconPictures } from "../Icons/IconPictures.ts";
-import { TestIconFiles } from "../Icons/TestIconFiles.ts";
+import { PicturesOf } from "../Icons/TestIconFiles.ts";
 import { NewSettings } from "../Settings/TestSettings.ts";
 import { Click } from "../Shared/TestClicks.ts";
 import { AddLayout } from "../Shared/TestLayout.ts";
@@ -34,11 +33,6 @@ const _game: IGameLists = {
     Words: new Map([["en", _words], ["de", { ..._words, Alpha: "Alpha-Pal" }], ["fr", _words]]),
 };
 
-/** The pictures of a host with these icons. */
-function PicturesOf(...names: readonly string[]): IconPictures {
-    return new IconPictures(new TestIconFiles(Object.fromEntries(names.map(name => [name, name]))), Assert.ifError);
-}
-
 /** The accessible name of each tile that shows, and the words that it shows for the marks. */
 function Marks(): readonly unknown[] {
     return Array.from(document.querySelectorAll(".member-tile"), tile =>
@@ -47,24 +41,25 @@ function Marks(): readonly unknown[] {
 }
 
 AddLayout();
-const _reportVisibility: (isVisible: boolean) => void = AddVisibility();
+AddVisibility();
 afterEach(cleanup);
 
 await test("a tile shows the symbol for an alpha with its word as the tooltip, and the word for its kind", async () => {
+    const reportVisibility = AddVisibility();
     DrawMembers("PossiblePalSpawns", _game, { Services: { Icons: PicturesOf("Alpha.png") } });
     await Click("Additional Symbols");
     Assert.equal(screen.queryByTitle("Alpha"), null);
     act(() => {
-        _reportVisibility(true);
+        reportVisibility(true);
     });
-    await act(() => NextTurn());
+    await Settle();
     Assert.deepEqual(Marks(), [["Name of OtherA, OtherA, Alpha, Rampaging, Fire", "Rampaging"],
         ["Name of OtherB, OtherB, Alpha, Tower Boss", "Tower Boss"]]);
     Assert.deepEqual(["Rampaging", "Tower Boss"].map(word => screen.getByText(word).lang), ["en", ""]);
     Assert.deepEqual(screen.getAllByTitle("Alpha").map(mark => mark.querySelectorAll("img").length), [1, 1]);
     await Click("Pals");
     act(() => {
-        _reportVisibility(true);
+        reportVisibility(true);
     });
     Assert.equal(screen.getAllByTitle("Alpha").length, 2);
 });
@@ -72,23 +67,23 @@ await test("a tile shows the symbol for an alpha with its word as the tooltip, a
 await test("without a picture of the symbol, the tile shows the word for an alpha", async () => {
     DrawMembers("PossiblePalSpawns", _game);
     await Click("Alpha Pals");
-    await act(() => NextTurn());
+    await Settle();
     Assert.deepEqual([Marks(), screen.queryByTitle("Alpha")], [[["Name of AlphaA, AlphaA, Alpha", "Alpha"]], null]);
 });
 
 await test("the group of the alphas has the word of the game in a language that has one of its own", () => {
-    for (const [code, label] of [["en", "Alpha Pals"], ["de", "Alpha-Pal"], ["fr", "Alpha Pals"]] as const) {
+    ([["en", "Alpha Pals"], ["de", "Alpha-Pal"], ["fr", "Alpha Pals"]] as const).forEach(([code, label]) => {
         DrawMembers("PossiblePalSpawns", _game, { Services: { Settings: NewSettings(code) } });
         Assert.ok(screen.getByRole("button", { name: label }), code);
         cleanup();
-    }
+    });
 });
 
 await test("an element type shows its picture beside its word, or the word alone", async () => {
     for (const [pictures, count] of [[PicturesOf("Fire.png"), 1], [PicturesOf(), 0]] as const) {
         DrawMembers("PossiblePalSpawns", _game, { Services: { Icons: pictures } });
         await ClickFilters();
-        await act(() => NextTurn());
+        await Settle();
         Assert.equal(ValueButton("Fire").querySelectorAll("img").length, count);
         await ClickValue("Fire");
         const active = screen.getByRole("button", { name: "Remove the filter: Showing Fire" });

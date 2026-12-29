@@ -3,18 +3,15 @@ import { test } from "node:test";
 import { DisabledSettings } from "./DisabledSettings.ts";
 import { RandomizerSettings } from "./RandomizerSettings.ts";
 import type { SettingValues } from "./SettingValues.ts";
-import { ValuesWith } from "./TestRandomizerValues.ts";
+import { AllOff, ValuesWith } from "./TestRandomizerValues.ts";
 
 /** The settings that have no effect with the default values, in the order of the page. */
 const _disabledAtFirst: readonly string[] = ["SpawnListSize", "VanillaPlusChance", "VanillaPlusFilter",
     "VanillaMergeFilter", "Rarity8UpSanity", "EqualizeAreaRarity", "WeightUniformMin", "WeightUniformMax",
     "LevelCap", "ForceAddLevel", "RandomLevelMin", "RandomLevelMax", "RandomSeed"];
 
-/** The changes that turn off all eight switches of the areas. */
-const _noAreas: SettingValues = {
-    RandomizeField: false, RandomizeDungeons: false, RandomizeDungeonBosses: false, RandomizeFieldBosses: false,
-    RandomizeCages: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false,
-};
+/** The changes that turn off every switch of the areas. */
+const _noAreas: SettingValues = AllOff("areas");
 
 /** The changes that turn off the ten switches of the humans that are on at first. */
 const _noHumans: SettingValues = {

@@ -21,7 +21,7 @@ import type { SettingValue } from "./SettingValue.ts";
 import type { SettingValues } from "./SettingValues.ts";
 import { DrawCategory, GroupMaximum, GroupMinimum } from "./TestCategory.tsx";
 import { SmallGame } from "./TestGameLists.ts";
-import { ValuesWith } from "./TestRandomizerValues.ts";
+import { AllOff, ValuesWith } from "./TestRandomizerValues.ts";
 import { DefaultWeights } from "./TestWeights.ts";
 
 /** A change of one setting by its control. */
@@ -92,8 +92,7 @@ const _states: readonly SettingValues[] = [
     { MethodFull: false, MethodNone: true, RandomSeedLocked: true },
     { LevelScaleMode: "Random", GroupVanilla: true, GroupRandom: false, WeightTypeCustom: false,
         WeightTypeUniform: true },
-    { RandomizeField: false, RandomizeDungeons: false, RandomizeDungeonBosses: false, RandomizeFieldBosses: false,
-        RandomizeCages: false, RandomizeEggs: false, RandomizeAllArea: false, RandomizeSingleSpawns: false },
+    AllOff("areas"),
 ];
 
 /**

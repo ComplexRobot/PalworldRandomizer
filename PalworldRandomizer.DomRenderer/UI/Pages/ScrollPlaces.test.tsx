@@ -71,10 +71,17 @@ class ScrolledPage {
     }
 }
 
+/** Makes a page and the places that keep where its box is. */
+function KeptPage(): readonly [ScrolledPage, ScrollPlaces] {
+    const page = new ScrolledPage();
+    const places = new ScrollPlaces();
+    places.Keep(page.Page);
+    return [page, places];
+}
+
 /** Makes a page whose box the user scrolled to its end, with its place kept. */
 function NewPage(): ScrolledPage {
-    const page = new ScrolledPage();
-    new ScrollPlaces().Keep(page.Page);
+    const [page] = KeptPage();
     page.Scroll(_contentHeight - _height);
     return page;
 }
@@ -114,9 +121,7 @@ await test("a late event of the limited position does not count as a scroll by t
 });
 
 await test("content without a name shows from its top, also once the box has its former size again", () => {
-    const page = new ScrolledPage();
-    const places = new ScrollPlaces();
-    places.Keep(page.Page);
+    const [page, places] = KeptPage();
     page.Scroll(60);
     page.Resize(70);
     places.ShowContent(page.Box, null);
@@ -131,9 +136,7 @@ await test("content without a name shows from its top, also once the box has its
 });
 
 await test("a content with a name shows from its top at first, and then where the user left it", () => {
-    const page = new ScrolledPage();
-    const places = new ScrollPlaces();
-    places.Keep(page.Page);
+    const [page, places] = KeptPage();
     const steps = [["first", 0, 60], ["second", 0, 30], ["first", 60, 50], ["second", 30, 30]] as const;
 
     for (const [name, shown, next] of steps) {
@@ -146,9 +149,7 @@ await test("a content with a name shows from its top at first, and then where th
 });
 
 await test("a content that comes back shorter shows the nearest place, and keeps that of the user", () => {
-    const page = new ScrolledPage();
-    const places = new ScrollPlaces();
-    places.Keep(page.Page);
+    const [page, places] = KeptPage();
     places.ShowContent(page.Box, "first");
     page.Scroll(60);
     const shown = [80, _contentHeight].map(contentHeight => {
@@ -161,9 +162,7 @@ await test("a content that comes back shorter shows the nearest place, and keeps
 });
 
 await test("a content that comes back in a larger box is at its place once the box has its former size", () => {
-    const page = new ScrolledPage();
-    const places = new ScrollPlaces();
-    places.Keep(page.Page);
+    const [page, places] = KeptPage();
     places.ShowContent(page.Box, "first");
     page.Scroll(60);
     places.ShowContent(page.Box, "second");
@@ -212,9 +211,7 @@ await test("a page that comes back finds its box where it was, also after it gre
 });
 
 await test("a box in a content is where the user left it once the content shows again, also when it grew", () => {
-    const page = new ScrolledPage();
-    const places = new ScrollPlaces();
-    places.Keep(page.Page);
+    const [page, places] = KeptPage();
     places.ShowContent(page.Page, "first");
     page.Scroll(20);
     places.ShowContent(page.Page, "second");
