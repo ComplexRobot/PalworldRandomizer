@@ -1,9 +1,9 @@
 import type { CharacterKind } from "../UI/Host/CharacterKind.js";
 import type { IGameArea } from "../UI/Host/IGameArea.js";
 import type { IGameCharacter } from "../UI/Host/IGameCharacter.js";
-import type { IGameElement } from "../UI/Host/IGameElement.js";
 import type { IGameLists } from "../UI/Host/IGameLists.js";
 import type { IGameWords } from "../UI/Host/IGameWords.js";
+import type { IPicturedValue } from "../UI/Host/IPicturedValue.js";
 import { FieldsOf, IsNumber, IsText, IsTextOrNull, type MessageFields, ValueOf } from "./MessageFields.ts";
 
 /** A name in each language of the app by the code of the language. */
@@ -166,9 +166,10 @@ function WordsIn(fields: MessageFields, elements: readonly string[], workKinds: 
     };
 }
 
-/** The element type that the fields describe. */
-function ElementIn(fields: MessageFields): IGameElement {
-    return { Name: ValueOf(fields, "Name", IsText), Icon: ValueOf(fields, "Icon", IsTextOrNull) };
+/** The values with their pictures that the field holds. */
+function PicturedValuesIn(fields: MessageFields, field: string): readonly IPicturedValue[] {
+    return ValueOf(fields, field, IsList).map(value => FieldsOf(value)).map(value =>
+        ({ Name: ValueOf(value, "Name", IsText), Icon: ValueOf(value, "Icon", IsTextOrNull) }));
 }
 
 /**
@@ -177,11 +178,12 @@ function ElementIn(fields: MessageFields): IGameElement {
  */
 export function ReadGameLists(value: unknown): IGameLists {
     const fields = FieldsOf(value);
-    const elementTypes = ValueOf(fields, "ElementTypes", IsList).map(element => ElementIn(FieldsOf(element)));
+    const elementTypes = PicturedValuesIn(fields, "ElementTypes");
+    const workKinds = PicturedValuesIn(fields, "WorkKinds");
     const elements = elementTypes.map(({ Name: name }) => name);
-    const workKinds = ValueOf(fields, "WorkKinds", IsTextList);
+    const kinds = workKinds.map(({ Name: name }) => name);
     const lists: IReferredLists = {
-        Elements: elements, WorkKinds: WorkReaderOf(workKinds), Names: NamesIn(fields),
+        Elements: elements, WorkKinds: WorkReaderOf(kinds), Names: NamesIn(fields),
     };
     const characters = ValueOf(fields, "Characters", IsList)
         .map(character => CharacterIn(FieldsOf(character), lists));
@@ -189,8 +191,10 @@ export function ReadGameLists(value: unknown): IGameLists {
         Areas: ValueOf(fields, "Areas", IsList).map(area => AreaIn(FieldsOf(area), characters)),
         Characters: characters,
         ElementTypes: elementTypes,
+        WorkKinds: workKinds,
         AlphaIcon: ValueOf(fields, "AlphaIcon", IsTextOrNull),
+        NightIcon: ValueOf(fields, "NightIcon", IsTextOrNull),
         Words: new Map(Object.entries(FieldsOf(fields.Words)).map(([language, words]) =>
-            [language, WordsIn(FieldsOf(words), elements, workKinds)] as const)),
+            [language, WordsIn(FieldsOf(words), elements, kinds)] as const)),
     };
 }

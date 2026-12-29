@@ -2,7 +2,7 @@ import type { IGameArea } from "../Host/IGameArea.js";
 import type { IGameCharacter } from "../Host/IGameCharacter.js";
 import type { IGameLists } from "../Host/IGameLists.js";
 import type { IGameWords } from "../Host/IGameWords.js";
-import { ListedElementOf } from "./ElementTypes.ts";
+import type { IPicturedValue } from "../Host/IPicturedValue.js";
 import type { FilterName } from "./FilterName.ts";
 import type { IFilteredMember } from "./IFilteredMember.ts";
 import type { IFilterValue } from "./IFilterValue.ts";
@@ -56,8 +56,17 @@ function Worded(value: string, word: string | null): IFilterValue {
 }
 
 /** The values that members have, in the order of the known ones. Those that are not known follow. */
-function InKnownOrder(held: ReadonlySet<string>, known: Iterable<string>): readonly string[] {
+function InKnownOrder(held: ReadonlySet<string>, known: readonly string[]): readonly string[] {
     return [...new Set([...known, ...held])].filter(value => held.has(value));
+}
+
+/** The values in the order of the known ones, with the words of the game or else by their names, and with pictures. */
+function PicturedValues(held: ReadonlySet<string>, known: readonly IPicturedValue[],
+    words: ReadonlyMap<string, string | null> | undefined): readonly IFilterValue[] {
+    return InKnownOrder(held, known.map(({ Name: name }) => name)).map(value => ({
+        Value: value, Word: words?.get(value) ?? value,
+        Icon: known.find(({ Name: name }) => name === value)?.Icon ?? null,
+    }));
 }
 
 /** The values by the number with which each begins, which is also what the page calls them. */
@@ -71,18 +80,16 @@ function OfferedValues(filter: FilterName, held: ReadonlySet<string>, lists: IGa
     words: IGameWords | null): readonly IFilterValue[] {
     switch (filter) {
         case "Element":
-            return InKnownOrder(held, lists.ElementTypes.map(({ Name: name }) => name))
-                .map(value => ListedElementOf(value, lists, words))
-                .map(({ Name: name, Word: word, Icon: icon }) => ({ Value: name, Word: word, Icon: icon }));
+            return PicturedValues(held, lists.ElementTypes, words?.Elements);
         case "WorkSuitability":
-            return InKnownOrder(held, words?.WorkKinds.keys() ?? [])
-                .map(value => Worded(value, words?.WorkKinds.get(value) ?? value));
+            return PicturedValues(held, lists.WorkKinds, words?.WorkKinds);
         case "Alpha":
             return [...held].map(value => ({ Value: value, Word: words?.Alpha ?? null, Icon: lists.AlphaIcon }));
         case "Rarity":
         case "Level":
             return ByNumber(held);
         case "Nocturnal":
+            return [...held].map(value => ({ Value: value, Word: null, Icon: lists.NightIcon }));
         case "Selected":
             return [...held].map(value => Worded(value, null));
     }

@@ -27,6 +27,12 @@ function NameOf(button: HTMLElement): string | null {
     return button.getAttribute("aria-label");
 }
 
+/** What stands in the button of the value after the symbol of its choice: the class of each element and the texts. */
+function PartsOf(value: string): readonly (string | null)[] {
+    return Array.from(ValueButton(value).childNodes, part =>
+        part instanceof Element ? part.getAttribute("class") : part.textContent).slice(1);
+}
+
 /** The tick box for all members that show, or null while nothing filters. */
 function ShownBox(): HTMLElement | null {
     return screen.queryByRole("checkbox", { name: /elect all shown/ });
@@ -138,6 +144,15 @@ await test("each state of a value has a symbol of its own, which a screen reader
 
     Assert.ok(symbols.every(symbol => symbol !== undefined && symbol !== ""));
     Assert.equal(new Set(symbols).size, symbols.length);
+});
+
+await test("a value has the picture of the game before its word, or the word alone", async () => {
+    DrawMembers("PossiblePalSpawns", FilteredGame);
+    await ClickFilters();
+    Assert.deepEqual(["Fire", "Watering", "Nocturnal"].map(PartsOf),
+        [["game-icon", "Fire"], ["game-icon", "Watering"], ["game-icon", "Nocturnal"]]);
+    Assert.deepEqual(["Grass", "Mining", "Haunting", "Selected"].map(PartsOf),
+        [["Grass"], ["Mining"], ["Haunting"], ["Selected"]]);
 });
 
 await test("the filter for the selected members shows these or the others", async () => {

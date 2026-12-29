@@ -4,7 +4,7 @@ import json
 import subprocess
 from pathlib import Path
 
-from browsers.loaded_game_data import ALPHA_ICON, ICON_NAMES
+from browsers.loaded_game_data import CUT_ICONS, ICON_NAMES
 from browsers.script_constants import constant
 from file_kinds import RENDERER
 from text_files import ENCODING
@@ -22,7 +22,7 @@ VISIBLE_PART = "4x4"
 NO_PICTURE = json.loads(constant("_noPicture", Path(RENDERER, SCRIPTS, "DrawIcons.tsx").read_text(encoding=ENCODING)))
 
 # What shows for DRAWN_NAMES while the page can draw every saved icon.
-SHOWN_ICONS = [*(VISIBLE_PART if name == ALPHA_ICON else PICTURE for name in ICON_NAMES), NO_PICTURE]
+SHOWN_ICONS = [*(VISIBLE_PART if name in CUT_ICONS else PICTURE for name in ICON_NAMES), NO_PICTURE]
 
 
 # Bundles the script of the name in SCRIPTS, with everything that it imports, into the folder and returns the path of

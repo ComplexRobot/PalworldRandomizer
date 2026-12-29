@@ -10,8 +10,4 @@ public static class ElementEnum {
     public const string None = "None";
     /// <summary>The end of the name of the last value, which Unreal Engine adds and which is no element type.</summary>
     public const string End = "MAX";
-    /// <summary>
-    /// The property of the widget at <see cref="AssetPaths.ElementWidget"/> with the picture of each element type.
-    /// </summary>
-    public const string PictureMap = "IconMap";
 }

@@ -76,6 +76,22 @@ SWITCH_LOOK = f"""(box => [box.ariaLabel, box.title, box.ariaChecked, box.textCo
 BOX_LOOKS = f"""[[{SWITCHES}[0].firstChild], [{TILES}.find(tile => {STATE_OF}(tile) === 'on'), '::before']]
     .map(part => getComputedStyle(...part)).map(style => [style.width, style.height, style.backgroundColor])"""
 
+# The function that tells whether a value or an active filter shows a picture before its word, and the number of the
+# values that do, by the name of their filter.
+HAS_PICTURE = """(button => {
+    const word = document.createRange();
+    word.selectNode([...button.childNodes].find(part => part.nodeType === Node.TEXT_NODE));
+    const picture = button.querySelector('.game-icon > img');
+    return picture?.naturalWidth > 0 && picture.getBoundingClientRect().right <= word.getBoundingClientRect().left;
+})"""
+PICTURED_VALUES = f"""Object.fromEntries([...{PANEL}.querySelectorAll('.filter-values')].map(values =>
+    [values.dataset.filter, [...values.querySelectorAll('.filter-value')].filter({HAS_PICTURE}).length])
+    .filter(([, count]) => count > 0))"""
+
+# Whether the pictures of the values and of the active filters have a shadow on a light surface.
+ARE_SET_OFF = f"""matchMedia('(prefers-color-scheme: light)').matches
+    && [...{TOOLS}.querySelectorAll('.game-icon')].every(icon => getComputedStyle(icon).filter !== 'none')"""
+
 # What the page keeps of a list: its open groups, the search, the active filters, the order, whether it is turned around
 # and whether the choice of the filters shows.
 LAYOUT = f"""[{OPEN_GROUPS}, {MEMBER_SEARCH}.value, {ACTIVE}.map(button => button.ariaLabel), {ORDER}.value,
@@ -215,9 +231,8 @@ def check_order(page, results):
 # opens the groups as before.
 def check_filter(page, results):
     show_filters(page, True)
-    results.check_value(page, "Picture beside each element type",
-        f"[...{PANEL}.querySelectorAll('[data-filter=Element] img')].filter(image => image.naturalWidth > 0).length",
-        len(KNOWN_ELEMENTS))
+    results.check_value(page, "Values with a picture before the word", PICTURED_VALUES,
+        {"Element": len(KNOWN_ELEMENTS), "Alpha": 1, "Nocturnal": 1, "WorkSuitability": len(PAL_WORK)})
     page.save_screenshot("Filters-of-characters")
     click_value(page, "Nocturnal")
     results.check_value(page, "Nocturnal characters in open groups",
@@ -227,6 +242,7 @@ def check_filter(page, results):
         [f"{SHOWING} Nocturnal", f"{SHOWING} Rarity 3"])
     results.check_value(page, "Characters that match both filters", TITLES,
         [f"{start}Pal 12 of the check" for start in ("", "Tower ", "", "Wild ")])
+    results.check_value(page, "Pictures of the active filters", f"{ACTIVE}.map({HAS_PICTURE})", [True, False])
     page.save_screenshot("Two-filters")
     page.click_element(reached(page, f"{ACTIVE}[0]"))
     results.check_value(page, "One filter left", f"[{ACTIVE}.length, {is_focused(f'{ACTIVE}[0]')}]", [1, True])
@@ -308,6 +324,7 @@ def check_choice_looks(page, results):
         results.check_value(page, f"Tick box covered by the theme {look}",
             f"{SWITCHES}[0].textContent !== '' && getComputedStyle({SWITCHES}[0].firstChild).forcedColorAdjust",
             "none" if has_theme else "auto")
+        results.check_value(page, f"Pictures set off from a light surface {look}", ARE_SET_OFF, has_theme)
         page.save_screenshot(f"Choices-{look}")
 
     page.emulate_contrast_theme(False)

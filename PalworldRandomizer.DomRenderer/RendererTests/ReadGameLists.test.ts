@@ -47,8 +47,11 @@ function Faults(): readonly (readonly [Readonly<Record<string, unknown>>, RegExp
         [{ ElementTypes: null }, /field ElementTypes/],
         [{ ElementTypes: [{ Name: null, Icon: null }] }, /field Name/],
         [{ ElementTypes: [{ Name: "Fire" }] }, /field Icon/],
-        [{ WorkKinds: [1] }, /field WorkKinds/],
+        [{ WorkKinds: null }, /field WorkKinds/],
+        [{ WorkKinds: ["EmitFlame"] }, /no object/],
+        [{ WorkKinds: [{ Name: "EmitFlame" }] }, /field Icon/],
         [{ AlphaIcon: undefined }, /field AlphaIcon/],
+        [{ NightIcon: undefined }, /field NightIcon/],
         [{ Words: null }, /no object/],
     ];
 }
@@ -155,7 +158,8 @@ await test("a character can have the last of more than 32 kinds of work, and an 
     const kinds = NumbersTo(_manyKinds).map(number => `Kind ${String(number)}`);
     const words = { ...SentWords, WorkKinds: kinds, Elements: [null, null, null] };
     const { Characters: [character], Words: read } = ReadGameLists({
-        ...SentLists(), WorkKinds: kinds, Words: Object.fromEntries([["en", words]]),
+        ...SentLists(), WorkKinds: kinds.map(kind => ({ Name: kind, Icon: null })),
+        Words: Object.fromEntries([["en", words]]),
         ElementTypes: [{ Name: "Fire", Icon: null }, { Name: "Leaf", Icon: null }, { Name: "New", Icon: "New.png" }],
         Characters: [{ ...SentPal, Elements: [2], Work: (2 ** (_manyKinds - 1)) + 2 }], Areas: [],
     });

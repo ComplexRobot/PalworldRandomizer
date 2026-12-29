@@ -23,7 +23,10 @@ function CharacterOf(symbol: string, group: string): IGameCharacter {
 
 /** The lists of a made-up game with the areas and the characters, and without words and symbols of the game. */
 function GameOf(areas: readonly IGameArea[], characters: readonly IGameCharacter[]): IGameLists {
-    return { Areas: areas, Characters: characters, ElementTypes: [], AlphaIcon: null, Words: new Map() };
+    return {
+        Areas: areas, Characters: characters, ElementTypes: [], WorkKinds: [], AlphaIcon: null, NightIcon: null,
+        Words: new Map(),
+    };
 }
 
 /** The lists of a made-up game, in which most groups have no member. */

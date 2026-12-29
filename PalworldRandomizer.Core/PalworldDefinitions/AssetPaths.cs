@@ -42,9 +42,14 @@ public static class AssetPaths {
     public const string CommonHumanIcon = "Pal/Content/Pal/Texture/PalIcon/Normal/T_CommonHuman_icon_normal.uasset";
     /// <summary>The path of the texture of the symbol for an alpha, a red head with horns.</summary>
     public const string AlphaSymbol = "Pal/Content/Pal/Texture/UI/InGame/T_icon_enemy_strong.uasset";
+    /// <summary>The path of the texture of the symbol for the night, a moon.</summary>
+    public const string NightSymbol = "Pal/Content/Pal/Texture/UI/Main_Menu/T_icon_timezone_night.uasset";
     /// <summary>The path of the widget that shows the picture of an element type.</summary>
     public const string ElementWidget =
         "Pal/Content/Pal/Blueprint/UI/CommonWidget/PalStatusParts/WBP_PalElementIcon.uasset";
+    /// <summary>The path of the widget that shows the picture of a kind of work suitability.</summary>
+    public const string WorkWidget =
+        "Pal/Content/Pal/Blueprint/UI/UserInterface/InGame/EnemyGauge/WBP_IconPalWork.uasset";
     /// <summary>The soft object path of the placeholder icon that the character icon table holds for no icon.</summary>
     public const string DummyIcon = "/Game/Pal/Texture/PalIcon/Normal/T_dummy_icon.T_dummy_icon";
     /// <summary>The file name of the pal spawner whose first spawn gives the level range of its area.</summary>

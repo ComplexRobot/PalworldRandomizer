@@ -169,8 +169,9 @@
 }
 
 /*
-    The picture beside a word is as high as a symbol. Its place has the width of the widest one, the symbol for an
-    alpha, already before the app has read it, so that nothing moves under the pointer.
+    The picture beside a word is as high as a symbol. Its place has the width of the symbol for an alpha, and a wider
+    picture gets lower. The place is there already before the app has read the picture, so that nothing moves under the
+    pointer.
 */
 .filter-value > .game-icon,
 .active-filter > .game-icon {
@@ -202,5 +203,13 @@
 
     .shown-switch:disabled > .tick-box {
         --tick: Canvas;
+    }
+}
+
+/* A shadow along their shape sets the pale pictures off from a light surface, above all the white moon of the night. */
+@media (forced-colors: active) and (prefers-color-scheme: light) {
+    .filter-value > .game-icon,
+    .active-filter > .game-icon {
+        filter: drop-shadow(0 0 1px CanvasText);
     }
 }

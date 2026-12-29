@@ -44,7 +44,7 @@ public sealed class GameListFactsTests : GameAreaTests {
         Assert.That(In(lists, Pal).Elements.Select(place => lists.ElementTypes[place].Name),
             Is.EqualTo(["Leaf", "Dragon"]));
         Assert.That(lists.WorkKinds.Index().Where(kind => (In(lists, Pal).Work >> kind.Index & 1) == 1)
-            .Select(kind => kind.Item), Is.EqualTo(["Watering", "MonsterFarm"]));
+            .Select(kind => kind.Item.Name), Is.EqualTo(["Watering", "MonsterFarm"]));
         Assert.That(In(lists, Human).Elements, Is.Empty);
         Assert.That(In(lists, Human).Work, Is.Zero);
     }

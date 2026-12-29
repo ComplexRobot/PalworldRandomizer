@@ -11,7 +11,8 @@ function LoadedGame(key: string): GameDataState & { readonly Kind: "Ready" } {
         Kind: "Ready", GameVersion: "1.0",
         Lists: {
             Areas: [{ Key: key, Name: key, Group: "RandomizeField", Levels: [[1, 2]], Characters: [] }],
-            Characters: [], ElementTypes: [], AlphaIcon: null, Words: new Map(),
+            Characters: [], ElementTypes: [], WorkKinds: [], AlphaIcon: null, NightIcon: null,
+            Words: new Map(),
         },
     };
 }

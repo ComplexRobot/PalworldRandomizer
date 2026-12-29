@@ -13,13 +13,15 @@ ICONS_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/IconStore.ts").read_
 ICON_DATABASE = json.loads(constant("_databaseName", ICONS_SCRIPT))
 ICON_PART = json.loads(constant("_storeName", ICONS_SCRIPT))
 
-# The name of the symbol for an alpha. .NET cuts the empty edge off it.
-ALPHA_ICON = "Symbol/T_icon_enemy_strong.png"
+# The names of the symbol for an alpha, of the pictures of the kinds of work suitability and of the symbol for the
+# night. .NET cuts the empty edge off each of them.
+CUT_ICONS = ["Symbol/T_icon_enemy_strong.png", *(f"Symbol/T_icon_palwork_{number:02}.png" for number in range(13)),
+    "Symbol/T_icon_timezone_night.png"]
 
 # The names of the icons that the made-up archive holds, as .NET saves them, in the order of the database.
 ICON_NAMES = ["InventoryItemIcon/T_itemicon_Weapon_Bat.png", "PalIcon/Human/T_CommonHuman_icon_normal.png",
     "PalIcon/T_MadeUpPal.png", "PalIcon/T_icon_unknown.png",
-    *(f"Symbol/T_Icon_element_s_0{number}.png" for number in range(9)), ALPHA_ICON]
+    *(f"Symbol/T_Icon_element_s_0{number}.png" for number in range(9)), *CUT_ICONS]
 
 
 # What Setup says once the data of the version is loaded.

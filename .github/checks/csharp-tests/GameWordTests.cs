@@ -8,8 +8,8 @@ namespace CSharpTests;
 
 /// <summary>
 /// Tests of the words and the symbols that the page takes from the game files, also from those of an update that lacks
-/// some of them or has more. The functions word_tables, broken_lists, archive_without_list_columns and
-/// new_values_archive of made_up_game_files.py tell what the archives hold.
+/// some of them or has more. The functions word_tables, broken_lists, broken_work_pictures,
+/// archive_without_list_columns and new_values_archive of made_up_game_files.py tell what the archives hold.
 /// </summary>
 public sealed class GameWordTests : MadeUpGameFileTests {
     /// <summary>The folder of the symbols in the icon store, as the name of an icon has it.</summary>
@@ -27,6 +27,13 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// <summary>The name in the icon store of the picture of each known element type.</summary>
     private static readonly IEnumerable<string> _knownPictures = [.. KnownElementTypes.All.Index()
         .Select(element => Path.Combine(_symbolFolder, $"T_Icon_element_s_0{element.Index}.png"))];
+
+    /// <summary>
+    /// The name in the icon store of the picture of each known kind of work suitability. As in the game, the numbers do
+    /// not follow the kinds, and only the widget tells which belong together.
+    /// </summary>
+    private static readonly IEnumerable<string> _knownWorkPictures = [.. KnownWorkKinds.All.Index().Reverse()
+        .Select(kind => Path.Combine(_symbolFolder, $"T_icon_palwork_{kind.Index:00}.png"))];
 
     /// <summary>
     /// The words come in every language of the app. English stands in for a language that the game lacks and for a
@@ -56,18 +63,24 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         Assert.That(lists.ElementTypes.Select(element => element.Name),
             Is.EqualTo([.. KnownElementTypes.All, _newElement]));
         Assert.That(lists.ElementTypes.Select(element => element.Icon), Is.EqualTo([.. _knownPictures, null]));
-        Assert.That(lists.WorkKinds, Is.EqualTo(KnownWorkKinds.All));
+        Assert.That(lists.WorkKinds.Select(kind => kind.Name), Is.EqualTo(KnownWorkKinds.All));
+        Assert.That(lists.WorkKinds.Select(kind => kind.Icon), Is.EqualTo(_knownWorkPictures));
         Assert.That(lists.AlphaIcon, Is.EqualTo(Path.Combine(_symbolFolder, "T_icon_enemy_strong.png")));
-        Assert.That(_knownPictures.Append(lists.AlphaIcon), Is.All.Matches<string>(store.Exists));
+        Assert.That(lists.NightIcon, Is.EqualTo(Path.Combine(_symbolFolder, "T_icon_timezone_night.png")));
+        Assert.That((string[])[.. _knownPictures, .. _knownWorkPictures, lists.AlphaIcon!, lists.NightIcon!],
+            Is.All.Matches<string>(store.Exists));
+        Assert.That(game.FaultText, Is.Null);
     }
 
     /// <summary>
-    /// The symbol for an alpha loses its empty edge, and the picture of an element type keeps its size.
+    /// The symbols for an alpha and for the night and the picture of a kind of work suitability lose their empty edges,
+    /// and the picture of an element type keeps its size.
     /// </summary>
     [Test]
-    public void OnlyTheSymbolForAnAlphaIsCut() {
+    public void OnlyThePicturesOfTheElementTypesKeepTheirEdges() {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
-        Assert.That(SizeOf(game.AlphaIcon!), Is.EqualTo(new SKSizeI(4, 4)));
+        Assert.That(((string?[])[game.AlphaIcon, game.NightIcon, game.WorkIcons[0]]).Select(icon => SizeOf(icon!)),
+            Is.All.EqualTo(new SKSizeI(4, 4)));
         Assert.That(SizeOf(game.ElementIcons[0]!), Is.EqualTo(new SKSizeI(8, 8)));
     }
 
@@ -89,7 +102,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
             $"The table '{GameLanguages.PathIn("de", AssetPaths.WordTable)}' cannot be read. ",
             $"The table '{AssetPaths.WordTable}' cannot be read. ",
             $"The table '{GameLanguages.PathIn("en", AssetPaths.NamePrefixTextTable)}' cannot be read. ",
-            $"'{AssetPaths.ElementWidget}' has no picture for the element type 'Ice'.",
+            $"'{AssetPaths.ElementWidget}' has no picture for 'Ice'.",
             "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_Icon_element_s_01.uasset' cannot be read. ",
             "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_Icon_element_s_02.uasset' cannot be read. ",
             $"The picture '{AssetPaths.AlphaSymbol}' cannot be read. ");
@@ -104,7 +117,39 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         Data game = LoadArchive("archive_without_element_widget.pak");
         Assert.That(game.ElementTypes, Is.EqualTo([.. KnownElementTypes.All, _newElement]));
         Assert.That(game.ElementIcons, Has.Count.EqualTo(game.ElementTypes.Count).And.All.Null);
-        AssertFaults(game, $"The pictures of the element types in '{AssetPaths.ElementWidget}' cannot be read. ");
+        Assert.That(game.WorkIcons, Is.EqualTo(_knownWorkPictures));
+        AssertFaults(game, $"The pictures in '{AssetPaths.ElementWidget}' cannot be read. ");
+    }
+
+    /// <summary>
+    /// The same holds for the widget that leads to the pictures of the kinds of work suitability, also when the app
+    /// cannot read it.
+    /// </summary>
+    [TestCase("archive_without_work_widget.pak")]
+    [TestCase("archive_damaged_work_widget.pak")]
+    public void AWorkWidgetThatCannotBeReadCostsOnlyThePictures(string archive) {
+        Data game = LoadArchive(archive);
+        GameLists lists = new(game);
+        Assert.That(lists.WorkKinds.Select(kind => (kind.Name, kind.Icon)),
+            Is.EqualTo(KnownWorkKinds.All.Select(kind => (kind, (string?)null))));
+        Assert.That(game.ElementIcons, Is.EqualTo([.. _knownPictures, null]));
+        AssertFaults(game, $"The pictures in '{AssetPaths.WorkWidget}' cannot be read. ");
+    }
+
+    /// <summary>
+    /// A kind of work suitability or a night without a picture that can be read costs only this picture, and one text
+    /// for the error log names each of them.
+    /// </summary>
+    [Test]
+    public void AMissingPictureCostsOnlyItsKind() {
+        Data game = LoadArchive("archive_broken_work_pictures.pak");
+        Assert.That(game.WorkKinds.Zip(game.WorkIcons).Where(kind => kind.Second is null).Select(kind => kind.First),
+            Is.EqualTo(["Seeding", "Mining", "Cool"]));
+        Assert.That(game.NightIcon, Is.Null);
+        AssertFaults(game, $"'{AssetPaths.WorkWidget}' has no picture for 'Cool'.",
+            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_icon_palwork_10.uasset' cannot be read. ",
+            "The picture 'Pal/Content/Pal/Texture/UI/InGame/T_icon_palwork_05.uasset' cannot be read. ",
+            $"The picture '{AssetPaths.NightSymbol}' cannot be read. ");
     }
 
     /// <summary>
@@ -117,7 +162,8 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         GameLists lists = new(game);
         GameLists.Character pal = lists.Characters.Single(character => character.Symbol == Pal);
         Assert.That(pal.Elements, Is.Empty);
-        Assert.That(lists.WorkKinds, Is.EqualTo(KnownWorkKinds.All.Where(kind => kind != "Watering")));
+        Assert.That(lists.WorkKinds.Select(kind => kind.Name),
+            Is.EqualTo(KnownWorkKinds.All.Where(kind => kind != "Watering")));
         Assert.That(WorkOf(lists, pal), Is.EqualTo(["MonsterFarm"]));
         AssertFaults(game, "The column 'ElementType2' cannot be read. Characters concerned: 2.",
             "The column 'WorkSuitability_Watering' cannot be read. Characters concerned: 2.",
@@ -126,10 +172,10 @@ public sealed class GameWordTests : MadeUpGameFileTests {
 
     /// <summary>
     /// An element type and a kind of work suitability that an update of the game adds reach the page with their words,
-    /// English where a language has none, and the type with its picture. The error log says nothing about them.
+    /// English where a language has none, and with their pictures. The error log says nothing about them.
     /// </summary>
     [Test]
-    public void NewValuesComeWithTheirWordsAndPicture() {
+    public void NewValuesComeWithTheirWordsAndPictures() {
         Data game = LoadArchive("archive_new_values.pak", "mappings_new_values.usmap");
         GameLists lists = new(game);
         AssertNewValues(lists);
@@ -137,21 +183,23 @@ public sealed class GameWordTests : MadeUpGameFileTests {
         AssertNewWords(lists, "ja", "ja");
         AssertNewWords(lists, "es-ES", "en");
         Assert.That(lists.ElementTypes[^1].Icon, Is.EqualTo(Path.Combine(_symbolFolder, $"T_{_newElement}.png")));
+        Assert.That(lists.WorkKinds[^1].Icon, Is.EqualTo(Path.Combine(_symbolFolder, $"T_{_newWork}.png")));
         Assert.That(SizeOf(lists.ElementTypes[^1].Icon!), Is.EqualTo(new SKSizeI(8, 8)));
+        Assert.That(SizeOf(lists.WorkKinds[^1].Icon!), Is.EqualTo(new SKSizeI(4, 4)));
         Assert.That(game.FaultText, Is.Null);
     }
 
     /// <summary>
-    /// New values without words and without a picture reach the page by their names in the game data, and the error log
+    /// New values without words and without pictures reach the page by their names in the game data, and the error log
     /// says nothing about that either.
     /// </summary>
     [Test]
-    public void NewValuesNeedNoWordsAndNoPicture() {
+    public void NewValuesNeedNoWordsAndNoPictures() {
         Data game = LoadArchive("archive_new_values_without_words.pak", "mappings_new_values.usmap");
         GameLists lists = new(game);
         AssertNewValues(lists);
         Assert.That(lists.Words.Values.Select(words => words.Elements[^1] ?? words.WorkKinds[^1]), Is.All.Null);
-        Assert.That(lists.ElementTypes[^1].Icon, Is.Null);
+        Assert.That((string?[])[lists.ElementTypes[^1].Icon, lists.WorkKinds[^1].Icon], Is.All.Null);
         Assert.That(game.FaultText, Is.Null);
     }
 
@@ -162,7 +210,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     private static void AssertNewValues(GameLists lists) {
         Assert.That(lists.ElementTypes.Select(element => element.Name),
             Is.EqualTo([.. KnownElementTypes.All, _newElement]));
-        Assert.That(lists.WorkKinds, Is.EqualTo([.. KnownWorkKinds.All, _newWork]));
+        Assert.That(lists.WorkKinds.Select(kind => kind.Name), Is.EqualTo([.. KnownWorkKinds.All, _newWork]));
         GameLists.Character pal = lists.Characters.Single(character => character.Symbol == _newPal);
         Assert.That(pal.Elements.Select(place => lists.ElementTypes[place].Name), Is.EqualTo([_newElement, "Fire"]));
         Assert.That(WorkOf(lists, pal), Is.EqualTo(["Watering", _newWork]));
@@ -182,7 +230,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// The names of the kinds of work suitability of the <paramref name="character"/>.
     /// </summary>
     private static IEnumerable<string> WorkOf(GameLists lists, GameLists.Character character) =>
-        lists.WorkKinds.Index().Where(kind => (character.Work >> kind.Index & 1) == 1).Select(kind => kind.Item);
+        lists.WorkKinds.Index().Where(kind => (character.Work >> kind.Index & 1) == 1).Select(kind => kind.Item.Name);
 
     /// <summary>
     /// The size of the picture that the icon store has under the <paramref name="name"/>.

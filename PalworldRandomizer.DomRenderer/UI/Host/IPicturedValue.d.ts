@@ -1,5 +1,5 @@
-/** An element type of the game. */
-export interface IGameElement {
+/** An element type or a kind of work suitability of the game. */
+export interface IPicturedValue {
     /** Its name in the game data, which is not always the English word. Leaf is Grass, for example. */
     readonly Name: string;
 

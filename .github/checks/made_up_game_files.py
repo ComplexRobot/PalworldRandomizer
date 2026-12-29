@@ -85,6 +85,7 @@ PLACEHOLDERS = {"en": {"Level": "en Text"}, "de": {"Level": "-", "TowerBoss": "d
 # The names in the archive for the tests of the areas. The tower human has the ending of the humans of the tower bosses.
 BOSS_PAL = f"{BOSS_PREFIX}{PAL}"
 NIGHT_PAL = "MadeUpNightPal"
+NIGHT_WORK = "Watering"
 PLAIN_PAL = "MadeUpPlainPal"
 WHALE = "KingWhale"
 BOSS_HUMAN = f"{BOSS_PREFIX}{HUMAN}"
@@ -181,8 +182,12 @@ ELEMENTS = constants("ElementEnum")["Name"]
 
 # The choices of ELEMENTS, among them the one for no element type and the one that Unreal Engine adds at the end.
 ELEMENT_NAMES = ["None", *KNOWN_ELEMENTS, NEW_ELEMENT, "MAX"]
-ELEMENT_WIDGET = Path(ASSETS["ElementWidget"]).stem
-PICTURE_MAP = constants("ElementEnum")["PictureMap"]
+PICTURE_MAP = constants("PictureWidget")["PictureMap"]
+
+# The enum of the game with the kinds of work suitability, and its choices. ANY_WORK is no kind, but has a picture too.
+WORK_ENUM = "EPalWorkSuitability"
+ANY_WORK = "Anyone"
+WORK_NAMES = ["None", *WORK_KINDS, ANY_WORK, NEW_WORK, "MAX"]
 
 
 # The type of each column that only the lists of the page need, by the name of the column.
@@ -225,8 +230,9 @@ def structs(columns):
             "SpawnPalEggLotteryDataArray": Type(PropertyKind.ARRAY, Type(PropertyKind.STRUCT, EGG_CHANCE)),
             "RespawnTimeMinutesObtained": DECIMAL,
         },
-        class_of(ELEMENT_WIDGET): {
-            PICTURE_MAP: Type(PropertyKind.MAP, (Type(PropertyKind.ENUM, ELEMENTS), Type(PropertyKind.OBJECT)))},
+        **{class_of(object_name(ASSETS[widget])): {
+            PICTURE_MAP: Type(PropertyKind.MAP, (Type(PropertyKind.ENUM, enum), Type(PropertyKind.OBJECT)))}
+            for widget, enum in (("ElementWidget", ELEMENTS), ("WorkWidget", WORK_ENUM))},
         class_of(LONE_BOSS_SPAWNER): {"HumanName": KEY, "OtomoName": KEY, "Level": NUMBER},
         SQUAD_POINT: {"NPCName": KEY, "OverrideLevel": NUMBER},
         class_of(BOSS_SQUAD_SPAWNER): dict.fromkeys(SQUAD_POINTS, Type(PropertyKind.STRUCT, SQUAD_POINT)),
@@ -369,10 +375,29 @@ def element_picture(name):
     return f"/Game/Pal/Texture/UI/InGame/{picture}.{picture}"
 
 
-# The path in an archive of the widget that leads to the pictures of the element types, with its package.
+# The same for a kind of work suitability. The numbers go the other way round than the kinds, because those of the game
+# do not follow the kinds either.
+def work_picture(name):
+    picture = f"T_icon_palwork_{WORK_KINDS[::-1].index(name):02}" if name in WORK_KINDS else f"T_{name}"
+    return f"/Game/Pal/Texture/UI/InGame/{picture}.{picture}"
+
+
+# The path in an archive of the widget whose path AssetPaths.cs has under the name, with its package. It leads from the
+# choices of the enum to their pictures.
+def picture_widget(widget, enum, pictures):
+    path = ASSETS[widget]
+    named = {f"{enum}::{name}": picture for name, picture in pictures.items()}
+    return path, blueprint(structs({}), class_of(object_name(path)), {PICTURE_MAP: named})
+
+
+# The same of the widget that leads to the pictures of the element types.
 def element_widget(names):
-    pictures = {f"{ELEMENTS}::{name}": element_picture(name) for name in names}
-    return ASSETS["ElementWidget"], blueprint(structs({}), class_of(ELEMENT_WIDGET), {PICTURE_MAP: pictures})
+    return picture_widget("ElementWidget", ELEMENTS, {name: element_picture(name) for name in names})
+
+
+# The same of the widget that leads to the pictures of the kinds of work suitability.
+def work_widget(names):
+    return picture_widget("WorkWidget", WORK_ENUM, {name: work_picture(name) for name in (*names, ANY_WORK)})
 
 
 # The files of a red picture at each of the paths in an archive, which can have an empty edge.
@@ -397,15 +422,18 @@ def loaded_files():
     }
     icons = [ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"], WEAPON_ICON, package_path(PAL_ICON),
         *(package_path(element_picture(name)) for name in KNOWN_ELEMENTS)]
+    cut_icons = [ASSETS["AlphaSymbol"], ASSETS["NightSymbol"],
+        *(package_path(work_picture(name)) for name in WORK_KINDS)]
     return dict([
         *name_tables(),
         *(table for folder in NAMES for table in word_tables(folder)),
         *(table_at(types, ASSETS[name], *rows) for name, rows in tables.items()),
         cage_table(),
         element_widget(KNOWN_ELEMENTS),
+        work_widget(WORK_KINDS),
         (package_path(spawner), blueprint(types, class_of(SPAWNER), groups(first_group()))),
         egg_spawner(types, PAL),
-    ]) | picture_files(*icons) | picture_files(ASSETS["AlphaSymbol"], has_empty_edge=True)
+    ]) | picture_files(*icons) | picture_files(*cut_icons, has_empty_edge=True)
 
 
 # Every file of an archive by its path.
@@ -443,16 +471,17 @@ def spawners():
 
 
 # The archive for the tests of the areas: more characters than the others have, the spawners of spawners(), and a cage
-# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2. HUMAN deals more damage than the cap that a
-# preview of 3.0 wrote into its PalSchema files, so a test can see that no file caps the damage any more. The archive
-# also gets the rows of more Pals and humans, more spawners, more files by their paths, which replace those there, and
-# more English names of Pals by the IDs of their texts.
+# and an egg spawner with two Pals each. Only PLAIN_PAL has the rarity 2, and only NIGHT_PAL and its boss form have a
+# kind of work suitability. HUMAN deals more damage than the cap that a preview of 3.0 wrote into its PalSchema files,
+# so a test can see that no file caps the damage any more. The archive also gets the rows of more Pals and humans, more
+# spawners, more files by their paths, which replace those there, and more English names of Pals by the IDs of their
+# texts.
 def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_files=None, more_names=None):
     columns = character_columns()
     types = structs(columns)
     pal, night, boss = {"IsPal": 1, "Rarity": 1}, {"Nocturnal": 1}, {"IsBoss": 1}
     normal = {name: {**pal, "ZukanIndex": number} for number, name in enumerate((PAL, NIGHT_PAL, PLAIN_PAL, WHALE), 1)}
-    normal[NIGHT_PAL] |= night
+    normal[NIGHT_PAL] |= night | {f"WorkSuitability_{NIGHT_WORK}": 1}
     normal[PLAIN_PAL]["Rarity"] = 2
     bosses = {f"{BOSS_PREFIX}{name}": normal[name] | boss | {"ZukanIndex": 0} for name in (PAL, NIGHT_PAL, WHALE)}
     humans = {HUMAN: {"EnemyInflictDamageRate": 5}, BOSS_HUMAN: boss, TOWER_HUMAN: {}}
@@ -650,6 +679,20 @@ def broken_lists():
     }
 
 
+# The changes that break the pictures of the kinds of work suitability and of the night: the widget leads to none of
+# cooling, the picture of mining is missing, that of planting ends too early, and the symbol for the night is no
+# package.
+def broken_work_pictures():
+    seeding = package_path(work_picture("Seeding"))
+    (whole, _) = texture(object_name(seeding), RED)
+    return {
+        **dict([work_widget([name for name in WORK_KINDS if name != "Cool"])]),
+        package_path(work_picture("Mining")): None,
+        seeding: whole[:len(whole) // 2],
+        ASSETS["NightSymbol"]: b"no package",
+    }
+
+
 # The columns of the character tables without two of those that only the lists need.
 def columns_without_list_columns():
     left_out = ("ElementType2", "WorkSuitability_Watering")
@@ -673,7 +716,7 @@ def columns_with_new_work():
 
 
 # An archive as after an update of the game with a new element type and a new kind of work suitability, which only
-# NEW_PAL has. With words, both have one in every language but European Spanish, and the type has a picture.
+# NEW_PAL has. With words, both have one in every language but European Spanish, and a picture.
 def new_values_archive(has_words):
     pal = {"IsPal": 1, "ElementType1": ELEMENT_NAMES.index(NEW_ELEMENT), "ElementType2": ELEMENT_NAMES.index("Fire"),
         "WorkSuitability_Watering": 1, f"WorkSuitability_{NEW_WORK}": 2}
@@ -681,10 +724,11 @@ def new_values_archive(has_words):
 
     if has_words:
         rows = {NEW_ELEMENT: f"{WORDS['_elementStart']}{NEW_ELEMENT}", NEW_WORK: f"{WORDS['_workStart']}{NEW_WORK}"}
-        files |= dict([element_widget([*KNOWN_ELEMENTS, NEW_ELEMENT]), *(table for folder in NAMES if folder != "es"
-            for table in word_tables(folder, new_rows={
+        files |= dict([element_widget([*KNOWN_ELEMENTS, NEW_ELEMENT]), work_widget([*WORK_KINDS, NEW_WORK]),
+            *(table for folder in NAMES if folder != "es" for table in word_tables(folder, new_rows={
                 row: {"TextData": word(name, folder)} for name, row in rows.items()}))])
         files |= picture_files(package_path(element_picture(NEW_ELEMENT)))
+        files |= picture_files(package_path(work_picture(NEW_WORK)), has_empty_edge=True)
 
     return archive(files)
 
@@ -722,7 +766,8 @@ def large_archive(area_count, character_count):
 # number says, and lists the element types of the names.
 def made_up_mappings(missing=0, columns=None, elements=tuple(ELEMENT_NAMES)):
     columns = list((columns or character_columns()).items())
-    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES, ELEMENTS: elements})
+    return mappings(structs(dict(columns[:len(columns) - missing])), {CHOICES: CHOICE_NAMES, ELEMENTS: elements,
+        WORK_ENUM: WORK_NAMES})
 
 
 # The function that gives the bytes of each file, by the name of the file.
@@ -787,12 +832,17 @@ FILES = {
     "mappings_without_list_columns.usmap": lambda: made_up_mappings(columns=columns_without_list_columns(),
         elements=["None", *KNOWN_ELEMENTS]),
     # Pass the test and the loading with the mapping file after them, and have an element type and a kind of work
-    # suitability that are new to the app, with or without words and a picture.
+    # suitability that are new to the app, with or without words and pictures.
     "archive_new_values.pak": lambda: new_values_archive(has_words=True),
     "archive_new_values_without_words.pak": lambda: new_values_archive(has_words=False),
     "mappings_new_values.usmap": lambda: made_up_mappings(columns=columns_with_new_work()),
     # Passes the test and the loading, although the widget with the pictures of the element types is missing.
     "archive_without_element_widget.pak": lambda: changed_archive(ASSETS["ElementWidget"]),
+    # The same for the kinds of work suitability, whose widget is missing or no package.
+    "archive_without_work_widget.pak": lambda: changed_archive(ASSETS["WorkWidget"]),
+    "archive_damaged_work_widget.pak": lambda: changed_archive(ASSETS["WorkWidget"], b"no package"),
+    # Passes the test and the loading, although some pictures of the kinds and that of the night cannot be read.
+    "archive_broken_work_pictures.pak": lambda: changed_archive_with(broken_work_pictures()),
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.

@@ -78,11 +78,11 @@ await test("the filters for characters offer what the game has, also a value tha
             Values: [{ Value: "Fire", Word: "Fire", Icon: "Fire.png" }, Value("Leaf", "Grass"), Value("Ghost")],
         },
         { Name: "Alpha", Heading: "Alpha Pal", Values: [{ Value: "Alpha", Word: "Alpha Pal", Icon: "Alpha.png" }] },
-        { Name: "Nocturnal", Heading: null, Values: [Value("Nocturnal", null)] },
+        { Name: "Nocturnal", Heading: null, Values: [{ Value: "Nocturnal", Word: null, Icon: "Night.png" }] },
         { Name: "Rarity", Heading: null, Values: [Value("1"), Value("3"), Value("20")] },
         {
             Name: "WorkSuitability", Heading: "Work",
-            Values: [Value("Watering"), Value("Mining"), Value("Haunting")],
+            Values: [{ Value: "Watering", Word: "Watering", Icon: "Watering.png" }, Value("Mining"), Value("Haunting")],
         },
         { Name: "Selected", Heading: null, Values: [Value("Selected", null)] },
     ]);

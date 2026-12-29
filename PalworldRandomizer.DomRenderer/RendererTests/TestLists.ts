@@ -9,6 +9,15 @@ const _palIcon = String.raw`PalIcon\T_PalA.png`;
 /** The name of the symbol for an alpha. */
 const _alphaIcon = String.raw`Symbol\T_Alpha.png`;
 
+/** The name of the symbol for the night. */
+const _nightIcon = String.raw`Symbol\T_Night.png`;
+
+/** The kinds of work suitability of the small game, of which the second has no picture. */
+const _workKinds: IGameLists["WorkKinds"] = [
+    { Name: "EmitFlame", Icon: "Flame.png" }, { Name: "Watering", Icon: null },
+    { Name: "MonsterFarm", Icon: "Farm.png" },
+];
+
 /** The words of the small game in English, without those of the element types and the kinds of work suitability. */
 const _headings: Readonly<Omit<IGameWords, "Elements" | "WorkKinds">> = {
     Alpha: "Alpha", Predator: "Predator", HumanBoss: "Human", TowerBoss: "Tower", Element: "Element",
@@ -54,8 +63,9 @@ export function SentLists(): Readonly<Record<string, unknown>> {
         Languages: ["en", "ja"],
         Names: [[0, 2], [1, null]],
         ElementTypes: [{ Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }],
-        WorkKinds: ["EmitFlame", "Watering", "MonsterFarm"],
+        WorkKinds: _workKinds,
         AlphaIcon: _alphaIcon,
+        NightIcon: _nightIcon,
         Words: Object.fromEntries([["en", SentWords]]),
     };
 }
@@ -89,7 +99,9 @@ export function ReadLists(): IGameLists {
             },
         ],
         ElementTypes: [{ Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }],
+        WorkKinds: _workKinds,
         AlphaIcon: _alphaIcon,
+        NightIcon: _nightIcon,
         Words: new Map([["en", words]]),
     };
 }

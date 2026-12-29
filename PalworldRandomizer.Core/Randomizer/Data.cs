@@ -45,9 +45,18 @@ public class Data {
     /// </summary>
     public IReadOnlyList<string?> ElementIcons { get; private set; } = [];
     /// <summary>
+    /// The name in the icon store of the picture of each of <see cref="WorkKinds"/>, in their order, or null for one
+    /// that the game files lack.
+    /// </summary>
+    public IReadOnlyList<string?> WorkIcons { get; private set; } = [];
+    /// <summary>
     /// The name in the icon store of the game's symbol for an alpha, or null when the game files lack it.
     /// </summary>
     public string? AlphaIcon { get; private set; }
+    /// <summary>
+    /// The name in the icon store of the game's symbol for the night, or null when the game files lack it.
+    /// </summary>
+    public string? NightIcon { get; private set; }
     /// <summary>
     /// The text for the error log about what the game files lack, or what cannot be read, for the icons and for
     /// the lists of the page, or null when they hold it all.
@@ -119,9 +128,7 @@ public class Data {
         data.ElementTypes = ListColumns.ElementTypes(fileProvider);
         data.WorkKinds = columns.WorkKinds();
         data.Words = new GameWordReader(fileProvider, data.ElementTypes, data.WorkKinds, faults).Read();
-        SymbolReader symbols = new(fileProvider, faults);
-        data.ElementIcons = symbols.SaveElements(data.ElementTypes);
-        data.AlphaIcon = symbols.SaveAlpha();
+        data.SaveSymbols(new(fileProvider, faults));
         columns.Check(data.ElementTypes, faults);
         string[] faultTexts = [.. ((string?[])[icons.Faults.ToText(), faults.ToText()]).OfType<string>()];
         data.FaultText = faultTexts.Length > 0 ? string.Join('\n', faultTexts) : null;
@@ -155,6 +162,17 @@ public class Data {
         data.ReadEggs(fileProvider);
 
         return data;
+    }
+
+    /// <summary>
+    /// Saves the pictures of the element types and the kinds of work suitability and the symbols for an alpha and for
+    /// the night with <paramref name="symbols"/>, and keeps their names in the icon store.
+    /// </summary>
+    private void SaveSymbols(SymbolReader symbols) {
+        ElementIcons = symbols.SaveElements(ElementTypes);
+        WorkIcons = symbols.SaveWorkKinds(WorkKinds);
+        AlphaIcon = symbols.SaveAlpha();
+        NightIcon = symbols.SaveNight();
     }
 
     /// <summary>

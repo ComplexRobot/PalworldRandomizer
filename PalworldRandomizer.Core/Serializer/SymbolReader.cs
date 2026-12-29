@@ -21,37 +21,60 @@ internal sealed class SymbolReader(VfsFileProvider files, ListFaults faults) {
     public string? SaveAlpha() => Save(AssetPaths.AlphaSymbol, true);
 
     /// <summary>
+    /// Does the same for the symbol for the night.
+    /// </summary>
+    public string? SaveNight() => Save(AssetPaths.NightSymbol, true);
+
+    /// <summary>
     /// Saves the picture of each of <paramref name="elementTypes"/>, and returns their names in the icon store in the
     /// same order, or null for one without a picture that can be read. That a new type has none is no fault.
     /// </summary>
-    public IReadOnlyList<string?> SaveElements(IReadOnlyList<string> elementTypes) {
+    public IReadOnlyList<string?> SaveElements(IReadOnlyList<string> elementTypes) =>
+        SaveValues(elementTypes, KnownElementTypes.All, AssetPaths.ElementWidget, false);
+
+    /// <summary>
+    /// Does the same for each of <paramref name="workKinds"/>, and leaves out the empty edges of their pictures. The
+    /// widget of the game has to tell these pictures, because the numbers in the names of their files follow another
+    /// order than the kinds.
+    /// </summary>
+    public IReadOnlyList<string?> SaveWorkKinds(IReadOnlyList<string> workKinds) =>
+        SaveValues(workKinds, KnownWorkKinds.All, AssetPaths.WorkWidget, true);
+
+    /// <summary>
+    /// Saves the picture that the widget of the game at the path <paramref name="widget"/> has for each of
+    /// <paramref name="names"/>, and returns their names in the icon store in the same order, or null for one without a
+    /// picture that can be read. Only one of <paramref name="known"/> without a picture in the widget is a fault. With
+    /// <paramref name="cutsEdges"/>, the pictures lose their empty edges.
+    /// </summary>
+    private IReadOnlyList<string?> SaveValues(IReadOnlyList<string> names, IReadOnlyList<string> known,
+        string widget, bool cutsEdges) {
         Dictionary<string, string> paths = [];
 
-        if (ContentCheck.FailureOf(() => paths = ReadElementPaths()) is Exception failure) {
-            faults.Add($"The pictures of the element types in '{AssetPaths.ElementWidget}' cannot be read. "
-                + failure.Message);
+        if (ContentCheck.FailureOf(() => paths = ReadPicturePaths(widget)) is Exception failure) {
+            faults.Add($"The pictures in '{widget}' cannot be read. {failure.Message}");
         } else {
-            foreach (string name in elementTypes.Intersect(KnownElementTypes.All).Except(paths.Keys)) {
-                faults.Add($"'{AssetPaths.ElementWidget}' has no picture for the element type '{name}'.");
+            foreach (string name in names.Intersect(known).Except(paths.Keys)) {
+                faults.Add($"'{widget}' has no picture for '{name}'.");
             }
         }
 
-        return [.. elementTypes.Select(name => paths.TryGetValue(name, out string? path) ? Save(path, false) : null)];
+        return [.. names.Select(name => paths.TryGetValue(name, out string? path) ? Save(path, cutsEdges) : null)];
     }
 
     /// <summary>
-    /// The path of the picture of each element type for which the widget of the game has one, by the name of the type.
-    /// Throws one of the exceptions of <see cref="ContentCheck"/> when the widget is missing or cannot be read.
+    /// The path of each picture in the widget of the game at the path <paramref name="widget"/>, by the name of the
+    /// value for which it stands. Throws one of the exceptions of <see cref="ContentCheck"/> when the widget is missing
+    /// or cannot be read.
     /// </summary>
-    private Dictionary<string, string> ReadElementPaths() {
-        UScriptMap pictures = files.LoadAsset(AssetPaths.ElementWidget)
-            .Select(export => export.GetOrDefault<UScriptMap?>(ElementEnum.PictureMap)).OfType<UScriptMap>()
-            .FirstOrDefault() ?? throw new InvalidDataException($"It has no '{ElementEnum.PictureMap}'.");
+    private Dictionary<string, string> ReadPicturePaths(string widget) {
+        UScriptMap pictures = files.LoadAsset(widget)
+            .Select(export => export.GetOrDefault<UScriptMap?>(PictureWidget.PictureMap)).OfType<UScriptMap>()
+            .FirstOrDefault() ?? throw new InvalidDataException($"It has no '{PictureWidget.PictureMap}'.");
         Dictionary<string, string> paths = [];
 
         foreach ((FPropertyTagType key, FPropertyTagType? value) in pictures.Properties) {
-            if (key is EnumProperty type && value is ObjectProperty { Value.ResolvedObject: { } picture }) {
-                paths[type.Value.Text.SubstringAfterLast(':')] = HardPath(picture.GetPathName());
+            if (key is EnumProperty name && value is ObjectProperty { Value.ResolvedObject: { } picture }) {
+                paths[name.Value.Text.SubstringAfterLast(':')] = HardPath(picture.GetPathName());
             }
         }
 

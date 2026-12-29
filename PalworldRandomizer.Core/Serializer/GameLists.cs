@@ -40,17 +40,20 @@ public sealed partial class GameLists {
     public IReadOnlyList<IReadOnlyList<int?>> Names { get; }
 
     /// <summary>Every element type, to whose places the characters and the words refer.</summary>
-    public IReadOnlyList<Element> ElementTypes { get; }
+    public IReadOnlyList<PicturedValue> ElementTypes { get; }
 
-    /// <summary>
-    /// The name of every kind of work suitability, to whose places the characters and the words refer.
-    /// </summary>
-    public IReadOnlyList<string> WorkKinds { get; }
+    /// <summary>Every kind of work suitability, to whose places the characters and the words refer.</summary>
+    public IReadOnlyList<PicturedValue> WorkKinds { get; }
 
     /// <summary>
     /// The name under which the icon store has the game's symbol for an alpha, or null when it has none.
     /// </summary>
     public string? AlphaIcon { get; }
+
+    /// <summary>
+    /// The name under which the icon store has the game's symbol for the night, or null when it has none.
+    /// </summary>
+    public string? NightIcon { get; }
 
     /// <summary>The words of the game that the page shows, by the code of the language.</summary>
     public IReadOnlyDictionary<string, GameWords> Words { get; }
@@ -87,12 +90,16 @@ public sealed partial class GameLists {
             .Select(area => AreaOf(area.Key, area.Value, characterPlaces))
             .OrderBy(area => SortKey(area.Name), StringComparer.OrdinalIgnoreCase)
             .ThenBy(area => area.Key, StringComparer.Ordinal)];
-        ElementTypes = [.. data.ElementTypes.Zip(data.ElementIcons, (name, icon) => new Element(name, icon))];
-        WorkKinds = data.WorkKinds;
+        ElementTypes = Pictured(data.ElementTypes, data.ElementIcons);
+        WorkKinds = Pictured(data.WorkKinds, data.WorkIcons);
         AlphaIcon = data.AlphaIcon;
+        NightIcon = data.NightIcon;
         Words = data.Words;
 
         static string NamesKey(IReadOnlyList<int?> places) => string.Join(' ', places);
+
+        static IReadOnlyList<PicturedValue> Pictured(IReadOnlyList<string> names, IReadOnlyList<string?> icons) =>
+            [.. names.Zip(icons, (name, icon) => new PicturedValue(name, icon))];
     }
 
     /// <summary>
@@ -225,9 +232,9 @@ public sealed partial class GameLists {
         IReadOnlyList<int> Elements, bool IsNocturnal, int Rarity, long Work, bool IsInPalpedia, int Names);
 
     /// <summary>
-    /// An element type of the game.
+    /// An element type or a kind of work suitability of the game.
     /// </summary>
     /// <param name="Name">Its name in the game data.</param>
     /// <param name="Icon">The name under which the icon store has its picture, or null when it has none.</param>
-    public sealed record Element(string Name, string? Icon);
+    public sealed record PicturedValue(string Name, string? Icon);
 }

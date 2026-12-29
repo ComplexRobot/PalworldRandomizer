@@ -17,7 +17,8 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// <summary>The names of the files with the symbols of the game that each loading saves.</summary>
     private static readonly IEnumerable<string> _symbols =
         [.. KnownElementTypes.All.Index().Select(element => $"T_Icon_element_s_0{element.Index}.png"),
-            "T_icon_enemy_strong.png"];
+            .. KnownWorkKinds.All.Index().Select(kind => $"T_icon_palwork_{kind.Index:00}.png"),
+            "T_icon_enemy_strong.png", "T_icon_timezone_night.png"];
 
     /// <summary>The folder of the icons of the present test.</summary>
     private string _icons = "";

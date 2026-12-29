@@ -80,7 +80,8 @@ public static class UAssetData {
     public static string PalIconPath(string path = "") => Path.Combine("PalIcon", path);
     /// <summary>
     /// Returns the icon name of <paramref name="path"/> in the Symbol folder below the images folder, where the
-    /// pictures of the element types and the symbol for an alpha go, or the name of that folder when no path is given.
+    /// pictures of the element types and the kinds of work suitability and the symbols for an alpha and for the night
+    /// go, or the name of that folder when no path is given.
     /// </summary>
     public static string SymbolPath(string path = "") => Path.Combine("Symbol", path);
     /// <summary>

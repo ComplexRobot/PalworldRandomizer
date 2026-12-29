@@ -12,7 +12,7 @@ from desktop.randomizer_steps import open_category
 from driver.control import Control
 from driver.picture import Color
 from driver.session import Session
-from made_up_game_files import ELEMENT_NAMES, NAMES, NIGHT_PAL, PAL, PAL_ELEMENTS, word
+from made_up_game_files import ELEMENT_NAMES, NAMES, NIGHT_PAL, NIGHT_WORK, PAL, PAL_ELEMENTS, word
 
 # The two categories with lists, a group of each, an area and a character, whose tile has its name in the language of
 # the app, its symbol and the words for its element types.
@@ -31,6 +31,7 @@ ORDER = "Order"
 RARITY = "Rarity"
 FILTERS = "Filters"
 NOCTURNAL = "Nocturnal"
+WORK = word(NIGHT_WORK, "en")
 ALPHA = word("Alpha", "en")
 ALPHA_GROUP = "Alpha Pals"
 INCLUDED = "Showing"
@@ -68,11 +69,15 @@ def require_member(context: CaseContext, step: str, member: str, is_on: bool) ->
 
 
 # Chooses the order by rarity, includes the nocturnal characters and excludes the alphas over the open list, and
-# requires that only those show which match.
+# requires that only those show which match, and that two values have an icon.
 def filter_characters(context: CaseContext) -> None:
     choose_in_dropdown(context, ORDER, RARITY, lambda steps, label: _scroll_back(steps, "dropdown", label,
         lambda locators: locators.dropdown(label)))
     _press_button(context, FILTERS, f"{NO_CHOICE} {NOCTURNAL}")
+
+    for value in (WORK, NOCTURNAL):
+        _require_value_icon(context, f"{NO_CHOICE} {value}")
+
     _press_button(context, f"{NO_CHOICE} {NOCTURNAL}", f"{INCLUDED} {NOCTURNAL}")
     context.wait(f"include {NOCTURNAL!r}", f"no tile {CHARACTER!r}, and the group {ALPHA_GROUP!r}",
         lambda: _count_matches(context), lambda counts: counts == (0, 1))
@@ -80,6 +85,14 @@ def filter_characters(context: CaseContext) -> None:
     _press_button(context, f"{INCLUDED} {ALPHA}", f"{EXCLUDED} {ALPHA}")
     context.wait(f"exclude {ALPHA!r}", f"neither a tile {CHARACTER!r} nor the group {ALPHA_GROUP!r}",
         lambda: _count_matches(context), lambda counts: counts == (0, 0))
+
+
+# Requires the button of a value without a choice, which has no red of its own, to draw the icon of the game.
+def _require_value_icon(context: CaseContext, name: str) -> None:
+    step = f"look for the icon of {name!r}"
+    button = _scroll_back(context, "button", name, lambda locators: locators.button(name))
+    context.wait(step, "red in the button", lambda: context.picture(step, button.bounds).colors(),
+        lambda colors: any(map(_is_red, colors)))
 
 
 # How many tiles the character has that no filter of the steps matches, and how many buttons the group of the alphas.

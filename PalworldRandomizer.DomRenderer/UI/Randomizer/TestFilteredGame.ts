@@ -77,7 +77,9 @@ export const FilteredGame: IGameLists = {
     ElementTypes: [
         { Name: "Fire", Icon: "Fire.png" }, { Name: "Leaf", Icon: null }, { Name: "Dragon", Icon: "Dragon.png" },
     ],
+    WorkKinds: [{ Name: "Watering", Icon: "Watering.png" }, { Name: "Mining", Icon: null }],
     AlphaIcon: "Alpha.png",
+    NightIcon: "Night.png",
     Words: new Map([["en", _words]]),
 };
 
