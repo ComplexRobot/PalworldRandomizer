@@ -8,6 +8,12 @@
 - Do not land your own pull request or ask the owner. A separate landing agent lands it once its exact head has a green
     Tests run and the status `Checks on macOS` as `success`, which `share-macs.yml` gives it and the Tests run does not.
 - Reference an issue as `Part of #N.`, with no closing keyword.
+- Give each bug and each feature request that you file one `priority:` label, by the descriptions of the labels. An
+    issue about tests or coding standards is always `priority: urgent`.
+- Give each bug one `severity:` label as well, or `internal` in its place. The main jobs that the descriptions name are
+    loading game files, choosing settings, running the randomizer, and saving or restoring its files. Between two
+    severities, take the higher one.
+- Work on open bugs and feature requests in the order of their priority. Leave a priority that the owner chose as it is.
 - Before writing code, read `CODING_STANDARDS.md`.
 - A comment states only what the code does or why it does it. Read the code before writing it.
 - Never loosen or exempt a check to get a green run.
