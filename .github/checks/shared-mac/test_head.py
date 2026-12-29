@@ -1,10 +1,10 @@
 # Usage: python3 -B test_head.py, in a job with a Mac, with GH_TOKEN, which may only read, and the variables of GitHub
 # Actions in the environment.
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
-# token nor the files of GitHub Actions. Ends the tests with every process of their group after TEST_MINUTES, and as
-# soon as the coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to
-# the log. Without a head it leaves out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those
-# of base_app_download.sh and these:
+# token nor the files of GitHub Actions. Removes the files that no Mac uses from the checkout before, as test_groups.py
+# says. Ends the tests with every process of their group after TEST_MINUTES, and as soon as the coordinator takes the
+# head back. Writes the result to RESULT, and the output with the result above it to the log. Without a head it leaves
+# out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
@@ -25,8 +25,10 @@ from pathlib import Path
 import folders
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
-from checks import APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, Note, noted_steps, print_warning
+from checks import (APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, GROUP, NOTES_FILE, TEST_GROUPS, Note, noted_steps,
+    print_warning)
 from commands import FAULTS
+from git import GIT_SECONDS
 from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from handover import end_work, set_output
 from limits import SPARE_MINUTES, TEST_MINUTES, WAIT_MINUTES
@@ -100,6 +102,11 @@ class HeadTest:
             ("base_app_download.sh", "desktop-app", BASE_APP)):
             subprocess.run(["bash", str(CHECKS_FOLDER / script), *arguments], cwd=folders.CHECKOUT,
                 timeout=DOWNLOAD_SECONDS)
+
+        # So a test fails when it needs a file whose entry does not name the Mac.
+        if (folders.CHECKOUT / TEST_GROUPS).exists():
+            subprocess.run([sys.executable, "-B", str(CHECKS_FOLDER / "test_groups.py"), "remove", GROUP],
+                cwd=folders.CHECKOUT, check=True, timeout=GIT_SECONDS)
 
         self._run_checks("desktop")
         self._run_checks("platform")

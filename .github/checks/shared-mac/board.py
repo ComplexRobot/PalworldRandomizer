@@ -10,6 +10,10 @@ from tests_state import TestsState
 
 RESULTS = (Mark.PASSED, Mark.FAILED, Mark.INCOMPLETE)
 
+# The text of a head that needs no Mac. Such a head has the mark of a passed one, because a Mac can still run programs
+# of an earlier commit, which fail on a mark that they do not know.
+NOT_NEEDED = "Not needed: the pull request changes no file that the tests on macOS use"
+
 # The texts of a head that no Mac had yet, by the state of its other tests.
 WAITING_TEXTS = {
     TestsState.GREEN: "Waits for a Mac",
@@ -71,12 +75,13 @@ class Board:
             key=lambda each: (each.tests is not TestsState.GREEN, each.status.mark is Mark.LOST,
             -containing.count(each.head), each.number))
 
-    # The status that the head must show. It is green only when the head and every head that it contains passed.
+    # The status that the head must show. It is green only when the head and every head that it contains passed, or when
+    # the head needs no Mac.
     def shown(self, pull_request: PullRequest, run_url: str) -> Status:
         own = pull_request.status
         failed = self.failed_below(pull_request)
 
-        if own.mark in (Mark.TESTING, Mark.FAILED, Mark.INCOMPLETE):
+        if own.mark in (Mark.TESTING, Mark.FAILED, Mark.INCOMPLETE) or own.description == NOT_NEEDED:
             return own
 
         if failed is not None:

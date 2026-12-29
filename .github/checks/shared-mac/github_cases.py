@@ -132,8 +132,9 @@ class HubCases(unittest.TestCase):
 
         self.answer = answer
 
-        with (mock.patch.object(Coordinator, "work", return_value=True), mock.patch.dict("os.environ",
-            {"GITHUB_REPOSITORY": "owner/repo"}), self.assertRaises(subprocess.CalledProcessError)):
+        with (mock.patch.object(Coordinator, "work", return_value=True),
+            mock.patch.dict("os.environ", {"GITHUB_REPOSITORY": "owner/repo", "GITHUB_RUN_ID": "9"}),
+            self.assertRaises(subprocess.CalledProcessError)):
             share_macs.main()
 
         self.assertIn("repos/owner/repo/actions/workflows/share-macs.yml/dispatches", self.sent[-1])

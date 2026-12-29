@@ -12,8 +12,9 @@ from unittest import mock
 import folders
 import test_head
 from case_tools import runs
-from checkout import Conflict
-from checks import NOTES_FILE, Note
+from checkout import AUTHOR, Conflict
+from checks import NOTES_FILE, TEST_GROUPS, Note
+from git import git
 from mark import Mark
 from pull_request import PullRequest
 from status import Status
@@ -102,6 +103,19 @@ class HeadCases(unittest.TestCase):
                 self.assertEqual((Mark.PASSED, "Passed"), self.result())
                 log = (self.folder / "log.txt").read_text()
                 self.assertEqual(["part desktop", "part platform"], log.splitlines()[-2:])
+
+    # Both parts run without the file that has no entry for a Mac.
+    def test_a_file_that_no_mac_uses_is_gone(self) -> None:
+        folder = self.folder / "checkout"
+        (folder / TEST_GROUPS).write_text("[mac]\n.github/\n\n[none]\nREADME.md\n")
+        (folder / "README.md").touch()
+        self.script.write_text("import os; print(sorted(os.listdir()))")
+
+        for command in (["init"], ["add", "--all"], [*AUTHOR, "commit", "-m", "text"]):
+            git(folder, *command)
+
+        self.assertEqual((Mark.PASSED, "Passed"), self.result())
+        self.assertEqual(["['.git', '.github']"] * 2, (self.folder / "log.txt").read_text().splitlines()[-2:])
 
     # A failed step fails the head, and the part after it still runs. After a failed download the head gets no result.
     def test_a_failed_step_counts_and_a_failed_download_does_not(self) -> None:

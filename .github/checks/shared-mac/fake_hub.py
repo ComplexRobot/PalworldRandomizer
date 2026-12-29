@@ -12,10 +12,11 @@ from status import Status
 from tests_state import TestsState
 
 QUEUED = "queued"
+COORDINATOR_RUN = 9
 
 
 # Holds what the coordinator and the Macs read and write. Contains names the numbers of the pull requests whose heads
-# each number contains.
+# each number contains, and left_out holds the numbers of those that need no Mac.
 class FakeHub(CoordinatorHub):
     run_url = "https://github.com/owner/repo/actions/runs"
 
@@ -28,11 +29,12 @@ class FakeHub(CoordinatorHub):
         self.shown: list[tuple[str, Status]] = []
         self.canceled: list[int] = []
         self.asked: list[str] = []
+        self.left_out: set[int] = set()
         self._contains = contains or {}
 
     # A coordinator that has not looked yet.
     def coordinator(self) -> Coordinator:
-        return Coordinator(self, self)
+        return Coordinator(self, self, self, COORDINATOR_RUN)
 
     # Adds the Macs of the runs, lets a new coordinator look once and returns it.
     def start(self, *runs: int) -> Coordinator:
@@ -86,6 +88,10 @@ class FakeHub(CoordinatorHub):
     # The others of the heads that each one contains, as History gives them.
     def below(self, heads: set[str]) -> dict[str, set[str]]:
         return {head: {f"head{number}" for number in self._contains.get(self.heads[head].number, ())} for head in heads}
+
+    # The heads of the pull requests that need no Mac, as Merges gives them.
+    def unneeded(self, pull_requests: list[PullRequest]) -> list[str]:
+        return [each.head for each in pull_requests if each.number in self.left_out]
 
     # The run with the ID, as MacHub gives it.
     def run(self, run: int) -> MacRun:

@@ -2,16 +2,17 @@
 import time
 from collections.abc import Mapping, Set
 
-from board import RESULTS, Board, ended_macs, with_ended
+from board import NOT_NEEDED, RESULTS, Board, ended_macs, with_ended
 from checks import print_warning
 from commands import FAULTS
 from coordinator_hub import CoordinatorHub
 from history import History
 from mac_run import MacRun
 from mark import Mark
+from merges import Merges
 from pull_request import PullRequest
 from result import SCRIPT_ENDED
-from status import PENDING, Status
+from status import PENDING, SUCCESS, Status
 from tests_state import TestsState
 
 # The seconds between two looks at GitHub. A look takes two requests of the 1,000 that GitHub gives the tokens of all
@@ -34,10 +35,13 @@ ENDED_SECONDS = 300
 
 # Works through the hub. All that it must know after its end stands in the statuses.
 class Coordinator:
-    # Takes the hub and the history of the heads. Knows no run yet that has a machine or is about to end.
-    def __init__(self, hub: CoordinatorHub, history: History) -> None:
+    # Takes the hub, the history and the merges of the heads and the ID of the coordinator's own run. Knows no run yet
+    # that has a machine or is about to end.
+    def __init__(self, hub: CoordinatorHub, history: History, merges: Merges, run: int) -> None:
         self._hub = hub
         self._history = history
+        self._merges = merges
+        self._address = f"{hub.run_url}/{run}"
         self._machines: set[int] = set()
         self._ending: set[int] = set()
 
@@ -64,7 +68,7 @@ class Coordinator:
         newest = {run.head: run for run in sorted(runs, key=lambda run: run.id)}
         heads = {each.head: each for each in self._hub.pull_requests()}
         seen = Board(heads, self._history.below(set(heads)))
-        board = self._hand_out(self._update(seen, macs, newest), macs)
+        board = self._hand_out(self._leave_out(self._update(seen, macs, newest), newest), macs)
         is_shown = self._show(seen, board)
         self._ask(board, newest)
         self._cancel(board, runs, newest)
@@ -90,6 +94,17 @@ class Coordinator:
                 board = board.with_status(head, self._current(board, pull_request, macs, newest.get(head)))
             except FAULTS as failure:
                 print_warning(f"#{pull_request.number} keeps its status, as a look at it failed: {failure}")
+
+        return board
+
+    # The board after each waiting head that needs no Mac got its result, whose address leads to the log of this run. A
+    # head for which somebody asked for a Mac still gets one.
+    def _leave_out(self, board: Board, newest: Mapping[str, MacRun]) -> Board:
+        undecided = [each for head, each in board.pull_requests.items() if each.status.mark is Mark.WAITING
+            and not (head in newest and newest[head].is_asked_for)]
+
+        for head in self._merges.unneeded(undecided):
+            board = board.with_status(head, Status(SUCCESS, NOT_NEEDED, self._address, Mark.PASSED))
 
         return board
 

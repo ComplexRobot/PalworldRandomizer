@@ -64,6 +64,7 @@ case "$1" in
         ;;
     "Shared Mac")
         files=("$checks/shared-mac/" .github/workflows/share-macs.yml "$checks/system_checks.py"
+            "$checks/test_groups.py" "$checks/git_command.py"
             "$checks/app_changes.py" "$checks/file_kinds.py" "$checks/report.py" "$checks/step_notes.py"
             "$checks/text_files.py" "$checks/base_app_download.sh" "$checks/desktop_crates.sh"
             "$checks/artifact_run.sh" "$checks/CargoFolder.txt")
