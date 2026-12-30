@@ -69,8 +69,8 @@ impl MutterPointer {
     }
 
     /// Moves the pointer to the point of the screen. One that already stands there goes to the pixel beside it first,
-    /// because Mutter can take the moves to the corner and back as one that ends where it began, and then tells Xwayland
-    /// nothing.
+    /// because Mutter can take the moves to the corner and back as one that ends where it began, and then tells
+    /// Xwayland nothing.
     pub(super) fn Move(&mut self, server: &XServer, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
         if self._held > 0_i32 {
             self.MoveBy(left - self._left, top - self._top)?;
@@ -98,8 +98,8 @@ impl MutterPointer {
         Ok(())
     }
 
-    /// Moves the pointer through the corner of the screen to the point until the X server has it there. Xwayland knows a
-    /// new pointer only after a moment.
+    /// Moves the pointer through the corner of the screen to the point until the X server has it there. Xwayland knows
+    /// a new pointer only after a moment.
     fn MoveFromCorner(&self, server: &XServer, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
         for look in 0_i32.._lookLimit {
             if look % _looksOfMove == 0_i32 {

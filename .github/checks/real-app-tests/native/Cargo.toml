@@ -7,7 +7,7 @@ publish = false
 
 [lib]
 name = "NativePart"
-path = "lib.rs"
+path = "NativePart.rs"
 crate-type = ["cdylib", "rlib"]
 
 [[bin]]

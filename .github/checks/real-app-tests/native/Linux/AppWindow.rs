@@ -78,8 +78,8 @@ impl AppWindow {
         Ok(reply.value32().into_iter().flatten().collect())
     }
 
-    /// Whether a program holds the mouse, so that a press goes to that program alone. The X server never gives the mouse
-    /// to a window that does not show, and says so only while no program holds it.
+    /// Whether a program holds the mouse, so that a press goes to that program alone. The X server never gives the
+    /// mouse to a window that does not show, and says so only while no program holds it.
     fn IsMouseHeld(&self) -> Result<bool, ReplyError> {
         let (mask, mode) = (EventMask::NO_EVENT, GrabMode::ASYNC);
         let server = &self._server.Connection;

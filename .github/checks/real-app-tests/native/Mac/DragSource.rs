@@ -1,6 +1,6 @@
-//! The window of another program on macOS, from which the driver drags a file or a text. It takes an order on each line,
-//! "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", and when a drag ended,
-//! "ended".
+//! The window of another program on macOS, from which the driver drags a file or a text. It takes an order on each
+//! line, "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", and when a drag
+//! ended, "ended".
 
 use crate::DragOffer::DragOffer;
 use block2::RcBlock;
@@ -111,8 +111,8 @@ impl SourceView {
     }
 }
 
-/// The picture of what is dragged. A picture of the system would come from its service for icons, which can hang on a Mac
-/// of GitHub.
+/// The picture of what is dragged. A picture of the system would come from its service for icons, which can hang on a
+/// Mac of GitHub.
 fn DrawPicture() -> Retained<NSImage> {
     let draw = RcBlock::new(|place| {
         NSColor::systemOrangeColor().setFill();

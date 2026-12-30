@@ -1,5 +1,5 @@
-//! The program beside Safari, which sends input, places the window and watches the dialog for a file, because no page can
-//! do that. It takes these orders and tells each change of the watched dialog, or null for none:
+//! The program beside Safari, which sends input, places the window and watches the dialog for a file, because no page
+//! can do that. It takes these orders and tells each change of the watched dialog, or null for none:
 //! - I sends the steps of input.
 //! - W with a left, a top, a width and a height places the window in front.
 //! - D with 1 watches the dialog from now on, and with 0 no longer.

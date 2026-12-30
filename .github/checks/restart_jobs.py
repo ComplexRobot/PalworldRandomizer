@@ -4,8 +4,12 @@
 # that lost it, also in the middle of its tests, and one that failed or hung before its first test. A job tells by its
 # steps whether its tests had begun: a step whose name starts with PREPARATION comes before them, and so does GitHub's
 # own FIRST_STEP. Any other step is a test, also one that compiles, because a change can break it.
-# A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. Of
-# a machine that died GitHub lists no step, so such a job starts again whatever its tests had shown.
+# A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. In
+# three rare cases a job starts again although a test of it failed:
+# - The machine died later. GitHub then lists no step of the job.
+# - The machine shut down during the step in which the test failed, because that step goes on after a failed test.
+#   GitHub then shows the step as canceled.
+# - The job depends on a job that starts again. GitHub then restarts both.
 # A job that got no machine starts again until GitHub refuses, which it does after 50 restarts of a run. For any other
 # reason a job starts again up to MOST_RESTARTS times, because a change can cause these too, for example when it fills
 # the memory of the machine.
@@ -39,7 +43,7 @@ NOTHING = "Nothing starts again."
 
 # Whether somebody or a newer push canceled the attempt with this conclusion and these results. GitHub also calls an
 # attempt canceled in which one job got no machine or ran into its time limit, and only the messages of its canceled
-# jobs tell that apart. After a cancel, those of the first one do.
+# jobs tell that apart. Reads them job by job, until those of one tell of a cancel.
 def is_run_canceled(conclusion, results, messages_of):
     canceled = [result for result in results if result.is_current and result.conclusion == CANCELED_END]
     return conclusion == CANCELED_END and (not canceled
@@ -103,22 +107,27 @@ def wait_for_workflow(workflow_id):
         time.sleep(LOOK_SECONDS)
 
 
-# Why the run is outdated, or None. The branch of a pull request that landed or was closed for good is gone.
-def outdated(run_id, attempt):
+# Whether the run has a newer attempt or its branch a newer commit, and then says so. The branch of a pull request that
+# landed or was closed for good is gone, which counts too.
+def is_outdated(run_id, attempt):
     newest, branch, commit = github(f"actions/runs/{run_id}", "--jq",
         "(.run_attempt, .head_branch, .head_sha) | tojson")
     heads = github(f"git/matching-refs/heads/{branch}", "--jq", ".[] | [.ref, .object.sha] | tojson")
 
     if newest != attempt:
-        return f"The run is at attempt {newest}, past attempt {attempt}."
+        print(f"The run is at attempt {newest}, past attempt {attempt}.", NOTHING)
+        return True
 
-    return None if [f"refs/heads/{branch}", commit] in heads else f"{commit} is not the newest commit of {branch}."
+    if [f"refs/heads/{branch}", commit] not in heads:
+        print(f"{commit} is not the newest commit of {branch}.", NOTHING)
+        return True
+
+    return False
 
 
 # Starts the jobs again that ended without a result, or says why none does. Reads no annotation of an outdated run.
 def main(run_id, attempt):
-    if why := outdated(run_id, attempt):
-        print(why, NOTHING)
+    if is_outdated(run_id, attempt):
         return
 
     workflow_id, conclusion = github(f"actions/runs/{run_id}/attempts/{attempt}", "--jq",
@@ -145,8 +154,7 @@ def main(run_id, attempt):
     time.sleep(PAUSE_SECONDS)
     wait_for_workflow(workflow_id)
 
-    if why := outdated(run_id, attempt):
-        print(why, NOTHING)
+    if is_outdated(run_id, attempt):
         return
 
     request = request_for(run_id, chosen, reasons)

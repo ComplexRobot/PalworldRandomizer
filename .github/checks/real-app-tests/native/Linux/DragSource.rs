@@ -1,6 +1,6 @@
-//! The window of another program on Linux, from which the driver drags a file or a text. It takes an order on each line,
-//! "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", when the window manager took
-//! over a drag, "taken-over", and when a drag ended, "ended".
+//! The window of another program on Linux, from which the driver drags a file or a text. It takes an order on each
+//! line, "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", when the window
+//! manager took over a drag, "taken-over", and when a drag ended, "ended".
 
 use crate::DragOffer::DragOffer;
 use gdkx11::X11Window;
@@ -116,17 +116,17 @@ impl Source {
     }
 }
 
-/// Asks the window manager for a selection of its own, once GTK has told of the drag. It takes a drag over when it hears
-/// of the drag, and the X server hands it its events in their order, so its answer comes after that.
+/// Asks the window manager for a selection of its own, once GTK has told of the drag. It takes a drag over when it
+/// hears of the drag, and the X server hands it its events in their order, so its answer comes after that.
 fn AskManager(window: Window) {
     idle_add_local_once(move || {
         selection_convert(&window, &Atom::intern("WM_S0"), &Atom::intern("TIMESTAMP"), 0);
     });
 }
 
-/// Has no window wait for the report of Mutter that it drew a frame. Mutter can miss the first frame of a new window, and
-/// then the report and with it the drag never comes. GTK makes the picture of a drag in a window of its own, so this
-/// looks at every window. The class of the signal exists once there is a window.
+/// Has no window wait for the report of Mutter that it drew a frame. Mutter can miss the first frame of a new window,
+/// and then the report and with it the drag never comes. GTK makes the picture of a drag in a window of its own, so
+/// this looks at every window. The class of the signal exists from the first window on.
 fn StopWaiting() -> Result<(), BoolError> {
     // SAFETY: The hook takes what GLib hands to each hook, and needs no data.
     let hook = unsafe {
