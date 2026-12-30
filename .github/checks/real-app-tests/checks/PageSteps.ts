@@ -36,9 +36,9 @@ export async function WaitForStatus(app: App<ISystem>, text: string): Promise<vo
         (wanted: string) => probe.FilesStatus().includes(wanted), text);
 }
 
-/** Waits until a toast holds the text. */
-export async function WaitForToast(app: App<ISystem>, text: string): Promise<void> {
-    await app.UntilFor(Limits.Load, "the toast", (wanted: string) =>
+/** Waits until a toast holds the text, for at most as many milliseconds as the limit. */
+export async function WaitForToast(app: App<ISystem>, text: string, limit: number = Limits.Load): Promise<void> {
+    await app.UntilFor(limit, "the toast", (wanted: string) =>
         probe.Toasts().some(toast => toast.includes(wanted)), text);
 }
 
@@ -126,4 +126,15 @@ export async function PressInPage(app: App<ISystem>, selector: string, name: str
         found?.click();
         return found !== undefined;
     }, selector, name);
+}
+
+/** Presses the button that tests the files again. */
+export async function TestAgain(app: App): Promise<void> {
+    await CloseToasts(app);
+    await PressInPage(app, ".files-status button", "Test again");
+}
+
+/** The width and the height of the screen that the panels of the system leave free, in pixels. */
+export function FreeScreen(app: App): Promise<readonly [number, number]> {
+    return app.Page(() => [screen.availWidth * devicePixelRatio, screen.availHeight * devicePixelRatio] as const);
 }

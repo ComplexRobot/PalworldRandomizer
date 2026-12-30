@@ -1,3 +1,5 @@
+import { LateError } from "./LateError.ts";
+
 /** What tells of its changes. */
 interface IChanging {
     /** Calls the listener after each change until the returned call. */
@@ -25,7 +27,7 @@ export async function WaitForChange(source: IChanging, limit: number, test: () =
 
     const stop = source.Follow(Look);
     const timer = setTimeout(() => {
-        reject(new Error(describe()));
+        reject(new LateError(describe()));
     }, limit);
     Look();
 

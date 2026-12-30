@@ -1,6 +1,7 @@
 import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
@@ -11,7 +12,6 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
 import type { Stage } from "../driver/Stage.ts";
-import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { MacApp } from "./MacApp.ts";
 
@@ -258,23 +258,23 @@ export const MacChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             await app.Until("the messages of a new user", () => probe.Toasts().length === 2);
             await CloseToasts(app);
-            await OpenDialog(app, GameFileNames.Archive);
+            await OpenDialog(app, DiskName("Archive"));
             await ChooseFile(stage, app, archive, ["Up", other], ["Down", archive]);
             await WaitForFiles(app, archive, "");
-            await OpenDialog(app, GameFileNames.Mappings);
+            await OpenDialog(app, DiskName("Mappings"));
             await app.Window("the folder of the archive in the dialog", state =>
                 state.Dialogs[0]?.Folder === user.GameFolder);
             await ChooseFile(stage, app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await CloseToasts(app);
-            await OpenDialog(app, GameFileNames.Archive);
+            await OpenDialog(app, DiskName("Archive"));
             await CloseDialog(app, MacAppOf(app), "Escape", problem => {
                 stage.CountRepeat(problem);
             });
             await app.Click(".all-files-switch input");
             Assert.deepEqual(await app.Page(() => probe.FileBoxes()), [archive, mappings], "the files after Escape");
-            await OpenDialog(app, GameFileNames.Archive);
+            await OpenDialog(app, DiskName("Archive"));
             await ChooseFile(stage, app, archive, ["Up", mappings]);
             await WaitForFiles(app, mappings, mappings);
         },

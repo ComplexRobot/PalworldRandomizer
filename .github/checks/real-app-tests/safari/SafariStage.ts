@@ -2,6 +2,8 @@ import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
 import { homedir } from "node:os";
 import Path from "node:path";
 import { ErrorLogKey } from "../../../../PalworldRandomizer.DomRenderer/Renderer/ErrorLogKey.ts";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
+import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 import { ErrorEntries } from "../../host-questions/ErrorEntries.ts";
 import { App } from "../driver/App.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
@@ -11,7 +13,6 @@ import type { IRepeatedInput } from "../driver/IRepeatedInput.ts";
 import { Limits } from "../driver/Limits.ts";
 import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
-import { GameFileNames } from "../driver/UserData.ts";
 import { WaitForChange } from "../driver/WaitForChange.ts";
 import { Within } from "../driver/Waits.ts";
 import { PageGone } from "./PageLink.ts";
@@ -50,8 +51,8 @@ export class SafariStage {
     /** How often the check loaded the app. */
     private _loadCount = 0;
 
-    /** How often the check sent input again that a dialog lost. */
-    private _repeatedInputs = 0;
+    /** Why the check sent input again that a dialog lost, once for each time. */
+    private readonly _repeatedInputs: string[] = [];
 
     /** Opens the stage of one try of a check. */
     public constructor(machine: SafariMachine, madeUpFiles: string, loggedErrors: readonly string[] = []) {
@@ -82,14 +83,14 @@ export class SafariStage {
         return this._loadCount;
     }
 
-    /** How often the check sent input again that a dialog lost. */
-    public get RepeatedInputs(): number {
+    /** Why the check sent input again that a dialog lost, once for each time. */
+    public get RepeatedInputs(): readonly string[] {
         return this._repeatedInputs;
     }
 
     /** The path of the file of the game. */
-    public GameFile(name: keyof typeof GameFileNames): string {
-        return this.PathOf(GameFileNames[name]);
+    public GameFile(name: GameFileName): string {
+        return this.PathOf(DiskName(name));
     }
 
     /** The path of the file of the name in the folder with the files of the game. */
@@ -123,7 +124,7 @@ export class SafariStage {
 
     /** Counts an input that the check sends again, and tells what was wrong with the last one. */
     public readonly CountRepeat = (problem: unknown): void => {
-        this._repeatedInputs++;
+        this._repeatedInputs.push(String(problem).split("\n")[0] ?? "");
         console.log(`Repeats an input: ${String(problem)}`);
     };
 

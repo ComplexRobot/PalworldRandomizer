@@ -1,9 +1,8 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import Path from "node:path";
-import type { IJsonReader } from "./IJsonReader.ts";
-
-/** The names of the two files of the game, which the user chooses. */
-export const GameFileNames = { Archive: "Pal-Windows.pak", Mappings: "Mappings.usmap" } as const;
+import { FieldsOf, type MessageFields } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
+import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 
 /** The path from the folder of the user to that with the data of all apps, on each system. */
 const _dataPaths: ReadonlyMap<NodeJS.Platform, string> = new Map([["darwin", "Library/Application Support"],
@@ -29,12 +28,12 @@ export class UserData {
     /** The folder with the two files of the game. */
     public readonly GameFolder: string;
 
-    /** Makes the folders of the user. */
-    public constructor(home: string) {
+    /** Makes the folders of the user, that of the game under the given name. */
+    public constructor(home: string, gameFolder: string) {
         this.Home = home;
         this.AllApps = Path.join(home, _dataPaths.get(process.platform) ?? "");
         this.AppFolder = Path.join(this.AllApps, _appFolder);
-        this.GameFolder = Path.join(home, "Game");
+        this.GameFolder = Path.join(home, gameFolder);
         mkdirSync(this.AllApps, { recursive: true });
         mkdirSync(this.GameFolder);
         // The dialogs of Windows show a message when the user has no folder for the desktop.
@@ -42,9 +41,9 @@ export class UserData {
     }
 
     /** The paths of the two files of the game, by their names in the settings. */
-    public get GamePaths(): Readonly<Record<keyof typeof GameFileNames, string>> {
-        return { Archive: Path.join(this.GameFolder, GameFileNames.Archive),
-            Mappings: Path.join(this.GameFolder, GameFileNames.Mappings) };
+    public get GamePaths(): Readonly<Record<GameFileName, string>> {
+        return { Archive: Path.join(this.GameFolder, DiskName("Archive")),
+            Mappings: Path.join(this.GameFolder, DiskName("Mappings")) };
     }
 
     /** What the error log holds. */
@@ -58,7 +57,7 @@ export class UserData {
     }
 
     /** Puts a made-up file in the place of a file of the game. */
-    public PutGameFile(name: keyof typeof GameFileNames, madeUp: string): void {
+    public PutGameFile(name: GameFileName, madeUp: string): void {
         copyFileSync(madeUp, this.GamePaths[name]);
     }
 
@@ -68,9 +67,9 @@ export class UserData {
     }
 
     /** What the settings file of the name holds, nothing when it is missing. */
-    public Settings(name: string): Readonly<Record<string, unknown>> {
-        const reader: IJsonReader<Readonly<Record<string, unknown>>> = JSON;
-        return reader.parse(this.RawSettings(name) || "{}");
+    public Settings(name: string): MessageFields {
+        const settings: unknown = JSON.parse(this.RawSettings(name) || "{}");
+        return FieldsOf(settings);
     }
 
     /** Writes the file of the name as the settings from an earlier start. */

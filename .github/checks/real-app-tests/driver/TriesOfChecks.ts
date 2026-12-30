@@ -22,7 +22,7 @@ export class TriesOfChecks<Check extends Readonly<{ Name: string }>> {
     /** What became of each check. */
     public get Results(): readonly ICheckResult[] {
         return [...this._tries].map(([{ Name: name }, tries]) =>
-            ({ Name: name, Tries: tries.map(attempt => attempt.Outcome) }));
+            ({ Name: name, Tries: tries.map(attempt => attempt.Result) }));
     }
 
     /** Begins a try of the check. */

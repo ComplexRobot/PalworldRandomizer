@@ -1,5 +1,6 @@
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import Path from "node:path";
+import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { PartOf, TextOf } from "./BrowserMessage.ts";
 
@@ -7,8 +8,26 @@ import { PartOf, TextOf } from "./BrowserMessage.ts";
 function FirstLine(file: string): string {
     try {
         return readFileSync(file, "utf8").split("\n")[0] ?? "";
-    } catch {
-        return "";
+    } catch (error: unknown) {
+        if (HasCode(error, ...HeldCodes)) {
+            return "";
+        }
+
+        throw error;
+    }
+}
+
+/** The list of the pages at the port, empty while nothing answers there. */
+async function PagesAt(port: string): Promise<unknown> {
+    try {
+        return await (await fetch(`http://127.0.0.1:${port}/json/list`)).json();
+    } catch (error: unknown) {
+        // The function fetch throws this type when the connection fails.
+        if (error instanceof TypeError) {
+            return [];
+        }
+
+        throw error;
     }
 }
 
@@ -27,7 +46,7 @@ export async function PageAddress(user: UserData, startTime: number): Promise<st
         return null;
     }
 
-    const pages: unknown = await fetch(`http://127.0.0.1:${port}/json/list`).then(answer => answer.json(), () => []);
+    const pages = await PagesAt(port);
     const page: unknown = Array.isArray(pages) ? pages.find(entry => PartOf(entry, "type") === "page"
         && TextOf(entry, "url").startsWith("http")) : undefined;
     return TextOf(page, "webSocketDebuggerUrl") || null;

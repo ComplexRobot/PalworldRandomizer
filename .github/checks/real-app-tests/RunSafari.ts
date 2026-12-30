@@ -12,15 +12,11 @@ const _loadLimit = 8;
 
 /** Runs the checks on the publication with the native tools. */
 async function RunSafari(publication = "", tools = ""): Promise<void> {
-    let machine: SafariMachine | null = null;
-    await ReportRun("Safari", async late => {
-        machine = await SafariMachine.Open({ Publication: Path.resolve(publication), Tools: Path.resolve(tools) });
-        const runner = new SafariRunner(machine, Path.resolve(tools, "files"), late);
-        const results = await runner.Run([...SafariFileChecks, ...SafariPageChecks]);
-        return { Checks: results, Starts: runner.LoadCount, StartLimit: _loadLimit,
-            RepeatedInputs: runner.RepeatedInputs };
-    }, () => {
-        machine?.Close();
+    await ReportRun("Safari", {
+        Checks: [...SafariFileChecks, ...SafariPageChecks],
+        StartLimit: _loadLimit,
+        Open: () => SafariMachine.Open({ Publication: Path.resolve(publication), Tools: Path.resolve(tools) }),
+        RunnerOn: (machine, late) => new SafariRunner(machine, Path.resolve(tools, "files"), late),
     });
 }
 

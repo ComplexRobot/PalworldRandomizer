@@ -10,4 +10,5 @@ $asTask = [System.WindowsRuntimeSystemExtensions].GetMethods() | Where-Object { 
     $_.GetParameters().Count -eq 1 -and $_.GetParameters()[0].ParameterType.Name -eq 'IAsyncOperation`1' }
 $request = @($asTask)[0].MakeGenericMethod($store).Invoke($null, @($store::RequestDefaultAsync()))
 $request.Result.SetTextScaleFactor($factor)
+
 if ($reader::new().TextScaleFactor -ne $factor) { throw 'Windows kept its text size.' }

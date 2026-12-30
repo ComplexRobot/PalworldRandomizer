@@ -1,12 +1,13 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { Readable } from "node:stream";
 import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
+import type { WindowManager } from "./WindowManager.ts";
 
-/** What manages the windows of a screen: one of the two window managers, or nothing for apps that get no input. */
-type WindowManager = "xfwm4" | "Mutter" | "None";
+/** What manages the windows of a screen, which is nothing for apps that get no input. */
+type ScreenManager = WindowManager | "None";
 
 /** The size of each screen. */
 const _size = "1280x800";
@@ -30,7 +31,7 @@ export class LinuxScreen {
     public readonly Environment: NodeJS.ProcessEnv;
 
     /** What manages the windows. */
-    private readonly _manager: WindowManager;
+    private readonly _manager: ScreenManager;
 
     /** The folder with the settings and the sockets of the session. */
     private readonly _folder: string;
@@ -42,7 +43,7 @@ export class LinuxScreen {
     private _output = "";
 
     /** Keeps the window manager and makes the folder of the session in the given one. */
-    private constructor(manager: WindowManager, folder: string) {
+    private constructor(manager: ScreenManager, folder: string) {
         this._manager = manager;
         this._folder = mkdtempSync(Path.join(folder, "screen-"));
         this.Environment = { ...process.env, GDK_BACKEND: "x11", NO_AT_BRIDGE: "1", XDG_CONFIG_HOME: this._folder,
@@ -50,7 +51,7 @@ export class LinuxScreen {
     }
 
     /** Opens a screen with the window manager, whose session keeps its files in the folder. */
-    public static async Open(manager: WindowManager, folder: string): Promise<LinuxScreen> {
+    public static async Open(manager: ScreenManager, folder: string): Promise<LinuxScreen> {
         const screen = new LinuxScreen(manager, folder);
 
         try {
@@ -99,8 +100,8 @@ export class LinuxScreen {
         // Without a change with a time that xfwm4 hears of, the first window stays without the keys about once in 100
         // sessions. xfwm4 probably gives them for the time of the last event, and X11 refuses too early a time.
         if (this._manager === "xfwm4") {
-            spawnSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
-                { env: this.Environment });
+            execFileSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
+                { env: this.Environment, timeout: Limits.Step });
         }
     }
 
@@ -112,11 +113,11 @@ export class LinuxScreen {
         this.Environment.GSETTINGS_BACKEND = "keyfile";
         this.Run("mutter", ["--headless", "--wayland", "--virtual-monitor", _size]);
         this.Environment.DISPLAY = await LookFor("the display of Xwayland",
-            () => /Using public X11 display (:\d+),/.exec(this._output)?.[1]);
+            () => /Using public X11 display (:\d+),/.exec(this._output)?.[1], () => "", Limits.Load);
         this.Environment.XAUTHORITY = await LookFor("the key to the display", () => {
             const name = readdirSync(this._folder).find(file => file.startsWith(".mutter-Xwaylandauth."));
             return name === undefined ? null : Path.join(this._folder, name);
-        });
+        }, () => "", Limits.Load);
     }
 
     /**
@@ -126,7 +127,7 @@ export class LinuxScreen {
     private async WaitForManager(): Promise<void> {
         await LookFor(`${this._manager} on the screen`, () => {
             const { stdout } = spawnSync("xprop", ["-root", "_NET_SUPPORTING_WM_CHECK", "_NET_ACTIVE_WINDOW"],
-                { env: this.Environment, encoding: "utf8" });
+                { env: this.Environment, encoding: "utf8", timeout: Limits.Step });
             return stdout.split("window id").length > (this._manager === "xfwm4" ? 2 : 1);
         }, () => "", Limits.Load);
     }
@@ -157,6 +158,7 @@ export class LinuxScreen {
         stream.on("data", (text: Buffer) => {
             answer.Text += text.toString();
         });
-        return LookFor(what, () => answer.Text.includes("\n") ? answer.Text.trim() : null);
+        return LookFor(what, () => answer.Text.includes("\n") ? answer.Text.trim() : null, () => "",
+            Limits.Load);
     }
 }

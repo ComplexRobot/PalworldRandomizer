@@ -1,6 +1,9 @@
+// The app downloads .NET from Microsoft, writes it to the disk and starts its program on it. A test of the logic makes
+// up all three, so it cannot show that the files of Microsoft and those on the disk really run.
 import Assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -30,6 +33,10 @@ const _offline: Readonly<Record<string, string>> = { HTTPS_PROXY: "http://127.0.
 const _failedInstallation = ".NET could not be installed";
 const _notInstalled = `${_failedInstallation} (NoConnection)`;
 
+/** The library that is missing in a damaged .NET, and the one that is empty in another. */
+const _missingLibrary = "System.Private.CoreLib.dll";
+const _emptyLibrary = "System.Runtime.dll";
+
 /** What it says about a damaged .NET. */
 const _damaged = " is damaged: ";
 
@@ -37,7 +44,7 @@ const _damaged = " is damaged: ";
 const _programEnded = "The .NET program of the app ";
 
 /** Microsoft's page with .NET. */
-const _downloadPage = "https://dotnet.microsoft.com/download/dotnet/11.0";
+const _downloadPage = `https://dotnet.microsoft.com/download/dotnet/${DotNetVersion}`;
 
 /** The variables that hide the .NET of the computer from the app, whose own folder for it is then empty. */
 function WithoutComputerDotNet(user: UserData): Readonly<Record<string, string>> {
@@ -114,7 +121,8 @@ export const DotNetChecks: readonly ICheck[] = [
             await app.UntilFor(Limits.Load, "the share of the download on Setup", () =>
                 probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
             const turn = await LongestTurnDuring(app, async () => {
-                await Promise.all([WaitForToast(app, ".NET is installed"), WaitForInstallation(running, user)]);
+                await Promise.all([WaitForToast(app, ".NET is installed", _installLimit),
+                    WaitForInstallation(running, user)]);
             });
             Assert.ok(turn < _turnLimit, `the page answered nothing for ${String(Math.round(turn))} ms`);
             await WaitForOnly(user, "the installed .NET", () => true);
@@ -144,7 +152,7 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Starts twice with a .NET that has the name of an old patch. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            InstallDotNet(user, "older", "11.0.0");
+            InstallDotNet(user, "older", `${DotNetVersion}.0`);
             const variables = WithoutComputerDotNet(user);
             const running = await stage.Launch(user, variables);
             await running.Phase("AppAnswered");
@@ -166,11 +174,11 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Follows the installation to its end. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            rmSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Private.CoreLib.dll"));
+            rmSync(LibraryIn(InstallDotNet(user, "damaged"), _missingLibrary));
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             await WaitForInstallation(running, user);
             await WaitForOnly(user, "the new .NET alone", name => name !== "damaged");
-            Assert.ok(user.ErrorLog.includes(_damaged), user.ErrorLog);
+            Assert.ok(user.ErrorLog.includes(`${_missingLibrary} cannot be read: `), user.ErrorLog);
         },
     },
     {
@@ -181,12 +189,12 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Ends the app at the start of the installation, whose rest is the same as with a missing library. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            truncateSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Runtime.dll"));
+            truncateSync(LibraryIn(InstallDotNet(user, "damaged"), _emptyLibrary));
             const app = await stage.Start(user, WithoutComputerDotNet(user));
-            await LookFor("the damage in the error log", () => user.ErrorLog.includes(_damaged), () => user.ErrorLog,
-                Limits.Load);
+            await LookFor("the damage in the error log", () => user.ErrorLog.includes(`${_emptyLibrary} changed.`),
+                () => user.ErrorLog, Limits.Load);
             await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(Limits.Load, "the installation with the share of its download on Setup", () =>
+            await app.UntilFor(_installLimit, "the installation with the share of its download on Setup", () =>
                 probe.All(".dotnet-title").length > 0
                 && probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
         },
@@ -215,13 +223,8 @@ export const DotNetChecks: readonly ICheck[] = [
 
             if (process.platform === "linux") {
                 await PressInPage(app, ".toast button", "Open download page");
-                await LookFor(`the opened page ${_downloadPage}`, () => {
-                    try {
-                        return readFileSync(opened, "utf8").trim() === _downloadPage;
-                    } catch {
-                        return false;
-                    }
-                });
+                await LookFor(`the opened page ${_downloadPage}`, () =>
+                    existsSync(opened) && readFileSync(opened, "utf8").trim() === _downloadPage);
             }
 
             await PressInPage(app, ".close-toast");

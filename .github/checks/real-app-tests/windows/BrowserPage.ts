@@ -1,4 +1,3 @@
-import type { IJsonReader } from "../driver/IJsonReader.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { PartOf, TextOf } from "./BrowserMessage.ts";
 
@@ -32,8 +31,8 @@ export class BrowserPage {
     private constructor(socket: WebSocket) {
         this._socket = socket;
         socket.addEventListener("message", ({ data }) => {
-            const reader: IJsonReader<unknown> = JSON;
-            this.Take(reader.parse(String(data)));
+            const message: unknown = JSON.parse(String(data));
+            this.Take(message);
         });
         socket.addEventListener("close", () => {
             this._answers.forEach(take => {

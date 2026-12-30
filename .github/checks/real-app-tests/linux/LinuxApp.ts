@@ -1,8 +1,10 @@
 import { type ChildProcess, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
+import { HasCode } from "../driver/HasCode.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
+import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { WindowControls } from "../driver/WindowControls.ts";
@@ -31,7 +33,7 @@ function ReadProcess<Result>(read: () => Result, gone: Result): Result {
     try {
         return read();
     } catch (error: unknown) {
-        if (error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ESRCH")) {
+        if (HasCode(error, "ENOENT", "ESRCH")) {
             return gone;
         }
 
@@ -130,6 +132,6 @@ export class LinuxApp extends ConnectedApp {
 
     /** Runs xprop, which reads or writes a property of a window. */
     private ReadProperty(...order: readonly string[]): string {
-        return execFileSync("xprop", order, { env: this._environment, encoding: "utf8" });
+        return execFileSync("xprop", order, { env: this._environment, encoding: "utf8", timeout: Limits.Step });
     }
 }

@@ -21,9 +21,9 @@ const _checks: readonly ICheck[] = [...[...StartChecks, ...WindowChecks, ...File
 
 /** Runs the checks of the app with the native tools. */
 async function RunMac(folder = "", tools = ""): Promise<void> {
-    const machine = new MacMachine({ Program: Path.resolve(folder, "PalworldRandomizer"), Tools: Path.resolve(tools),
-        Sockets: mkdtempSync(Path.join(tmpdir(), "s-")) });
-    await RunPart("Real app on macOS", machine, tools, _checks);
+    const sockets = mkdtempSync(Path.join(tmpdir(), "s-"));
+    const paths = { Program: Path.resolve(folder, "PalworldRandomizer"), Tools: Path.resolve(tools), Sockets: sockets };
+    await RunPart("Real app on macOS", () => Promise.resolve(new MacMachine(paths)), tools, _checks);
 }
 
 await RunMac(...process.argv.slice(2));

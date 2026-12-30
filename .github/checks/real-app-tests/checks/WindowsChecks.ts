@@ -1,18 +1,22 @@
+// Windows itself shows the snap layouts, scales the display, holds files and tells of its themes. A test of the logic
+// cannot show what Windows does.
 import Assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
+import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { RunScript } from "../windows/RunScript.ts";
+import { SetTextSize } from "../windows/SetTextSize.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
+import { FreeScreen, OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
 import { WindowMoves } from "./WindowMoves.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -107,8 +111,12 @@ async function RemoveOnceFree(path: string): Promise<void> {
         try {
             rmSync(path, { recursive: true, force: true });
             return true;
-        } catch {
-            return false;
+        } catch (error: unknown) {
+            if (HasCode(error, ...HeldCodes)) {
+                return false;
+            }
+
+            throw error;
         }
     });
 }
@@ -123,7 +131,7 @@ export const WindowsChecks: readonly ICheck[] = [
         async Run(stage) {
             const app = await stage.NewPage();
             await RequireMaximizePlace(app);
-            await RunScript("TextSize.ps1", String(_largeText));
+            await SetTextSize(_largeText);
 
             try {
                 await app.WaitForScale(_largeText);
@@ -137,7 +145,7 @@ export const WindowsChecks: readonly ICheck[] = [
                 await app.WaitForScale(_largeText);
                 await RequireSnapLayouts(app);
             } finally {
-                await RunScript("TextSize.ps1", "1");
+                await SetTextSize(1);
             }
 
             await app.WaitForScale(1);
@@ -156,8 +164,7 @@ export const WindowsChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             await app.WaitForScale(_largeDisplay.Scale);
             const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
-            const [wide, high] = await app.Page(() =>
-                [screen.availWidth * devicePixelRatio, screen.availHeight * devicePixelRatio] as const);
+            const [wide, high] = await FreeScreen(app);
             Assert.ok(left >= 0 && top >= 0 && left + width <= wide + 1 && top + height <= high + 1,
                 `the window ${[left, top, width, height].join()} on a screen of ${[wide, high].join()}`);
             await RequireMaximizePlace(app);
@@ -193,7 +200,7 @@ export const WindowsChecks: readonly ICheck[] = [
         /** Starts with the path of a file on such a server. */
         async Run(stage) {
             const user = stage.NewUser();
-            user.KeepSettings("Setup.json", { ...user.GamePaths, Archive: _unansweredFile });
+            user.KeepSettings(SettingsName, { ...user.GamePaths, Archive: _unansweredFile });
             const app = await stage.Start(user);
             await OpenSetup(app);
             await OpenDialog(app, "Pal-Windows.pak");

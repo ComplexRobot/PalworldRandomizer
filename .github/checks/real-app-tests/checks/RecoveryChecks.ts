@@ -1,8 +1,12 @@
+// Each check ends, stops or blocks a real process or folder. A test of the logic has one process, so it cannot show
+// that the host notices a page that hangs, brings a new app up and leaves nothing behind.
 import Assert from "node:assert/strict";
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
+import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IDialog } from "../driver/IDialog.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -10,7 +14,7 @@ import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
-import { WaitForToast } from "./PageSteps.ts";
+import { GameVersion, LoadedStatus, PressInPage, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -35,10 +39,13 @@ const _noReader = "The standard output of the app takes no more lines";
 const _noFolder = "failed to read directory";
 const _systemError = "os error";
 
+/** The most milliseconds until the message about a start that hangs. The app waits a minute for its page. */
+const _startLimit = 75_000;
+
 /** The one message that the app shows outside of its page. */
-async function Message(app: RunningApp): Promise<IDialog> {
+async function Message(app: RunningApp, limit: number = Limits.Load): Promise<IDialog> {
     const state = await new App(app).Window("a message of the app", ({ Dialogs: dialogs }) =>
-        dialogs.length === 1 && dialogs[0]?.Buttons.length !== 0, Limits.Load);
+        dialogs.length === 1 && dialogs[0]?.Buttons.length !== 0, limit);
     const [message] = state.Dialogs;
 
     if (message === undefined) {
@@ -168,8 +175,12 @@ export const RecoveryChecks: readonly ICheck[] = [
                 try {
                     writeFileSync(Path.join(folder, version, name), "");
                     return true;
-                } catch {
-                    return false;
+                } catch (error: unknown) {
+                    if (HasCode(error, ...HeldCodes)) {
+                        return false;
+                    }
+
+                    throw error;
                 }
             });
             await stage.Launch(user);
@@ -205,14 +216,16 @@ export const RecoveryChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             mkdirSync(Path.join(user.AppFolder, "DotNet"));
-            writeFileSync(Path.join(user.AppFolder, "DotNet", "11.0"), "");
+            writeFileSync(Path.join(user.AppFolder, "DotNet", DotNetVersion), "");
             const running = await stage.Launch(user);
             await running.Phase("SplashShown");
             running.Process.stdout?.destroy();
             running.Process.stderr?.destroy();
             const app = new App(running);
             await app.Window("the page over the splash", state => state.IsPageInPlace, Limits.Load);
-            await app.Until("a tab", () => probe.All("[role=tab]").length === 1);
+            await PressInPage(app, ".strip-end button:last-child");
+            // The version comes from the .NET program, which so has to run on the .NET of the computer.
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await LookFor("both errors in the error log", () =>
                 [_noReader, _noFolder].every(part => user.ErrorLog.includes(part)),
             () => user.ErrorLog);
@@ -246,6 +259,26 @@ export const RecoveryChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const apps = await Promise.all([stage.Launch(user), stage.Launch(user)]);
             await Promise.all(apps.map(app => app.Phase("UIShown")));
+        },
+    },
+];
+
+/** The checks that take more than a minute, which run beside those of .NET. */
+export const LongChecks: readonly ICheck[] = [
+    {
+        Name: "An app whose page hangs before it shows offers a restart, which brings a working page",
+        Kind: "Apart",
+        LoggedErrors: [_noAnswer],
+
+        /** Stops the process of the page as soon as it runs. */
+        async Run(stage) {
+            const running = await stage.Launch(stage.NewUserWithFiles());
+            const pages = await ProcessesOf(running, _pageProcess);
+            await Promise.all(pages.map(id => running.Hold(id, true)));
+            const { Buttons: buttons } = await Message(running, _startLimit);
+            Assert.deepEqual(buttons.toSorted(), ["Restart", "Wait"]);
+            Assert.equal(running.PhaseCount("UIShown"), 0, "the page showed before the test stopped it");
+            await Restart(running);
         },
     },
 ];

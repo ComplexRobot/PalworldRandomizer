@@ -1,5 +1,6 @@
 import type { IWindowControls } from "./IWindowControls.ts";
 import type { IWindowState } from "./IWindowState.ts";
+import { ProbeOrder } from "./ProbeOrder.ts";
 
 /** Hands an order of the letter with the text after it to the probe. */
 type SendOrder = (kind: string, rest: string) => Promise<string>;
@@ -20,12 +21,12 @@ export class WindowControls implements IWindowControls {
 
     /** IWindowControls. */
     public async Select(path: string): Promise<void> {
-        await this._order("C", `${path}\n`);
+        await this._order(ProbeOrder.SelectFile, `${path}\n`);
     }
 
     /** IWindowControls. */
     public async ChooseType(name: string): Promise<void> {
-        await this._order("T", `${name}\n`);
+        await this._order(ProbeOrder.ChooseType, `${name}\n`);
     }
 
     /** IWindowControls. */
@@ -38,16 +39,16 @@ export class WindowControls implements IWindowControls {
             throw new Error(`No open message has the button ${label}. It has ${JSON.stringify(labels)}.`);
         }
 
-        await this._order("B", `${found}\n`);
+        await this._order(ProbeOrder.ClickButton, `${found}\n`);
     }
 
     /** IWindowControls. */
     public async Minimize(): Promise<void> {
-        await this._order("M", "\n");
+        await this._order(ProbeOrder.Minimize, "\n");
     }
 
     /** IWindowControls. */
     public async Restore(): Promise<void> {
-        await this._order("R", "\n");
+        await this._order(ProbeOrder.Restore, "\n");
     }
 }

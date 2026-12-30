@@ -1,3 +1,5 @@
+// The system moves, sizes, maximizes and minimizes the window and hands the page the input. A test of the logic stands
+// in for the system, so it cannot show that both agree on the place of the window, the parts of its edge and the keys.
 import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
@@ -5,18 +7,15 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
-import { OpenTab, WaitForText } from "./PageSteps.ts";
-import { PlaceOf, WindowMoves } from "./WindowMoves.ts";
+import { Limits } from "../driver/Limits.ts";
+import { LeastSize, StartSize } from "../driver/WindowSizes.ts";
+import { CountAnswers, WaitForAnswers } from "./HostAnswers.ts";
+import { FreeScreen, OpenTab, WaitForText } from "./PageSteps.ts";
+import { PlaceOf, QuickParts, WindowMoves } from "./WindowMoves.ts";
 import type { WindowPlace } from "./WindowPlace.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
-
-/** The least size of the window. */
-const _leastSize = [480, 360] as const;
-
-/** The size of the window at the start. */
-const _startSize = [1000, 700] as const;
 
 /** The distances of the quick presses: within the reach of a click, and beyond it. */
 const _quickWays: readonly (readonly [number, number])[] = [[0, 10], [1, -10], [4, 10]];
@@ -187,8 +186,8 @@ export const WindowChecks: readonly ICheck[] = [
             await DragEdges(app, moves);
             const [left, top, width, height] = PlaceOf(await app.Settled());
             const corner = [left + width - 1 - _edgeInset, top + height - 1 - _edgeInset] as const;
-            const goal: WindowPlace = [left, top, ..._leastSize];
-            const way = [_leastSize[0] - width, _leastSize[1] - height] as const;
+            const goal: WindowPlace = [left, top, ...LeastSize];
+            const way = [LeastSize[0] - width, LeastSize[1] - height] as const;
             await moves.DragEdge("a drag to the least size", corner, way, goal);
             await app.Input({ Move: [corner[0] + way[0] - _edgeWay, corner[1] + way[1] - _edgeWay] });
             await app.Settled();
@@ -251,8 +250,7 @@ export const WindowChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
             const [, , ...size] = PlaceOf(await app.Settled());
-            const [width, height] = await app.Page(() =>
-                [screen.availWidth * devicePixelRatio, screen.availHeight * devicePixelRatio] as const);
+            const [width, height] = await FreeScreen(app);
             await FillLeftHalf(app, moves, [width, height]);
             await moves.DragAcross(await moves.EmptyStrip(), [Math.round(width / 2), Math.round(height / 2)],
                 state => [state.Width, state.Height].join() === size.join());
@@ -264,14 +262,17 @@ export const WindowChecks: readonly ICheck[] = [
     {
         Name: "The minimized window answers the app and comes back at its place with the keys",
         Kind: "Window",
+        IsForMac: true,
 
         /** Minimizes the window with its button. */
         async Run(stage) {
             const app = await stage.NewPage();
+            await CountAnswers(app);
             const before = PlaceOf(await app.Settled());
             await app.Click(".window-button", "Minimize");
             await app.Window("the minimized window without the keys", state => state.IsMinimized && !state.IsActive);
-            await app.Until("a page that goes on", () => probe.All("[role=tab]").length === 1);
+            // The host offers a restart when a page does not answer it for 10 seconds.
+            await WaitForAnswers(app, Limits.Load);
             await ControlsOf(app.System).Restore();
             await app.Window("the window back at its place", state => !state.IsMinimized && state.IsActive
                 && PlaceOf(state).join() === before.join());
@@ -293,12 +294,12 @@ export const WindowChecks: readonly ICheck[] = [
             await running.Phase("PageAnswered");
             await ControlsOf(running).Restore();
             const app = await stage.Use(running);
-            Assert.deepEqual([app.System.State.Width, app.System.State.Height], _startSize);
+            Assert.deepEqual([app.System.State.Width, app.System.State.Height], StartSize);
             await OpenTab(app);
         },
     },
     {
-        Name: "A drag docks a tab and brings it back, also with the release right after the last move",
+        Name: "A drag docks a tab beside another page and brings it back, and the window stays at its place",
         Kind: "Window",
         IsForMac: true,
 
@@ -321,7 +322,7 @@ export const WindowChecks: readonly ICheck[] = [
             await app.Until("the first page docked beside the second", () => probe.Pages().endsWith("one* | two"));
             const [fromLeft, fromTop] = await app.Spot("[role=tab]");
             await app.Press([fromLeft, fromTop - shift]);
-            await app.Input(...[0.25, 0.5, 0.75, 1].flatMap((part): readonly InputStep[] => [{ Pause: 2 }, { Move: [
+            await app.Input(...QuickParts.flatMap((part): readonly InputStep[] => [{ Pause: 2 }, { Move: [
                 Math.round(fromLeft + (left + width / 2 - fromLeft) * part),
                 Math.round(fromTop + (middle - fromTop) * part),
             ] }]));

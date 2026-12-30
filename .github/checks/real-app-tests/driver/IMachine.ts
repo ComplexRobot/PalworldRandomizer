@@ -7,6 +7,9 @@ export interface IMachine {
     /** The window of another program. */
     readonly Source: IDragSource;
 
+    /** What the machine did beside its orders so that the checks could go on, for the summary. */
+    readonly Notes: readonly string[];
+
     /** Whether an app that StartApart starts leaves the keys and the screen to the one of Start. */
     readonly HidesApps: boolean;
 

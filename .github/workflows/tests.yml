@@ -152,26 +152,18 @@ jobs:
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS platform
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
-  desktop-start:
-    runs-on: ${{ matrix.os }}
+  # Each system has jobs of its own instead of a matrix, because a job that needs a matrix waits for all of its systems.
+  desktop-start-windows:
+    runs-on: windows-latest
     timeout-minutes: 40
-    name: Desktop start on ${{ matrix.name }}
-    permissions:
+    name: Desktop start on Windows
+    permissions: &read
       actions: read
       contents: read
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-            bash: *git-bash
-            python: python
-          - name: Linux
-            os: ubuntu-latest
-            bash: bash
-            python: /usr/bin/python3
-    steps:
+    env:
+      BASH_PROGRAM: *git-bash
+      DESKTOP_PYTHON: python
+    steps: &desktop-start
       - &checkout-with-base
         name: "Prepare: check out the change with its base commit"
         timeout-minutes: 5
@@ -179,12 +171,12 @@ jobs:
         with:
           fetch-depth: 2
       # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
-      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK and PyGObject"
+      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK"
         timeout-minutes: &linux-packages-minutes 16
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
-          LINUX_PACKAGES: libwebkit2gtk-4.1-dev python3-gi python3-venv
+          LINUX_PACKAGES: libwebkit2gtk-4.1-dev python3-venv
       - name: "Prepare: download the crates that an earlier run compiled"
         id: crates
         continue-on-error: true
@@ -202,10 +194,7 @@ jobs:
       # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
       - name: Publish and lint the desktop app, ask its host and compare its start
         shell: pwsh
-        run: ${{ matrix.python }} -B .github/checks/system_checks.py $env:RUNNER_OS desktop
-        env:
-          BASH_PROGRAM: ${{ matrix.bash }}
-          DESKTOP_PYTHON: ${{ matrix.python }}
+        run: python3 -B .github/checks/system_checks.py $env:RUNNER_OS desktop
       - name: Upload the desktop app for its tests
         uses: actions/upload-artifact@v7
         with:
@@ -248,77 +237,27 @@ jobs:
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
-  native-part:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    name: Native part of the real app tests on ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-          - name: Linux
-            os: ubuntu-latest
-    steps: &native-part-steps
-      - *checkout
-      - name: "Prepare: install the build tools of WebKitGTK"
-        timeout-minutes: *linux-packages-minutes
-        if: runner.os == 'Linux'
-        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
-      - &download-native-crates
-        name: "Prepare: download the crates of the native part"
-        timeout-minutes: 5
-        working-directory: .github/checks/real-app-tests/native
-        run: cargo fetch --locked
-      - name: Compile the native part
-        run: bash .github/checks/real-app-tests/native_part.sh .build/real-app
-      - name: Upload the native part for the tests
-        uses: actions/upload-artifact@v7
-        with:
-          name: native-part-${{ runner.os }}
-          path: .build/real-app
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
-  # On the kind of Mac that runs Safari for the tests. The other jobs wait for no Mac.
-  safari-native-part:
-    runs-on: macos-26-intel
-    timeout-minutes: 20
-    name: Native part of the tests in Safari
-    steps: *native-part-steps
-  # Each job stays short, because a part that grows gets a job of its own. The shared Mac tests the app for macOS.
-  real-app-tests:
-    needs: [desktop-start, native-part]
-    runs-on: ${{ matrix.os }}
+  desktop-start-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    name: Desktop start on Linux
+    permissions: *read
+    env:
+      BASH_PROGRAM: bash
+      DESKTOP_PYTHON: /usr/bin/python3
+    steps: *desktop-start
+  # The tests of a job take about a minute on a new machine, so that a part that grows gets a job of its own. The shared
+  # Macs test the app for macOS.
+  real-app-tests-windows:
+    needs: [desktop-start-windows, native-part-windows]
+    runs-on: windows-latest
     timeout-minutes: 35
-    name: Real app on ${{ matrix.name }}
+    name: Real app on Windows, ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: Windows, window
-            os: windows-latest
-            part: window
-          - name: Windows, system
-            os: windows-latest
-            part: system
-          - name: Windows, files
-            os: windows-latest
-            part: files
-          - name: Windows, .NET
-            os: windows-latest
-            part: dotnet
-          - name: Linux under xfwm4
-            os: ubuntu-latest
-            part: xfwm4
-          - name: Linux under Mutter
-            os: ubuntu-latest
-            part: Mutter
-          - name: Linux, .NET
-            os: ubuntu-latest
-            part: dotnet
-    steps:
+        part: [window, system, files, dotnet]
+    steps: &real-app-tests
       - *checkout
       - name: "Prepare: download the desktop app"
         timeout-minutes: 5
@@ -340,9 +279,19 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app .build/app
       - name: Tests of the real app
-        timeout-minutes: 10
+        timeout-minutes: 5
         shell: pwsh
-        run: node ".github/checks/real-app-tests/Run${env:RUNNER_OS}.ts" .build/app .build/real-app ${{ matrix.part }}
+        run: node ".github/checks/real-app-tests/Run$env:RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
+  real-app-tests-linux:
+    needs: [desktop-start-linux, native-part-linux]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    name: Real app on Linux, ${{ matrix.part }}
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [xfwm4, Mutter, dotnet]
+    steps: *real-app-tests
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -494,10 +443,10 @@ jobs:
           include-hidden-files: true
           retention-days: 7
   safari-tests:
-    needs: [browser-start, safari-native-part]
+    needs: [browser-start, native-part-macos]
     if: >-
       !cancelled() && needs.browser-start.outputs.publication == 'success' &&
-      needs.safari-native-part.result == 'success'
+      needs.native-part-macos.result == 'success'
     # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
     runs-on: macos-26-intel
     timeout-minutes: 20
@@ -520,7 +469,7 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests in Safari
-        timeout-minutes: 10
+        timeout-minutes: 5
         run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app
   browser-questions:
     needs: browser-start
@@ -602,6 +551,42 @@ jobs:
       - name: Rust crates passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/crates_cases.sh
+  native-part-windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    name: Native part of the real-app tests on Windows
+    steps: &native-part-steps
+      - *checkout
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - &download-native-crates
+        name: "Prepare: download the crates of the native part"
+        timeout-minutes: 5
+        working-directory: *native-part
+        run: cargo fetch --locked
+      - name: Compile the native part
+        run: bash .github/checks/real-app-tests/native_part.sh .build/native-part
+      - name: Upload the native part for the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-part-${{ runner.os }}
+          path: .build/native-part
+          if-no-files-found: error
+          retention-days: 7
+  native-part-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Native part of the real-app tests on Linux
+    steps: *native-part-steps
+  # An Intel Mac, on which Safari is tested. Its files do not go into the desktop app, which runs only on a Mac with an
+  # Apple chip.
+  native-part-macos:
+    runs-on: macos-26-intel
+    timeout-minutes: 20
+    name: Native part of the real-app tests on macOS
+    steps: *native-part-steps
   native-part-lint:
     runs-on: ubuntu-latest
     timeout-minutes: 20

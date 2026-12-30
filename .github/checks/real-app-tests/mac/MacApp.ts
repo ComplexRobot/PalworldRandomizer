@@ -9,6 +9,7 @@ import { LookFor } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
 import { CountScript, LeaveScript } from "./PageRequests.ts";
+import { ReadMacWindowState } from "./ReadMacWindowState.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -78,6 +79,11 @@ export class MacApp extends ConnectedApp {
         }
 
         return state;
+    }
+
+    /** RunningApp. */
+    protected override ReadState(value: unknown): IMacWindowState {
+        return ReadMacWindowState(value);
     }
 
     /** The number of the process that runs the page. */

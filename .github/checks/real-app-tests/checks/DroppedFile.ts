@@ -1,4 +1,5 @@
 import Assert from "node:assert/strict";
+import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 import { LocalServer } from "../../web-server/LocalServer.ts";
 import type { App } from "../driver/App.ts";
 import type { DraggedValue } from "../driver/DraggedValue.ts";
@@ -6,7 +7,6 @@ import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { ISystem } from "../driver/ISystem.ts";
 import type { Stage } from "../driver/Stage.ts";
-import type { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -16,7 +16,7 @@ declare const probe: IPageProbe;
 export const RefusedFiles = "GameFileException: The archive is ";
 
 /** The box of the file. */
-export function BoxOf(name: keyof typeof GameFileNames): string {
+export function BoxOf(name: GameFileName): string {
     return `[data-game-file=${name}] .text-box`;
 }
 

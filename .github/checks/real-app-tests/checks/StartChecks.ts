@@ -1,9 +1,12 @@
+// Only the real app has a window of the system, processes that can stay behind and the keys at its start. A test of the
+// logic has none of them.
 import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { LeastSize } from "../driver/WindowSizes.ts";
 import { OpenTab } from "./PageSteps.ts";
 
 /** Closes the app with the button of its window, and gives the processes that it had. */
@@ -56,7 +59,7 @@ export const StartChecks: readonly ICheck[] = [
             Assert.ok(Math.abs(2 * left + width - wide) <= 2 && Math.abs(2 * (top - above) + height - high) <= 2,
                 `the window ${[left, top, width, height].join()} on a screen of ${String(wide)}x${String(high)}`);
             // Only X tells another program the least size of a window.
-            Assert.deepEqual(state.LeastSize, process.platform === "linux" ? [480, 360] : undefined);
+            Assert.deepEqual(state.LeastSize, process.platform === "linux" ? LeastSize : undefined);
         },
     },
 ];

@@ -27,6 +27,9 @@ export class MacMachine implements IMachine {
     public readonly HidesApps = true;
 
     /** IMachine. */
+    public readonly Notes: readonly string[] = [];
+
+    /** IMachine. */
     public readonly Source: MacDragSource;
 
     /** Where the checks find the app and their tools. */

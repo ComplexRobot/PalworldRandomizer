@@ -18,6 +18,9 @@ const _sourcePlace = [4, 760, 60] as const;
 
 /** A Mac with the real Safari. */
 export class SafariMachine {
+    /** What the machine did beside its orders so that the checks could go on, for the summary. */
+    public readonly Notes: readonly string[] = [];
+
     /** The link to the page in Safari. */
     public readonly Link: PageLink;
 

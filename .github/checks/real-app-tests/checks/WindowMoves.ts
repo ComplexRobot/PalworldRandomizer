@@ -3,6 +3,7 @@ import type { App } from "../driver/App.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
+import { LateError } from "../driver/LateError.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { Stage } from "../driver/Stage.ts";
 import { StateInWords } from "../driver/StateInWords.ts";
@@ -35,8 +36,8 @@ const _firstMove = 10;
 /** The most pixels of a step of a hand. */
 const _glideStep = 40;
 
-/** The parts of a fast drag. */
-const _parts: readonly number[] = [0.25, 0.5, 0.75, 1];
+/** The parts of its way after which a fast drag tells its place. */
+export const QuickParts: readonly number[] = [0.25, 0.5, 0.75, 1];
 
 /**
  * How far a fast drag goes beyond its quick steps. Mutter leaves the window where it is when the pointer comes back to
@@ -216,7 +217,7 @@ export class WindowMoves {
             await this._app.Input({ Pause: pause });
         }
 
-        await this._app.Input(..._parts.flatMap((part): readonly InputStep[] =>
+        await this._app.Input(...QuickParts.flatMap((part): readonly InputStep[] =>
             [{ Pause: 4 }, { Move: [Math.round(left + right * part), Math.round(top + down * part)] }]));
         // Windows tells that it took over. A move in that moment can leave the window beside the pointer.
         await this._app.Window("the start of the drag by the system", state => state.IsDragged !== false);
@@ -283,7 +284,13 @@ export class WindowMoves {
     private async MoveOnce(what: string, point: Point, limit: number,
         test: (state: IWindowState) => boolean): Promise<boolean> {
         await this._app.Input({ Move: point });
-        const isThere = await this._app.Window(what, test, limit).then(() => true, () => false);
+        const isThere = await this._app.Window(what, test, limit).then(() => true, (error: unknown) => {
+            if (error instanceof LateError) {
+                return false;
+            }
+
+            throw error;
+        });
         return isThere && test(await this._app.Settled());
     }
 }

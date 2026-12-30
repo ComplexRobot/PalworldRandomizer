@@ -1,29 +1,36 @@
-import type { IPartReport } from "../../test-report/IPartReport.ts";
+import { BeforeDeadline } from "../../test-report/Deadline.ts";
 import { ReportPart } from "../../test-report/ReportPart.ts";
 import { InWords } from "./InWords.ts";
+import type { IPartPlan } from "./IPartPlan.ts";
 import { LateFailures } from "./LateFailures.ts";
 import { Limits } from "./Limits.ts";
+import { type IClosable, PartRun } from "./PartRun.ts";
 
-/**
- * Runs the function that runs the checks of the part, reports what it gives, and then closes what the checks used. Each
- * failure on the way makes the test program end with an error.
- */
-export async function ReportRun(part: string, run: (late: LateFailures) => Promise<Omit<IPartReport, "Part">>,
-    close: () => void): Promise<void> {
+/** Runs the part of the name by the plan, reports it by the deadline of the report, and closes the machine. */
+export async function ReportRun<Machine extends IClosable, Check>(part: string,
+    plan: IPartPlan<Machine, Check>): Promise<void> {
     const late = new LateFailures();
     late.Watch();
+    const run = new PartRun(plan, late);
 
     try {
-        const { Checks: checks, ...counts } = await run(late);
-        ReportPart({ Part: part, Checks: [...checks, ...late.Take()], ...counts });
+        await BeforeDeadline(run.Run());
+    } catch (error: unknown) {
+        late.AddFromProgram(InWords(error));
+    }
+
+    run.Stop();
+
+    try {
+        ReportPart(run.Report(part));
     } catch (error: unknown) {
         console.error(InWords(error));
         process.exitCode = 1;
     } finally {
-        close();
+        run.Close();
         // The timer alone does not keep the program alive, but what a check left open does.
         setTimeout(() => {
-            console.error("The test program did not end, because a check left something open.");
+            late.AddAfterReport("The test program did not end, because a check left something open.");
             process.exit(1);
         }, Limits.Load).unref();
     }

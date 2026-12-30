@@ -1,10 +1,10 @@
 import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { BoxOf, DropAddress, DropFrom } from "../checks/DroppedFile.ts";
 import { GameVersion, LoadedStatus, MoveToFile, WaitForFiles, WaitForStatus } from "../checks/PageSteps.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { ChordSteps } from "../driver/TypedText.ts";
-import { GameFileNames } from "../driver/UserData.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -33,10 +33,10 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             const { App: app, Source: source } = stage;
             await stage.Open();
             await DropFrom(source, app, stage.GameFile("Mappings"), BoxOf("Mappings"), "Mappings");
-            await WaitForFiles(app, "", GameFileNames.Mappings);
+            await WaitForFiles(app, "", DiskName("Mappings"));
             await DropAddress(source, app, true, async () => {
                 await DropFrom(source, app, stage.GameFile("Archive"), BoxOf("Archive"), "Archive");
-                await WaitForFiles(app, GameFileNames.Archive, GameFileNames.Mappings);
+                await WaitForFiles(app, DiskName("Archive"), DiskName("Mappings"));
             });
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             const iconCount = await app.System.Evaluate(`return await new Promise((resolve, reject) => {
@@ -67,19 +67,19 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             await app.Type(stage.GameFile("Archive"));
             await stage.Repeat({ What: "the closed box for a path", Limit: _boxLimit, Send: () => app.Keys("Enter"),
                 HasWorked: () => browser.Dialog?.HasPathBox === false });
-            await app.Window("the archive in the dialog", () => browser.Dialog?.File === GameFileNames.Archive
+            await app.Window("the archive in the dialog", () => browser.Dialog?.File === DiskName("Archive")
                 && browser.Dialog.IsReady);
 
             // macOS takes every file from the box for a path, so only the arrow keys show which files the dialog
             // refuses.
-            for (const [key, file] of [["Up", _firstArchive], ["Down", GameFileNames.Archive]] as const) {
+            for (const [key, file] of [["Up", _firstArchive], ["Down", DiskName("Archive")]] as const) {
                 await MoveToFile(app, key, file, () => browser.Dialog?.File, stage.CountRepeat);
             }
 
             await stage.Repeat({ What: "no dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
                 HasWorked: () => browser.Dialog === null });
             await browser.WatchDialog(false);
-            await WaitForFiles(app, GameFileNames.Archive, "");
+            await WaitForFiles(app, DiskName("Archive"), "");
             await stage.Load(() => app.Shortcut("r"));
             Assert.deepEqual(await app.Page(() => probe.FileBoxes()), ["", ""], "the boxes after a reload");
         },

@@ -1,3 +1,4 @@
+import { LateError } from "./LateError.ts";
 import { Limits } from "./Limits.ts";
 
 /** The milliseconds between two looks at something that tells no change, such as a file. */
@@ -7,7 +8,7 @@ const _lookPause = 3;
 export async function Within<Result>(limit: number, what: string, promise: Promise<Result>): Promise<Result> {
     const { promise: over, reject } = Promise.withResolvers<never>();
     const timer = setTimeout(() => {
-        reject(new Error(`${what}: not within ${String(limit)} ms`));
+        reject(new LateError(`${what}: not within ${String(limit)} ms`));
     }, limit);
 
     try {
@@ -34,7 +35,7 @@ export async function LookFor<Result>(what: string,
         }
 
         if (performance.now() > end) {
-            throw new Error(`${what}: not within ${String(limit)} ms. ${describe()}`);
+            throw new LateError(`${what}: not within ${String(limit)} ms. ${describe()}`);
         }
 
         await new Promise(resolve => {

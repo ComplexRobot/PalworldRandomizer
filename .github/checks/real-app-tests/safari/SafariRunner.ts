@@ -1,5 +1,6 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { InWords } from "../driver/InWords.ts";
+import type { IPartRunner } from "../driver/IPartRunner.ts";
 import type { LateFailures } from "../driver/LateFailures.ts";
 import { TriesOfChecks } from "../driver/TriesOfChecks.ts";
 import { Within } from "../driver/Waits.ts";
@@ -24,7 +25,7 @@ const _start: ISafariCheck = {
 };
 
 /** Runs the checks in Safari one after another. A check that failed runs again in a new Safari. */
-export class SafariRunner {
+export class SafariRunner implements IPartRunner<ISafariCheck> {
     /** The Mac with Safari. */
     private readonly _machine: SafariMachine;
 
@@ -37,11 +38,20 @@ export class SafariRunner {
     /** Whether the next try has to open Safari. */
     private _mustOpen = true;
 
+    /** The tries of the start of Safari. */
+    private readonly _starts = new TriesOfChecks([_start]);
+
+    /** The tries of each check so far. */
+    private _tries = new TriesOfChecks<ISafariCheck>([]);
+
     /** How often the first tries loaded the app. */
     private _loadCount = 0;
 
-    /** How often the checks sent input again that a dialog lost. */
-    private _repeatedInputs = 0;
+    /** The check of each input that a check sent again, with the reason. */
+    private readonly _repeatedInputs: string[] = [];
+
+    /** Whether no other try starts. */
+    private _isOver = false;
 
     /** Runs on the machine with the files in the folder. */
     public constructor(machine: SafariMachine, madeUpFiles: string, late: LateFailures) {
@@ -50,44 +60,55 @@ export class SafariRunner {
         this._late = late;
     }
 
-    /** How often the first tries loaded the app. */
-    public get LoadCount(): number {
+    /** IPartRunner. */
+    public get Results(): readonly ICheckResult[] {
+        return [...this._starts.Results, ...this._tries.Results];
+    }
+
+    /** IPartRunner. */
+    public get StartCount(): number {
         return this._loadCount;
     }
 
-    /** How often the checks sent input again that a dialog lost. */
-    public get RepeatedInputs(): number {
+    /** IPartRunner. */
+    public get RepeatedInputs(): readonly string[] {
         return this._repeatedInputs;
     }
 
-    /** Runs the checks, and gives the tries of each. Without Safari, none of them gets a try. */
-    public async Run(checks: readonly ISafariCheck[]): Promise<readonly ICheckResult[]> {
-        if (checks.length === 0) {
-            return [];
+    /** IPartRunner. Without Safari, none of the checks gets a try. */
+    public async Run(checks: readonly ISafariCheck[]): Promise<void> {
+        const start = performance.now();
+        this._tries = new TriesOfChecks(checks);
+
+        if (checks.length > 0) {
+            await this.RunAll([_start], this._starts);
         }
 
-        const start = performance.now();
-        const starts = await this.RunAll([_start]);
-        const hasSafari = starts.every(({ Tries: tries }) => tries.at(-1) === null);
-        const results = hasSafari ? await this.RunAll(checks) : checks.map(({ Name: name }) =>
-            ({ Name: name, Tries: [] }));
+        if (this._starts.Results.every(({ Tries: tries }) => tries.at(-1) === null)) {
+            await this.RunAll(checks, this._tries);
+        }
+
         console.log(`The checks and the start of Safari took ${String(Math.round(performance.now() - start))} ms.`);
-        return [...starts, ...results];
+    }
+
+    /** IPartRunner. */
+    public Stop(): void {
+        this._isOver = true;
     }
 
     /** Runs each of the checks, and then again those that failed. */
-    private async RunAll(checks: readonly ISafariCheck[]): Promise<readonly ICheckResult[]> {
-        const tries = new TriesOfChecks(checks);
-
+    private async RunAll(checks: readonly ISafariCheck[], tries: TriesOfChecks<ISafariCheck>): Promise<void> {
         for (const check of checks) {
+            if (this._isOver) {
+                return;
+            }
+
             this._loadCount += await this.Try(check, tries);
         }
 
-        for (let failed = tries.ToRepeat; failed !== undefined; failed = tries.ToRepeat) {
+        for (let failed = tries.ToRepeat; failed !== undefined && !this._isOver; failed = tries.ToRepeat) {
             await this.Try(failed, tries);
         }
-
-        return tries.Results;
     }
 
     /** Runs the check once, and gives how often it loaded the app. */
@@ -115,7 +136,9 @@ export class SafariRunner {
         });
         stage.Close();
         this._mustOpen = attempt.Outcome !== null;
-        this._repeatedInputs += stage.RepeatedInputs;
+        this._repeatedInputs.push(...stage.RepeatedInputs.map(reason =>
+            `${check.Name}: sent an input again. ${reason}`));
+        attempt.End();
         const time = String(Math.round(performance.now() - start));
         console.log(`${attempt.Outcome === null ? "passed" : "FAILED"} in ${time} ms: ${check.Name}`);
 

@@ -128,7 +128,7 @@ def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
 def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) -> list[Step]:
     return [
         Step("Tests of the real app", ["node", f"{REAL_APP_TESTS}/RunMac.ts", app_folder, native_part],
-            systems=(MACOS,), needs=READY_MAC, environment=runtime, minutes=10),
+            systems=(MACOS,), needs=READY_MAC, environment=runtime, minutes=5),
         release_step("Release what the tests left pressed and empty the clipboard"),
     ]
 
@@ -200,7 +200,7 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
-        Step("Install SciPy, psutil, Tree-sitter, Pillow, and PyGObject on Linux or comtypes on Windows, from PyPI",
+        Step("Install SciPy, psutil and Tree-sitter, and on macOS Pillow, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         *publish_steps(system),

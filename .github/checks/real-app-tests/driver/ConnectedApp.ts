@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import { EndProcess } from "./EndProcess.ts";
 import type { IConnectedStart } from "./IConnectedStart.ts";
 import { Limits } from "./Limits.ts";
+import { ProbeOrder } from "./ProbeOrder.ts";
 import { RunningApp } from "./RunningApp.ts";
 import { Within } from "./Waits.ts";
 
@@ -15,7 +16,7 @@ export abstract class ConnectedApp extends RunningApp {
 
     /** ISystem. */
     public Evaluate(script: string): Promise<string> {
-        return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.Evaluate, `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
     /** RunningApp. */
@@ -31,7 +32,7 @@ export abstract class ConnectedApp extends RunningApp {
 
     /** IDesktopSystem. */
     public EvaluateInApp(script: string): Promise<string> {
-        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.EvaluateInApp, `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
     /** RunningApp. */

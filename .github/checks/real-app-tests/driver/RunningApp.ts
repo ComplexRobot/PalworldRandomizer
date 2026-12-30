@@ -2,30 +2,18 @@ import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
 import type { IDesktopSystem } from "./IDesktopSystem.ts";
-import type { IJsonReader } from "./IJsonReader.ts";
 import type { InputStep } from "./InputStep.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
 import { Listeners } from "./Listeners.ts";
 import { OpenOrders } from "./OpenOrders.ts";
+import type { PhaseName } from "./PhaseName.ts";
+import { ProbeOrder } from "./ProbeOrder.ts";
+import { ReadProbeLine } from "./ReadProbeLine.ts";
+import { ReadWindowState } from "./ReadWindowState.ts";
 import { StateInWords } from "./StateInWords.ts";
 import { WaitForChange } from "./WaitForChange.ts";
 import { Within } from "./Waits.ts";
-
-/** A line of the probe: a new state of the windows, or the answer to the order with the number. */
-interface IProbeLine {
-    /** The state. */
-    readonly State?: IWindowState;
-
-    /** The number of the order. */
-    readonly Id?: number;
-
-    /** The answer. */
-    readonly Value?: string;
-
-    /** Why the order failed. */
-    readonly Error?: string;
-}
 
 /** The state of an app whose probe told none yet. */
 const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: false, IsActive: false,
@@ -35,8 +23,8 @@ const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "
 /** How many of the last characters that the app wrote the text of a failure shows. */
 const _outputLength = 1500;
 
-/** The letters of the orders that run a script. */
-const _scriptKinds: readonly string[] = ["E", "A"];
+/** The orders that run a script. */
+const _scriptKinds: readonly string[] = [ProbeOrder.Evaluate, ProbeOrder.EvaluateInApp];
 
 /** How many states and inputs around the last press the text of a failure shows, and how many of the last ones. */
 const _historyLengths = { BeforePress: 8, FromPress: 14, Last: 6 } as const;
@@ -112,6 +100,11 @@ export abstract class RunningApp implements IDesktopSystem {
         return StateInWords(this.State);
     }
 
+    /** Whether the process of the app ended. */
+    public get HasEnded(): boolean {
+        return this.Process.exitCode !== null || this.Process.signalCode !== null;
+    }
+
     /** IDesktopSystem. */
     public get History(): string {
         const { BeforePress: before, FromPress: after, Last: last } = _historyLengths;
@@ -124,8 +117,8 @@ export abstract class RunningApp implements IDesktopSystem {
 
     /** What was wrong with the end of an app that ended although nobody asked it to, or null. */
     public get EndProblem(): string | null {
-        return this.IsOver && !this._isEndExpected ? `the app ${this.EndInWords()} by itself and wrote: ${this.Output}`
-            : null;
+        return this.HasEnded && !this._isEndExpected
+            ? `the app ${this.EndInWords()} by itself and wrote: ${this.Output}` : null;
     }
 
     /** ISystem. */
@@ -162,9 +155,9 @@ export abstract class RunningApp implements IDesktopSystem {
     public async Input(steps: readonly InputStep[]): Promise<void> {
         const orders = steps.map(step => this.OrderOf(step)).join(" ");
         this.Note(`input ${orders}`);
-        const { IsOver: wasOver } = this;
-        await this.Order("I", `${orders}\n`).catch((error: unknown) => {
-            if (wasOver || !this.IsOver) {
+        const { HasEnded: hadEnded } = this;
+        await this.Order(ProbeOrder.SendInput, `${orders}\n`).catch((error: unknown) => {
+            if (hadEnded || !this.HasEnded) {
                 throw error;
             }
         });
@@ -172,7 +165,7 @@ export abstract class RunningApp implements IDesktopSystem {
 
     /** ISystem. */
     public async Settle(): Promise<void> {
-        await this.Order("S", "\n");
+        await this.Order(ProbeOrder.Settle, "\n");
     }
 
     /** ISystem. */
@@ -203,18 +196,18 @@ export abstract class RunningApp implements IDesktopSystem {
     }
 
     /** How often the app told so far that the phase ended. */
-    public PhaseCount(name: string): number {
+    public PhaseCount(name: PhaseName): number {
         return this.Output.split("\n").filter(line => _phaseLine.exec(line)?.[1] === name).length;
     }
 
     /** Waits until the app told for the time of the count that the phase ended. Fails when the app ends before. */
-    public async Phase(name: string, count = 1, limit: number = Limits.Load): Promise<void> {
+    public async Phase(name: PhaseName, count = 1, limit: number = Limits.Load): Promise<void> {
         await WaitForChange(this, limit, () => {
             if (this.PhaseCount(name) >= count) {
                 return true;
             }
 
-            if (this.IsOver) {
+            if (this.HasEnded) {
                 throw new Error(`the app ${this.EndInWords()} before the phase ${name}, and wrote ${this.Output}`);
             }
 
@@ -232,10 +225,14 @@ export abstract class RunningApp implements IDesktopSystem {
         return _scriptKinds.includes(kind) ? answer : Within(Limits.Load, `the answer to the order ${kind}`, answer);
     }
 
+    /** The state of the windows in the value. */
+    protected ReadState(value: unknown): IWindowState {
+        return ReadWindowState(value);
+    }
+
     /** Takes a line of the probe. */
     protected Take(text: string): void {
-        const reader: IJsonReader<IProbeLine> = JSON;
-        const line = reader.parse(text);
+        const line = ReadProbeLine(text, value => this.ReadState(value));
 
         if (line.State !== undefined) {
             this._state = line.State;
@@ -258,15 +255,10 @@ export abstract class RunningApp implements IDesktopSystem {
         });
     }
 
-    /** Whether the app ended. */
-    private get IsOver(): boolean {
-        return this.Process.exitCode !== null || this.Process.signalCode !== null;
-    }
-
     /** How the app ended, if it did. */
     private EndInWords(): string {
         const { exitCode: code, signalCode: signal } = this.Process;
-        return !this.IsOver ? "still runs" : `ended with ${String(code ?? signal)}`;
+        return this.HasEnded ? `ended with ${String(code ?? signal)}` : "still runs";
     }
 
     /** Adds the entry to the history. */
