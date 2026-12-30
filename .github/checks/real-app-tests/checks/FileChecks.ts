@@ -5,6 +5,7 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage,
     WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
@@ -21,6 +22,9 @@ const _archiveType = "Archives";
 /** What the error log says about a valid archive with a damaged mapping file, and with one that is out of date. */
 const _refusal = "The archive is Passed and the mapping file is Unreadable.";
 const _oldMappings = "The archive is Passed and the mapping file is OutOfDate.";
+
+/** What Setup says while the app loads the files. */
+const _loading = "Loading the game data.";
 
 /** The table that is missing in an archive, as the error log names it. */
 const _missingTable = "DT_CapturedCagePal";
@@ -101,6 +105,32 @@ export const FileChecks: readonly ICheck[] = [
             await TestAgain(app);
             await WaitForToast(app, "The game data could not be loaded");
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            await TestAgain(app);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
+        },
+    },
+    {
+        Name: "Another program can replace the archive while the app loads it",
+        Kind: "Apart",
+
+        /** Stops the .NET program during the loading, and replaces the archive as an update of the game does. */
+        async Run(stage) {
+            const user = stage.NewUserWithFiles();
+            user.PutGameFile("Archive", stage.MadeUpFile("archive_many_pals.pak"));
+            const running = await stage.Launch(user);
+            const app = await stage.Use(running);
+            await PressInPage(app, ".strip-end button:last-child");
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
+            const programs = await ProcessesOf(running, DotNetProgram);
+            await TestAgain(app);
+            await WaitForStatus(app, _loading);
+            await Promise.all(programs.map(id => running.Hold(id, true)));
+            await app.Settled();
+            await WaitForStatus(app, _loading);
+            rmSync(user.GamePaths.Archive);
+            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            await Promise.all(programs.map(id => running.Hold(id, false)));
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await TestAgain(app);
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },

@@ -10,10 +10,8 @@ import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { RunScript } from "../windows/RunScript.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
-import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, PressInPage, WaitForFiles,
-    WaitForNoDialog, WaitForStatus } from "./PageSteps.ts";
+import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
 import { WindowMoves } from "./WindowMoves.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -40,9 +38,6 @@ const _unansweredFile = "\\\\192.0.2.1\\share\\Pal-Windows.pak";
 
 /** The file of the .NET program that the app writes at its first start. */
 const _programFile = "PalworldRandomizer.AppProcess.exe";
-
-/** What Setup says while the app loads the files. */
-const _loading = "Loading the game data.";
 
 /** What the error log says about a file that the app cannot remove. */
 const _notRemoved = "The app cannot remove";
@@ -332,34 +327,6 @@ export const WindowsChecks: readonly ICheck[] = [
             Assert.equal(next.PhaseCount("AppAnswered"), 0, "a program that ran from a held file");
             await OnWindows(new App(next)).LetGoOfFile();
             await next.Phase("AppAnswered");
-        },
-    },
-    {
-        Name: "Another program can replace the archive while the app loads it",
-        Kind: "Apart",
-
-        /** Stops the .NET program during the loading, and replaces the archive as an update of the game does. */
-        async Run(stage) {
-            const user = stage.NewUserWithFiles();
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_many_pals.pak"));
-            const running = await stage.Launch(user);
-            const app = await stage.Use(running);
-            await PressInPage(app, ".strip-end button:last-child");
-            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            const programs = await ProcessesOf(running, DotNetProgram);
-            await CloseToasts(app);
-            await PressInPage(app, ".files-status button", "Test again");
-            await WaitForStatus(app, _loading);
-            await Promise.all(programs.map(id => running.Hold(id, true)));
-            await app.Settled();
-            await WaitForStatus(app, _loading);
-            rmSync(user.GamePaths.Archive);
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
-            await Promise.all(programs.map(id => running.Hold(id, false)));
-            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            await CloseToasts(app);
-            await PressInPage(app, ".files-status button", "Test again");
-            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },
     },
 ];
