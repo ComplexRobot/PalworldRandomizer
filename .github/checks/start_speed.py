@@ -1,8 +1,8 @@
 # What desktop_speed.py and browser_speed.py share, which each compare how fast an app starts with how fast the base
 # starts on the same computer. The base is the app of the base commit or of an earlier one, whose SHA the messages name.
 # Starts each app once to warm up and then both in turn, as often as a rule asks for, and judges each compared time of
-# these starts by that rule. When a time is slower, runs a second round of new pairs, and fails when the same time is slower again. Prints
-# the phases of every start, and then a table with what the rule found for each time in each round.
+# these starts by that rule. When a time is slower, runs a second round of new pairs, and fails when the same time is
+# slower again. Prints the phases of every start, and then a table with what the rule found for each time in each round.
 import statistics
 import sys
 from dataclasses import dataclass

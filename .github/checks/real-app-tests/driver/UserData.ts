@@ -58,10 +58,11 @@ export class UserData {
         return this.Read("Logs/errors.log");
     }
 
-    /** What the app logged after the check last read the error log, or all when no check read it. */
-    public get UnreadLog(): string {
-        const log = this.WholeLog;
-        return log.startsWith(this._readLog) ? log.slice(this._readLog.length) : log;
+    /** Gives what the app logged after the last read of the error log, which counts as read from then on. */
+    public TakeUnreadLog(): string {
+        const before = this._readLog;
+        const log = this.ErrorLog;
+        return log.startsWith(before) ? log.slice(before.length) : log;
     }
 
     /** Puts a made-up file in the place of a file of the game. */

@@ -30,8 +30,8 @@ PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
 COMPARED = (SPLASH, UI)
 # The margins on macOS, in milliseconds, and the pairs of a round there. In 150,000 tests of two equal apps, drawn from
-# the starts of 39 comparisons on the Macs of GitHub, 1.2 in 1,000 failed with them. Of 5,000 tests in which the whole UI
-# of one app came a second later, 97 in 100 failed.
+# the starts of 39 comparisons on the Macs of GitHub, 1.2 in 1,000 failed with them. Of 5,000 tests in which the whole
+# UI of one app came a second later, 97 in 100 failed.
 MAC_MARGINS = {SPLASH: 65, UI: 650}
 MAC_PAIRS = 7
 

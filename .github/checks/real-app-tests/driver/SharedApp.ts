@@ -87,11 +87,8 @@ export class SharedApp implements ISharedApp {
 
     /** Gives what the apps logged since the last call without a check that read it. */
     public TakeUnreadLog(): string {
-        const user = this._app?.User;
-        const log = `${this._unreadLog}${user?.UnreadLog ?? ""}`;
+        const log = `${this._unreadLog}${this._app?.User.TakeUnreadLog() ?? ""}`;
         this._unreadLog = "";
-        // Whatever the app logs from here on belongs to the next call.
-        void user?.ErrorLog;
         return log;
     }
 

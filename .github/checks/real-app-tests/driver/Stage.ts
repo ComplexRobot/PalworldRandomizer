@@ -160,7 +160,7 @@ export class Stage {
             app.Kill();
         });
         await Promise.all(this._apps.map(app => app.Ended));
-        this._unreadLog = this._users.map(user => user.UnreadLog).join("");
+        this._unreadLog = this._users.map(user => user.TakeUnreadLog()).join("");
 
         // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
         rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {
