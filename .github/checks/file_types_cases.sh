@@ -5,7 +5,8 @@
 # prints no error annotation, and a case that must fail exits nonzero and prints no error annotation but the one it
 # names.
 # Each case prints each line it names exactly once:
-# - the files in PalworldRandomizer.DomRenderer/ pass beside a file that .gitattributes declares binary;
+# - the files in PalworldRandomizer.DomRenderer/ pass beside a file that .gitattributes declares binary, and those in
+#   .github/checks/ pass;
 # - the files in PalworldRandomizer.Core/ fail, each named;
 # - the files in PalworldRandomizer.DomRenderer.Tests/, whose name starts with the renderer's, fail, each named;
 # - JavaScript files in PalworldRandomizer.Browser/Scripts/ and in PalworldRandomizer.DomRenderer/ fail, each named;
@@ -20,6 +21,8 @@ rm -rf "$cases_folder"
 source .github/checks/cases.sh
 renderer=PalworldRandomizer.DomRenderer/
 core=PalworldRandomizer.Core/
+checks=.github/checks/
+places="$renderer and $checks"
 probes="probe paths that a catch-all line covers. .gitattributes must name each file type, with no catch-all line"
 identity=(-c user.name="File types cases" -c user.email=file-types-cases@users.noreply.github.com)
 attributes='.gitattributes text eol=lf\n*.ts text eol=lf\n*.mts text eol=lf\n*.cts text eol=lf\n*.tsx text eol=lf\n'
@@ -70,18 +73,18 @@ run_case() {
     fi
 }
 
-# Plants the TypeScript files in the folder named in the second argument, outside the renderer, for the case named in
-# the first argument, and runs it as a failing case that names each file.
+# Plants the TypeScript files in the folder named in the second argument, where none belongs, for the case named in the
+# first argument, and runs it as a failing case that names each file.
 outside_case() {
     local file named=()
     plant "$1" "$2"
 
     for file in "${typescript[@]}"; do
-        named+=("$2$file: TypeScript outside $renderer, where TypeScript belongs")
+        named+=("$2$file")
     done
 
-    run_case "$1" fail "6 files outside $renderer checked for TypeScript." \
-        "::error::5 TypeScript files outside $renderer, the one project that compiles TypeScript" "${named[@]}"
+    run_case "$1" fail "6 files outside $places checked for TypeScript." \
+        "::error::5 TypeScript files outside $places, where TypeScript belongs" "${named[@]}"
 }
 
 # Plants the TypeScript files in the renderer and the JavaScript files in the folder named in the second argument, for
@@ -110,8 +113,11 @@ attributes_case() {
 
 plant "TypeScript in the renderer" "$renderer" "$core" Case.bin
 run_case "TypeScript in the renderer" pass "7 files checked: 6 declared text, 1 declared binary." \
-    "7 files checked for JavaScript." "2 files outside $renderer checked for TypeScript." \
-    "No TypeScript file lies outside $renderer."
+    "7 files checked for JavaScript." "2 files outside $places checked for TypeScript." \
+    "No TypeScript file lies outside $places."
+plant "TypeScript in the checks" "$checks"
+run_case "TypeScript in the checks" pass "1 files outside $places checked for TypeScript." \
+    "No TypeScript file lies outside $places."
 outside_case "TypeScript in the core" "$core"
 outside_case "TypeScript in a folder named like the renderer" PalworldRandomizer.DomRenderer.Tests/
 javascript_case "JavaScript in the browser project" PalworldRandomizer.Browser/Scripts/
