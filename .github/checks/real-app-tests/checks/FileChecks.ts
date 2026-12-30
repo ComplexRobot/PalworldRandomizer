@@ -6,14 +6,11 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { ChooseFile, CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage, WaitForFiles,
-    WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
+import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage,
+    WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
-
-/** The version of the game in the later made-up archive. */
-const _laterVersion = "1.2.4.5";
 
 /** The scale of the page after three presses of the key that shrinks it. */
 const _smallScale = 0.75;
@@ -88,8 +85,8 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
             await TestAgain(app);
-            await WaitForToast(app, `The game now has the version ${_laterVersion}.`);
-            await WaitForStatus(app, `${LoadedStatus}${_laterVersion}.`);
+            await WaitForToast(app, `The game now has the version ${LaterVersion}.`);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_damaged.usmap"));
             await TestAgain(app);
             await WaitForStatus(app, `${GameFileNames.Mappings} is damaged or no mapping file.`);
@@ -105,7 +102,7 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForToast(app, "The game data could not be loaded");
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
             await TestAgain(app);
-            await WaitForStatus(app, `${LoadedStatus}${_laterVersion}.`);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },
     },
     {

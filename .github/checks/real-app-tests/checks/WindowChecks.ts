@@ -215,6 +215,11 @@ export const WindowChecks: readonly ICheck[] = [
             await app.ClickWindowButton("Maximize");
             await RequireMaximized(app);
             await RequireNoMenu(app);
+            // A user pushes the pointer to the end of the screen and clicks there.
+            await OpenTab(app);
+            await app.ClickAt([(await app.SpotAt("[role=tab]", 0))[0], app.System.State.Top]);
+            await app.Until("the first tab after a click on the top edge above it", () =>
+                probe.All("[role=tab]")[0]?.getAttribute("aria-selected") === "true");
             await app.ClickWindowButton("Restore");
             await moves.IsAt("a click on the button Restore", before);
             await DoubleClick(app, await moves.EmptyStrip());
