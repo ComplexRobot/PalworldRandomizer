@@ -304,15 +304,6 @@ class FailureCases(unittest.TestCase):
         hub.change(1, tests_changed=time.time())
         self.assertEqual([1], work(hub, 3))
 
-    # An earlier coordinator turned a head green that no Mac had tested. The head waits for a Mac, which tests it.
-    def test_a_green_head_that_no_mac_tested_gets_a_mac(self) -> None:
-        text = "Not needed: the pull request changes no file that the tests on macOS use"
-        hub = FakeHub(waiting(1, status=Status("success", text, f"{FakeHub.run_url}/9", Mark.PASSED, time.time())))
-        hub.coordinator().look()
-        self.assertEqual((WAITING, ["head1"]), (hub.text(1), hub.asked))
-        self.assertEqual([1], work(hub, 1))
-        self.assertEqual(GREEN, hub.text(1))
-
     # Only the result of a passed test turns a head green, whatever the state of its other tests.
     def test_no_head_is_green_without_a_result(self) -> None:
         for tests in TestsState:

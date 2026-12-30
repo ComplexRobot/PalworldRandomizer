@@ -31,9 +31,6 @@ LOST_SECONDS = 1800
 # taking one Mac right after the other.
 ENDED_SECONDS = 300
 
-# The start of the text with which an earlier coordinator turned a head green that no Mac had tested.
-NEVER_TESTED = "Not needed: "
-
 
 # Works through the hub. All that it must know after its end stands in the statuses.
 class Coordinator:
@@ -206,11 +203,10 @@ def without_end(status: Status, address: str) -> Status:
     return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
-# Whether the pull request with a result needs a new one: no Mac tested it, a person or the coordinator asked for a Mac
-# since, or it lacked something and its Tests run ended green since.
+# Whether the pull request with a result needs a new one: a person or the coordinator asked for a Mac since, or it lacked
+# something and its Tests run ended green since.
 def is_outdated(pull_request: PullRequest, request: MacRun | None) -> bool:
     written = pull_request.status.written
-    was_tested = not pull_request.status.description.startswith(NEVER_TESTED)
     is_asked = request is not None and request.is_asked_for and request.started > written
     has_new_tests = pull_request.tests is TestsState.GREEN and pull_request.tests_changed > written
-    return not was_tested or is_asked or pull_request.status.mark is Mark.INCOMPLETE and has_new_tests
+    return is_asked or pull_request.status.mark is Mark.INCOMPLETE and has_new_tests
