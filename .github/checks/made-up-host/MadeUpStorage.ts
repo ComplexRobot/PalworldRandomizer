@@ -1,7 +1,5 @@
 import type { ISettingsStorage } from "../../../PalworldRandomizer.DomRenderer/UI/Host/ISettingsStorage.js";
-
-/** What the system does with a settings file: it lets the app save it, only read it, or do neither. */
-type FileAccess = "Free" | "ReadOnly" | "Locked";
+import type { FileAccess } from "./FileAccess.ts";
 
 /** The folder of the made-up desktop app with its settings files. */
 export class MadeUpStorage {
@@ -37,7 +35,7 @@ export class MadeUpStorage {
             /** Gives the saved text, unless the system refuses that. */
             Read: async () => {
                 await Promise.resolve();
-                this.Require(name, ["Free", "ReadOnly"]);
+                this.Require(name, ["Free", "ReadOnly", "FullDisk"]);
                 return this.TextOf(name);
             },
 

@@ -55,6 +55,25 @@ function YamlFiles(): Plugin {
     };
 }
 
+/** The plugin that takes the file in the place of the module, wherever another module or the arguments name that. */
+function ReplacedModule(module: string, file: string): Plugin {
+    return {
+        name: "replaced-module",
+
+        /** Looks at each module that the bundler finds. */
+        setup(bundler) {
+            bundler.onResolve({ filter: /./ }, ({ path, resolveDir }) =>
+                resolve(resolveDir, path) === resolve(module) ? { path: resolve(file) } : undefined);
+        },
+    };
+}
+
+/** The plugins for the scripts. The replacement names a module and a file, with an equals sign between them. */
+function PluginsFor(replacement: string | undefined): Plugin[] {
+    const [module, file] = replacement?.split("=") ?? [];
+    return module === undefined || file === undefined ? [YamlFiles()] : [ReplacedModule(module, file), YamlFiles()];
+}
+
 /** The options for the scripts and style sheets that a page loads. */
 function PageOptions(): BuildOptions {
     return { target: ScriptTarget, minify: true, external: [..._publishedModules] };
@@ -68,23 +87,28 @@ function TestOptions(): BuildOptions {
 /**
  * Bundles each file that the arguments name, a path relative to the folder of the renderer, into the folder of the
  * option outdir, under the same path. The option tests bundles test files for Node.js, and the option list names a
- * file for the bundler's list of the modules in each bundle.
+ * file for the bundler's list of the modules in each bundle. The option replace, of the form module=file, takes a file
+ * of the checks in the place of a module.
  */
 async function Bundle(): Promise<void> {
     const config = {
         allowPositionals: true,
-        options: { outdir: { type: "string" }, list: { type: "string" }, tests: { type: "boolean", default: false } },
+        options: {
+            outdir: { type: "string" }, list: { type: "string" }, replace: { type: "string" },
+            tests: { type: "boolean", default: false },
+        },
     } as const satisfies ParseArgsConfig;
     const { values, positionals } = parseArgs(config);
 
     if (values.outdir === undefined || positionals.length === 0) {
         throw new Error("Usage: node --import jiti/register Bundling/Bundle.ts [--tests] [--list <file>] "
-            + "--outdir <folder> <file>...");
+            + "[--replace <module>=<file>] --outdir <folder> <file>...");
     }
 
     const options: BuildOptions = {
         entryPoints: positionals, outdir: values.outdir, outbase: ".", bundle: true, format: "esm", logLevel: "warning",
-        metafile: true, plugins: [YamlFiles()], ...values.tests ? TestOptions() : PageOptions(),
+        metafile: true, nodePaths: [resolve("node_modules")], plugins: PluginsFor(values.replace),
+        ...values.tests ? TestOptions() : PageOptions(),
     };
     const { metafile } = await build(options);
 

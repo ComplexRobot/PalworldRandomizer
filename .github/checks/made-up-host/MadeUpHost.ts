@@ -10,8 +10,10 @@ import { MadeUpDrags } from "./MadeUpDrags.ts";
 import { MadeUpGameData } from "./MadeUpGameData.ts";
 import { MadeUpIcons } from "./MadeUpIcons.ts";
 import { MadeUpStorage } from "./MadeUpStorage.ts";
-import { IsDesktop } from "./MadeUpSystem.ts";
+import { IsDesktop, type MadeUpSystem } from "./MadeUpSystem.ts";
 import { MadeUpWindow } from "./MadeUpWindow.ts";
+import { RecordAnswers } from "./RecordAnswers.ts";
+import { UncoveredAnswers } from "./UncoveredAnswers.ts";
 
 /** The name of the file with the settings of the app. */
 const _settingsName = "Setup.json";
@@ -58,39 +60,48 @@ export class MadeUpHost {
     /** What the interface gets. */
     public readonly UI: IUIHost;
 
+    /** Where the host pretends to run. */
+    private readonly _system: MadeUpSystem;
+
     /** The error log. */
     private readonly _errors: string[] = [];
+
+    /** The kinds of answers that the interface got. */
+    private readonly _answers = new Set<string>();
 
     /** Makes the host as the app finds it at its start. */
     public constructor(start: IMadeUpStart) {
         const { System: system, DotNet: dotNet = "Running" } = start;
         const isDesktop = IsDesktop(system);
+        this._system = system;
         this.Disk = new MadeUpDisk(start.Disk ?? {});
         this.Storage = new MadeUpStorage(start.SettingsFiles ?? {});
         this.Window = new MadeUpWindow(system);
         const desktopFiles = new DesktopGameFiles(system === "Mac", this.Disk, this.Dialogs,
             this.Storage.File(_settingsName));
-        const browserFiles = new BrowserGameFiles(system === "Chromium", this.Disk, this.Dialogs,
+        const browserFiles = new BrowserGameFiles(system, this.Disk, this.Dialogs,
             start.KeptFiles ?? {});
         this.GameData = new MadeUpGameData(this.Disk, this.Icons, file => isDesktop || browserFiles.CanOpen(file));
         this.DotNet = new MadeUpDotNet(this.GameData);
         this.Drags = new MadeUpDrags(path =>
-            isDesktop ? desktopFiles.FileAt(path) : browserFiles.PickedFile(path));
+            isDesktop ? desktopFiles.FileAt(path) : browserFiles.DroppedFile(path));
         const obstacle = dotNet === "Running" || dotNet === "Starting" ? null : dotNet;
         const parts = isDesktop ? this.DesktopParts(desktopFiles) : this.BrowserParts(browserFiles, obstacle);
-        this.UI = {
+        this.UI = RecordAnswers({
             ...parts, FileDrags: this.Drags, GameData: this.GameData, Icons: this.Icons,
 
             /** Adds the text to the error log. */
             ReportError: text => {
                 this._errors.push(text);
             },
-        };
+        }, answer => {
+            this._answers.add(answer);
+        });
 
         if (obstacle !== null) {
             this.DotNet.End();
         } else if (dotNet === "Running") {
-            this.RunDotNet(isDesktop);
+            this.RunDotNet();
         }
     }
 
@@ -99,9 +110,27 @@ export class MadeUpHost {
         return this._errors;
     }
 
-    /** Has .NET run. The desktop app has found one and tells nothing of an installation. */
-    private RunDotNet(isDesktop: boolean): void {
-        if (isDesktop) {
+    /** The kinds of answers that the interface got, such as GameFiles.Check gives Missing. */
+    public get Answers(): readonly string[] {
+        return [...this._answers].sort();
+    }
+
+    /**
+     * Throws when the interface got a kind of answer that no question asks the real host for, and names it. Call it at
+     * the end of each test.
+     */
+    public RequireCoveredAnswers(): void {
+        const uncovered = UncoveredAnswers(this._system, this.Answers);
+
+        if (uncovered.length > 0) {
+            throw new Error(`No question asks a real host on ${this._system} for these answers of the made-up one: `
+                + `${uncovered.join("; ")}. Add a question to host-questions that brings them about.`);
+        }
+    }
+
+    /** Has .NET run, for a start at which it was still to come. The desktop app has found one and installs none. */
+    public RunDotNet(): void {
+        if (IsDesktop(this._system)) {
             this.GameData.NoteDotNet("Running");
         } else {
             this.DotNet.TellStart({ Kind: "Running" });

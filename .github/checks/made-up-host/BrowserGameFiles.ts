@@ -7,6 +7,12 @@ import type { KeptFiles } from "./KeptFiles.ts";
 import type { MadeUpDialogs } from "./MadeUpDialogs.ts";
 import type { MadeUpDisk } from "./MadeUpDisk.ts";
 import { MadeUpFile, OwnFile } from "./MadeUpFile.ts";
+import type { MadeUpSystem } from "./MadeUpSystem.ts";
+
+/** The file at the path as a page knows it: its name alone. */
+function NamedFile(path: string, canBeKept: boolean): MadeUpFile {
+    return new MadeUpFile(path.replace(/^.*[\\/]/, ""), path, canBeKept);
+}
 
 /** The choice of the game files in the made-up browser version. Chromium alone can remember a file. */
 export class BrowserGameFiles implements IGameFiles {
@@ -21,6 +27,9 @@ export class BrowserGameFiles implements IGameFiles {
 
     /** Has the user give the permission to read the files, in Chromium alone. */
     public readonly AskPermission: IGameFiles["AskPermission"];
+
+    /** The browser. */
+    private readonly _system: MadeUpSystem;
 
     /** Whether the browser remembers files. */
     private readonly _canKeep: boolean;
@@ -37,8 +46,10 @@ export class BrowserGameFiles implements IGameFiles {
     /** The paths of the files of an earlier visit that the user has not let the page read on this one. */
     private readonly _forbidden: Set<string>;
 
-    /** Takes whether the browser is Chromium, the disk, the dialogs and what the browser remembers. */
-    public constructor(canKeep: boolean, disk: MadeUpDisk, dialogs: MadeUpDialogs, kept: KeptFiles) {
+    /** Takes the browser, the disk, the dialogs and what the browser remembers. */
+    public constructor(system: MadeUpSystem, disk: MadeUpDisk, dialogs: MadeUpDialogs, kept: KeptFiles) {
+        const canKeep = system === "Chromium";
+        this._system = system;
         this._canKeep = canKeep;
         this._disk = disk;
         this._dialogs = dialogs;
@@ -49,9 +60,19 @@ export class BrowserGameFiles implements IGameFiles {
         this.AskPermission = canKeep ? files => this.Permit(files) : null;
     }
 
-    /** The file at the path as the page gets it from a dialog or a drop: its name alone. */
+    /** The file at the path as the page gets it from a dialog, which lets the page read it on this visit. */
     public PickedFile(path: string, canBeKept = this._canKeep): MadeUpFile {
-        return new MadeUpFile(path.replace(/^.*[\\/]/, ""), path, canBeKept);
+        if (canBeKept) {
+            this._forbidden.delete(path);
+        }
+
+        return NamedFile(path, canBeKept);
+    }
+
+    /** The file at the path as a drop gives it to the page: without a handle when that cannot read the file. */
+    public DroppedFile(path: string): MadeUpFile {
+        const kind = this._disk.ItemAt(path)?.Kind;
+        return this.PickedFile(path, this._canKeep && kind !== undefined && kind !== "Locked" && kind !== "Folder");
     }
 
     /** Whether the page can open the file. The browser gives the page one without a handle in any case. */
@@ -65,7 +86,7 @@ export class BrowserGameFiles implements IGameFiles {
     public async ReadKept(name: GameFileName): Promise<IGameFile | null> {
         await Promise.resolve();
         const path = this._kept.get(name);
-        return path === undefined ? null : this.PickedFile(path);
+        return path === undefined ? null : NamedFile(path, true);
     }
 
     /** Has the browser remember the file, if it can read it later. Gives whether it does. */
@@ -113,11 +134,11 @@ export class BrowserGameFiles implements IGameFiles {
             return "NeedsPermission";
         }
 
-        if (item === null) {
+        if (item === null && this._system !== "Firefox") {
             return hasChanged ? "Changed" : "Missing";
         }
 
-        if (item.Kind === "Locked") {
+        if (item === null || item.Kind === "Locked") {
             return {
                 Obstacle: hasChanged ? "Changed" : "Unopened",
                 Error: new Error(`The app cannot read ${file.Text} (made up).`),
