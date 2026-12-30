@@ -13,6 +13,12 @@ export interface IMachine {
     /** Makes the screen as new after a check that failed, which can leave a drag or a dialog of the system behind. */
     Renew(): Promise<void>;
 
+    /**
+     * Takes the pointer to a place beside the app. Windows shows its snap layouts below a pointer that rests on the
+     * maximize button, also when another app has opened there in the meantime.
+     */
+    Rest(): Promise<void>;
+
     /** Starts an app that gets input, and returns once its probe answers. */
     Start(start: IAppStart): Promise<RunningApp>;
 

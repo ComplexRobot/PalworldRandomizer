@@ -155,6 +155,11 @@ export class CheckRunner {
         }
 
         const time = Math.round(performance.now() - start);
+
+        if (check.Kind !== "Apart") {
+            await this._machine.Rest();
+        }
+
         const problems = [
             ...await Within(Limits.Load, "the end of the apps", stage.Close(check.LoggedErrors)).catch(
                 (error: unknown) => [InWords(error)]),

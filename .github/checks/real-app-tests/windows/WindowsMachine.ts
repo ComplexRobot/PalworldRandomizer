@@ -1,17 +1,29 @@
+import { spawnSync } from "node:child_process";
 import Path from "node:path";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
+import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
+import { LookFor } from "../driver/Waits.ts";
 import { WindowsApp } from "./WindowsApp.ts";
 import { WindowsHelper } from "./WindowsHelper.ts";
 
 /** The steps that let go of the left and the right button and of the keys Control and Shift. */
 const _release = "u1 u3 K17 K16";
 
+/** A move of the pointer to a point beside the window of the app and above the taskbar. */
+const _rest = "m1018,700";
+
+/** The point, for the order that names the window there. */
+const _restPoint = "1018,700";
+
+/** The kinds of windows that Explorer shows as the desktop. */
+const _desktopKinds: readonly string[] = ["SysListView32", "SHELLDLL_DefView", "WorkerW", "Progman"];
+
 /** The one screen of a machine with Windows. */
 export class WindowsMachine implements IMachine {
     /** IMachine. */
-    public readonly Source: WindowsHelper;
+    public Source: WindowsHelper;
 
     /** IMachine. WebView2 opens on no other desktop than that of the user, so nothing can hide an app. */
     public readonly HidesApps = false;
@@ -29,15 +41,30 @@ export class WindowsMachine implements IMachine {
         this.Source = new WindowsHelper(this._helper);
     }
 
-    /** IMachine. */
+    /**
+     * IMachine. Explorer can keep a popup of its own open over the place of the next app, such as one of its snap
+     * layouts. Only a new Explorer has none. Windows starts it by itself once the old one ended.
+     */
     public async Renew(): Promise<void> {
         await this.Source.Order("I", _release);
+        await this.Rest();
         await this.Source.Order("G", "0");
         await this.Source.Order("V", "0");
+        this.Source.Close();
+        this.Source = new WindowsHelper(this._helper);
+        spawnSync("taskkill", ["/F", "/IM", "explorer.exe"]);
+        await LookFor("the desktop of a new Explorer", async () =>
+            _desktopKinds.includes(await this.Source.Order("N", _restPoint)), () => "", Limits.Load);
+    }
+
+    /** IMachine. */
+    public async Rest(): Promise<void> {
+        await this.Source.Order("I", _rest);
     }
 
     /** IMachine. */
     public async Start(start: IAppStart): Promise<RunningApp> {
+        await this.Rest();
         const app = await WindowsApp.Start(this._program, this._helper, start);
         await app.Phase("SplashShown");
 

@@ -84,6 +84,8 @@ async function RequireMaximizePlace(app: App): Promise<void> {
 /** Rests the pointer on the maximize button until Windows shows its snap layouts below it. */
 async function RequireSnapLayouts(app: App): Promise<void> {
     const [left, top] = await app.Spot(".window-button", "Maximize");
+    Assert.notEqual(await OnWindows(app).KindAt([left, top + _snapLayouts.Distance]), _snapLayouts.Class,
+        "the snap layouts before the pointer rested on the button");
     await app.Input({ Move: [left - 1, top] }, { Move: [left, top] });
     await LookFor("the snap layouts", async () =>
         await OnWindows(app).KindAt([left, top + _snapLayouts.Distance]) === _snapLayouts.Class);
