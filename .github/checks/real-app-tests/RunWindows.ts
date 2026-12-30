@@ -17,10 +17,10 @@ import { WindowsMachine } from "./windows/WindowsMachine.ts";
 
 /** The checks of each part. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
-    ["window", [...ArchiveChecks, ...StartChecks, ...WindowChecks]],
+    ["window", [...ArchiveChecks, ...WindowChecks]],
     ["system", WindowsChecks],
-    ["files", [...RecoveryChecks, ...PageChecks, ...FileChecks]],
-    ["dotnet", [...DotNetChecks, ...SettingsChecks]],
+    ["files", [...RecoveryChecks, ...FileChecks]],
+    ["dotnet", [...DotNetChecks, ...SettingsChecks, ...StartChecks, ...PageChecks]],
 ]);
 
 /** Runs the checks of the part with the native tools. */

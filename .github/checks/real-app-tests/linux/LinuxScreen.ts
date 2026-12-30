@@ -113,11 +113,11 @@ export class LinuxScreen {
         this.Environment.GSETTINGS_BACKEND = "keyfile";
         this.Run("mutter", ["--headless", "--wayland", "--virtual-monitor", _size]);
         this.Environment.DISPLAY = await LookFor("the display of Xwayland",
-            () => /Using public X11 display (:\d+),/.exec(this._output)?.[1]);
+            () => /Using public X11 display (:\d+),/.exec(this._output)?.[1], () => "", Limits.Load);
         this.Environment.XAUTHORITY = await LookFor("the key to the display", () => {
             const name = readdirSync(this._folder).find(file => file.startsWith(".mutter-Xwaylandauth."));
             return name === undefined ? null : Path.join(this._folder, name);
-        });
+        }, () => "", Limits.Load);
     }
 
     /**
@@ -158,6 +158,7 @@ export class LinuxScreen {
         stream.on("data", (text: Buffer) => {
             answer.Text += text.toString();
         });
-        return LookFor(what, () => answer.Text.includes("\n") ? answer.Text.trim() : null);
+        return LookFor(what, () => answer.Text.includes("\n") ? answer.Text.trim() : null, () => "",
+            Limits.Load);
     }
 }
