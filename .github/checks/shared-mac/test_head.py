@@ -2,9 +2,9 @@
 # Actions in the environment.
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
 # token nor the files of GitHub Actions. Ends the tests with every process of their group after TEST_MINUTES, and as
-# soon as the coordinator takes the head back. Writes the result to RESULT, and to the log the result, the summary of
-# the tests, which names each check that failed or needed a retry, and the output. Without a head it leaves out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those
-# of base_app_download.sh and these:
+# soon as the coordinator takes the head back. Writes the result to RESULT. Writes to the log the result, the summary of
+# the tests, which names each check that failed or needed a retry, and the output. Without a head it leaves out the rest
+# of the job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
