@@ -203,8 +203,8 @@ def without_end(status: Status, address: str) -> Status:
     return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
-# Whether the pull request with a result needs a new one: a person or the coordinator asked for a Mac since, or it lacked
-# something and its Tests run ended green since.
+# Whether the pull request with a result needs a new one: a person or the coordinator asked for a Mac since, or it
+# lacked something and its Tests run ended green since.
 def is_outdated(pull_request: PullRequest, request: MacRun | None) -> bool:
     written = pull_request.status.written
     is_asked = request is not None and request.is_asked_for and request.started > written
