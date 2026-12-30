@@ -80,8 +80,8 @@ async function DropText(source: IDragSource, app: App<ISystem>, text: string): P
 }
 
 /**
- * Drops the address of a page on the app and does the act in the app. Fails when the web view loads that page, which it does
- * in the place of its own when nobody keeps the drop from it.
+ * Drops the address of a page on the app and does the act in the app. Fails when the web view loads that page, which it
+ * does in the place of its own when nobody keeps the drop from it.
  */
 export async function DropAddress(source: IDragSource, app: App<ISystem>, act: () => Promise<void>): Promise<void> {
     const visits: unknown[] = [];
