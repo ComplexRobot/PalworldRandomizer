@@ -34,8 +34,8 @@ const _names = {
     ],
 } as const;
 
-/** The most starts of the app for the checks. */
-const _startLimit = 10;
+/** The most starts of the app for the checks, with some in place of those that a failure spoiled. */
+const _startLimit = 13;
 
 /** The checks of the names, each of which has to exist. */
 function ChecksOf(names: readonly string[]): readonly ICheck[] {

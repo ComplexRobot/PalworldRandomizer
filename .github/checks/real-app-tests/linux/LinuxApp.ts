@@ -70,11 +70,6 @@ export class LinuxApp extends ConnectedApp {
             new LinuxApp(app, start.IsUnderMutter));
     }
 
-    /** ISystem. */
-    public EvaluateInApp(script: string): Promise<string> {
-        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
-    }
-
     /** RunningApp. */
     public Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));

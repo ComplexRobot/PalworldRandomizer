@@ -1,8 +1,9 @@
 //! The probe in the app on macOS. It takes these orders:
-//! - E with a length and a script on the next lines runs the script in the world of the probe.
+//! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
+//!   app.
 //! - I sends the steps of input.
 //! - S answers once the app has handled everything that came before.
-//! - A brings the app to the front.
+//! - F brings the app to the front.
 //! - H with a point of the screen gives the kind of the control there.
 //! - W gives the number of the process that runs the page.
 
@@ -55,6 +56,12 @@ pub(super) struct Probe {
 
 /// The probe as other threads hold it.
 type Held = Arc<MainThreadBound<Probe>>;
+
+/// The script world of the app.
+fn AppWorld(thread: MainThreadMarker) -> Retained<WKContentWorld> {
+    // SAFETY: WebKit gives the same world each time.
+    unsafe { WKContentWorld::pageWorld(thread) }
+}
 
 /// The script world that the probe and the driver share, which the app cannot see.
 pub(super) fn World(thread: MainThreadMarker) -> Retained<WKContentWorld> {
@@ -121,12 +128,13 @@ impl Probe {
     /// Does what the order asks for, and answers.
     fn Obey(&self, order: &Order) {
         let answer = match order.Letter {
-            'E' => return self.Evaluate(order),
+            'E' => return self.Evaluate(order, &World(self._view.mtm())),
+            'A' => return self.Evaluate(order, &AppWorld(self._view.mtm())),
             'S' => {
                 self.Look();
                 Ok(Nothing.to_owned())
             }
-            'A' => {
+            'F' => {
                 self.BringToFront();
                 Ok(Nothing.to_owned())
             }
@@ -152,9 +160,9 @@ impl Probe {
         }
     }
 
-    /// Runs the script of the order as the body of an async function in the page, and answers with the text that it
-    /// gives.
-    fn Evaluate(&self, order: &Order) {
+    /// Runs the script of the order as the body of an async function in the world of the page, and answers with the text
+    /// that it gives.
+    fn Evaluate(&self, order: &Order, world: &WKContentWorld) {
         let (driver, number) = (Arc::clone(&self._driver), order.Number);
         let done = RcBlock::new(move |value: *mut AnyObject, failure: *mut NSError| {
             // SAFETY: WebKit hands over objects that live during the call, or null.
@@ -178,7 +186,7 @@ impl Probe {
                     &NSString::from_str(&order.Rest),
                     None,
                     None,
-                    &World(self._view.mtm()),
+                    world,
                     Some(&done),
                 );
         }
@@ -223,7 +231,7 @@ fn Listen(stream: UnixStream, driver: &Driver<UnixStream>, probe: &Held) -> io::
                 driver.Answer(order.Number, KindAt(&order.Rest).ok_or("The order names no point."));
                 continue;
             }
-            'E' => order.Rest = order.ReadScript(&mut reader)?,
+            'E' | 'A' => order.Rest = order.ReadScript(&mut reader)?,
             _ => (),
         }
 

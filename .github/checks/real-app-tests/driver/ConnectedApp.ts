@@ -28,6 +28,11 @@ export abstract class ConnectedApp extends RunningApp {
         return Promise.resolve();
     }
 
+    /** ISystem. */
+    public EvaluateInApp(script: string): Promise<string> {
+        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
+    }
+
     /** RunningApp. */
     public Kill(): void {
         const { pid: id } = this.Process;

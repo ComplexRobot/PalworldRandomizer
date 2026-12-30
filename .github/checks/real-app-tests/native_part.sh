@@ -5,9 +5,11 @@
 set -euo pipefail
 folder=$1
 crate=$(dirname "$0")/native
+compiled=$PWD/.build/native-part-crates
 mkdir -p "$folder"
-(cd "$crate" && cargo build --release --locked)
-built=$crate/target/release
+# Cargo reads the settings of the crate only in its folder.
+(cd "$crate" && cargo build --release --locked --target-dir "$compiled")
+built=$compiled/release
 
 case $(uname -s) in
     Linux)
@@ -16,8 +18,9 @@ case $(uname -s) in
         ;;
     Darwin)
         cp "$built/libNativePart.dylib" "$folder/MacProbe.dylib"
-        (cd "$crate" && cargo build --release --locked --bin Helper --target x86_64-apple-darwin)
-        lipo -create -output "$folder/DragSource" "$built/Helper" "$crate/target/x86_64-apple-darwin/release/Helper"
+        intel=x86_64-apple-darwin
+        (cd "$crate" && cargo build --release --locked --bin Helper --target "$intel" --target-dir "$compiled")
+        lipo -create -output "$folder/DragSource" "$built/Helper" "$compiled/$intel/release/Helper"
         cp "$folder/DragSource" "$folder/SafariHelper"
         ;;
     *)

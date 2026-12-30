@@ -10,6 +10,9 @@ import type { RunningApp } from "./RunningApp.ts";
 import { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 
+/** The number of characters of an error log that a failure shows. */
+const _logLength = 3000;
+
 /** What a check gets: users with folders of their own and starts of the app. Everything that it starts ends with it. */
 export class Stage {
     /** The machine with the screen. */
@@ -30,8 +33,8 @@ export class Stage {
     /** The apps that the check started. */
     private readonly _apps: RunningApp[] = [];
 
-    /** The number of users so far. */
-    private _users = 0;
+    /** The users of the check. */
+    private readonly _users: UserData[] = [];
 
     /** How often the check sent input again that a window drag or a dialog of the system lost. */
     private _repeatedInputs = 0;
@@ -59,9 +62,11 @@ export class Stage {
         return this._apps.length;
     }
 
-    /** What the apps of the check told and got last, for the text of a failure. */
+    /** What the apps of the check told, got and logged last, for the text of a failure. */
     public get History(): string {
-        return this._apps.map(app => app.History).join("\n\n");
+        const logs = this._users.map(user => user.ErrorLog).filter(log => log !== "")
+            .map(log => `An error log ends with: ${log.slice(-_logLength)}`);
+        return [...this._apps.map(app => app.History), ...logs].join("\n\n");
     }
 
     /** Counts an input that the check sends again, and tells what was wrong with the last one. */
@@ -84,9 +89,10 @@ export class Stage {
 
     /** A new user, whose folder with the files of the game holds a valid archive and a valid mapping file. */
     public NewUser(): UserData {
-        const home = Path.join(this._folder, `User ${String(++this._users)}`);
+        const home = Path.join(this._folder, `User ${String(this._users.length + 1)}`);
         mkdirSync(home);
         const user = new UserData(home);
+        this._users.push(user);
         user.PutGameFile("Archive", this.MadeUpFile("archive.pak"));
         user.PutGameFile("Mappings", this.MadeUpFile("mappings.usmap"));
         return user;
