@@ -31,7 +31,7 @@ const _notInstalled = `${_failedInstallation} (NoConnection)`;
 const _damaged = " is damaged: ";
 
 /** What it says about the end of the .NET program, which a damaged .NET causes. */
-const _programEnded = "The .NET program of the app ended";
+const _programEnded = "The .NET program of the app ";
 
 /** Microsoft's page with .NET. */
 const _downloadPage = "https://dotnet.microsoft.com/download/dotnet/11.0";

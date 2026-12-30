@@ -6,6 +6,9 @@ import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 
+/** The settings file with the files of the game. */
+const _setupFile = "Setup.json";
+
 /** The app with the stage on which it runs and the window that it had at its start. */
 interface IOpenApp {
     /** The app. */
@@ -35,6 +38,21 @@ async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
 
     await app.Running.Settle();
     return RestingState(app.Running.State) === app.Start;
+}
+
+/** Whether the settings of the user name the files of the game that the user chose at first. */
+function HasGameFiles(user: UserData): boolean {
+    const settings = user.Settings(_setupFile);
+    return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
+}
+
+/** Loads the page again for a user who chose the files of the game. A page with other files opens Setup. */
+async function LoadAnew(app: App, { Running: running, User: user }: IOpenApp): Promise<void> {
+    user.KeepSettings(_setupFile, user.GamePaths);
+    const [shows, answers] = [running.PhaseCount("UIShown"), running.PhaseCount("AppAnswered")];
+    await running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
+    await running.Phase("UIShown", shows + 1);
+    await WaitForUse(app, running, answers + 1);
 }
 
 /**
@@ -83,20 +101,20 @@ export class SharedApp implements ISharedApp {
             return this.StartNew();
         }
 
-        // A page that starts with other files than those of the user opens Setup.
-        open.User.KeepSettings("Setup.json", open.User.GamePaths);
-        const count = open.Running.PhaseCount("UIShown");
-        const answers = open.Running.PhaseCount("AppAnswered");
-        await open.Running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
-        await open.Running.Phase("UIShown", count + 1);
         const app = new App(open.Running);
-        await WaitForUse(app, open.Running, answers + 1);
+        await LoadAnew(app, open);
+
+        // The page before can save the files of the check before in the moment in which it ends.
+        if (!HasGameFiles(open.User)) {
+            await LoadAnew(app, open);
+        }
+
         return app;
     }
 
     /**
-     * What went wrong in the app during a check, as Stage.Problems tells it. The log may hold these texts because of the
-     * check, and those of the check before, because the app can write an entry late.
+     * What went wrong in the app during a check, as Stage.Problems tells it. The log may hold these texts because of
+     * the check, and those of the check before, because the app can write an entry late.
      */
     public Problems(loggedErrors: readonly string[] = []): readonly string[] {
         const expected = [...this._loggedErrors, ...loggedErrors];
