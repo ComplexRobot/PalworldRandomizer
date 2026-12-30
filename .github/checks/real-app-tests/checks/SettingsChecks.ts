@@ -7,16 +7,13 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { OpenSetup, OpenTab, PressInPage, WaitForToast } from "./PageSteps.ts";
+import { OpenRandomizer, RandomizerLabels } from "./RandomizerSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
 /** The names of the settings files. */
 const _files = { Setup: "Setup.json", Randomizer: "RandomizerSettings.json" } as const;
-
-/** The labels of settings of the randomizer. */
-const _labels = { Seed: "Random Seed: Seed", Lock: "Random Seed: Lock Seed",
-    Restore: "Auto-Restore Settings" } as const;
 
 /** The seed that the user types. */
 const _seed = "7654321";
@@ -37,16 +34,6 @@ async function WaitForValues(user: UserData, ...values: readonly unknown[]): Pro
     await LookFor(`the values ${JSON.stringify(values)} on the disk`, () =>
         JSON.stringify(RandomizerValues(user)) === JSON.stringify(values), () =>
         `The file has ${JSON.stringify(RandomizerValues(user))}.`);
-}
-
-/** Opens the page with the settings of the randomizer, and waits until it shows the seed and whether it is locked. */
-async function OpenRandomizer(app: App, seed: string, isLocked: boolean): Promise<void> {
-    await PressInPage(app, "button", "Pal Spawn Randomizer Settings");
-    await PressInPage(app, "button", "Additional Settings");
-    await app.Until("the seed and its lock", (labels: typeof _labels, wanted: string, isOn: boolean) => {
-        const [box, lock] = [probe.Labeled(labels.Seed), probe.Labeled(labels.Lock)];
-        return box?.value === wanted && lock instanceof HTMLInputElement && lock.checked === isOn;
-    }, _labels, seed, isLocked);
 }
 
 /** Clicks the switch of the label without input of the system. */
@@ -82,10 +69,10 @@ export const SettingsChecks: readonly ICheck[] = [
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
             await OpenRandomizer(app, "0", false);
-            await app.ClickLabeled(_labels.Lock);
-            await app.ClickLabeled(_labels.Seed);
+            await app.ClickLabeled(RandomizerLabels.Lock);
+            await app.ClickLabeled(RandomizerLabels.Seed);
             await app.Until("the number with the keys", (label: string) =>
-                document.activeElement === probe.Labeled(label), _labels.Seed);
+                document.activeElement === probe.Labeled(label), RandomizerLabels.Seed);
             await app.Type(_seed);
             await app.Keys("Enter");
             await WaitForValues(user, true, Number(_seed), true);
@@ -105,7 +92,7 @@ export const SettingsChecks: readonly ICheck[] = [
                 probe.Labeled("Example")?.value === wanted, _example);
             await OpenTab(next);
             await OpenRandomizer(next, _seed, true);
-            await next.ClickLabeled(_labels.Restore);
+            await next.ClickLabeled(RandomizerLabels.Restore);
             await LookFor("the switch on the disk", () => user.Settings(_files.Randomizer).AutoRestore === false);
         },
     },
@@ -132,16 +119,16 @@ export const SettingsChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             const file = Path.join(user.AppFolder, "Config", _files.Randomizer);
             await OpenRandomizer(app, "0", false);
-            await PressSwitch(app, _labels.Lock);
+            await PressSwitch(app, RandomizerLabels.Lock);
             await WaitForValues(user, true, 0, true);
             renameSync(file, `${file}.aside`);
             mkdirSync(file);
-            await PressSwitch(app, _labels.Lock);
+            await PressSwitch(app, RandomizerLabels.Lock);
             await WaitForToast(app, "Settings could not be saved");
             await LookFor("the error in the error log", () => user.ErrorLog.includes(_files.Randomizer));
             rmdirSync(file);
             renameSync(`${file}.aside`, file);
-            await PressSwitch(app, _labels.Restore);
+            await PressSwitch(app, RandomizerLabels.Restore);
             await WaitForValues(user, false, 0, false);
             await app.Until("no message", () => probe.Toasts().length === 0);
         },

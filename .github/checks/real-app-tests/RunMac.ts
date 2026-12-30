@@ -4,13 +4,45 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";
+import { DotNetChecks } from "./checks/DotNetChecks.ts";
+import { FileChecks } from "./checks/FileChecks.ts";
+import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
+import { WindowChecks } from "./checks/WindowChecks.ts";
 import { CheckRunner } from "./driver/CheckRunner.ts";
+import type { ICheck } from "./driver/ICheck.ts";
 import { MacChecks } from "./mac/MacChecks.ts";
 import { MacMachine } from "./mac/MacMachine.ts";
 
-/** How often the app starts for the checks. */
-const _startLimit = 4;
+/** The checks of every system that macOS or its web view can fail alone. The others run on Windows and Linux. */
+const _sharedNames: readonly string[] = [
+    "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
+    "A drag docks a tab and brings it back, also with the release right after the last move",
+    "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
+    "Cut, copied and pasted text goes through the clipboard of the system",
+    "The keys with which a browser reloads, prints and searches a page do nothing",
+    "The next start has the settings of the user, also after the app was killed",
+    "The app follows each change of the game files, says what is wrong and writes it into the error log",
+    "The app installs .NET when the computer has none, and answers the user meanwhile",
+    "An installed .NET serves a start without the internet, and the error log says that no update came",
+];
+
+/** The most starts of the app for the checks. */
+const _startLimit = 12;
+
+/** The shared checks of the names, each of which has to exist. */
+function SharedChecks(): readonly ICheck[] {
+    const checks = [...StartChecks, ...WindowChecks, ...FileChecks, ...SettingsChecks, ...DotNetChecks];
+    return _sharedNames.map(name => {
+        const found = checks.find(check => check.Name === name);
+
+        if (found === undefined) {
+            throw new Error(`No check is called "${name}".`);
+        }
+
+        return found;
+    });
+}
 
 /** Runs the checks of the app with the native tools. */
 async function RunMac(program = "", tools = ""): Promise<void> {
@@ -19,9 +51,9 @@ async function RunMac(program = "", tools = ""): Promise<void> {
 
     try {
         const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run([...StartChecks, ...MacChecks]);
+        const results = await runner.Run([...SharedChecks(), ...MacChecks]);
         ReportPart({ Part: "Real app on macOS", Checks: results, Starts: runner.StartCount, StartLimit: _startLimit,
-            RepeatedInputs: 0 });
+            RepeatedInputs: runner.RepeatedInputs });
     } finally {
         machine.Close();
     }

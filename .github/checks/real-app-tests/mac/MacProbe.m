@@ -3,9 +3,10 @@
 // the socket PROBE_SOCKET of the driver, to which it tells the state of the windows after each change, and takes one
 // order on each line:
 // - E <number> <bytes> runs the script of so many bytes that follows the line in the page, and answers what it gives.
+// - A <number> <bytes> does the same among the scripts of the app.
 // - I <number> <steps> sends the steps as input, see MacInput.h.
 // - S <number> answers once the app has handled everything that came before.
-// - A <number> brings the app to the front.
+// - F <number> brings the app to the front.
 // - H <number> <x>,<y> answers the kind of the control at the point of the screen.
 // - W <number> answers the number of the process that runs the page.
 // With PROBE_BEHIND, the app stays behind the windows of others and never takes the keys.
@@ -90,7 +91,7 @@ static id MiddleOf(NSWindow *window, NSWindowButton kind) {
 // What the dialog for a file shows. While the box for a path is open over it, the keys go to that box.
 static NSDictionary *DescribeDialog(NSSavePanel *dialog) {
     NSURL *file = [dialog isKindOfClass:NSOpenPanel.class] ? ((NSOpenPanel *)dialog).URLs.firstObject : dialog.URL;
-    return @{@"Title": dialog.message ?: dialog.title ?: @"", @"Text": @"",
+    return @{@"Title": dialog.message ?: dialog.title ?: @"", @"Text": @"", @"Buttons": @[], @"Types": @[],
         @"HasKeys": Truth(dialog.keyWindow || dialog.sheets.count > 0),
         @"Folder": dialog.directoryURL.path ?: NSNull.null, @"File": file.path ?: NSNull.null};
 }
@@ -149,8 +150,8 @@ static void Look(void) {
 }
 
 // Runs the body of an async function in the page, and answers the order of the number with what it gives.
-static void Evaluate(NSInteger number, NSString *body) {
-    [App.view callAsyncJavaScript:body arguments:nil inFrame:nil inContentWorld:[WKContentWorld worldWithName:World]
+static void Evaluate(NSInteger number, NSString *body, WKContentWorld *world) {
+    [App.view callAsyncJavaScript:body arguments:nil inFrame:nil inContentWorld:world
         completionHandler:^(id value, NSError *error) {
             if (error) {
                 Send(@{@"Id": @(number), @"Error": error.userInfo[@"WKJavaScriptExceptionMessage"]
@@ -182,17 +183,23 @@ static NSString *KindAt(NSString *point) {
 static void ObeyOnMainThread(unichar letter, NSInteger number, NSString *script) {
     switch (letter) {
         case 'E':
-            Evaluate(number, script);
+            Evaluate(number, script, [WKContentWorld worldWithName:World]);
+            return;
+        case 'A':
+            Evaluate(number, script, WKContentWorld.pageWorld);
             return;
         case 'S':
             Look();
             break;
-        case 'A':
+        case 'F':
             [NSApp activateIgnoringOtherApps:YES];
             [App.view.window makeKeyAndOrderFront:nil];
             break;
         case 'W':
             Answer(number, [[App.view valueForKey:@"_webProcessIdentifier"] stringValue]);
+            return;
+        default:
+            Send(@{@"Id": @(number), @"Error": [NSString stringWithFormat:@"The probe knows no order %C.", letter]});
             return;
     }
 
@@ -252,7 +259,7 @@ static BOOL Take(NSString *line) {
     } else if (letter == 'H') {
         Answer(number, KindAt(rest));
     } else {
-        NSData *script = ReadBytes(letter == 'E' ? rest.integerValue : 0);
+        NSData *script = ReadBytes(letter == 'E' || letter == 'A' ? rest.integerValue : 0);
         NSString *text = [[NSString alloc] initWithData:script encoding:NSUTF8StringEncoding];
         dispatch_async(dispatch_get_main_queue(), ^{ ObeyOnMainThread(letter, number, text); });
         return script != nil;

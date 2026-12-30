@@ -17,6 +17,11 @@ export abstract class ConnectedApp extends RunningApp {
         return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
+    /** ISystem. */
+    public EvaluateInApp(script: string): Promise<string> {
+        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
+    }
+
     /** RunningApp. */
     public Kill(): void {
         this.Process.kill("SIGKILL");

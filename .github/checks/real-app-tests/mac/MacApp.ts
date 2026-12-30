@@ -4,10 +4,11 @@ import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
 import { Limits } from "../driver/Limits.ts";
+import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
 import { Within } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
-import { MacOrderOf } from "./MacOrder.ts";
+import { MacKeyCode } from "./MacKeyCode.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -46,6 +47,9 @@ export class MacApp extends ConnectedApp {
     /** ISystem. */
     public readonly Modifier = "Command";
 
+    /** ISystem. */
+    public readonly MoveError = 0;
+
     /** Starts the app and waits until its probe answers. */
     public static Start(start: IMacStart): Promise<MacApp> {
         const libraries = [process.env.PLANTED_FAULTS, start.Probe].filter(Boolean).join(":");
@@ -72,7 +76,7 @@ export class MacApp extends ConnectedApp {
 
     /** Brings the app to the front. */
     public async BringToFront(): Promise<void> {
-        await this.Order("A", "\n");
+        await this.Order("F", "\n");
     }
 
     /** The kind of the control at the point of the screen, as the accessibility interface names it. */
@@ -94,13 +98,24 @@ export class MacApp extends ConnectedApp {
     }
 
     /** RunningApp. */
+    public MessageText(): Promise<string> {
+        return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
+    }
+
+    /** RunningApp. */
     public IsRunning(id: number): boolean {
         return spawnSync("ps", ["-p", String(id)]).status === 0;
     }
 
     /** RunningApp. */
+    public Hold(id: number, isHeld: boolean): Promise<void> {
+        process.kill(id, isHeld ? "SIGSTOP" : "SIGCONT");
+        return Promise.resolve();
+    }
+
+    /** RunningApp. */
     protected OrderOf(step: InputStep): string {
-        return MacOrderOf(step);
+        return OrderOfStep(step, MacKeyCode);
     }
 
     /** Waits until the state passes the test. */

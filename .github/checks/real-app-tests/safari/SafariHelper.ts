@@ -2,7 +2,8 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import type { InputStep } from "../driver/InputStep.ts";
-import { MacOrderOf } from "../mac/MacOrder.ts";
+import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { MacKeyCode } from "../mac/MacKeyCode.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
 
 /** A line of the helper: what the watched dialog shows now, or the end of the order with the number. */
@@ -42,7 +43,7 @@ export class SafariHelper {
 
     /** Sends the steps as input. */
     public Input(steps: readonly InputStep[]): Promise<void> {
-        return this.Order("I", steps.map(MacOrderOf).join(" "));
+        return this.Order("I", steps.map(step => OrderOfStep(step, MacKeyCode)).join(" "));
     }
 
     /** Gives the window in front the place, as its left, top, width and height. */

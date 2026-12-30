@@ -38,6 +38,9 @@ const _edgeWay = 10;
 /** How long the system may take to give the window the half of the screen after the release, in milliseconds. */
 const _halfLimit = 2000;
 
+/** How far above its middle a tab is pressed, which on macOS lies under the title bar, by which the user moves it. */
+const _titleBarShift = process.platform === "darwin" ? 6 : 0;
+
 /** How far inside the window a drag takes hold of an edge. */
 const _edgeInset = 2;
 
@@ -298,12 +301,13 @@ export const WindowChecks: readonly ICheck[] = [
             const before = PlaceOf(await app.Settled());
             const [left, top, width, height] = before;
             const middle = top + Math.round(height / 2);
-            await app.Press(await app.Spot("[role=tab]"));
+            const [tabLeft, tabTop] = await app.Spot("[role=tab]");
+            await app.Press([tabLeft, tabTop - _titleBarShift]);
             // The app has to dock with what the last move tells, because no other one follows.
             await app.Input({ Move: [left + 40, middle] }, { Up: 1 });
             await app.Until("the first page docked beside the second", () => probe.Pages().endsWith("one* | two"));
             const [fromLeft, fromTop] = await app.Spot("[role=tab]");
-            await app.Press([fromLeft, fromTop]);
+            await app.Press([fromLeft, fromTop - _titleBarShift]);
             await app.Input(...[0.25, 0.5, 0.75, 1].flatMap((part): readonly InputStep[] => [{ Pause: 2 }, { Move: [
                 Math.round(fromLeft + (left + width / 2 - fromLeft) * part),
                 Math.round(fromTop + (middle - fromTop) * part),

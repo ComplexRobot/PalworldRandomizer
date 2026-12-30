@@ -35,6 +35,9 @@ export class MacMachine implements IMachine {
     /** The file with the script of the probe. */
     private readonly _script: string;
 
+    /** Whether the next app has to release the mouse first. */
+    private _mustRelease = false;
+
     /** The number of starts so far. */
     private _starts = 0;
 
@@ -51,12 +54,24 @@ export class MacMachine implements IMachine {
         const app = await this.Open(start, false);
         // An app that another program starts can stay behind the window that had the keys before.
         await app.BringToFront();
+
+        if (this._mustRelease) {
+            await app.Input([{ Up: 1 }]);
+            this._mustRelease = false;
+        }
+
         return app;
     }
 
     /** IMachine. */
     public StartApart(start: IAppStart): Promise<MacApp> {
         return this.Open(start, true);
+    }
+
+    /** IMachine. A failed check can leave the mouse pressed, and only an app can release it. */
+    public Renew(): Promise<void> {
+        this._mustRelease = true;
+        return Promise.resolve();
     }
 
     /** Ends the program with the window of the drags. */

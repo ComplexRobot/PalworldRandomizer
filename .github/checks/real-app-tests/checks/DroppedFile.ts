@@ -1,5 +1,6 @@
 import type { App } from "../driver/App.ts";
 import type { DraggedValue } from "../driver/DraggedValue.ts";
+import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { Stage } from "../driver/Stage.ts";
 import type { GameFileNames } from "../driver/UserData.ts";
@@ -26,18 +27,19 @@ async function HoldOver(app: App, [left, top]: readonly [number, number], box: s
 }
 
 /** Presses in the window of another program, which holds the value, and moves until the system carries it. */
-async function PickUp(stage: Stage, app: App, value: DraggedValue): Promise<void> {
-    const [left, top] = await stage.Source.Show(value);
+async function PickUp(source: IDragSource, app: App, value: DraggedValue): Promise<void> {
+    const [left, top] = await source.Show(value);
     await app.Input({ Move: [left, top] }, { Down: 1 }, ...[5, 10, 15, 20].flatMap(way =>
         [{ Pause: 1 }, { Move: [left + way, top] as const }]));
-    await stage.Source.WaitForDrag();
+    await source.WaitForDrag();
 }
 
-/** Drags the other file from the window of another program to the element, and drops it once the page marks the box. */
-export async function DropFile(stage: Stage, app: App, selector: string, box: string | null): Promise<void> {
+/** Drags the file from the window of another program to the element, and drops it once the page marks the box. */
+export async function DropFrom(source: IDragSource, app: App, file: string, selector: string,
+    box: string | null): Promise<void> {
     const goal = await app.Spot(selector);
     const archive = box === null ? await app.Spot(BoxOf("Archive")) : null;
-    await PickUp(stage, app, { File: stage.OtherFile() });
+    await PickUp(source, app, { File: file });
 
     // The page hears of a drag from its first moves on. Beside the boxes only the end of a mark tells that it did.
     if (archive !== null) {
@@ -45,8 +47,21 @@ export async function DropFile(stage: Stage, app: App, selector: string, box: st
     }
 
     await HoldOver(app, goal, box);
+
+    // WebKit on macOS tells the system with one move what the page answered to the one before. A release between the
+    // two drops nothing.
+    if (process.platform === "darwin") {
+        await app.Input({ Move: [goal[0] + 2, goal[1]] }, { Pause: 4 }, { Move: [goal[0] + 3, goal[1]] });
+        await app.Settled();
+    }
+
     await app.Input({ Up: 1 });
-    await stage.Source.End();
+    await source.End();
+}
+
+/** Does the same with a file that is none of the game. */
+export function DropFile(stage: Stage, app: App, selector: string, box: string | null): Promise<void> {
+    return DropFrom(stage.Source, app, stage.OtherFile(), selector, box);
 }
 
 /** Drops the value from the window of another program on the element of the class once the page hears it there. */
@@ -55,7 +70,7 @@ export async function DropOn(stage: Stage, app: App, value: DraggedValue, classN
     await app.Page(() => {
         probe.Heard.length = 0;
     });
-    await PickUp(stage, app, value);
+    await PickUp(stage.Source, app, value);
     let step = 0;
     await LookFor(`a drag that the page hears over ${className}`, async () => {
         step++;

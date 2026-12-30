@@ -29,6 +29,12 @@ const _pressDistance = 10;
 /** How far a drag goes before it waits for the system, beyond the reach of a click. */
 const _firstMove = 10;
 
+/**
+ * The milliseconds from a press until macOS moves the window with the pointer. A move before that leaves the window
+ * behind (#691), and nothing tells when macOS takes the drag over.
+ */
+const _macTakeOver = 50;
+
 /** The most pixels of a step of a hand. */
 const _glideStep = 40;
 
@@ -190,6 +196,11 @@ export class WindowMoves {
     /** Presses the point and moves on by the way in quick steps, with the button held at the end. */
     private async DragFast([left, top]: Point, [right, down]: Point): Promise<void> {
         await this._app.Press([left, top]);
+
+        if (process.platform === "darwin") {
+            await this._app.Input({ Pause: _macTakeOver });
+        }
+
         await this._app.Input(..._parts.flatMap((part): readonly InputStep[] =>
             [{ Pause: 4 }, { Move: [Math.round(left + right * part), Math.round(top + down * part)] }]));
         // Windows tells that it took over. A move in that very moment can leave the window beside the pointer.

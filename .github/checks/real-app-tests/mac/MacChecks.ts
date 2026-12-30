@@ -1,14 +1,25 @@
 import Assert from "node:assert/strict";
+import { CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
+    from "../checks/PageSteps.ts";
+import { WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
+import { RepeatInput } from "../driver/RepeatInput.ts";
 import type { Stage } from "../driver/Stage.ts";
+import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { MacApp } from "./MacApp.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
+
+/** The name of the .NET program of the app. */
+const _program = "PalworldRandomizer.AppProcess";
+
+/** What the error log says when the process of the page ended. */
+const _pageEnded = "The process of the page ended.";
 
 /** The middle of the green button over a window in full screen. The window itself reports another place there. */
 const _fullScreenButton = [62, 46] as const;
@@ -59,9 +70,27 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
         return family.length > 0 && family;
     }, () => system.Output, Limits.Load);
     await act(app, system);
-    Assert.equal(await system.Ended, 0, "the exit code of the app");
+    Assert.equal(await system.End(), 0, "the exit code of the app");
     await LookFor("the end of each process", () => ![page, ...programs.map(program => program.Id)]
         .some(id => system.IsRunning(id)), () => JSON.stringify(programs));
+}
+
+/** Chooses the file in the open dialog. Enter closes it only from the moment on that the dialog takes the key. */
+async function ChooseFile(stage: Stage, app: App, path: string): Promise<void> {
+    const system = MacAppOf(app);
+    await system.Select(path);
+    await RepeatInput(app, "the closed dialog", () => app.Keys("Enter"), () => system.State.Dialogs.length === 0,
+        problem => {
+            stage.CountRepeat(problem);
+        });
+    // The closed dialog fades over the window and takes the clicks until then.
+    await app.Window("the window on top with the keys", state => state.IsActive && system.State.IsOnTop);
+}
+
+/** The numbers of the .NET programs of the app. */
+async function ProgramsOf(app: MacApp): Promise<readonly number[]> {
+    const family = await app.Family();
+    return family.filter(({ Name: name }) => name.includes(_program)).map(({ Id: id }) => id);
 }
 
 /** The checks of what only macOS has. */
@@ -108,6 +137,67 @@ export const MacChecks: readonly ICheck[] = [
                 Assert.ok(button !== null, "the window has no red button");
                 await app.Input({ Move: button }, { Down: 1 }, { Up: 1 });
             });
+        },
+    },
+    {
+        Name: "A new user chooses both files in the dialog of macOS, which opens again where the user last was",
+        Kind: "Input",
+
+        /** Chooses each file by its path. */
+        async Run(stage) {
+            const user = stage.NewUser();
+            const { Archive: archive, Mappings: mappings } = user.GamePaths;
+            const app = await stage.Start(user);
+            await app.Until("the messages of a new user", () => probe.Toasts().length === 2);
+            await CloseToasts(app);
+            await OpenDialog(app, GameFileNames.Archive);
+            await ChooseFile(stage, app, archive);
+            await WaitForFiles(app, archive, "");
+            await OpenDialog(app, GameFileNames.Mappings);
+            await app.Window("the folder of the archive in the dialog", state =>
+                state.Dialogs[0]?.Folder === user.GameFolder);
+            await ChooseFile(stage, app, mappings);
+            await WaitForFiles(app, archive, mappings);
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
+        },
+    },
+    {
+        Name: "The empty strip moves the window exactly, and a click there leaves it",
+        Kind: "Window",
+
+        /** Clicks and drags the strip there and back. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            const moves = new WindowMoves(app, stage);
+
+            for (const distance of [20, -20]) {
+                await moves.QuickPress(0, 0);
+                await moves.FastDrag(distance);
+            }
+
+            await OpenTab(app);
+        },
+    },
+    {
+        Name: "A page that crashed comes back with a new .NET program in the place of the old one",
+        Kind: "Apart",
+
+        /** Ends the process of the page. */
+        async Run(stage) {
+            const user = stage.NewUserWithFiles();
+            const app = await stage.Start(user);
+            const system = MacAppOf(app);
+            await system.Phase("AppAnswered");
+            const before = await ProgramsOf(system);
+            Assert.equal(before.length, 1, "the .NET programs before");
+            process.kill(await system.PageProcess(), "SIGKILL");
+            await system.Phase("AppAnswered", 2);
+            await app.Until("the tab of the new page", () => probe.All("[role=tab]").length === 1);
+            await LookFor("one new .NET program", async () => {
+                const after = await ProgramsOf(system);
+                return after.length === 1 && after[0] !== before[0];
+            });
+            Assert.equal(user.ErrorLog.split(_pageEnded).length - 1, 1, `the entries of ${user.ErrorLog}`);
         },
     },
 ];

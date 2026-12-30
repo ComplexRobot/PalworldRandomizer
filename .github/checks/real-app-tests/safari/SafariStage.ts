@@ -92,7 +92,7 @@ export class SafariStage {
     /** Opens the app under an address of its own, where a user is new, and gives the page the keys. */
     public async Open(): Promise<void> {
         const address = await this._machine.Server.Serve();
-        await this.Load(() => this.App.Page(place => {
+        await this.Load(() => this.App.Page((place: string) => {
             setTimeout(() => {
                 location.href = place;
             });
@@ -124,7 +124,10 @@ export class SafariStage {
 
     /** Sends the input to the dialog until the test tells that it had its effect. */
     public async Repeat(what: string, send: () => Promise<void>, test: () => boolean): Promise<void> {
-        this._repeatCount += await RepeatInput(this.App, what, send, test);
+        await RepeatInput(this.App, what, send, test, problem => {
+            this._repeatCount++;
+            console.log(`Repeats an input: ${String(problem)}`);
+        });
     }
 
     /** Removes the folder. */

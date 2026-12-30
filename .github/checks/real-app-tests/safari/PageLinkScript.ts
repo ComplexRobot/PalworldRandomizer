@@ -6,7 +6,7 @@ import type { IPageMessage } from "./IPageMessage.ts";
 import type { IPageScript } from "./IPageScript.ts";
 
 /** Runs a text as a script of the page. */
-interface IScriptRunner {
+declare interface IScriptRunner {
     /** Runs the text and gives its value. */
     eval(text: string): Promise<string>;
 }

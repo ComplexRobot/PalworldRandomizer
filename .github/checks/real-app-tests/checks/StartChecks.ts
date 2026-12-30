@@ -35,10 +35,10 @@ export const StartChecks: readonly ICheck[] = [
             const { Title: title, Left: left, Top: top, Width: width, Height: height, ...state } = app.System.State;
             Assert.deepEqual([title, state.IsMaximized, state.IsMinimized, state.Dialogs],
                 ["Palworld Randomizer", false, false, []], "the window");
-            const [wide, high, ...page] = await app.Page(() =>
-                [screen.availWidth, screen.availHeight, innerWidth, innerHeight] as const);
+            const [wide, high, above, ...page] = await app.Page(() => [screen.availWidth, screen.availHeight,
+                Number(Reflect.get(screen, "availTop") ?? 0), innerWidth, innerHeight] as const);
             Assert.deepEqual(page, [width, height], "the size of the page");
-            Assert.ok(Math.abs(2 * left + width - wide) <= 2 && Math.abs(2 * top + height - high) <= 2,
+            Assert.ok(Math.abs(2 * left + width - wide) <= 2 && Math.abs(2 * (top - above) + height - high) <= 2,
                 `the window ${[left, top, width, height].join()} on a screen of ${String(wide)}x${String(high)}`);
             // Only X tells another program the least size of a window.
             Assert.deepEqual(state.LeastSize, process.platform === "linux" ? [480, 360] : undefined);

@@ -25,10 +25,18 @@ const _firstState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible
     IsMaximized: false, IsMinimized: false, IsMouseHeld: false, IsDragged: null, IsPageInPlace: true, PopUpCount: 0,
     Dialogs: [] } as const;
 
+/** Fails a step that nothing in Safari can do. */
+function NoSuchStep(reason: string): Promise<never> {
+    return Promise.reject(new Error(reason));
+}
+
 /** The real Safari with the app in its one tab. */
 export class SafariBrowser implements ISystem {
     /** ISystem. */
     public readonly Modifier = "Command";
+
+    /** ISystem. */
+    public readonly MoveError = 0;
 
     /** The link to the page. */
     private readonly _link: PageLink;
@@ -105,9 +113,34 @@ export class SafariBrowser implements ISystem {
         await this._helper.Input(steps);
     }
 
-    /** ISystem. Safari hides which file its dialog would take, so no path can go straight into it. */
+    /** ISystem. The probe runs among the scripts of the app. */
+    public EvaluateInApp(script: string): Promise<string> {
+        return this.Evaluate(script);
+    }
+
+    /** ISystem. */
     public Select(): Promise<void> {
-        return Promise.reject(new Error("The dialog of Safari takes a file only from the keys."));
+        return NoSuchStep("The dialog of Safari takes a file only from the keys.");
+    }
+
+    /** ISystem. */
+    public ChooseType(): Promise<void> {
+        return NoSuchStep("The dialog of Safari has no choice of types.");
+    }
+
+    /** ISystem. */
+    public ClickMessageButton(): Promise<void> {
+        return NoSuchStep("The browser version shows no message outside of its page.");
+    }
+
+    /** ISystem. */
+    public Minimize(): Promise<void> {
+        return NoSuchStep("No check minimizes Safari.");
+    }
+
+    /** ISystem. */
+    public Restore(): Promise<void> {
+        return NoSuchStep("No check minimizes Safari.");
     }
 
     /** ISystem. */

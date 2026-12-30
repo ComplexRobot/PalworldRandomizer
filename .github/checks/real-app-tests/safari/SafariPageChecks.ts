@@ -1,10 +1,9 @@
 import Assert from "node:assert/strict";
-import { DockAndBringBack } from "../driver/DockSteps.ts";
+import { OpenRandomizer, RandomizerLabels } from "../checks/RandomizerSteps.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
-import { OpenRandomizer, RandomizerLabels, WaitForSeed } from "../driver/RandomizerSteps.ts";
-import { ClickNewTab } from "../driver/TabSteps.ts";
 import { ChordSteps } from "../driver/TypedText.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
+import { ClickNewTab, DockAndBringBack } from "./TabSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -22,16 +21,17 @@ export const SafariPageChecks: readonly ISafariCheck[] = [
             await OpenRandomizer(app, "0", false);
             await app.ClickLabeled(RandomizerLabels.Lock);
             await app.ClickLabeled(RandomizerLabels.Seed);
-            await app.Until("the seed with the keys", label => document.activeElement === probe.Labeled(label),
+            await app.Until("the seed with the keys", (label: string) => document.activeElement === probe.Labeled(label),
                 RandomizerLabels.Seed);
             await app.Type("7654321");
             await app.Keys("Enter");
-            await WaitForSeed(app, "7654321", true);
+            await app.Until("the seed in its box without the keys", (label: string, seed: string) =>
+                probe.Labeled(label)?.value === seed, RandomizerLabels.Seed, "7654321");
             await stage.Load(() => app.Shortcut("r"));
             await ClickNewTab(app);
             await OpenRandomizer(app, "7654321", true);
             await app.ClickLabeled(RandomizerLabels.Restore);
-            await app.Until("the switch off", label => {
+            await app.Until("the switch off", (label: string) => {
                 const box = probe.Labeled(label);
                 return box instanceof HTMLInputElement && !box.checked;
             }, RandomizerLabels.Restore);
@@ -53,7 +53,7 @@ export const SafariPageChecks: readonly ISafariCheck[] = [
             for (const key of ["t", "w"]) {
                 await app.Input(...ChordSteps(["Control"], key));
                 await app.Until(`the end of Control+${key} on the page`,
-                    name => probe.Heard.some(event => event.Type === "keyup" && event.Key === name), key);
+                    (name: string) => probe.Heard.some(event => event.Type === "keyup" && event.Key === name), key);
             }
 
             Assert.equal(await app.Page(() => probe.Pages()), pages, "the tabs after Control+T and Control+W");
@@ -70,7 +70,6 @@ export const SafariPageChecks: readonly ISafariCheck[] = [
         /** Drags the tab to the left edge and back. */
         async Run(stage) {
             await stage.Open();
-            await ClickNewTab(stage.App);
             await DockAndBringBack(stage.App);
         },
     },

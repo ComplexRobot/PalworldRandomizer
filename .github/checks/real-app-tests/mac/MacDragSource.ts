@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
+import type { DraggedValue } from "../driver/DraggedValue.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import { LookFor } from "../driver/Waits.ts";
 
@@ -28,12 +29,17 @@ export class MacDragSource implements IDragSource {
     }
 
     /** IDragSource. */
-    public async Show(value: Parameters<IDragSource["Show"]>[0]): Promise<readonly [number, number]> {
+    public async Show(value: DraggedValue): Promise<readonly [number, number]> {
         const [left, top, size] = this._place;
         const offer = "File" in value ? `address ${pathToFileURL(value.File).href}` : `text ${value.Text}`;
         this._process.stdin?.write(`show ${this._place.join(" ")} ${offer}\n`);
         await this.Hear("ready");
         return [left + size / 2, top + size / 2];
+    }
+
+    /** IDragSource. macOS takes a drag over at once. */
+    public WaitForDrag(): Promise<void> {
+        return Promise.resolve();
     }
 
     /** IDragSource. */
