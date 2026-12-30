@@ -2,6 +2,7 @@
 
 use crate::DragOffer::DragOffer;
 use crate::Driver::Driver;
+use crate::SourceWord::SourceWord;
 use std::error::Error;
 use std::io::Stdout;
 use std::mem::ManuallyDrop;
@@ -14,21 +15,25 @@ use windows::Win32::System::Com::{DVASPECT_CONTENT, FORMATETC, IDataObject, STGM
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
 use windows::Win32::System::Ole::{CF_UNICODETEXT, DROPEFFECT_COPY, DROPEFFECT_LINK, OleInitialize};
+use windows::Win32::UI::Input::KeyboardAndMouse::VK_ESCAPE;
 use windows::Win32::UI::Shell::{
     BHID_DataObject, IShellItem, SHCreateDataObject, SHCreateItemFromParsingName, SHDoDragDrop,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     CreateWindowExW, DefWindowProcW, DispatchMessageW, GetMessageW, HWND_TOPMOST, IDC_ARROW, LoadCursorW, MSG,
-    PostMessageW, RegisterClassW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, WM_APP, WM_LBUTTONDOWN,
-    WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
+    PostMessageW, RegisterClassW, SWP_HIDEWINDOW, SWP_NOACTIVATE, SWP_SHOWWINDOW, SetWindowPos, WM_APP, WM_KEYDOWN,
+    WM_LBUTTONDOWN, WNDCLASSW, WS_EX_NOACTIVATE, WS_EX_TOOLWINDOW, WS_EX_TOPMOST, WS_POPUP,
 };
-use windows::core::{Error as WindowsError, HSTRING, Result, w};
+use windows::core::{Error as WindowsError, HSTRING, PCWSTR, Result, w};
 
 /// The message that tells the window of a new offer.
 const _offerMessage: u32 = WM_APP + 1;
 
-/// The window, which lives on a thread of its own, because a drag holds its thread. It tells the driver of itself:
-/// "ready" when it shows, "hidden" when it does not, and "ended" after a drag.
+/// The kind of the window.
+pub const Kind: &str = "Drag source";
+
+/// The window, which lives on a thread of its own, because a drag holds its thread. It tells the driver the words of
+/// `SourceWord`.
 pub(super) struct DragSource {
     /// The number by which Windows knows the window.
     _window: isize,
@@ -55,11 +60,18 @@ impl DragSource {
         })
     }
 
-    /// Shows the window with the offer, or hides it when the offer has no size.
+    /// Shows the window with the offer, or hides it when the offer has no size. A drag that still goes on ends first,
+    /// without an effect, because its loop takes the key Escape. The window itself does nothing with that.
     pub(super) fn Show(&self, offer: DragOffer) -> std::result::Result<(), Box<dyn Error>> {
+        let window = Some(HWND(self._window as *mut _));
         self._offers.send(offer)?;
-        // SAFETY: The message carries nothing.
-        unsafe { PostMessageW(Some(HWND(self._window as *mut _)), _offerMessage, WPARAM(0), LPARAM(0)) }?;
+
+        // SAFETY: The messages carry nothing but the number of a key.
+        unsafe {
+            PostMessageW(window, WM_KEYDOWN, WPARAM(VK_ESCAPE.0.into()), LPARAM(0))?;
+            PostMessageW(window, _offerMessage, WPARAM(0), LPARAM(0))?;
+        }
+
         Ok(())
     }
 }
@@ -72,28 +84,29 @@ fn MakeWindow() -> Result<HWND> {
         unsafe { DefWindowProcW(window, message, word, data) }
     }
 
-    // SAFETY: The names live as long as the program, and the thread of the window is this one.
+    let kind = HSTRING::from(Kind);
+
+    // SAFETY: The names live during the calls, and the thread of the window is this one.
     unsafe {
         OleInitialize(None)?;
         let program = GetModuleHandleW(None)?.into();
-        let kind = WNDCLASSW {
+        let class = WNDCLASSW {
             lpfnWndProc: Some(Take),
             hInstance: program,
-            lpszClassName: w!("Drag source"),
+            lpszClassName: PCWSTR(kind.as_ptr()),
             hbrBackground: HBRUSH((COLOR_HIGHLIGHT.0 + 1) as usize as *mut _),
             hCursor: LoadCursorW(None, IDC_ARROW)?,
             ..WNDCLASSW::default()
         };
 
-        if RegisterClassW(&raw const kind) == 0 {
+        if RegisterClassW(&raw const class) == 0 {
             return Err(WindowsError::from_thread());
         }
 
         let style = WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW | WS_EX_TOPMOST;
-        let name = kind.lpszClassName;
         CreateWindowExW(
             style,
-            name,
+            &kind,
             w!(""),
             WS_POPUP,
             0,
@@ -115,33 +128,46 @@ fn Follow(window: HWND, offers: &Receiver<DragOffer>, driver: &Driver<Stdout>) {
 
     // SAFETY: The function writes into the variable alone.
     while unsafe { GetMessageW(&raw mut message, None, 0, 0) }.0 > 0_i32 {
-        let done = match message.message {
-            _offerMessage => {
-                offer = offers.try_iter().last().unwrap_or(offer);
-                Place(window, &offer).map(|()| if offer.Size > 0_i32 { "ready" } else { "hidden" })
-            }
-            WM_LBUTTONDOWN => Drag(window, &offer).map(|()| "ended"),
-            _ => {
-                // SAFETY: The message is the one that Windows gave.
-                unsafe {
-                    DispatchMessageW(&raw const message);
-                }
+        if message.message == WM_LBUTTONDOWN {
+            let dragged = Drag(window, &offer).map(|()| SourceWord::Ended);
 
-                continue;
+            // An order during the drag ended it. The loop of the drag took the message of that order.
+            if let Some(next) = offers.try_iter().last() {
+                offer = next;
+                Tell(driver, Place(window, &offer));
+            } else {
+                Tell(driver, dragged);
             }
-        };
-
-        match done {
-            Ok(word) => driver.Tell("Source", &word),
-            Err(failure) => eprintln!("The window of the drags does not work: {failure}"),
+        } else if message.message == _offerMessage {
+            if let Some(next) = offers.try_iter().last() {
+                offer = next;
+                Tell(driver, Place(window, &offer));
+            }
+        } else {
+            // SAFETY: The message is the one that Windows gave.
+            unsafe {
+                DispatchMessageW(&raw const message);
+            }
         }
     }
 }
 
-/// Shows the window at the place of the offer, or hides it.
-fn Place(window: HWND, offer: &DragOffer) -> Result<()> {
+/// Tells the driver the word.
+fn Tell(driver: &Driver<Stdout>, word: Result<SourceWord>) {
+    match word {
+        Ok(word) => driver.Tell("Source", &word.Text()),
+        Err(failure) => eprintln!("The window of the drags does not work: {failure}"),
+    }
+}
+
+/// Shows the window at the place of the offer, or hides it when the offer has no size.
+fn Place(window: HWND, offer: &DragOffer) -> Result<SourceWord> {
     let size = offer.Size;
-    let change = if size > 0_i32 { SWP_SHOWWINDOW } else { SWP_HIDEWINDOW };
+    let (change, word) = if size > 0_i32 {
+        (SWP_SHOWWINDOW, SourceWord::Ready)
+    } else {
+        (SWP_HIDEWINDOW, SourceWord::Hidden)
+    };
 
     // SAFETY: The window belongs to this thread.
     unsafe {
@@ -154,8 +180,10 @@ fn Place(window: HWND, offer: &DragOffer) -> Result<()> {
             size,
             SWP_NOACTIVATE | change,
         )?;
-        UpdateWindow(window).ok()
+        UpdateWindow(window).ok()?;
     }
+
+    Ok(word)
 }
 
 /// Drags what the window offers until the user lets go of it.
@@ -204,7 +232,10 @@ fn TextData(text: &str) -> Result<IDataObject> {
         }
 
         start.copy_from_nonoverlapping(letters.as_ptr(), letters.len());
-        GlobalUnlock(memory)?;
+
+        // The function gives zero for the last lock too, and then no error.
+        GlobalUnlock(memory).or_else(|failure| failure.code().ok())?;
+
         let medium = STGMEDIUM {
             tymed: TYMED_HGLOBAL.0 as u32,
             u: STGMEDIUM_0 { hGlobal: memory },

@@ -6,6 +6,8 @@ use crate::Linux::MutterPointer::MutterPointer;
 use crate::Linux::WindowManager::WindowManager;
 use crate::Linux::XServer::XServer;
 use std::error::Error;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
 use x11rb::connection::Connection as _;
 use x11rb::protocol::xproto::{
     BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keysym,
@@ -31,10 +33,13 @@ pub(super) struct Input {
 }
 
 impl Input {
-    /// Connects to the X server, and to Mutter when it manages the windows. Lets no program hold up the input.
-    pub(super) fn Open(isUnderMutter: bool) -> Result<Self, Box<dyn Error>> {
+    /// Connects to the X server, and to Mutter when it manages the windows. Lets no program hold up the input. The value
+    /// tells the main thread whether a button of Mutter's pointer is down.
+    pub(super) fn Open(isUnderMutter: bool, isButtonDown: Arc<AtomicBool>) -> Result<Self, Box<dyn Error>> {
         let server = XServer::Open()?;
         server.Connection.xtest_grab_control(true)?;
+        // The keyboard that Mutter gets here can change the keys that the X server has.
+        let mutter = isUnderMutter.then(|| MutterPointer::Open(isButtonDown)).transpose()?;
         let setup = server.Connection.setup();
         let (firstCode, count) = (setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
         let mapping = server.Connection.get_keyboard_mapping(firstCode, count)?.reply()?;
@@ -42,18 +47,28 @@ impl Input {
         Ok(Self {
             _keys: keys.map(<[Keysym]>::to_vec).collect(),
             _manager: WindowManager::New(&server)?,
-            _mutter: isUnderMutter.then(MutterPointer::Open).transpose()?,
+            _mutter: mutter,
             _firstCode: firstCode,
             _server: server,
         })
     }
 
-    /// Returns once the window manager handled every event before this call.
-    pub(super) fn MeetManager(&mut self) -> Result<(), Box<dyn Error>> {
-        self._manager.Meet(&self._server)
+    /// Returns once the window manager handled all input before this call and moved a dragged window, and the X server
+    /// has what the window manager sent it then. Gives an error when that takes too long.
+    pub(super) fn Settle(&mut self) -> Result<(), Box<dyn Error>> {
+        let isMoving = self._mutter.as_mut().map_or(Ok(false), MutterPointer::Meet)?;
+        self._manager.Meet(&self._server)?;
+
+        if isMoving {
+            self._manager.WaitForRest(&self._server)?;
+        }
+
+        self._server.Connection.sync()?;
+        Ok(())
     }
 
-    /// Sends the steps, one right after the other, and returns once the X server took them.
+    /// Sends the steps, one right after the other, and returns once the X server took the keys, and Mutter a release of
+    /// its pointer. Mutter handles a move with a pressed button later.
     pub(super) fn Send(&mut self, steps: &[InputStep]) -> Result<(), Box<dyn Error>> {
         for &step in steps {
             match step {
@@ -68,6 +83,10 @@ impl Input {
                     Clock::Wait(time);
                 }
             }
+        }
+
+        if let Some(pointer) = self._mutter.as_mut().filter(|pointer| pointer.IsReleasing()) {
+            pointer.Meet()?;
         }
 
         self._server.Connection.sync()?;
@@ -85,7 +104,8 @@ impl Input {
     /// Presses the button, or releases it.
     fn Press(&mut self, button: u8, isDown: bool) -> Result<(), Box<dyn Error>> {
         if isDown {
-            self.MeetManager()?;
+            // A press that comes while xfwm4 still handles the last one gets lost.
+            self._manager.Meet(&self._server)?;
         }
 
         if let Some(pointer) = &mut self._mutter {

@@ -1,8 +1,11 @@
-//! The window of another program on macOS, from which the driver drags a file or a text. It takes an order on each
-//! line, "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", and when a drag
-//! ended, "ended".
+//! The window of another program on macOS, from which the driver drags a file or a text. It takes an order of
+//! `DragOffer` on each line, also during a drag, which then ends without an effect, and tells the words of
+//! `SourceWord`.
 
 use crate::DragOffer::DragOffer;
+use crate::InputStep::InputStep;
+use crate::Mac::Input::Input;
+use crate::SourceWord::SourceWord;
 use block2::RcBlock;
 use dispatch2::{MainThreadBound, run_on_main};
 use objc2::rc::Retained;
@@ -14,7 +17,7 @@ use objc2_app_kit::{
     NSPasteboardWriting, NSRectFill, NSScreen, NSView, NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask,
 };
 use objc2_foundation::{NSArray, NSNotification, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, NSURL};
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::io::stdin;
 use std::sync::Arc;
@@ -23,13 +26,29 @@ use std::thread;
 /// The side of the picture that goes along with the pointer.
 const _pictureSize: f64 = 16.0;
 
+/// The key Escape, which ends a drag without an effect.
+const _escape: u32 = 53;
+
+/// What the window does.
+#[derive(Default)]
+struct SourceState {
+    /// What a drag holds, or none while the window is hidden.
+    pub Offer: RefCell<Option<DragOffer>>,
+    /// Whether the driver still has to learn that the window shows.
+    pub IsAwaited: Cell<bool>,
+    /// Whether a drag goes on.
+    pub IsDragging: Cell<bool>,
+    /// Whether an order came during the drag, which waits for its end.
+    pub IsStopped: Cell<bool>,
+}
+
 define_class!(
     /// What the window shows, which starts a drag at each press.
     // SAFETY: NSView asks nothing of a class that takes over these methods, and this one has no Drop.
     #[unsafe(super(NSView))]
     #[thread_kind = MainThreadOnly]
     #[name = "SourceView"]
-    #[ivars = RefCell<DragOffer>]
+    #[ivars = SourceState]
     struct SourceView;
 
     impl SourceView {
@@ -42,7 +61,9 @@ define_class!(
         /// Starts a drag of the offer.
         #[unsafe(method(mouseDown:))]
         fn MouseDown(&self, event: &NSEvent) {
-            self.Drag(event);
+            if let Err(failure) = self.Drag(event) {
+                eprintln!("The window of the drags does not work: {failure}");
+            }
         }
     }
 
@@ -57,10 +78,17 @@ define_class!(
             NSDragOperation::Copy
         }
 
-        /// Tells the driver of the end of a drag.
+        /// Tells the driver of the end of a drag, or does what an order during the drag asked for.
         #[unsafe(method(draggingSession:endedAtPoint:operation:))]
         fn DragEnded(&self, _: &NSDraggingSession, _: NSPoint, _: NSDragOperation) {
-            println!("ended");
+            let state = self.ivars();
+            state.IsDragging.set(false);
+
+            if state.IsStopped.take() {
+                self.Place();
+            } else {
+                SourceWord::Ended.Say();
+            }
         }
     }
 
@@ -69,11 +97,7 @@ define_class!(
         /// Tells the driver once the window shows.
         #[unsafe(method(windowDidChangeOcclusionState:))]
         fn OcclusionChanged(&self, _: &NSNotification) {
-            let state = self.window().map(|window| window.occlusionState());
-
-            if state.is_some_and(|state| state.contains(NSWindowOcclusionState::Visible)) {
-                println!("ready");
-            }
+            self.TellReady();
         }
     }
 );
@@ -81,20 +105,72 @@ define_class!(
 impl SourceView {
     /// Makes the view.
     fn New(thread: MainThreadMarker) -> Retained<Self> {
-        let view = Self::alloc(thread).set_ivars(RefCell::default());
+        let view = Self::alloc(thread).set_ivars(SourceState::default());
 
         // SAFETY: NSView has this method with this type.
         unsafe { msg_send![super(view), init] }
     }
 
+    /// Tells the driver once that the window shows.
+    fn TellReady(&self) {
+        let shown = self.window().map(|window| window.occlusionState());
+        let isShown = shown.is_some_and(|state| state.contains(NSWindowOcclusionState::Visible));
+
+        if isShown && self.ivars().IsAwaited.take() {
+            SourceWord::Ready.Say();
+        }
+    }
+
+    /// Shows the window with the offer of the line, or hides it. A drag that still goes on ends first.
+    fn Obey(&self, line: &str) {
+        let offer = match DragOffer::ReadOrder(line) {
+            Ok(offer) => offer,
+            Err(failure) => return eprintln!("{failure}"),
+        };
+        let state = self.ivars();
+        state.Offer.replace(offer);
+
+        if state.IsDragging.get() {
+            state.IsStopped.set(true);
+            Input::New().Send(&[InputStep::Key(_escape, true), InputStep::Key(_escape, false)]);
+        } else {
+            self.Place();
+        }
+    }
+
+    /// Hides the window, and shows it again when it has an offer.
+    fn Place(&self) {
+        let state = self.ivars();
+        let (offer, window) = (state.Offer.borrow(), self.window());
+        let screen = NSScreen::screens(self.mtm()).firstObject();
+        let Some((window, screen)) = window.zip(screen) else {
+            return eprintln!("The window of the drags has no screen.");
+        };
+        window.orderOut(None);
+        state.IsAwaited.set(offer.is_some());
+        let Some(offer) = &*offer else {
+            return SourceWord::Hidden.Say();
+        };
+        let (left, top, size) = (offer.Left.into(), f64::from(offer.Top), f64::from(offer.Size));
+        // The driver counts from the top of the screen, and AppKit from its bottom.
+        let corner = NSPoint::new(left, screen.frame().size.height - top - size);
+        window.setFrame_display(NSRect::new(corner, NSSize::new(size, size)), true);
+        window.orderFrontRegardless();
+        // AppKit tells of no change when the window was hidden only for this moment.
+        self.TellReady();
+    }
+
     /// Starts a drag of the offer at the press.
-    fn Drag(&self, event: &NSEvent) {
-        let offer = self.ivars().borrow();
+    fn Drag(&self, event: &NSEvent) -> Result<(), Box<dyn Error>> {
+        let state = self.ivars();
+        let offer = state.Offer.borrow();
+        let offer = offer.as_ref().ok_or("The hidden window got a press.")?;
         let value = NSString::from_str(&offer.Value);
-        let address = NSURL::URLWithString(&value).filter(|_| !offer.IsText);
-        let writer: Retained<ProtocolObject<dyn NSPasteboardWriting>> = match address {
-            Some(address) => ProtocolObject::from_retained(address),
-            None => ProtocolObject::from_retained(value),
+        let writer: Retained<ProtocolObject<dyn NSPasteboardWriting>> = if offer.IsText {
+            ProtocolObject::from_retained(value)
+        } else {
+            let address = NSURL::URLWithString(&value);
+            ProtocolObject::from_retained(address.ok_or_else(|| format!("{} is no address.", offer.Value))?)
         };
         let item = NSDraggingItem::initWithPasteboardWriter(NSDraggingItem::alloc(), &writer);
         let place = NSRect::new(event.locationInWindow(), NSSize::new(_pictureSize, _pictureSize));
@@ -108,6 +184,8 @@ impl SourceView {
         let source = ProtocolObject::from_ref(self);
         let session = self.beginDraggingSessionWithItems_event_source(&items, event, source);
         session.setAnimatesToStartingPositionsOnCancelOrFail(false);
+        state.IsDragging.set(true);
+        Ok(())
     }
 }
 
@@ -130,7 +208,7 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     let window = Arc::new(MainThreadBound::new(MakeWindow(thread), thread));
     thread::spawn(move || {
         let lines = stdin().lines().map_while(Result::ok);
-        lines.for_each(|line| window.get_on_main(|(window, view)| Obey(window, view, &line)));
+        lines.for_each(|line| window.get_on_main(|(_, view)| view.Obey(&line)));
         run_on_main(|thread| NSApplication::sharedApplication(thread).terminate(None));
     });
     app.run();
@@ -152,19 +230,4 @@ fn MakeWindow(thread: MainThreadMarker) -> (Retained<NSPanel>, Retained<SourceVi
     window.setLevel(NSFloatingWindowLevel);
     window.setHidesOnDeactivate(false);
     (window, view)
-}
-
-/// Shows the window with the offer of the line, or hides it.
-fn Obey(window: &NSPanel, view: &SourceView, line: &str) {
-    let screen = NSScreen::screens(window.mtm()).firstObject();
-    let offer = line.strip_prefix("show ").and_then(DragOffer::Read);
-    let Some((screen, offer)) = screen.zip(offer) else {
-        return window.orderOut(None);
-    };
-    let (left, top, size) = (offer.Left.into(), f64::from(offer.Top), f64::from(offer.Size));
-    // The driver counts from the top of the screen, and AppKit from its bottom.
-    let corner = NSPoint::new(left, screen.frame().size.height - top - size);
-    view.ivars().replace(offer);
-    window.setFrame_display(NSRect::new(corner, NSSize::new(size, size)), true);
-    window.orderFrontRegardless();
 }

@@ -2,7 +2,8 @@
 //! over the protocol of the browser. The program takes these orders:
 //! - W with a process tells of the windows of the process from now on.
 //! - I sends the steps of input.
-//! - S answers once the app came to rest.
+//! - S answers once the threads of the app and its web view handled all input before it. It fails when that takes too
+//!   long. The page can still have work to do.
 //! - C with a path puts it into the open dialog for a file, and T with a name has that show the files of the type.
 //! - Q gives what the open message says, and B with a label clicks its button.
 //! - M minimizes the window, R brings it back, and F brings it to the front.
@@ -12,18 +13,21 @@
 //!   file, and gives its name. X closes the file.
 //! - V with 1 or 0 turns the contrast theme of Windows on or off.
 //! - G with a step sets the scale of the display, in steps from 100 percent, and gives the step before.
-//! - H with points of the screen gives the part of a window at each, and N the kind of the window at one.
+//! - H with points of the screen gives a line for each: the part of the window there and what `Describe` tells of that.
+//!   N gives the kind of the window at one point, and U a line for each window that shows above that of the app.
 //! - D with an offer of `DragOffer` shows the window of the drags, or hides it for the size 0.
 
+use crate::Answer::{Answer, Nothing};
+use crate::Clock::Repeat;
 use crate::DragOffer::DragOffer;
-use crate::Driver::{Driver, Nothing};
+use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::Order::Order;
 use crate::Windows::AppWindows::AppWindows;
 use crate::Windows::DragSource::DragSource;
 use crate::Windows::Process::Process;
 use crate::Windows::Relative::{FamilyOf, Relative};
-use crate::Windows::Window::{Ask, KindOf, WindowAt};
+use crate::Windows::Window::{Ask, Describe, KindOf, WindowAt};
 use crate::Windows::{Dialogs, Input, Machine};
 use std::error::Error;
 use std::fs::File;
@@ -37,6 +41,9 @@ use windows::Win32::UI::WindowsAndMessaging::WM_NCHITTEST;
 /// The time between two looks at the windows. No single event tells of each change.
 const _lookPause: Duration = Duration::from_millis(4);
 
+/// The longest wait for the text of a message.
+const _textLimit: Duration = Duration::from_secs(1);
+
 /// The most milliseconds of the wait for a window that tells its part at a point.
 const _partWait: u32 = 1000;
 
@@ -45,9 +52,6 @@ const _half: i32 = 0xFFFF;
 
 /// The number of those bits.
 const _halfBits: i32 = 16;
-
-/// What an order gives.
-type Answer = Result<String, Box<dyn Error>>;
 
 /// The app of the helper.
 struct App {
@@ -127,7 +131,7 @@ impl Helper {
         let windows = &app.Windows;
 
         match letter {
-            'S' => windows.Settle(),
+            'S' => windows.Settle()?,
             'C' => {
                 let done = windows
                     .OpenDialog()
@@ -148,12 +152,13 @@ impl Helper {
                 done.ok_or("No message with this button is open.")?;
             }
             'Q' => {
-                return Ok(windows
-                    .OpenDialog()
-                    .map(Dialogs::MessageText)
-                    .transpose()?
-                    .unwrap_or_default());
+                // A message that opens or closes at this moment gives an error for a part that is gone.
+                let text = Repeat(_textLimit, || {
+                    windows.OpenDialog().map(Dialogs::MessageText).transpose()
+                })?;
+                return Ok(text.unwrap_or_default());
             }
+            'U' => return Ok(windows.Above()?),
             'M' => windows.Minimize()?,
             'R' => windows.Restore()?,
             'F' => windows.BringToFront()?,
@@ -191,7 +196,7 @@ impl Helper {
 
     /// Shows the window of the drags with the offer, or hides it.
     fn ShowSource(&mut self, offer: &str) -> Result<(), Box<dyn Error>> {
-        let offer = DragOffer::Read(offer).ok_or("The order names no offer.")?;
+        let offer = DragOffer::Read(offer)?;
         let source = match self._source.take() {
             Some(source) => source,
             None => DragSource::Start(Arc::clone(&self._driver))?,
@@ -200,15 +205,17 @@ impl Helper {
     }
 }
 
-/// The parts of windows at the points, by the codes that windows give to Windows, each with a space after it.
+/// The windows at the points, each on a line: the part there, by the code that the window gives to Windows, and what the
+/// window is.
 fn PartsAt(points: &str) -> Answer {
     points
         .split_whitespace()
         .map(|text| {
             let (left, top) = PointOf(text)?;
             let place = (top & _half) << _halfBits | (left & _half);
-            let part = Ask(WindowAt((left, top)), WM_NCHITTEST, 0, place as isize, _partWait);
-            Ok(format!("{} ", part.unwrap_or_default() as i32))
+            let window = WindowAt((left, top));
+            let part = Ask(window, WM_NCHITTEST, 0, place as isize, _partWait).unwrap_or_default() as i32;
+            Ok(format!("{part}\t{}\n", Describe(window)))
         })
         .collect()
 }

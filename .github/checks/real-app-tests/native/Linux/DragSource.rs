@@ -1,11 +1,12 @@
-//! The window of another program on Linux, from which the driver drags a file or a text. It takes an order on each
-//! line, "show" with an offer of `DragOffer` and "hide". It tells when the window shows, "ready", when the window
-//! manager took over a drag, "taken-over", and when a drag ended, "ended".
+//! The window of another program on Linux, from which the driver drags a file or a text. It takes an order of
+//! `DragOffer` on each line, also during a drag, which then ends without an effect, and tells the words of
+//! `SourceWord`.
 
 use crate::DragOffer::DragOffer;
+use crate::SourceWord::SourceWord;
 use gdkx11::X11Window;
 use gtk::ffi::gtk_widget_get_type;
-use gtk::gdk::{Atom, DragAction, ModifierType};
+use gtk::gdk::{Atom, DragAction, DragContext, ModifierType};
 use gtk::glib::ffi::{GFALSE, GTRUE, gboolean, gpointer};
 use gtk::glib::gobject_ffi::{
     GSignalInvocationHint, GValue, g_signal_add_emission_hook, g_signal_lookup, g_value_get_object,
@@ -28,8 +29,10 @@ use std::thread;
 struct Source {
     /// The window, which has no frame, so that no window manager places it.
     _window: Window,
-    /// What a drag holds.
-    _offer: Rc<RefCell<DragOffer>>,
+    /// What a drag holds, or none while the window is hidden.
+    _offer: RefCell<Option<DragOffer>>,
+    /// The drag that goes on and that no later order ended.
+    _drag: RefCell<Option<DragContext>>,
 }
 
 /// Shows and hides the window as the driver says, until it ends.
@@ -53,53 +56,83 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
 }
 
 /// Hands the orders to the main thread, on which alone GTK runs.
-fn Listen(source: &Arc<ThreadGuard<Source>>) -> io::Result<()> {
-    for line in stdin().lines() {
+fn Listen(source: &Arc<ThreadGuard<Rc<Source>>>) -> io::Result<()> {
+    stdin().lines().try_for_each(|line| {
         let line = line?;
         let source = Arc::clone(source);
         idle_add_once(move || source.get_ref().Obey(&line));
-    }
-
-    Ok(())
+        Ok(())
+    })
 }
 
 impl Source {
     /// Makes the window, whose drags copy.
-    fn New() -> Self {
-        let window = Window::new(WindowType::Popup);
-        let offer = Rc::new(RefCell::new(DragOffer::default()));
-        let dragged = Rc::clone(&offer);
+    fn New() -> Rc<Self> {
+        let source = Rc::new(Self {
+            _window: Window::new(WindowType::Popup),
+            _offer: RefCell::default(),
+            _drag: RefCell::default(),
+        });
+        let window = &source._window;
         window.drag_source_set(ModifierType::BUTTON1_MASK, &[], DragAction::COPY);
         window.connect_map_event(|_, _| {
-            println!("ready");
+            SourceWord::Ready.Say();
             Propagation::Proceed
         });
-        window.connect_drag_data_get(move |_, _, data, _, _| {
-            let offer = dragged.borrow();
-
-            if offer.IsText {
-                data.set_text(&offer.Value);
-            } else {
-                data.set_uris(&[&offer.Value]);
-            }
+        let own = Rc::clone(&source);
+        window.connect_drag_begin(move |window, drag| {
+            own._drag.replace(Some(drag.clone()));
+            AskManager(window.clone());
         });
-        window.connect_drag_begin(|window, _| AskManager(window.clone()));
         window.connect_selection_received(|_, data, _| {
             if data.length() > 0_i32 {
-                println!("taken-over");
+                SourceWord::TakenOver.Say();
             }
         });
-        window.connect_drag_end(|_, _| println!("ended"));
-        Self {
-            _window: window,
-            _offer: offer,
+        let own = Rc::clone(&source);
+        window.connect_drag_data_get(move |_, _, data, _, _| match &*own._offer.borrow() {
+            Some(offer) if offer.IsText => {
+                data.set_text(&offer.Value);
+            }
+            Some(offer) => {
+                data.set_uris(&[&offer.Value]);
+            }
+            None => (),
+        });
+        // GTK would show the picture of a failed drag flying back for half a second, and break a drag that starts then.
+        window.connect_drag_failed(|_, _, _| Propagation::Stop);
+        let own = Rc::clone(&source);
+        window.connect_drag_end(move |_, _| {
+            // A drag that an order ended tells nothing, and that order goes on now.
+            if own._drag.take().is_some() {
+                SourceWord::Ended.Say();
+            } else {
+                own.Place();
+            }
+        });
+        source
+    }
+
+    /// Shows the window with the offer of the line, or hides it. A drag that still goes on ends first.
+    fn Obey(&self, line: &str) {
+        let offer = match DragOffer::ReadOrder(line) {
+            Ok(offer) => offer,
+            Err(failure) => return eprintln!("{failure}"),
+        };
+        self._offer.replace(offer);
+
+        match self._drag.take() {
+            Some(drag) => drag.drag_cancel(),
+            None => self.Place(),
         }
     }
 
-    /// Shows the window with the offer of the line, or hides it.
-    fn Obey(&self, line: &str) {
-        let Some(offer) = line.strip_prefix("show ").and_then(DragOffer::Read) else {
-            return self._window.hide();
+    /// Hides the window, and shows it again when it has an offer. Only a window that was hidden tells that it shows.
+    fn Place(&self) {
+        self._window.hide();
+        let offer = self._offer.borrow();
+        let Some(offer) = &*offer else {
+            return SourceWord::Hidden.Say();
         };
         self._window.drag_source_set_target_list(None);
 
@@ -111,7 +144,6 @@ impl Source {
 
         self._window.move_(offer.Left, offer.Top);
         self._window.resize(offer.Size, offer.Size);
-        self._offer.replace(offer);
         self._window.show_all();
     }
 }

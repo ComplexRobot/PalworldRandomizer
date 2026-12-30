@@ -1,10 +1,12 @@
 //! Questions to any window, which can belong to a program that hangs.
 
+use crate::Windows::Process::Process;
 use std::ptr::from_mut;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, WPARAM};
+use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, FindWindowExW, GetClassNameW, GetWindowThreadProcessId, SMTO_ABORTIFHUNG,
-    SendMessageTimeoutW, WM_GETTEXT, WNDENUMPROC, WindowFromPoint,
+    EnumChildWindows, EnumWindows, FindWindowExW, GetClassNameW, GetWindowRect, GetWindowThreadProcessId,
+    IsWindowVisible, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT, WNDENUMPROC, WindowFromPoint,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, Result};
 
@@ -70,6 +72,58 @@ pub(super) fn ProcessOf(window: HWND) -> u32 {
     }
 
     process
+}
+
+/// The thread that takes the messages of the window.
+pub(super) fn ThreadOf(window: HWND) -> u32 {
+    // SAFETY: The function only looks up a window.
+    unsafe { GetWindowThreadProcessId(window, None) }
+}
+
+/// The kind of the window, the name of its program and its left, top, right and bottom on the screen, with a tab between
+/// them. A person reads them after a failure.
+pub(super) fn Describe(window: HWND) -> String {
+    let RECT {
+        left,
+        top,
+        right,
+        bottom,
+    } = PlaceOf(window).unwrap_or_default();
+    let program = Process::Open(ProcessOf(window)).and_then(|process| process.ProgramPath());
+    let program = program.map_or_else(
+        |failure| failure.message(),
+        |path| path.rsplit('\\').next().unwrap_or_default().to_owned(),
+    );
+    format!("{}\t{program}\t{left},{top},{right},{bottom}", KindOf(window))
+}
+
+/// The windows of all programs that show above the window, from front to back.
+pub(super) fn WindowsAbove(window: HWND) -> Result<Vec<HWND>> {
+    let above = TopWindows()?.into_iter().take_while(|&other| other != window);
+    Ok(above.filter(|&other| IsShown(other) && !IsCloaked(other)).collect())
+}
+
+/// Whether the window shows.
+pub(super) fn IsShown(window: HWND) -> bool {
+    // SAFETY: The function only looks up a window.
+    unsafe { IsWindowVisible(window) }.as_bool()
+}
+
+/// Whether Windows hides a window that counts as one that shows, such as one of an app that sleeps.
+fn IsCloaked(window: HWND) -> bool {
+    let mut reason = 0_u32;
+    let size = size_of_val(&reason) as u32;
+    // SAFETY: The function writes a number of this size into the variable.
+    let answer = unsafe { DwmGetWindowAttribute(window, DWMWA_CLOAKED, (&raw mut reason).cast(), size) };
+    answer.is_ok() && reason != 0
+}
+
+/// The place of the window on the screen, or none for a window that is gone.
+pub(super) fn PlaceOf(window: HWND) -> Option<RECT> {
+    let mut place = RECT::default();
+    // SAFETY: The function writes into the variable alone.
+    unsafe { GetWindowRect(window, &raw mut place) }.ok()?;
+    Some(place)
 }
 
 /// The window at the point of the screen.

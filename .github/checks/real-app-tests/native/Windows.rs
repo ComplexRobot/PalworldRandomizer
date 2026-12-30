@@ -8,4 +8,5 @@ mod Input;
 mod Machine;
 mod Process;
 mod Relative;
+mod Rest;
 mod Window;

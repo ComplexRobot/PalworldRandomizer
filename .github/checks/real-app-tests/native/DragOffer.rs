@@ -1,5 +1,7 @@
 //! What the driver drags from the window of another program.
 
+use std::error::Error;
+
 /// The place of the window and what a drag from it holds.
 #[derive(Clone, Default)]
 pub(crate) struct DragOffer {
@@ -16,15 +18,28 @@ pub(crate) struct DragOffer {
 }
 
 impl DragOffer {
-    /// Reads the numbers, the kind of the value and the value, with a space between them. Gives none for another text.
-    pub(crate) fn Read(text: &str) -> Option<Self> {
-        let mut parts = text.splitn(5, ' ');
-        Some(Self {
-            Left: parts.next()?.parse().ok()?,
-            Top: parts.next()?.parse().ok()?,
-            Size: parts.next()?.parse().ok()?,
-            IsText: parts.next()? == "text",
-            Value: parts.next()?.to_owned(),
+    /// Reads the numbers, the kind of the value and the value, with a space between them.
+    pub(crate) fn Read(text: &str) -> Result<Self, Box<dyn Error>> {
+        let parts = text.splitn(5, ' ').collect::<Vec<_>>();
+        let &[left, top, size, kind, value] = parts.as_slice() else {
+            return Err(format!("An offer has three numbers, a kind and a value, and not \"{text}\".").into());
+        };
+        Ok(Self {
+            Left: left.parse()?,
+            Top: top.parse()?,
+            Size: size.parse()?,
+            IsText: kind == "text",
+            Value: value.to_owned(),
         })
+    }
+
+    /// Reads an order for the window: "show" with an offer, or "hide", which gives none.
+    #[cfg(unix)]
+    pub(crate) fn ReadOrder(line: &str) -> Result<Option<Self>, Box<dyn Error>> {
+        match line.split_once(' ') {
+            None if line == "hide" => Ok(None),
+            Some(("show", offer)) => Self::Read(offer).map(Some),
+            _ => Err(format!("The window of the drags does not know the order \"{line}\".").into()),
+        }
     }
 }
