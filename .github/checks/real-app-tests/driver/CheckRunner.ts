@@ -151,7 +151,9 @@ export class CheckRunner {
             check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
 
         if (failure !== null) {
-            failure += `\nThe last states and inputs:\n${shared?.History ?? ""}${stage.History}`;
+            const above = `${await shared?.WindowsAbove() ?? ""}${await stage.WindowsAbove()}`;
+            failure += `\nThe windows above the app:\n${above}\nThe last states and inputs:\n${shared?.History ?? ""}`
+                + stage.History;
         }
 
         const time = Math.round(performance.now() - start);

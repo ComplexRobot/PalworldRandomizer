@@ -1,6 +1,5 @@
 import { App } from "./App.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
-import type { IWindowState } from "./IWindowState.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
@@ -24,10 +23,12 @@ interface IOpenApp {
     readonly Start: string;
 }
 
-/** What of a window has to be as it was at the start before another check gets the app. */
-function RestingState(state: IWindowState): string {
+/** What of the window has to be as it was at the start before another check gets the app, and what may cover it. */
+async function RestingState(app: RunningApp): Promise<string> {
+    const state = app.State;
     const { Left: left, Top: top, Width: width, Height: height, IsActive: isActive, IsMaximized: isMaximized } = state;
-    return JSON.stringify([left, top, width, height, isActive, isMaximized, state.PopUpCount, state.Dialogs.length]);
+    return JSON.stringify([left, top, width, height, isActive, isMaximized, state.PopUpCount, state.Dialogs.length,
+        await app.WindowsAbove()]);
 }
 
 /** Whether the app runs and has the window that it had at its start. */
@@ -37,7 +38,7 @@ async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
     }
 
     await app.Running.Settle();
-    return RestingState(app.Running.State) === app.Start;
+    return await RestingState(app.Running) === app.Start;
 }
 
 /** Whether the settings of the user name the files of the game that the user chose at first. */
@@ -91,6 +92,11 @@ export class SharedApp implements ISharedApp {
         return this._app?.Stage.History ?? "";
     }
 
+    /** The windows of other programs that cover the app, for the text of a failure. */
+    public async WindowsAbove(): Promise<string> {
+        return await this._app?.Stage.WindowsAbove() ?? "";
+    }
+
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
@@ -140,7 +146,7 @@ export class SharedApp implements ISharedApp {
             await running.Phase("UIShown");
             const app = new App(running);
             await WaitForUse(app, running);
-            this._app = { Running: running, User: user, Stage: stage, Start: RestingState(running.State) };
+            this._app = { Running: running, User: user, Stage: stage, Start: await RestingState(running) };
             return app;
         } catch (error: unknown) {
             const history = stage.History;

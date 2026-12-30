@@ -142,6 +142,9 @@ export abstract class RunningApp implements ISystem {
     /** What the open message of the app says, as a user reads it. */
     public abstract MessageText(): Promise<string>;
 
+    /** The windows of all programs that show above that of the app, for the text of a failure. */
+    public abstract WindowsAbove(): Promise<string>;
+
     /** Whether the process of the number runs. */
     public abstract IsRunning(id: number): boolean;
 

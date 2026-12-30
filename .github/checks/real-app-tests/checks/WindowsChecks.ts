@@ -75,9 +75,10 @@ async function RequireMaximizePlace(app: App): Promise<void> {
     let problem = "";
     await LookFor("the maximize button of Windows in the place of that of the page", async () => {
         const points = await PointsAtMaximize(app);
-        const found = (await OnWindows(app).PartsAt(points)).map(part => part === _maximizeButton).join();
-        problem = `Windows finds ${found} at ${points.join(" ")}, and not ${expected}.`;
-        return found === expected;
+        const found = await OnWindows(app).PartsAt(points);
+        problem = `Windows finds, and not ${expected}: ${found.map(({ Part: part, Window: window }, place) =>
+            `${String(part === _maximizeButton)} at ${String(points[place])} in ${window}`).join("; ")}.`;
+        return found.map(({ Part: part }) => part === _maximizeButton).join() === expected;
     }, () => problem);
 }
 
@@ -236,7 +237,7 @@ export const WindowsChecks: readonly ICheck[] = [
             await RequireMaximizePlace(app);
             const edge = [middle, top + 2] as const;
             await LookFor("the edge above the maximize button", async () =>
-                (await OnWindows(app).PartsAt([edge]))[0] === _topEdge);
+                (await OnWindows(app).PartsAt([edge]))[0]?.Part === _topEdge);
             const moves = new WindowMoves(app, stage);
             await moves.DragEdge("the edge above the maximize button", edge, [0, 10],
                 [left, top + 10, width, height - 10]);

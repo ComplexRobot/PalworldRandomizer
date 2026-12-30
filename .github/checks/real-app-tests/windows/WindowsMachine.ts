@@ -20,6 +20,9 @@ const _restPoint = "1018,700";
 /** The kinds of windows that Explorer shows as the desktop. */
 const _desktopKinds: readonly string[] = ["SysListView32", "SHELLDLL_DefView", "WorkerW", "Progman"];
 
+/** The kinds of the popups of Explorer: the snap layouts, and one that stayed open in the tests. */
+const _popupKinds: readonly string[] = ["Xaml_WindowedPopupClass", "Microsoft.UI.Content.PopupWindowSiteBridge"];
+
 /** The one screen of a machine with Windows. */
 export class WindowsMachine implements IMachine {
     /** IMachine. */
@@ -41,10 +44,7 @@ export class WindowsMachine implements IMachine {
         this.Source = new WindowsHelper(this._helper);
     }
 
-    /**
-     * IMachine. Explorer can keep a popup of its own open over the place of the next app, such as one of its snap
-     * layouts. Only a new Explorer has none. Windows starts it by itself once the old one ended.
-     */
+    /** IMachine. */
     public async Renew(): Promise<void> {
         await this.Source.Order("I", _release);
         await this.Rest();
@@ -52,9 +52,7 @@ export class WindowsMachine implements IMachine {
         await this.Source.Order("V", "0");
         this.Source.Close();
         this.Source = new WindowsHelper(this._helper);
-        spawnSync("taskkill", ["/F", "/IM", "explorer.exe"]);
-        await LookFor("the desktop of a new Explorer", async () =>
-            _desktopKinds.includes(await this.Source.Order("N", _restPoint)), () => "", Limits.Load);
+        await this.RenewExplorer();
     }
 
     /** IMachine. */
@@ -67,6 +65,12 @@ export class WindowsMachine implements IMachine {
         await this.Rest();
         const app = await WindowsApp.Start(this._program, this._helper, start);
         await app.Phase("SplashShown");
+        const above = await app.WindowsAbove();
+
+        if (_popupKinds.some(kind => above.includes(kind))) {
+            console.log(`Replaces the Explorer of Windows, which covers the app: ${above}`);
+            await this.RenewExplorer();
+        }
 
         // A user who opens the app gives it the keys. Windows can refuse them to an app that a program opens.
         if (!app.State.IsActive) {
@@ -84,5 +88,15 @@ export class WindowsMachine implements IMachine {
     /** Ends the helper. */
     public Close(): void {
         this.Source.Close();
+    }
+
+    /**
+     * Has Windows start a new Explorer. The old one can keep a popup open over the place where the apps open,
+     * which takes the clicks there. The new one has none. Windows starts it by itself once the old one ended.
+     */
+    private async RenewExplorer(): Promise<void> {
+        spawnSync("taskkill", ["/F", "/IM", "explorer.exe"]);
+        await LookFor("the desktop of a new Explorer", async () =>
+            _desktopKinds.includes(await this.Source.Order("N", _restPoint)), () => "", Limits.Load);
     }
 }

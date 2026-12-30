@@ -79,10 +79,22 @@ export class WindowsApp extends RunningApp {
         await this.Order("F", "\n");
     }
 
-    /** What Windows finds at each point of the screen, by the numbers that windows give to their parts. */
-    public async PartsAt(points: readonly (readonly [number, number])[]): Promise<readonly number[]> {
+    /**
+     * What Windows finds at each point of the screen: the number that the window there gives to its part, and the kind,
+     * the program and the place of that window.
+     */
+    public async PartsAt(points: readonly (readonly [number, number])[]):
+    Promise<readonly Readonly<{ Part: number; Window: string }>[]> {
         const answer = await this.Order("H", `${points.map(point => point.join(",")).join(" ")}\n`);
-        return answer.trim().split(" ").map(Number);
+        return answer.trimEnd().split("\n").map(line => {
+            const [part, ...found] = line.split("\t");
+            return { Part: Number(part), Window: found.join(" ") };
+        });
+    }
+
+    /** RunningApp. */
+    public async WindowsAbove(): Promise<string> {
+        return (await this.Order("U", "\n")).replaceAll("\t", " ");
     }
 
     /** The kind of the window at the point of the screen. */

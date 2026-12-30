@@ -5,6 +5,7 @@ import Path from "node:path";
 import { App } from "./App.ts";
 import type { IDragSource } from "./IDragSource.ts";
 import type { IMachine } from "./IMachine.ts";
+import { InWords } from "./InWords.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import { UserData } from "./UserData.ts";
@@ -65,6 +66,13 @@ export class Stage {
     /** What the apps of the check told and got last, for the text of a failure. */
     public get History(): string {
         return this._apps.map(app => app.History).join("\n\n");
+    }
+
+    /** The windows of other programs that cover the apps of the check, for the text of a failure. */
+    public async WindowsAbove(): Promise<string> {
+        const above = await Promise.all(this._apps.filter(app => app.Process.exitCode === null).map(app =>
+            app.WindowsAbove().catch((error: unknown) => `not known: ${InWords(error)}`)));
+        return above.join("");
     }
 
     /** Counts an input that the check sends again, and tells what was wrong with the last one. */
