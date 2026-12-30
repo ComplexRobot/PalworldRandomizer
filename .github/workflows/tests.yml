@@ -483,8 +483,8 @@ jobs:
             os: windows-latest
           - name: Linux
             os: ubuntu-latest
-          # An Intel Mac, which tests Safari. The Mac with an Apple chip compiles its own in mac-tests.yml, because one
-          # workflow cannot wait for a job of another one.
+          # An Intel Mac, on which Safari is tested. Its files do not go into the desktop app, which runs only on a Mac
+          # with an Apple chip.
           - name: macOS
             os: macos-26-intel
     steps:
