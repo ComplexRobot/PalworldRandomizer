@@ -12,6 +12,9 @@ const _dataPaths: ReadonlyMap<NodeJS.Platform, string> = new Map([["darwin", "Li
 /** The name of the folder with the data of the app. */
 const _appFolder = "Palworld-Randomizer";
 
+/** The start of each entry of the error log: a line with the time. */
+const _entryStart = /^(?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\r?$)/mu;
+
 /** The folders of a user who is new to the app, and what the app keeps there. */
 export class UserData {
     /** The folder of the user. */
@@ -25,9 +28,6 @@ export class UserData {
 
     /** The folder with the two files of the game. */
     public readonly GameFolder: string;
-
-    /** What of the error log the check read. */
-    private _readLog = "";
 
     /** Makes the folders of the user. */
     public constructor(home: string) {
@@ -47,22 +47,14 @@ export class UserData {
             Mappings: Path.join(this.GameFolder, GameFileNames.Mappings) };
     }
 
-    /** What the error log holds. The check that reads it answers for all of that. */
+    /** What the error log holds. */
     public get ErrorLog(): string {
-        this._readLog = this.WholeLog;
-        return this._readLog;
-    }
-
-    /** What the error log holds, for the text of a failure. */
-    public get WholeLog(): string {
         return this.Read("Logs/errors.log");
     }
 
-    /** Gives what the app logged after the last read of the error log, which counts as read from then on. */
-    public TakeUnreadLog(): string {
-        const before = this._readLog;
-        const log = this.ErrorLog;
-        return log.startsWith(before) ? log.slice(before.length) : log;
+    /** The entries of the error log. */
+    public get LoggedErrors(): readonly string[] {
+        return this.ErrorLog.split(_entryStart).filter(entry => entry !== "");
     }
 
     /** Puts a made-up file in the place of a file of the game. */

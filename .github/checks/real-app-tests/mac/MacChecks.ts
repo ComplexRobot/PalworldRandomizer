@@ -1,4 +1,5 @@
 import Assert from "node:assert/strict";
+import { RefusedFiles } from "../checks/DroppedFile.ts";
 import { CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
 import { WindowMoves } from "../checks/WindowMoves.ts";
@@ -176,7 +177,7 @@ export const MacChecks: readonly ICheck[] = [
     {
         Name: "A new user chooses both files in the dialog of macOS, which shows others only after a switch on Setup",
         Kind: "Input",
-        ExpectedErrors: [/GameFileException/u],
+        LoggedErrors: [RefusedFiles],
 
         /**
          * Chooses each file, and tries to reach the mapping file in the dialog for the archive. macOS takes every file
@@ -207,6 +208,7 @@ export const MacChecks: readonly ICheck[] = [
     {
         Name: "A page that crashed comes back with a new .NET program in the place of the old one",
         Kind: "Apart",
+        LoggedErrors: [_pageEnded],
 
         /** Ends the process of the page. */
         async Run(stage) {
@@ -226,7 +228,7 @@ export const MacChecks: readonly ICheck[] = [
                 const after = await ProgramsOf(system);
                 return after.length === 1 && after[0] !== before[0];
             });
-            Assert.equal(user.ErrorLog.split(_pageEnded).length - 1, 1, `the entries of ${user.ErrorLog}`);
+            Assert.equal(user.LoggedErrors.length, 1, `the entries of ${user.ErrorLog}`);
         },
     },
 ];

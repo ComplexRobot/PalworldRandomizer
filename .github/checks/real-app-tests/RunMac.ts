@@ -3,14 +3,13 @@
 import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
-import { ReportPart } from "../test-report/ReportPart.ts";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
-import { CheckRunner } from "./driver/CheckRunner.ts";
 import type { ICheck } from "./driver/ICheck.ts";
+import { RunPart } from "./driver/RunPart.ts";
 import { MacChecks } from "./mac/MacChecks.ts";
 import { MacMachine } from "./mac/MacMachine.ts";
 
@@ -31,9 +30,6 @@ const _names = {
         "The app installs .NET when the computer has none, and answers the user meanwhile",
     ],
 } as const;
-
-/** The most starts of the app for the checks, with some in place of those that a failure spoiled. */
-const _startLimit = 13;
 
 /** The checks of the names, each of which has to exist. */
 function ChecksOf(names: readonly string[]): readonly ICheck[] {
@@ -56,15 +52,8 @@ async function RunMac(folder = "", tools = ""): Promise<void> {
     chmodSync(program, 0o755);
     const machine = new MacMachine({ Program: program, Tools: Path.resolve(tools),
         Sockets: mkdtempSync(Path.join(tmpdir(), "s-")) });
-
-    try {
-        const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run([...ChecksOf(_names.OnSharedApp), ...MacChecks, ...ChecksOf(_names.OnOwnApp)]);
-        ReportPart({ Part: "Real app on macOS", Checks: results, Starts: runner.StartCount, StartLimit: _startLimit,
-            RepeatedInputs: runner.RepeatedInputs });
-    } finally {
-        machine.Close();
-    }
+    await RunPart("Real app on macOS", machine, tools,
+        [...ChecksOf(_names.OnSharedApp), ...MacChecks, ...ChecksOf(_names.OnOwnApp)]);
 }
 
 await RunMac(...process.argv.slice(2));

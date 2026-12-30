@@ -1,8 +1,7 @@
-// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, files or dotnet>
+// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, system, files or dotnet>
 // Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import Path from "node:path";
-import { ReportPart } from "../test-report/ReportPart.ts";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
@@ -10,15 +9,16 @@ import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
 import { WindowsChecks } from "./checks/WindowsChecks.ts";
-import { CheckRunner } from "./driver/CheckRunner.ts";
 import type { ICheck } from "./driver/ICheck.ts";
+import { RunPart } from "./driver/RunPart.ts";
 import { WindowsMachine } from "./windows/WindowsMachine.ts";
 
 /** The checks of each part, which take about the same time. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
-    ["window", [...StartChecks, ...WindowChecks, ...WindowsChecks.filter(check => check.Kind !== "Apart")]],
-    ["files", [...RecoveryChecks, ...FileChecks, ...SettingsChecks]],
-    ["dotnet", [...DotNetChecks, ...WindowsChecks.filter(check => check.Kind === "Apart")]],
+    ["window", [...StartChecks, ...WindowChecks]],
+    ["system", WindowsChecks],
+    ["files", [...RecoveryChecks, ...FileChecks]],
+    ["dotnet", [...DotNetChecks, ...SettingsChecks]],
 ]);
 
 /** Runs the checks of the part with the native tools. */
@@ -30,15 +30,7 @@ async function RunWindows(folder = "", tools = "", part = ""): Promise<void> {
     }
 
     const machine = new WindowsMachine(Path.resolve(folder, "PalworldRandomizer.exe"), Path.resolve(tools));
-
-    try {
-        const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run(checks);
-        ReportPart({ Part: `Real app on Windows, ${part}`, Checks: results, Starts: runner.StartCount, StartLimit: 40,
-            RepeatedInputs: runner.RepeatedInputs });
-    } finally {
-        machine.Close();
-    }
+    await RunPart(`Real app on Windows, ${part}`, machine, tools, checks);
 }
 
 await RunWindows(...process.argv.slice(2));

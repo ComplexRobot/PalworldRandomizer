@@ -9,6 +9,9 @@ import { LookFor } from "../driver/Waits.ts";
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
+/** What the error log says about files that are not those of the game, such as the one that DropFile drops. */
+export const RefusedFiles = "GameFileException: The archive is ";
+
 /** The box of the file. */
 export function BoxOf(name: keyof typeof GameFileNames): string {
     return `[data-game-file=${name}] .text-box`;

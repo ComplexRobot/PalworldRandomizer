@@ -5,7 +5,7 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { BoxOf, DropFile } from "./DroppedFile.ts";
+import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { ChooseFile, CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage, WaitForFiles,
     WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
 
@@ -21,6 +21,13 @@ const _smallScale = 0.75;
 /** The name that the dialog gives the files of the archive's type. */
 const _archiveType = "Archives";
 
+/** What the error log says about a valid archive with a damaged mapping file, and with one that is out of date. */
+const _refusal = "The archive is Passed and the mapping file is Unreadable.";
+const _oldMappings = "The archive is Passed and the mapping file is OutOfDate.";
+
+/** The table that is missing in an archive, as the error log names it. */
+const _missingTable = "DT_CapturedCagePal";
+
 /** Presses the button that tests the files again. */
 async function TestAgain(app: App): Promise<void> {
     await CloseToasts(app);
@@ -32,7 +39,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A new user chooses both files in the dialogs of the system, which open where the user last was",
         Kind: "Input",
-        ExpectedErrors: [/GameFileException/u],
+        LoggedErrors: [RefusedFiles],
 
         /** Chooses each file and one of another type, and cancels a dialog. */
         async Run(stage) {
@@ -71,7 +78,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The app follows each change of the game files, says what is wrong and writes it into the error log",
         Kind: "Apart",
-        ExpectedErrors: [/GameFileException/u, /DT_CapturedCagePal/u],
+        LoggedErrors: [_refusal, _oldMappings, _missingTable],
 
         /** Replaces the files as an update of the game does. */
         async Run(stage) {
@@ -88,7 +95,7 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${GameFileNames.Mappings} is damaged or no mapping file.`);
             await WaitForToast(app, "The game files did not pass the test");
             await LookFor("the refusal in the error log", () =>
-                user.ErrorLog.includes("The archive is Passed and the mapping file is Unreadable."));
+                user.ErrorLog.includes(_refusal));
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_old.usmap"));
             await TestAgain(app);
             await WaitForToast(app, `${GameFileNames.Mappings} looks out of date`);
@@ -125,7 +132,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
         Kind: "Input",
-        ExpectedErrors: [/GameFileException/u],
+        LoggedErrors: [RefusedFiles],
 
         /** Drops a file beside the boxes and on each of them. */
         async Run(stage) {

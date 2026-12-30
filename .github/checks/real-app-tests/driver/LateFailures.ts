@@ -1,64 +1,75 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
+import { InWords } from "./InWords.ts";
+
+/** What a failure is called that belongs to no check. */
+const _noCheck = "the test program";
 
 /**
- * The failures that no try of a check caught, such as an error that the app logs after the end of its check. Each one
- * fails the part and names its check, and no retry takes it back.
+ * The failures that show only after a check ended or beside it, such as an error that the app logs late and a promise
+ * that nobody waits for. Each fails the part, also when the check passed or passes later, and names the check.
  */
 export class LateFailures {
-    /** The name of the check to which the running code belongs. */
-    private readonly _names = new AsyncLocalStorage<string>();
+    /** The name of the check from which the running code comes. */
+    private readonly _origin = new AsyncLocalStorage<string>();
 
-    /** The names of the checks that run now. */
+    /** The checks that run now. */
     private readonly _running = new Set<string>();
 
-    /** The failures so far, as results of their own. */
-    private readonly _results: ICheckResult[] = [];
+    /** The failures so far. */
+    private readonly _failures: ICheckResult[] = [];
 
-    /** The name of the check that started last. */
-    private _last = "The start of the part";
+    /** Whether the part was reported. */
+    private _isReported = false;
 
-    /** Takes each error and rejected promise that nothing handles from now on. */
-    public constructor() {
-        /** Notes the error under the check whose code caused it. */
-        const note = (error: unknown): void => {
-            const text = error instanceof Error ? error.stack ?? error.message : String(error);
-            this.Add(this._names.getStore() ?? this._last, `Nothing handled this error: ${text}`);
-        };
-        process.on("unhandledRejection", note);
-        process.on("uncaughtException", note);
+    /** Watches the test program from now on until its end. */
+    public Watch(): void {
+        process.on("uncaughtException", (error: unknown) => {
+            this.Add(this._origin.getStore(), `an error that nothing caught: ${InWords(error)}`);
+        });
+        process.on("unhandledRejection", (reason: unknown) => {
+            this.Add(this._origin.getStore(), `a promise that nobody waited for failed: ${InWords(reason)}`);
+        });
         process.on("exit", code => {
-            this._running.forEach(name => {
-                console.error(`The test program ended with code ${String(code)} during the check: ${name}`);
-            });
+            if (!this._isReported) {
+                process.exitCode = 1;
+                console.error(`The test program ended with ${String(code)} before its report, during ${this.Running}.`);
+            } else if (code !== 0) {
+                console.error(`The test program ended with ${String(code)}.`);
+            }
         });
     }
 
-    /** Runs the try of the check of the name. */
-    public async During<Result>(name: string, act: () => Promise<Result>): Promise<Result> {
-        this._last = name;
+    /** Runs the check of the name, so that each of its failures has the name. */
+    public async Follow(name: string, run: () => Promise<void>): Promise<void> {
+        // After a crash of the test program, this line alone names the check.
+        console.log(`starts: ${name}`);
         this._running.add(name);
 
         try {
-            return await this._names.run(name, act);
+            await this._origin.run(name, run);
         } finally {
             this._running.delete(name);
         }
     }
 
-    /** Notes the failure of the check. The program then fails also when the part has already told its results. */
-    public Add(name: string, failure: string): void {
-        console.error(`FAILED outside of its tries: ${name}\n${failure}`);
-        this._results.push({ Name: `${name} (outside of its tries)`, Tries: [failure] });
+    /** Adds a failure of the check of the name, or of those that run now. */
+    public Add(name: string | undefined, failure: string): void {
+        const result = { Name: `Late failure of ${name ?? this.Running}`, Tries: [failure] };
+        console.error(`${result.Name}: ${failure}`);
+        this._failures.push(result);
+        // Counts also after the report.
         process.exitCode = 1;
     }
 
-    /** The failures so far, once the promises that already rejected told so. */
-    public async Results(): Promise<readonly ICheckResult[]> {
-        this._last = "The end of the part";
-        await new Promise(resolve => {
-            setImmediate(resolve);
-        });
-        return this._results;
+    /** Gives the failures for the report. Those after it still give the test program an exit code for an error. */
+    public Take(): readonly ICheckResult[] {
+        this._isReported = true;
+        return this._failures;
+    }
+
+    /** The checks that run now, in words. */
+    private get Running(): string {
+        return this._running.size === 0 ? _noCheck : [...this._running].join("; ");
     }
 }

@@ -1,6 +1,7 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
-import { LateFailures } from "../driver/LateFailures.ts";
+import { InWords } from "../driver/InWords.ts";
+import type { LateFailures } from "../driver/LateFailures.ts";
 import { Within } from "../driver/Waits.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
 import type { SafariMachine } from "./SafariMachine.ts";
@@ -17,8 +18,8 @@ export class SafariRunner {
     /** The folder with the made-up files of the game. */
     private readonly _madeUpFiles: string;
 
-    /** The failures that no try caught. */
-    private readonly _late = new LateFailures();
+    /** Takes what fails after a check or beside it. */
+    private readonly _late: LateFailures;
 
     /** How many faults of the pages the runner looked at. */
     private _faultCount = 0;
@@ -36,9 +37,10 @@ export class SafariRunner {
     private _repeatCount = 0;
 
     /** Runs on the machine with the files in the folder. */
-    public constructor(machine: SafariMachine, madeUpFiles: string) {
+    public constructor(machine: SafariMachine, madeUpFiles: string, late: LateFailures) {
         this._machine = machine;
         this._madeUpFiles = madeUpFiles;
+        this._late = late;
     }
 
     /** How often the first tries loaded the app. */
@@ -51,7 +53,7 @@ export class SafariRunner {
         return this._repeatCount;
     }
 
-    /** Runs the checks, and gives the tries of each and the failures that no try caught. */
+    /** Runs the checks, and gives the tries of each. */
     public async Run(checks: readonly ISafariCheck[]): Promise<readonly ICheckResult[]> {
         const results: (ICheckResult & { readonly Tries: (string | null)[] })[] = [];
 
@@ -60,7 +62,7 @@ export class SafariRunner {
 
             while (tries.at(-1) !== null && tries.length < MostTries) {
                 tries.push(await this.Try(check, false)
-                    .catch((error: unknown) => `The retry broke off: ${String(error)}`));
+                    .catch((error: unknown) => `The retry broke off: ${InWords(error)}`));
             }
 
             results.push({ Name: check.Name, Tries: tries });
@@ -69,7 +71,7 @@ export class SafariRunner {
         // Whatever the last page still told is here once it answers.
         await this._machine.Browser.Settle();
         this.NoteFaults(checks.at(-1));
-        return [...results, ...await this._late.Results()];
+        return results;
     }
 
     /**
@@ -82,7 +84,7 @@ export class SafariRunner {
 
         for (const { Page: page, Text: text } of faults) {
             const source = page > this._lastPage ? check : this._before;
-            this._late.Add(source?.Name ?? "The start of Safari", `The page told an error:\n${text}`);
+            this._late.Add(source?.Name, `The page told an error:\n${text}`);
         }
 
         this._before = check;
@@ -94,8 +96,8 @@ export class SafariRunner {
         const start = performance.now();
         const stage = new SafariStage(this._machine, this._madeUpFiles);
         const failure = await Within(_checkLimit, "the whole check",
-            this._late.During(check.Name, () => check.Run(stage))).then(() => null,
-            (error: unknown) => `${String(error)}\nThe last inputs, dialogs and faults:\n${stage.Browser.History}`);
+            this._late.Follow(check.Name, () => check.Run(stage))).then(() => null,
+            (error: unknown) => `${InWords(error)}\nThe last inputs, dialogs and faults:\n${stage.Browser.History}`);
         const time = Math.round(performance.now() - start);
         console.log(`${failure === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
         this._repeatCount += stage.RepeatCount;

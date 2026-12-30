@@ -6,8 +6,8 @@ import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 
-/** The settings file with the paths of the two files of the game. */
-const _settings = "Setup.json";
+/** The settings file with the files of the game. */
+const _setupFile = "Setup.json";
 
 /** The app with the stage on which it runs and the window that it had at its start. */
 interface IOpenApp {
@@ -30,33 +30,6 @@ function RestingState(state: IWindowState): string {
     return JSON.stringify([left, top, width, height, isActive, isMaximized, state.PopUpCount, state.Dialogs.length]);
 }
 
-/** Loads the page of the app again, and returns once it shows. */
-async function Reload(app: RunningApp): Promise<void> {
-    await app.EndRequests();
-    const count = app.PhaseCount("UIShown");
-    await app.Evaluate("setTimeout(() => { location.reload(); }); return '';");
-    await app.Phase("UIShown", count + 1);
-    // Settings that the page before had not saved yet can make another reload necessary.
-    await app.WatchRequests();
-}
-
-/** Whether the settings on the disk name the files of the user, whatever else they hold. */
-function HasOwnFiles(user: UserData): boolean {
-    const settings = user.Settings(_settings);
-    return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
-}
-
-/** Waits until the app handled everything so far, and gives how it ended when it did so by an error. */
-async function EndOf(app: RunningApp): Promise<string> {
-    const { Process: process } = app;
-
-    if (process.exitCode === null && process.signalCode === null) {
-        await app.Settle().catch(() => null);
-    }
-
-    return process.signalCode === null && (process.exitCode ?? 0) === 0 ? "" : `The app ${app.EndInWords()}.`;
-}
-
 /** Whether the app runs and has the window that it had at its start. */
 async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
     if (app.Running.Process.exitCode !== null || app.Running.Process.signalCode !== null) {
@@ -67,6 +40,23 @@ async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
     return RestingState(app.Running.State) === app.Start;
 }
 
+/** Whether the settings of the user name the files of the game that the user chose at first. */
+function HasGameFiles(user: UserData): boolean {
+    const settings = user.Settings(_setupFile);
+    return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
+}
+
+/** Loads the page again for a user who chose the files of the game. A page with other files opens Setup. */
+async function LoadAnew(app: App, { Running: running, User: user }: IOpenApp): Promise<void> {
+    await running.EndRequests();
+    user.KeepSettings(_setupFile, user.GamePaths);
+    const [shows, answers] = [running.PhaseCount("UIShown"), running.PhaseCount("AppAnswered")];
+    await running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
+    await running.Phase("UIShown", shows + 1);
+    await WaitForUse(app, running, answers + 1);
+    await running.WatchRequests();
+}
+
 /**
  * An app that several checks use one after another, because a start takes longer than a new page. A check gets a new
  * app instead when the one before left another window.
@@ -75,18 +65,22 @@ export class SharedApp implements ISharedApp {
     /** Opens a stage for an app. */
     private readonly _openStage: () => Stage;
 
+    /** Takes what went wrong in the app between two checks. */
+    private readonly _takeProblem: (problem: string) => void;
+
     /** The app, or null while none runs. */
     private _app: IOpenApp | null = null;
 
-    /** What apps before this one logged without a check that read it. */
-    private _unreadLog = "";
+    /** What the error log may hold because of the last check. */
+    private _loggedErrors: readonly string[] = [];
 
     /** The number of starts so far. */
     private _startCount = 0;
 
     /** Starts no app yet. */
-    public constructor(openStage: () => Stage) {
+    public constructor(openStage: () => Stage, takeProblem: (problem: string) => void) {
         this._openStage = openStage;
+        this._takeProblem = takeProblem;
     }
 
     /** How often the app started. */
@@ -99,44 +93,42 @@ export class SharedApp implements ISharedApp {
         return this._app?.Stage.History ?? "";
     }
 
-    /**
-     * Gives what the apps logged since the last call without a check that read it, once the app handled everything that
-     * the check did. An app that ended by an error since then counts as such an error. A check may close it.
-     */
-    public async TakeUnreadLog(): Promise<string> {
-        const end = this._app === null ? "" : await EndOf(this._app.Running);
-        const log = `${this._unreadLog}${this._app?.User.TakeUnreadLog() ?? ""}${end}`;
-        this._unreadLog = "";
-        return log;
-    }
-
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
+        this._app?.Stage.Problems(this._loggedErrors).forEach(this._takeProblem);
 
         if (open === null || !await IsAsAtStart(open)) {
             await this.Close();
             return this.StartNew();
         }
 
-        // A page that starts with other files than those of the user opens Setup. The page before can save its own
-        // files until it is gone, and the next one then may have read them.
-        do {
-            open.User.KeepSettings(_settings, open.User.GamePaths);
-            await Reload(open.Running);
-        } while (!HasOwnFiles(open.User));
-
         const app = new App(open.Running);
-        await WaitForUse(app);
+        await LoadAnew(app, open);
+
+        // The page before can save the files of the check before in the moment in which it ends.
+        if (!HasGameFiles(open.User)) {
+            await LoadAnew(app, open);
+        }
+
         return app;
+    }
+
+    /**
+     * What went wrong in the app during a check, as Stage.Problems tells it. The log may hold these texts because of
+     * the check, and those of the check before, because the app can write an entry late.
+     */
+    public Problems(loggedErrors: readonly string[] = []): readonly string[] {
+        const expected = [...this._loggedErrors, ...loggedErrors];
+        this._loggedErrors = loggedErrors;
+        return this._app?.Stage.Problems(expected) ?? [];
     }
 
     /** ISharedApp. */
     public async Close(): Promise<void> {
         const stage = this._app?.Stage;
         this._app = null;
-        await stage?.Close();
-        this._unreadLog += stage?.UnreadLog ?? "";
+        (await stage?.Close(this._loggedErrors))?.forEach(this._takeProblem);
     }
 
     /** Starts the app. */
@@ -149,13 +141,14 @@ export class SharedApp implements ISharedApp {
             const running = await stage.Launch(user);
             await running.Phase("UIShown");
             const app = new App(running);
-            await WaitForUse(app);
+            await WaitForUse(app, running);
             await running.WatchRequests();
             this._app = { Running: running, User: user, Stage: stage, Start: RestingState(running.State) };
             return app;
         } catch (error: unknown) {
+            const history = stage.History;
             await stage.Close();
-            throw error;
+            throw new Error(`the start of the app that the checks share: ${history}`, { cause: error });
         }
     }
 }

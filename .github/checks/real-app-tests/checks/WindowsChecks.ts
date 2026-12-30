@@ -10,15 +10,16 @@ import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { RunScript } from "../windows/RunScript.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
-import { BoxOf, DropFile } from "./DroppedFile.ts";
+import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
 import { WindowMoves } from "./WindowMoves.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
-/** The number by which a window tells Windows that the pointer is on its maximize button. */
+/** The numbers by which a window tells Windows that the pointer is on its maximize button and on its top edge. */
 const _maximizeButton = 9;
+const _topEdge = 12;
 
 /** The class of the window that holds the snap layouts, and how far below the button the test looks for it. */
 const _snapLayouts = { Class: "Xaml_WindowedPopupClass", Distance: 100 } as const;
@@ -37,6 +38,12 @@ const _unansweredFile = "\\\\192.0.2.1\\share\\Pal-Windows.pak";
 
 /** The file of the .NET program that the app writes at its first start. */
 const _programFile = "PalworldRandomizer.AppProcess.exe";
+
+/** What the error log says about a file that the app cannot remove. */
+const _notRemoved = "The app cannot remove";
+
+/** What it says without WebView2. */
+const _noWebView = "Could not find the webview runtime";
 
 /** The app with what only Windows offers. */
 function OnWindows(app: App): WindowsApp {
@@ -135,6 +142,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "On a display with a larger scale, the window fits the screen and a dropped file finds its box",
         Kind: "Window",
+        LoggedErrors: [RefusedFiles],
 
         /** Starts the app at the scale. */
         async Run(stage) {
@@ -213,6 +221,8 @@ export const WindowsChecks: readonly ICheck[] = [
             const wide = await app.Page(() => screen.availWidth);
             // The maximized window has the button as far from the right side of the screen.
             const both = [Math.round((middle + wide - (left + width - middle)) / 2), top + _sharedDepth] as const;
+            // The app puts the button that Windows knows over that of the page a moment after the page shows.
+            await RequireMaximizePlace(app);
             await app.Input({ Move: both });
             await app.Settled();
             await app.Input(...[1, 2, 3].flatMap((): readonly InputStep[] => [{ Down: 1 }, { Up: 1 }]));
@@ -222,8 +232,11 @@ export const WindowsChecks: readonly ICheck[] = [
             await app.Input({ Down: 1 }, { Up: 1 });
             await app.Window("the window after the fourth click", state => !state.IsMaximized && state.IsPageInPlace);
             await RequireMaximizePlace(app);
+            const edge = [middle, top + 2] as const;
+            await LookFor("the edge above the maximize button", async () =>
+                (await OnWindows(app).PartsAt([edge]))[0] === _topEdge);
             const moves = new WindowMoves(app, stage);
-            await moves.DragEdge("the edge above the maximize button", [middle, top + 2], [0, 10],
+            await moves.DragEdge("the edge above the maximize button", edge, [0, 10],
                 [left, top + 10, width, height - 10]);
             await app.Input({ Up: 1 });
         },
@@ -250,6 +263,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "A start removes the lock of a browser after a power cut, and passes over one that it cannot remove",
         Kind: "Apart",
+        LoggedErrors: [_notRemoved],
 
         /** Leaves a file and a folder in the place of the lock. */
         async Run(stage) {
@@ -267,13 +281,14 @@ export const WindowsChecks: readonly ICheck[] = [
             const next = await stage.Launch(user);
             await next.Phase("UIShown");
             Assert.ok(existsSync(Path.join(WebViews(user), "2", "EBWebView")), "the second folder");
-            Assert.match(user.ErrorLog, /The app cannot remove[^]*lockfile/u);
+            Assert.ok(user.LoggedErrors.some(entry => entry.includes(_notRemoved) && entry.includes("lockfile")),
+                user.ErrorLog);
         },
     },
     {
         Name: "Without WebView2, the app says what is missing and where to get it",
         Kind: "Apart",
-        ExpectedErrors: [/Could not find the webview runtime/u],
+        LoggedErrors: [_noWebView],
 
         /** Has the app look for WebView2 in an empty folder. */
         async Run(stage) {

@@ -76,6 +76,9 @@ export abstract class RunningApp implements ISystem {
     /** The states and the input so far, each after the milliseconds since the start. */
     private readonly _history: string[] = [];
 
+    /** Whether a check or the driver asked for the end of the app. */
+    private _isEndExpected = false;
+
     /** When the app started. */
     private readonly _start = performance.now();
 
@@ -119,6 +122,14 @@ export abstract class RunningApp implements ISystem {
             `The app ${this.EndInWords()} and wrote: ${this.Output.slice(-_outputLength)}`].join("\n");
     }
 
+    /** What was wrong with the end of an app that ended although nobody asked it to, or null. */
+    public get EndProblem(): string | null {
+        const { exitCode: code, signalCode: signal } = this.Process;
+        const isOver = code !== null || signal !== null;
+        return isOver && !this._isEndExpected ? `the app ${this.EndInWords()} by itself and wrote: ${this.Output}`
+            : null;
+    }
+
     /** ISystem. */
     public abstract Evaluate(script: string): Promise<string>;
 
@@ -138,7 +149,7 @@ export abstract class RunningApp implements ISystem {
     public abstract Hold(id: number, isHeld: boolean): Promise<void>;
 
     /** Ends the app at once with all that it started, also an app that it started in its place. */
-    public abstract Kill(): void;
+    protected abstract EndAll(): void;
 
     /** The text that orders the step of input from the probe. */
     protected abstract OrderOf(step: InputStep): string;
@@ -199,8 +210,15 @@ export abstract class RunningApp implements ISystem {
         };
     }
 
+    /** Ends the app at once with all that it started, also an app that it started in its place. */
+    public Kill(): void {
+        this._isEndExpected ||= this.EndProblem === null;
+        this.EndAll();
+    }
+
     /** Waits until the app ended, and gives its exit code, null after a signal. */
     public End(): Promise<number | null> {
+        this._isEndExpected = true;
         return Within(Limits.Load, "the end of the app", this.Ended);
     }
 
@@ -303,7 +321,7 @@ export abstract class RunningApp implements ISystem {
     }
 
     /** How the app ended, if it did. */
-    public EndInWords(): string {
+    private EndInWords(): string {
         const { exitCode: code, signalCode: signal } = this.Process;
         return code === null && signal === null ? "still runs" : `ended with ${String(code ?? signal)}`;
     }

@@ -112,6 +112,7 @@ export const SettingsChecks: readonly ICheck[] = [
     {
         Name: "A setting that the disk refuses shows a message, and the next save has it",
         Kind: "Apart",
+        LoggedErrors: [_files.Randomizer],
 
         /** Puts a folder in the place of the file. */
         async Run(stage) {
@@ -136,6 +137,7 @@ export const SettingsChecks: readonly ICheck[] = [
     {
         Name: "Damaged settings show a message, and the app leaves the file as it is",
         Kind: "Apart",
+        LoggedErrors: [`${_files.Setup} could not be read.`],
 
         /** Starts with a file that holds no settings. */
         async Run(stage) {
