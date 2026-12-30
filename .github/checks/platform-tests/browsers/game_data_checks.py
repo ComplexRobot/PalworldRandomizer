@@ -48,8 +48,7 @@ CHANGED_VERSION = "1.2.4.15"
 
 # The icons of each archive in the check of the newest files, by the system. On the machines of GitHub the second choice
 # came 5 seconds after the loading began on Windows and 7 on Linux, most of which are waits for the dialog. The loading
-# lasted at least 23 seconds in Chrome and 39 in Firefox on Windows, and 26 and 29 on Linux. In Safari on an Intel Mac,
-# the second choice came after 23 to 26 seconds, and the loading lasted at least 65.
+# lasted at least 23 seconds in Chrome and 39 in Firefox on Windows, and 26 and 29 on Linux.
 ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000}
 
 # The seconds for each loading of these archives. The limit only ends a hang.
