@@ -44,8 +44,11 @@ const _fixedFolderMode = 0o500;
 /** The rights to make files and folders in a folder of Windows. */
 const _makingRights = "WD,AD";
 
+/** The folder in the data folder with the numbered folders of the web views. */
+const _webViews = "WebView";
+
 /** The path in the data folder of a file that the app removes from the first folder of the web views. */
-const _heldFile = "WebView/1/EBWebView/lockfile";
+const _heldFile = `${_webViews}/1/EBWebView/lockfile`;
 
 /** The path in the data folder of the .NET that the app installed, by its version. */
 const _installedDotNet = "DotNet/11.0";
@@ -70,7 +73,7 @@ function FindDataFolder(): string {
 const _data = FindDataFolder();
 
 /** The file in the second folder of the web views, which its web view has as long as it runs. */
-const _nextFile = Path.join(_data, "WebView/2/EBWebView/lockfile");
+const _nextFile = Path.join(_data, `${_webViews}/2/EBWebView/lockfile`);
 
 /** The folder with the settings files. */
 const _settings = Path.join(_data, "Config");
@@ -208,7 +211,8 @@ class DesktopStart {
             mkdirSync(Path.join(_data, Path.dirname(_installedDotNet)), { recursive: true });
             writeFileSync(Path.join(_data, _installedDotNet), "");
         } else if (this._situation === "HeldWebView") {
-            this.RemoveFault();
+            // Waits for the browser of the app before, which runs on for a moment. The app takes no folder in use.
+            RemoveFolder(Path.join(_data, _webViews));
             mkdirSync(Path.join(_data, _heldFile), { recursive: true });
         }
     }
