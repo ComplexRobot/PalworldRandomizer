@@ -7,8 +7,11 @@ namespace CSharpTests;
 
 /// <summary>
 /// Tests of the state that the game file loader gives each file, whatever is wrong with it, of when it closes the files
-/// and of the unpacking of a compressed file.
+/// and of the unpacking of a compressed file. They start early, because two of them take long.
 /// </summary>
+[Order(2)]
+[Parallelizable(ParallelScope.All)]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class GameFileStateTests : MadeUpGameFileTests {
     /// <summary>The seed of the changed bytes, so that every run gets the same bytes.</summary>
     private const int _seed = 19;
@@ -163,13 +166,15 @@ public sealed class GameFileStateTests : MadeUpGameFileTests {
     public void AChangedByteOfTheMappingFileGivesAState() {
         byte[] bytes = Files.Bytes(MadeUpGameFiles.Mappings);
         Random random = new(_seed);
-        IEnumerable<GameFileState> found = bytes.Select((_, place) => MappingsState(Changed(place), place)).Distinct();
+        byte[] changes = [.. bytes.Select(_ => (byte)random.Next(1, byte.MaxValue + 1))];
+        IEnumerable<GameFileState> found =
+            changes.AsParallel().Select((change, place) => MappingsState(Changed(place, change), place)).Distinct();
         Assert.That(found, Is.EquivalentTo(
             [GameFileState.Passed, GameFileState.Unreadable, GameFileState.OutOfDate]));
 
-        byte[] Changed(int place) {
+        byte[] Changed(int place, byte change) {
             byte[] changed = [.. bytes];
-            changed[place] ^= (byte)random.Next(1, byte.MaxValue + 1);
+            changed[place] ^= change;
             return changed;
         }
     }

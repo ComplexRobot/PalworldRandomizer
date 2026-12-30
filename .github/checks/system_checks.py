@@ -5,11 +5,11 @@
 # and platform runs the driver contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux,
 # and mac-tests.yml on macOS.
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
-# tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
-# desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
-# only while none failed, and every other step runs in any case. Prints each step's output in a group of its own, notes
-# the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and
-# exits 1 when a step failed.
+# tests.yml. generated-files runs the C# tests of the generated files on Windows, in the job of that name. They belong
+# to desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it
+# runs only while none failed, and every other step runs in any case. Prints each step's output in a group of its own,
+# notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable,
+# and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os

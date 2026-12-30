@@ -50,6 +50,19 @@ await test("a start keeps no file anew, and for each name the host keeps one fil
     Assert.equal(files.State.getState().Boxes.Archive.IsKept, false);
 });
 
+await test("the error log tells once for each file that the browser could not keep it", async () => {
+    const logged: unknown[] = [];
+    const host = TestGameFiles({ Keep: name => Promise.reject(new Error(`no room for ${name}`)) });
+    const files = new GameFilesCommands(host, null, NewSettings("en"),
+        { Log: error => logged.push(error), Show: Fail });
+    files.Type("Archive", "/a.pak");
+    files.Type("Mappings", "/a.usmap");
+    await NextTurn();
+    Assert.deepEqual(logged.map(String), ["Error: no room for Archive", "Error: no room for Mappings"]);
+    const { Archive: archive, Mappings: mappings } = files.State.getState().Boxes;
+    Assert.deepEqual([archive.IsKept, mappings.IsKept], [false, false]);
+});
+
 await test("a dialog that cannot open is an error that the user sees", async () => {
     const shown: unknown[] = [];
     const host = TestGameFiles({ Choose: () => Promise.reject(new Error("no dialog")) });

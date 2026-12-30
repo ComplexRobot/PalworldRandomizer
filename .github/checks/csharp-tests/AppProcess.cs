@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.IO.Pipes;
 using System.Text.Json;
 using NUnit.Framework;
 using PalworldRandomizer.Desktop;
@@ -112,6 +113,12 @@ internal sealed class AppProcess : IDisposable {
     /// </summary>
     public static string? ReadLine(Process process) =>
         process.StandardOutput.ReadLineAsync().WaitAsync(_limit).GetAwaiter().GetResult();
+
+    /// <summary>
+    /// Waits until a process connects to <paramref name="pipe"/>, and fails when none does in time.
+    /// </summary>
+    public static void AssertConnects(NamedPipeServerStream pipe) =>
+        Assert.That(pipe.WaitForConnectionAsync().Wait(_limit), "No process connects to the pipe.");
 
     /// <summary>
     /// Whether the process has loaded the library with that name.

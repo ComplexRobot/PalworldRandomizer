@@ -6,8 +6,11 @@ namespace CSharpTests;
 
 /// <summary>
 /// Tests of the requests that the app's process takes and the states that it answers, on a process that each test
-/// starts and on the made-up game files.
+/// starts and on the made-up game files. They start early, because they wait for that process.
 /// </summary>
+[Order(3)]
+[Parallelizable(ParallelScope.All)]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class ProgramRequestsTests : MadeUpGameFileTests {
     /// <summary>
     /// A pair that passes gives each state up to Ready, and its icons lie in the folder Images of the app's data.

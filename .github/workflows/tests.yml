@@ -77,12 +77,34 @@ jobs:
   generated-files:
     runs-on: windows-latest
     timeout-minutes: 20
-    name: C# tests of the generated files on Windows
+    name: Tests of the generated files and the Rust host on Windows
     steps:
       - *checkout
       - name: C# tests of the generated files
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS generated-files
+      - &rust-tests
+        name: Rust tests of the desktop host
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: node .github/checks/logic-tests/RustTests.ts
+  typescript-tests-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: TypeScript tests on Linux
+    steps:
+      - *checkout
+      - &npm-packages
+        name: "Prepare: install the npm packages"
+        timeout-minutes: 5
+        working-directory: PalworldRandomizer.DomRenderer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      # Runs in PowerShell for the job on Windows, which takes this step over. A script in Git Bash can end in success
+      # there before its first line ran.
+      - &typescript-tests
+        name: TypeScript tests of the app
+        shell: pwsh
+        run: node .github/checks/logic-tests/TypeScriptTests.ts
   # Runs on Windows, so that the TypeScript code and the scripts of its tests meet the paths of Windows.
   typescript-tests:
     runs-on: windows-latest
@@ -90,25 +112,8 @@ jobs:
     name: TypeScript tests
     steps:
       - *checkout
-      - name: "Prepare: install the npm packages"
-        timeout-minutes: 5
-        working-directory: PalworldRandomizer.DomRenderer
-        run: npm ci --ignore-scripts --no-audit --no-fund
-      - name: Renderer tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh RendererTests
-      - name: License notice tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh Notices
-      - name: Page report script tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh PageReports
-      - name: UI tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh UI
-      - name: Desktop host script tests
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/typescript_tests.sh Tauri
+      - *npm-packages
+      - *typescript-tests
       - name: TypeScript rule tests
         if: ${{ !cancelled() }}
         timeout-minutes: 5
@@ -118,7 +123,7 @@ jobs:
         run: bash .github/checks/typescript_checks.sh
       # This step and those after it run in PowerShell, because a script in Git Bash can end in success before its first
       # line ran.
-      - name: TAP summaries of all TypeScript tests
+      - name: TAP summaries of the rules and the checks
         if: ${{ !cancelled() }}
         shell: pwsh
         run: python -B .github/checks/typescript_summaries.py
@@ -429,10 +434,17 @@ jobs:
     name: C# tests
     steps:
       - *checkout
+      - name: Build
+        run: bash .github/checks/csharp_tests_build.sh
       - name: C# tests
-        run: dotnet test "$TESTS" -p:WithHost=false -- RunConfiguration.TreatNoTestsAsError=true
-        env:
-          TESTS: .github/checks/csharp-tests/CSharpTests.csproj
+        run: node .github/checks/logic-tests/CSharpTests.ts
+  rust-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Rust tests
+    steps:
+      - *checkout
+      - *rust-tests
   crates:
     runs-on: ubuntu-latest
     timeout-minutes: 20

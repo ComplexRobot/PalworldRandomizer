@@ -1,5 +1,4 @@
 using System.Diagnostics;
-using System.Reflection;
 using PalworldRandomizer.Core.PalworldDefinitions;
 
 namespace CSharpTests;
@@ -8,7 +7,7 @@ namespace CSharpTests;
 /// The made-up game files that made_up_game_files.py writes, in a temporary folder that goes with this object. FILES of
 /// that script says what each file is.
 /// </summary>
-internal sealed class MadeUpGameFiles : IDisposable {
+internal sealed class MadeUpGameFiles : TemporaryFolder {
     /// <summary>The archive that passes the test and the loading.</summary>
     public const string Archive = "archive.pak";
 
@@ -80,27 +79,18 @@ internal sealed class MadeUpGameFiles : IDisposable {
     public static IReadOnlyList<string> WorkIcons { get; } =
         [.. KnownWorkKinds.All.Index().Select(kind => $"T_icon_palwork_{kind.Index:00}.png")];
 
-    /// <summary>The folder of the files.</summary>
-    private readonly string _folder = Directory.CreateTempSubdirectory().FullName;
-
     /// <summary>
     /// Writes the files with Python.
     /// </summary>
     public MadeUpGameFiles() {
-        string script = typeof(MadeUpGameFiles).Assembly.GetCustomAttributes<AssemblyMetadataAttribute>()
-            .Single(item => item.Key == nameof(MadeUpGameFiles)).Value!;
-        using var python = Process.Start("python3", ["-B", script, _folder]);
+        string script = BuildPath.Of(nameof(MadeUpGameFiles));
+        using var python = Process.Start("python3", ["-B", script, PathOf("")]);
         python.WaitForExit();
 
         if (python.ExitCode != 0) {
             throw new InvalidOperationException($"{script} exited with {python.ExitCode}.");
         }
     }
-
-    /// <summary>
-    /// The path of the file with that name.
-    /// </summary>
-    public string PathOf(string name) => Path.Combine(_folder, name);
 
     /// <summary>
     /// The bytes of the file with that name.
@@ -111,9 +101,4 @@ internal sealed class MadeUpGameFiles : IDisposable {
     /// A stream of the file with that name.
     /// </summary>
     public GameFileStream Open(string name) => new(Bytes(name));
-
-    /// <summary>
-    /// Deletes the folder.
-    /// </summary>
-    public void Dispose() => Directory.Delete(_folder, true);
 }

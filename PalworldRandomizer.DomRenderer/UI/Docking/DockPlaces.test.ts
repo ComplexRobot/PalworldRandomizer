@@ -46,6 +46,11 @@ function Counts(count: number): readonly number[] {
  * says.
  */
 function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: number, top: number, shown = arrangement) {
+    return PlaceFinder(whole, arrangement, moved, shown)(left, top);
+}
+
+/** The same for each point, with the areas of the parts measured once. */
+function PlaceFinder(whole: Area, arrangement: Arrangement, moved: string, shown: Arrangement) {
     const [width, height] = [whole.right - whole.left, whole.bottom - whole.top];
     const parts = PartNames(shown).map(name => {
         const { Place: place } = PartPlace(shown, name);
@@ -55,7 +60,8 @@ function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: num
                 PixelsOf(place.Width, width), PixelsOf(place.Height, height)),
         };
     });
-    return DockPlaceAt({ Left: left, Top: top }, whole, parts, arrangement, moved, _leastTarget);
+    return (left: number, top: number) =>
+        DockPlaceAt({ Left: left, Top: top }, whole, parts, arrangement, moved, _leastTarget);
 }
 
 /**
@@ -64,10 +70,19 @@ function PlaceIn(whole: Area, arrangement: Arrangement, moved: string, left: num
  */
 function Releases(width: number, height: number, arrangement: Arrangement, moved: string,
     shown = arrangement): readonly (readonly string[])[] {
-    const whole = AreaOf(0, 0, width, height);
+    const find = PlaceFinder(AreaOf(0, 0, width, height), arrangement, moved, shown);
+    const texts = new Map<string, string>();
     return Counts(Math.floor(height / _step)).map(down => Counts(Math.floor(width / _step)).map(across => {
-        const place = PlaceIn(whole, arrangement, moved, (across + 0.5) * _step, (down + 0.5) * _step, shown);
-        return place === null ? "" : JSON.stringify(MovePart(arrangement, moved, place));
+        const place = find((across + 0.5) * _step, (down + 0.5) * _step);
+
+        if (place === null) {
+            return "";
+        }
+
+        const key = `${place.Neighbor ?? ""} ${place.Edge}`;
+        const text = texts.get(key) ?? JSON.stringify(MovePart(arrangement, moved, place));
+        texts.set(key, text);
+        return text;
     }));
 }
 

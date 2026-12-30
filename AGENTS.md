@@ -6,10 +6,10 @@
     Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
     script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
-    `PalworldRandomizer.DomRenderer`, or `.github/checks/csharp-tests/`. A test in a browser or in the real app needs a
-    comment that says why a test of the logic cannot show the fault. The tests in headless Chromium are the
-    `browser_*.py` files in `.github/checks/`, and those in the real browsers and the real app are in
-    `.github/checks/platform-tests/`.
+    `PalworldRandomizer.DomRenderer`, `.github/checks/csharp-tests/`, or `.github/checks/rust-tests/`. A test in a
+    browser or in the real app needs a comment that says why a test of the logic cannot show the fault. The tests in
+    headless Chromium are the `browser_*.py` files in `.github/checks/`, and those in the real browsers and the real app
+    are in `.github/checks/platform-tests/`.
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
 - Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine
     ready with `Prepare: `, put it before the first test of its job, and give the step and the job a time limit. When

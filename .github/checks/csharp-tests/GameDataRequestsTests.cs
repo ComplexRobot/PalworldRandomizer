@@ -7,11 +7,18 @@ using PalworldRandomizer.Core.Serializer;
 namespace CSharpTests;
 
 /// <summary>
-/// Tests of the requests of the page to test and load the game files, on the made-up game files.
+/// Tests of the requests of the page to test and load the game files, on the made-up game files. They start before the
+/// other classes, because one of them takes the longest of all tests.
 /// </summary>
+[Order(1)]
+[Parallelizable(ParallelScope.All)]
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
 public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// <summary>The time in which each state has to come and each file has to close.</summary>
     private static readonly TimeSpan _limit = TimeSpan.FromSeconds(10);
+
+    /// <summary>The number of objects that share the loadings of the longest test, each one after the other.</summary>
+    private const int _loaderCount = 4;
 
     /// <summary>The names of the files with the symbols of the game that each loading saves.</summary>
     private static readonly IEnumerable<string> _symbols =
@@ -216,15 +223,16 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         _requests.Load(0, "", () => passing, () => Files.Open(MadeUpGameFiles.Mappings));
         AssertReady(0);
         Assert.That(reads, Is.Positive);
+        _ = Parallel.For(1, _loaderCount + 1, first => {
+            using GameDataRequestsTests loader = new();
+            loader.MakeRequests();
 
-        for (int i = 1; i <= reads; i++) {
-            GameFileStream archive = OpenForLoading(GameFileStream.FailAt(i));
-            _requests.Load(i, "", () => archive, () => Files.Open(MadeUpGameFiles.Mappings));
-            AssertTesting(i);
-            AssertLoading(i);
-            AssertLoadingFailed(i, "A made-up failure.");
-            Assert.That(archive.IsClosed);
-        }
+            for (int i = first; i <= reads; i += _loaderCount) {
+                loader.AssertLoadingFailsAt(i);
+            }
+
+            loader.DeleteIcons();
+        });
     }
 
     /// <summary>
@@ -358,6 +366,19 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// </summary>
     private static void AssertCloses(GameFileStream file) =>
         Assert.That(() => file.IsClosed, Is.True.After((int)_limit.TotalMilliseconds, 10));
+
+    /// <summary>
+    /// Asks with the number <paramref name="read"/> for a pair whose archive fails at that read of the loading, and
+    /// takes the states of the request.
+    /// </summary>
+    private void AssertLoadingFailsAt(int read) {
+        GameFileStream archive = OpenForLoading(GameFileStream.FailAt(read));
+        _requests.Load(read, "", () => archive, () => Files.Open(MadeUpGameFiles.Mappings));
+        AssertTesting(read);
+        AssertLoading(read);
+        AssertLoadingFailed(read, "A made-up failure.");
+        Assert.That(archive.IsClosed);
+    }
 
     /// <summary>
     /// Takes the states of a request whose pair passes.

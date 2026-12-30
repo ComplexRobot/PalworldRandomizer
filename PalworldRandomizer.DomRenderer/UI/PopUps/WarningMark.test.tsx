@@ -56,6 +56,15 @@ await test("the message opens with the keyboard focus, and Escape or the next Ta
     Assert.equal(Message(), null);
 });
 
+await test("the message stays when the mouse leaves while its button has the focus", async () => {
+    const mark = DrawMark();
+    await userEvent.tab();
+    await userEvent.tab();
+    MoveMouse(screen.getByText("Before"), mark);
+    MoveMouse(mark, screen.getByText("After"));
+    Assert.equal(Message(), "planted");
+});
+
 await test("the message opens at a tap of the finger and closes at a tap beside it", async () => {
     const mark = DrawMark();
     const user = userEvent.setup();

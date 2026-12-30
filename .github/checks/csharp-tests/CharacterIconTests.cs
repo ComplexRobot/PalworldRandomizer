@@ -162,7 +162,7 @@ public sealed class CharacterIconTests : MadeUpGameFileTests {
         Data game = LoadArchive(archive);
         Assert.That(game.PalIcon, Is.EquivalentTo(changes.Concat(icons).DistinctBy(pair => pair.Key)
             .Where(pair => pair.Value is not null)));
-        Assert.That(game.PalIcon.Values.Select(icon => Files.PathOf(Path.Combine(IconFolder, icon))),
+        Assert.That(game.PalIcon.Values.Select(icon => PathOf(Path.Combine(IconFolder, icon))),
             Is.All.Matches<string>(File.Exists));
         Assert.That(game.FaultText is null, Is.EqualTo(changes.Count == 0));
         return game.FaultText;

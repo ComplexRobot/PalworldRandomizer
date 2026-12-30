@@ -25,7 +25,7 @@ public sealed class HostPipeTests {
         });
 
         try {
-            pipe.WaitForConnection();
+            AppProcess.AssertConnects(pipe);
             using BinaryReader reader = new(pipe);
             using BinaryWriter writer = new(pipe);
             Assert.That(reader.ReadString(), Is.EqualTo("installed"));
@@ -74,20 +74,6 @@ public sealed class HostPipeTests {
             Assert.That(program.ExitCode, Is.Zero);
         } finally {
             File.Delete(host);
-        }
-    }
-
-    /// <summary>
-    /// The host does not hand the code for Hot Reload to the copy.
-    /// </summary>
-    [Test]
-    public void TheHostGetsNoCodeForHotReload() {
-        Environment.SetEnvironmentVariable(StartupHook.Variable, "hook.dll");
-
-        try {
-            Assert.That(HostPipe.HostStart("name").Environment.Keys, Does.Not.Contain(StartupHook.Variable));
-        } finally {
-            Environment.SetEnvironmentVariable(StartupHook.Variable, null);
         }
     }
 }

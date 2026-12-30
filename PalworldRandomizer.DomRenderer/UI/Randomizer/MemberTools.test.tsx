@@ -95,6 +95,19 @@ await test("filters open the groups with a match, and the user removes one or al
     Assert.ok(HasFocus(screen.getByRole("button", { name: "Filters" })));
 });
 
+await test("several values of a filter stand under its heading, and a lone value stands without one", async () => {
+    DrawMembers("PossiblePalSpawns", FilteredGame);
+    await ClickFilters();
+    const filters = Array.from(document.querySelectorAll(".filter-panel [role=group]"), filter => ({
+        Heading: filter.querySelector(".filter-heading")?.textContent,
+        HasSeveral: filter.querySelectorAll("button").length > 1,
+    }));
+    Assert.deepEqual(filters.filter(filter => filter.HasSeveral).map(filter => filter.Heading),
+        ["Element type", "Rarity", "Work"]);
+    const alone = filters.filter(filter => !filter.HasSeveral);
+    Assert.ok(alone.length > 0 && alone.every(filter => filter.Heading === undefined));
+});
+
 await test("a removed filter hands the focus to the one beside it, and the only one to Filters", async () => {
     DrawMembers("PossiblePalSpawns", FilteredGame);
     await ClickFilters();

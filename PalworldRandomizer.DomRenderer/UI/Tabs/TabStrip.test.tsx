@@ -463,6 +463,13 @@ await test("a dragged tab moves with the button down, keeps its element and stay
     Assert.deepEqual(OpenAndSelected(tabs), [[2, 1, 3], 1]);
 });
 
+await test("the wheel goes on scrolling while the user drags a tab", async () => {
+    DrawThreeTabs();
+    LayOutEntries();
+    await userEvent.pointer([{ keys: "[MouseLeft>]", ...Over(0, 0.5) }, Over(1, 0.75)]);
+    Assert.ok(fireEvent.wheel(TabAt(1)), "The page canceled the wheel.");
+});
+
 await test("a press that arrives as a move of the pointer drags the tab too", async () => {
     const tabs = DrawThreeTabs();
     LayOutEntries();

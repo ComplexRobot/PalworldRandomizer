@@ -171,7 +171,7 @@ public sealed class PalSchemaTests : GameAreaTests {
     /// The areas after a load of a PalSchema file with the text <paramref name="json"/>.
     /// </summary>
     private List<AreaData> Load(string json) {
-        string path = Files.PathOf("Schema.json");
+        string path = PathOf("Schema.json");
         File.WriteAllText(path, json);
         return FileModify.LoadPalSchema(Game, path);
     }
