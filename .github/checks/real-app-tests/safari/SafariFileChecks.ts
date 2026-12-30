@@ -34,7 +34,7 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             await stage.Open();
             await DropFrom(source, app, stage.GameFile("Mappings"), BoxOf("Mappings"), "Mappings");
             await WaitForFiles(app, "", GameFileNames.Mappings);
-            await DropAddress(source, app, async () => {
+            await DropAddress(source, app, true, async () => {
                 await DropFrom(source, app, stage.GameFile("Archive"), BoxOf("Archive"), "Archive");
                 await WaitForFiles(app, GameFileNames.Archive, GameFileNames.Mappings);
             });

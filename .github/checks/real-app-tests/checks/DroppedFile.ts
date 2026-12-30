@@ -68,22 +68,49 @@ export function DropFile(stage: Stage, app: App, selector: string, box: string |
     return DropFrom(stage.Source, app, stage.OtherFile(), selector, box);
 }
 
-/** Drops the text from the window of another program on the middle of the page, and returns once the drag has ended. */
-async function DropText(source: IDragSource, app: App<ISystem>, text: string): Promise<void> {
+/**
+ * Moves the drag in the middle of the page until the page hears of it. The system learns what the page answers only
+ * with the moves after that.
+ */
+async function WaitForDragOnPage(app: App<ISystem>, [left, top]: readonly [number, number]): Promise<void> {
+    let step = 0;
+    await LookFor("a drag that the page hears", async () => {
+        step++;
+        await app.Input({ Move: [left + step % 2, top] });
+        return app.Page(() => probe.Heard.some(event => event.Type === "dragenter"));
+    });
+    await app.Input({ Move: [left + 2, top] }, { Pause: 4 }, { Move: [left + 3, top] });
+    await app.Settled();
+}
+
+/**
+ * Drops the text from the window of another program on the middle of the page, and returns once the drag has ended. The
+ * host of the desktop app can keep the drag from the page, which then hears nothing of it.
+ */
+async function DropText(source: IDragSource, app: App<ISystem>, text: string, isHeard: boolean): Promise<void> {
     const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
     const goal = [Math.round(left + width / 2), Math.round(top + height / 2)] as const;
+    await app.Page(() => {
+        probe.Heard.length = 0;
+    });
     await PickUp(source, app, { Text: text });
     await app.Input({ Move: goal }, { Pause: 4 }, { Move: [goal[0] + 1, goal[1]] });
     await app.Settled();
+
+    if (isHeard) {
+        await WaitForDragOnPage(app, goal);
+    }
+
     await app.Input({ Up: 1 });
     await source.End();
 }
 
 /**
  * Drops the address of a page on the app and does the act in the app. Fails when the web view loads that page, which it
- * does in the place of its own when nobody keeps the drop from it.
+ * does in the place of its own when nobody keeps the drop from it. A page that hears of drags gets this one first.
  */
-export async function DropAddress(source: IDragSource, app: App<ISystem>, act: () => Promise<void>): Promise<void> {
+export async function DropAddress(source: IDragSource, app: App<ISystem>, isHeard: boolean,
+    act: () => Promise<void>): Promise<void> {
     const visits: unknown[] = [];
     const server = new LocalServer((request, response) => {
         visits.push(request.url);
@@ -91,7 +118,7 @@ export async function DropAddress(source: IDragSource, app: App<ISystem>, act: (
     });
 
     try {
-        await DropText(source, app, await server.Open());
+        await DropText(source, app, await server.Open(), isHeard);
         await act();
         Assert.deepEqual(visits, [], "the loads of the page whose address was dropped");
     } finally {

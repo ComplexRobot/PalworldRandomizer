@@ -208,7 +208,7 @@ export const MacChecks: readonly ICheck[] = [
         async Run(stage) {
             const app = await stage.NewPage();
             const pages = await app.Page(() => probe.Pages());
-            await DropAddress(stage.Source, app, async () => {
+            await DropAddress(stage.Source, app, false, async () => {
                 Assert.equal(await app.Page(() => probe.Pages()), pages, "the tabs after the drop");
                 await OpenTab(app);
             });
