@@ -34,7 +34,12 @@ export class PageLink {
     /** Takes pages from now on. */
     public constructor() {
         this._server = createServer((request, response) => {
-            this.Serve(request, response).catch(console.error);
+            this.Serve(request, response).catch((error: unknown) => {
+                // A page that goes away can break its last message off.
+                if (!request.readableAborted) {
+                    this.Take({ Fault: String(error) });
+                }
+            });
         });
     }
 

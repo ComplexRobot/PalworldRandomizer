@@ -26,6 +26,9 @@ export class UserData {
     /** The folder with the two files of the game. */
     public readonly GameFolder: string;
 
+    /** What of the error log the check read. */
+    private _readLog = "";
+
     /** Makes the folders of the user. */
     public constructor(home: string) {
         this.Home = home;
@@ -44,9 +47,21 @@ export class UserData {
             Mappings: Path.join(this.GameFolder, GameFileNames.Mappings) };
     }
 
-    /** What the error log holds. */
+    /** What the error log holds. The check that reads it answers for all of that. */
     public get ErrorLog(): string {
+        this._readLog = this.WholeLog;
+        return this._readLog;
+    }
+
+    /** What the error log holds, for the text of a failure. */
+    public get WholeLog(): string {
         return this.Read("Logs/errors.log");
+    }
+
+    /** What the app logged after the check last read the error log, or all when no check read it. */
+    public get UnreadLog(): string {
+        const log = this.WholeLog;
+        return log.startsWith(this._readLog) ? log.slice(this._readLog.length) : log;
     }
 
     /** Puts a made-up file in the place of a file of the game. */

@@ -97,9 +97,9 @@ export abstract class RunningApp implements ISystem {
         this.Ended = new Promise(resolve => {
             process.once("exit", resolve);
         });
-        this.Ended.then(() => {
+        process.once("exit", () => {
             this.CloseOrders();
-        }).catch(console.error);
+        });
         this.Hear(process.stdout);
         this.Hear(process.stderr);
     }

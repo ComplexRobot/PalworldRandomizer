@@ -1,5 +1,6 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
+import { LateFailures } from "../driver/LateFailures.ts";
 import { Within } from "../driver/Waits.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
 import type { SafariMachine } from "./SafariMachine.ts";
@@ -15,6 +16,12 @@ export class SafariRunner {
 
     /** The folder with the made-up files of the game. */
     private readonly _madeUpFiles: string;
+
+    /** The failures that no try caught. */
+    private readonly _late = new LateFailures();
+
+    /** How many faults of the pages the runner looked at. */
+    private _faultCount = 0;
 
     /** How often the first tries loaded the app. */
     private _pageCount = 0;
@@ -38,7 +45,7 @@ export class SafariRunner {
         return this._repeatCount;
     }
 
-    /** Runs the checks, and gives the tries of each. */
+    /** Runs the checks, and gives the tries of each and the failures that no try caught. */
     public async Run(checks: readonly ISafariCheck[]): Promise<readonly ICheckResult[]> {
         const results: (ICheckResult & { readonly Tries: (string | null)[] })[] = [];
 
@@ -46,20 +53,35 @@ export class SafariRunner {
             const tries = [await this.Try(check, true)];
 
             while (tries.at(-1) !== null && tries.length < MostTries) {
-                tries.push(await this.Try(check, false));
+                tries.push(await this.Try(check, false)
+                    .catch((error: unknown) => `The retry broke off: ${String(error)}`));
             }
 
             results.push({ Name: check.Name, Tries: tries });
         }
 
-        return results;
+        // The page of the last check goes on until then.
+        await this._machine.Renew();
+        this.NoteFaults(checks.at(-1)?.Name ?? "");
+        return [...results, ...await this._late.Results()];
+    }
+
+    /** Fails the part when a page of the check told a fault since the last look. */
+    private NoteFaults(name: string): void {
+        const faults = this._machine.Link.Faults.slice(this._faultCount);
+        this._faultCount += faults.length;
+
+        if (faults.length > 0) {
+            this._late.Add(name, `The page told an error that no check expects:\n${faults.join("\n")}`);
+        }
     }
 
     /** Runs the check once, and gives null or why it failed. */
     private async Try(check: ISafariCheck, isFirst: boolean): Promise<string | null> {
         const start = performance.now();
         const stage = new SafariStage(this._machine, this._madeUpFiles);
-        const failure = await Within(_checkLimit, "the whole check", check.Run(stage)).then(() => null,
+        const failure = await Within(_checkLimit, "the whole check",
+            this._late.During(check.Name, () => check.Run(stage))).then(() => null,
             (error: unknown) => `${String(error)}\nThe last inputs, dialogs and faults:\n${stage.Browser.History}`);
         const time = Math.round(performance.now() - start);
         console.log(`${failure === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
@@ -71,6 +93,9 @@ export class SafariRunner {
             console.log(failure);
             await this._machine.Renew();
         }
+
+        // Also after a failure, because the fault can come from the check before.
+        this.NoteFaults(check.Name);
 
         return failure;
     }

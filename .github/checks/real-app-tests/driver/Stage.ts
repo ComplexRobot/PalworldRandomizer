@@ -39,6 +39,9 @@ export class Stage {
     /** How often the check sent input again that a window drag or a dialog of the system lost. */
     private _repeatedInputs = 0;
 
+    /** What the apps logged up to their end without a check that read it. */
+    private _unreadLog = "";
+
     /** Opens the stage of one try of a check. */
     public constructor(machine: IMachine, madeUpFiles: string, isApart: boolean, shared: ISharedApp | null = null) {
         this._machine = machine;
@@ -64,9 +67,14 @@ export class Stage {
 
     /** What the apps of the check told, got and logged last, for the text of a failure. */
     public get History(): string {
-        const logs = this._users.map(user => user.ErrorLog).filter(log => log !== "")
+        const logs = this._users.map(user => user.WholeLog).filter(log => log !== "")
             .map(log => `An error log ends with: ${log.slice(-_logLength)}`);
         return [...this._apps.map(app => app.History), ...logs].join("\n\n");
+    }
+
+    /** What the apps logged up to their end without a check that read it. Empty until the stage closed. */
+    public get UnreadLog(): string {
+        return this._unreadLog;
     }
 
     /** Counts an input that the check sends again, and tells what was wrong with the last one. */
@@ -152,6 +160,7 @@ export class Stage {
             app.Kill();
         });
         await Promise.all(this._apps.map(app => app.Ended));
+        this._unreadLog = this._users.map(user => user.UnreadLog).join("");
 
         // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
         rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {

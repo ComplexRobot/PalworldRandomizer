@@ -2,6 +2,7 @@ import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
 import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
+import { LateFailures } from "./LateFailures.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
 import { Within } from "./Waits.ts";
@@ -25,6 +26,9 @@ export class CheckRunner {
 
     /** The folder with the made-up files of the game. */
     private readonly _madeUpFiles: string;
+
+    /** The failures that no try caught. */
+    private readonly _late = new LateFailures();
 
     /** The tries of each check so far. */
     private readonly _tries = new Map<ICheck, (string | null)[]>();
@@ -51,7 +55,7 @@ export class CheckRunner {
         return this._repeatedInputs;
     }
 
-    /** Runs the checks, and gives the tries of each. */
+    /** Runs the checks, and gives the tries of each and the failures that no try caught. */
     public async Run(checks: readonly ICheck[]): Promise<readonly ICheckResult[]> {
         const start = performance.now();
         checks.forEach(check => this._tries.set(check, []));
@@ -69,11 +73,14 @@ export class CheckRunner {
 
         for (const check of checks.flatMap(failed => Array.from({ length: MostTries - 1 }, () => failed))) {
             if (this._tries.get(check)?.at(-1) !== null) {
-                await this.RunAlone(check);
+                await this.RunAlone(check).catch((error: unknown) => {
+                    this._tries.get(check)?.push(`The retry broke off: ${InWords(error)}`);
+                });
             }
         }
 
-        return checks.map(check => ({ Name: check.Name, Tries: this._tries.get(check) ?? [] }));
+        return [...checks.map(check => ({ Name: check.Name, Tries: this._tries.get(check) ?? [] })),
+            ...await this._late.Results()];
     }
 
     /** Runs the checks without input, some at once. */
@@ -92,7 +99,11 @@ export class CheckRunner {
     private async RunInTurn(checks: readonly ICheck[]): Promise<void> {
         const shared = new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false));
 
+        let last = "";
+
         for (const check of checks) {
+            this.NoteLog(last, shared.TakeUnreadLog());
+            last = check.Name;
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
             await this.Try(check, stage, () => `${shared.History}${stage.History}`);
             this._startCount += stage.StartCount;
@@ -104,6 +115,7 @@ export class CheckRunner {
         }
 
         await shared.Close();
+        this.NoteLog(last, shared.TakeUnreadLog());
         this._startCount += shared.StartCount;
     }
 
@@ -114,13 +126,22 @@ export class CheckRunner {
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         await this.Try(check, stage, () => `${shared.History}${stage.History}`);
         await shared.Close();
+        this.NoteLog(check.Name, shared.TakeUnreadLog());
         await this._machine.Renew();
+    }
+
+    /** Fails the part when the apps of the check logged an error that the check did not read. */
+    private NoteLog(name: string, log: string): void {
+        if (log !== "") {
+            this._late.Add(name, `The app logged an error that the check does not expect:\n${log}`);
+        }
     }
 
     /** Runs the check once on the stage, notes what became of it, and ends its apps. */
     private async Try(check: ICheck, stage: Stage, history: () => string): Promise<void> {
         const start = performance.now();
-        const failure = await Within(_checkLimit, "the whole check", check.Run(stage)).then(() => null,
+        const failure = await Within(_checkLimit, "the whole check",
+            this._late.During(check.Name, () => check.Run(stage))).then(() => null,
             (error: unknown) => `${InWords(error)}\nThe last states and inputs:\n${history()}`);
         const time = Math.round(performance.now() - start);
         this._tries.get(check)?.push(failure);
@@ -132,5 +153,8 @@ export class CheckRunner {
         }
 
         await stage.Close();
+        // An app of its own logs for its check alone, so the text of a failure already holds all of it. The log of the
+        // shared app can hold an error of the check before, and counts in any case.
+        this.NoteLog(check.Name, failure === null ? stage.UnreadLog : "");
     }
 }

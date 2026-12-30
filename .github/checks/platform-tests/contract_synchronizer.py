@@ -9,6 +9,7 @@ from driver.driver_error import DriverError
 from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
 from driver.synchronizer import ANSWER_SECONDS, POLL_SECONDS, Synchronizer
+from driver.transient_error import TransientError
 from fakes.fake_target import FakeTarget
 
 

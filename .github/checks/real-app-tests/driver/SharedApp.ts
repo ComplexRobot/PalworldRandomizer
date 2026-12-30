@@ -64,6 +64,9 @@ export class SharedApp implements ISharedApp {
     /** The app, or null while none runs. */
     private _app: IOpenApp | null = null;
 
+    /** What apps before this one logged without a check that read it. */
+    private _unreadLog = "";
+
     /** The number of starts so far. */
     private _startCount = 0;
 
@@ -80,6 +83,16 @@ export class SharedApp implements ISharedApp {
     /** What the app told and got last, for the text of a failure. */
     public get History(): string {
         return this._app?.Stage.History ?? "";
+    }
+
+    /** Gives what the apps logged since the last call without a check that read it. */
+    public TakeUnreadLog(): string {
+        const user = this._app?.User;
+        const log = `${this._unreadLog}${user?.UnreadLog ?? ""}`;
+        this._unreadLog = "";
+        // Whatever the app logs from here on belongs to the next call.
+        void user?.ErrorLog;
+        return log;
     }
 
     /** ISharedApp. */
@@ -108,6 +121,7 @@ export class SharedApp implements ISharedApp {
         const stage = this._app?.Stage;
         this._app = null;
         await stage?.Close();
+        this._unreadLog += stage?.UnreadLog ?? "";
     }
 
     /** Starts the app. */
