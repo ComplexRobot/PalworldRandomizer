@@ -1,6 +1,7 @@
 // Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4, Mutter or dotnet>
 // Runs a part of the checks of the real app on Linux, and fails when one of them fails each time. All parts together
-// would take a new machine of GitHub longer than the 60 seconds that a job may take.
+// would take a new machine of GitHub longer than the 60 seconds that a job may take. The part dotnet takes about 70,
+// because the app waits a minute for a page that hangs at the start.
 import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
@@ -8,7 +9,7 @@ import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { LinuxChecks } from "./checks/LinuxChecks.ts";
 import { PageChecks } from "./checks/PageChecks.ts";
-import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
+import { LongChecks, RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
@@ -32,7 +33,8 @@ function HasInput(check: ICheck): boolean {
 const _parts: ReadonlyMap<string, Readonly<{ Manager: "Mutter" | "xfwm4"; Checks: readonly ICheck[] }>> = new Map([
     ["xfwm4", { Manager: "xfwm4", Checks: [..._checks, ...SettingsChecks.filter(HasInput)] }],
     ["Mutter", { Manager: "Mutter", Checks: [..._checks, ...SettingsChecks].filter(HasInput) }],
-    ["dotnet", { Manager: "xfwm4", Checks: [...DotNetChecks, ...SettingsChecks.filter(check => !HasInput(check))] }],
+    ["dotnet", { Manager: "xfwm4", Checks: [...LongChecks, ...DotNetChecks,
+        ...SettingsChecks.filter(check => !HasInput(check))] }],
 ]);
 
 /** Runs the checks of the part with the native tools. */

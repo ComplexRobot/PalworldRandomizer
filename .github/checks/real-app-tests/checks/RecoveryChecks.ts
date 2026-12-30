@@ -34,10 +34,13 @@ const _noReader = "The standard output of the app takes no more lines";
 const _noFolder = "failed to read directory";
 const _systemError = "os error";
 
+/** The most milliseconds until the message about a start that hangs. The app waits a minute for its page. */
+const _startLimit = 75_000;
+
 /** The one message that the app shows outside of its page. */
-async function Message(app: RunningApp): Promise<IDialog> {
+async function Message(app: RunningApp, limit: number = Limits.Load): Promise<IDialog> {
     const state = await new App(app).Window("a message of the app", ({ Dialogs: dialogs }) =>
-        dialogs.length === 1 && dialogs[0]?.Buttons.length !== 0, Limits.Load);
+        dialogs.length === 1 && dialogs[0]?.Buttons.length !== 0, limit);
     const [message] = state.Dialogs;
 
     if (message === undefined) {
@@ -244,6 +247,26 @@ export const RecoveryChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const apps = await Promise.all([stage.Launch(user), stage.Launch(user)]);
             await Promise.all(apps.map(app => app.Phase("UIShown")));
+        },
+    },
+];
+
+/** The checks that take more than a minute, which run beside those of .NET. */
+export const LongChecks: readonly ICheck[] = [
+    {
+        Name: "An app whose page hangs before it shows offers a restart, which brings a working page",
+        Kind: "Apart",
+        LoggedErrors: [_noAnswer],
+
+        /** Stops the process of the page as soon as it runs. */
+        async Run(stage) {
+            const running = await stage.Launch(stage.NewUserWithFiles());
+            const pages = await ProcessesOf(running, _pageProcess);
+            await Promise.all(pages.map(id => running.Hold(id, true)));
+            const { Buttons: buttons } = await Message(running, _startLimit);
+            Assert.deepEqual(buttons.toSorted(), ["Restart", "Wait"]);
+            Assert.equal(running.PhaseCount("UIShown"), 0, "the page showed before the test stopped it");
+            await Restart(running);
         },
     },
 ];
