@@ -85,7 +85,8 @@ def posted_and_read(jobs=(STOPPED_JOB,), conclusion=FAILED_END, newest=1, commit
 
 # The cases of restart_jobs.py.
 class RestartCases(unittest.TestCase):
-    # Fails unless exactly the job starts again when it ends so beside one that passed, or nothing does.
+    # Runs the job beside one that passed. When starts is true, fails unless the job alone starts again. Otherwise fails
+    # when any job does.
     def check(self, job, starts):
         with self.subTest(job=job):
             attempts = FakeAttempts().add(("Passed", PASSED_END, READY), ("Job", *job))
@@ -184,7 +185,7 @@ class RestartCases(unittest.TestCase):
 
     # Somebody restarts the run or pushes while the script waits.
     def test_a_run_that_gets_outdated_stays_as_it_is(self):
-        with mock.patch.object(restart_jobs, "outdated", side_effect=(None, "The run is at attempt 2.")):
+        with mock.patch.object(restart_jobs, "is_outdated", side_effect=(False, True)):
             self.assertEqual([], posted_and_read()[0])
 
     # A test failed, so the script sends no request.
