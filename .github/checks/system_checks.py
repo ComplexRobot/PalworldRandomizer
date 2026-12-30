@@ -68,8 +68,8 @@ SUMMARY = Path(os.environ["RUNNER_TEMP"], SUMMARY_FILE)
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
 # failed or that a certain one passed, whether it only downloads, the window manager of the desktop session in which it
-# runs on Linux, the folder in which it runs and the variables that it gets. An argument may name a variable of an
-# earlier step as ${NAME}.
+# runs on Linux, the folder in which it runs, the variables that it gets and the minutes after which it ends and fails.
+# An argument may name a variable of an earlier step as ${NAME}.
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -82,6 +82,7 @@ class Step:
     session: str | None = None
     folder: str = "."
     environment: dict[str, str] = field(default_factory=dict)
+    minutes: float | None = None
 
 
 # The steps that publish the app for the system with the given name and check its licenses, and the cases of that check.
@@ -127,7 +128,7 @@ def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
 def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) -> list[Step]:
     return [
         Step("Tests of the real app", ["node", f"{REAL_APP_TESTS}/RunMac.ts", app_folder, native_part],
-            systems=(MACOS,), needs=READY_MAC, environment=runtime),
+            systems=(MACOS,), needs=READY_MAC, environment=runtime, minutes=10),
         release_step("Release what the tests left pressed and empty the clipboard"),
     ]
 
@@ -137,9 +138,9 @@ def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) ->
 def question_steps(runtime: dict[str, str]) -> list[Step]:
     questions = f"{CHECKS}/host-questions"
     return [
-        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=PUBLISH),
+        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=PUBLISH, minutes=10),
         Step("Host questions", ["node", f"{questions}/RunQuestions.ts", DESKTOP, PYTHON], needs=ASKING_APP,
-            session=XFWM4, environment=runtime),
+            session=XFWM4, environment=runtime, minutes=10),
     ]
 
 
@@ -226,7 +227,13 @@ def run(step: Step, system: str) -> int:
     environment = {"GITHUB_STEP_SUMMARY": str(SUMMARY), **os.environ, "GITHUB_ENV": str(VARIABLES),
         **handed_variables(), **step.environment}
     command = [Template(argument).safe_substitute(environment) for argument in (*session, *step.command)]
-    return subprocess.run(command, cwd=step.folder, env=environment).returncode
+
+    try:
+        return subprocess.run(command, cwd=step.folder, env=environment,
+            timeout=None if step.minutes is None else step.minutes * 60).returncode
+    except subprocess.TimeoutExpired:
+        print(f"{step.name} did not end within {step.minutes} minutes.", flush=True)
+        return 1
 
 
 # The variables that earlier steps wrote to VARIABLES, each on a line of its own.
