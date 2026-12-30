@@ -1,5 +1,6 @@
 //! The probe in the app on Linux. It takes these orders:
-//! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the app.
+//! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
+//!   app.
 //! - I sends the steps of input.
 //! - S answers once the window manager and the app came to rest.
 //! - C with a path selects the file in the open dialog, and T with a name has it show the files of the type.

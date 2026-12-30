@@ -5,7 +5,6 @@ use crate::Driver::Driver;
 use std::error::Error;
 use std::io::Stdout;
 use std::mem::ManuallyDrop;
-use std::ptr::null_mut;
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 use std::thread;
@@ -28,8 +27,8 @@ use windows::core::{Error as WindowsError, HSTRING, Result, w};
 /// The message that tells the window of a new offer.
 const _offerMessage: u32 = WM_APP + 1;
 
-/// The window, which lives on a thread of its own, because a drag holds its thread. It tells the driver of itself: "ready"
-/// when it shows, "hidden" when it does not, and "ended" after a drag.
+/// The window, which lives on a thread of its own, because a drag holds its thread. It tells the driver of itself:
+/// "ready" when it shows, "hidden" when it does not, and "ended" after a drag.
 pub(super) struct DragSource {
     /// The number by which Windows knows the window.
     _window: isize,
@@ -189,10 +188,10 @@ fn TextData(text: &str) -> Result<IDataObject> {
     let letters: Vec<u16> = text.encode_utf16().chain([0]).collect();
     let format = FORMATETC {
         cfFormat: CF_UNICODETEXT.0,
-        ptd: null_mut(),
         dwAspect: DVASPECT_CONTENT.0,
         lindex: -1,
         tymed: TYMED_HGLOBAL.0 as u32,
+        ..FORMATETC::default()
     };
 
     // SAFETY: The memory has room for the letters, and belongs to the data from the last call on.

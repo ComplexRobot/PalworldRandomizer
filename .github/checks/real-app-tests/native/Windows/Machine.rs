@@ -55,7 +55,8 @@ struct SetScale {
     pub Step: i32,
 }
 
-/// Moves the window itself in a drag, as Windows for users does. Windows Server moves only an outline until the release.
+/// Moves the window itself in a drag, as Windows for users does. Windows Server moves only an outline until the
+/// release.
 pub(super) fn ShowWindowsInDrags() -> Result<()> {
     // SAFETY: This setting takes a truth value and no data.
     unsafe { SystemParametersInfoW(SPI_SETDRAGFULLWINDOWS, 1, None, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS(0)) }
@@ -87,7 +88,8 @@ pub(super) fn SetContrast(isOn: bool) -> Result<()> {
     }
 }
 
-/// Sets the scale of the first active display, in steps from the one that Windows recommends, and gives the step before.
+/// Sets the scale of the first active display, in steps from the one that Windows recommends, and gives the step
+/// before.
 pub(super) fn SetScaleOfDisplay(step: i32) -> Result<i32> {
     let (mut pathCount, mut modeCount) = (_pathLimit as u32, _modeLimit as u32);
     let mut paths = [DISPLAYCONFIG_PATH_INFO::default(); _pathLimit];
@@ -133,8 +135,8 @@ pub(super) fn SetScaleOfDisplay(step: i32) -> Result<i32> {
     Ok(before)
 }
 
-/// Opens the first file that the pattern finds, for which it waits, so that no program can rename or remove the file, and
-/// gives its name. The file has to last at the pattern only for a moment, so nothing waits between two looks.
+/// Opens the first file that the pattern finds, for which it waits, so that no program can rename or remove the file,
+/// and gives its name. The file has to last at the pattern only for a moment, so nothing waits between two looks.
 pub(super) fn HoldFile(pattern: &str) -> io::Result<(File, String)> {
     let folder = Path::new(pattern).parent().unwrap_or(Path::new(""));
     let wide = HSTRING::from(pattern);

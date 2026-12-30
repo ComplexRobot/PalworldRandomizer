@@ -1,5 +1,5 @@
-//! The functions that stand before those of GTK and WebKitGTK with the same names, because LD_PRELOAD loads this library
-//! before theirs. They start the probe in the app.
+//! The functions that stand before those of GTK and WebKitGTK with the same names, because LD_PRELOAD loads this
+//! library before theirs. They start the probe in the app.
 
 use crate::Linux::Probe::Probe;
 use gtk::ffi::GtkDialog;
@@ -73,8 +73,8 @@ unsafe extern "C" fn RunDialog(dialog: *mut GtkDialog) -> c_int {
     unsafe { Following::<Next>(c"gtk_dialog_run")(dialog) }
 }
 
-/// The function of the name in the library behind this one. Its type has to be a pointer to a function with the types of
-/// that one.
+/// The function of the name in the library behind this one. Its type has to be a pointer to a function with the types
+/// of that one.
 unsafe fn Following<Function>(name: &CStr) -> Function {
     // SAFETY: The caller names the type. GTK and WebKitGTK have each of these functions, because the app calls it.
     unsafe {
