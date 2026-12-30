@@ -495,11 +495,7 @@ jobs:
     # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
     runs-on: macos-26-intel
     timeout-minutes: 20
-    name: Safari, ${{ matrix.part }}
-    strategy:
-      fail-fast: false
-      matrix:
-        part: [Files, Page]
+    name: Safari
     steps:
       - *checkout
       - name: "Prepare: download the browser publication"
@@ -518,7 +514,7 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests in Safari
-        run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app ${{ matrix.part }}
+        run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app
   csharp-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
