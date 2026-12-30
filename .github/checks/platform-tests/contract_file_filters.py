@@ -9,7 +9,6 @@ from browsers.keyed_file_filter import KeyedFileFilter
 from browsers.listed_file_filter import ListedFileFilter
 from browsers.page_reports import PageReports
 from browsers.report_kind import ReportKind
-from browsers.untaken_file_filter import UntakenFileFilter
 from driver.control import Control
 from driver.key import Key
 from driver.rectangle import Rectangle
@@ -27,13 +26,12 @@ ENDING = ".pak"
 # A dialog on fakes in a folder with FIRST_FILE and FILTERED_FILES, which takes the keys and can be read as well. The
 # file that it takes goes into the box of the page.
 class _FakeDialog:
-    # Makes a closed dialog that lists the files with ENDING alone until its switch, or lists all of them and refuses
-    # the others when lists_all is set. A fault takes the filter or the switch away.
-    def __init__(self, lists_all: bool, has_filter: bool = True, has_switch: bool = True) -> None:
+    # Makes a closed dialog that lists the files with ENDING alone until its switch. A fault takes the filter or the
+    # switch away.
+    def __init__(self, has_filter: bool = True, has_switch: bool = True) -> None:
         self.fake = FakeTarget()
         self._is_shown = False
         self.presses: list[Key] = []
-        self._lists_all = lists_all
         self._has_filter = has_filter
         self._has_switch = has_switch
         self._reports = PageReports()
@@ -56,7 +54,7 @@ class _FakeDialog:
 
     # The files that the dialog lists.
     def names(self) -> set[str]:
-        return set(self._files(self._lists_all or self._shows_all))
+        return set(self._files(self._shows_all))
 
     # Switches to all files, unless a fault took the switch away.
     def show_all_files(self, _: str) -> None:
@@ -106,14 +104,13 @@ class _FakeDialog:
         self.fake.control_reader.root = content(Control(Role.TEXT_BOX, ARCHIVE, Rectangle(0, 0, 200, 24), name))
 
 
-# The three ways to see what a dialog offers, on fakes.
+# The two ways to see what a dialog offers, on fakes.
 class FileFilterTests(unittest.TestCase):
     # Each way with a dialog for it, which has the faults.
     def ways(self, **faults: bool) -> list[tuple[_FakeDialog, FileFilter]]:
-        listed, keyed, untaken = (_FakeDialog(lists_all, **faults) for lists_all in (False, False, True))
+        listed, keyed = _FakeDialog(**faults), _FakeDialog(**faults)
         return [(listed, ListedFileFilter(listed, listed.dialog, listed.fake.clock)),
-            (keyed, KeyedFileFilter(keyed.dialog, keyed.fake.clock)),
-            (untaken, UntakenFileFilter(untaken, untaken.dialog, untaken.fake.clock))]
+            (keyed, KeyedFileFilter(keyed.dialog, keyed.fake.clock))]
 
     # Runs the check in a session that closes the dialog at its end, as the check of a real browser does.
     def check(self, shown: _FakeDialog, file_filter: FileFilter) -> str:
@@ -141,9 +138,9 @@ class FileFilterTests(unittest.TestCase):
 
         self.for_each(test, has_filter=False)
 
-    # A fault: the switch to all files changes nothing. The check fails where the dialog has a switch.
+    # A fault: the switch to all files changes nothing. The check fails.
     def test_a_dialog_without_its_switch_fails(self) -> None:
-        for shown, file_filter in self.ways(has_switch=False)[:2]:
+        for shown, file_filter in self.ways(has_switch=False):
             with self.subTest(type(file_filter).__name__), self.assertRaisesRegex(StepFailure, OTHER_FILE):
                 self.check(shown, file_filter)
 

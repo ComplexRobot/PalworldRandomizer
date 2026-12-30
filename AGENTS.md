@@ -2,15 +2,15 @@
 
 - One change is one branch `agent/<name>` and one pull request against the default branch. It lands as a single commit
     under its first commit's message.
-- Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
-    Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
-    script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
+- Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`. Each check's script is in
+    `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
+- GitHub gives the account five Macs at once, so a run may use no more than five. Run a test on a Mac only when it
+    needs macOS or Safari. The desktop app needs a Mac with an Apple chip, and Safari one with an Intel chip.
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
     `PalworldRandomizer.DomRenderer`, or `.github/checks/csharp-tests/`. A test in a browser or in the real app needs a
     comment that says why a test of the logic cannot show the fault. The tests in headless Chromium are the
-    `browser_*.py` files in `.github/checks/`. Those of the real app on Windows and Linux are in
-    `.github/checks/real-app-tests/`, and those of the real app on macOS and in the real browsers in
-    `.github/checks/platform-tests/`.
+    `browser_*.py` files in `.github/checks/`. Those of the real app and in Safari are in
+    `.github/checks/real-app-tests/`, and those in the other real browsers in `.github/checks/platform-tests/`.
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
 - Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine
     ready with `Prepare: `, put it before the first test of its job, and give the step and the job a time limit. When

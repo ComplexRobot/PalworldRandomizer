@@ -2,18 +2,14 @@ from collections.abc import Iterator
 from dataclasses import replace
 
 from cases.entry_kind import EntryKind
-from cases.geometry import bottom, intersection, overlaps, right
+from cases.geometry import bottom, intersection, overlaps
 from cases.strip_entry import StripEntry
 from cases.strip_view import StripView
 from cases.window_button import WINDOW_BUTTON_NAMES, WindowButton
 from driver.control import Control
-from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.role import Role
 from driver.step_failure import StepFailure
-
-# The least width of empty strip space that a case clicks into.
-LEAST_EMPTY_WIDTH = 16
 
 # The roles of the controls that must leave the window buttons clear.
 CLEARANCE_ROLES = frozenset({Role.TAB, Role.BUTTON, Role.TEXT_BOX})
@@ -107,10 +103,6 @@ class Locators:
     def text_box(self, label: str) -> Control:
         return self._labeled(Role.TEXT_BOX, "text box", label)
 
-    # The box for a number with the label. Fails the step unless the tree holds exactly one.
-    def number_box(self, label: str) -> Control:
-        return self._labeled(Role.NUMBER_BOX, "number box", label)
-
     # The switch with the label. Fails the step unless the tree holds exactly one.
     def switch(self, label: str) -> Control:
         return self._labeled(Role.SWITCH, "switch", label)
@@ -179,24 +171,6 @@ class Locators:
             if control.role in CLEARANCE_ROLES and all(control is not other for other in buttons)
             and overlaps(button.bounds, control.bounds)]
 
-    # The middle of the empty strip space in the first row, between the last entry in that row and the next control
-    # to its right outside the strip. Fails the step when that space is narrower than LEAST_EMPTY_WIDTH.
-    def empty_strip_point(self) -> Point:
-        first_tab = self.strip().tab(0).bounds
-        row_top = first_tab.top
-        row_bottom = bottom(first_tab)
-        row_entries = [entry.bounds for entry in self.strip().entries if row_top <= entry.bounds.top < row_bottom]
-        start = max(right(bounds) for bounds in row_entries)
-        ends = [control.bounds.left for control in self._outside_strip() if not control.children
-            and control.bounds.left >= start and _in_row(control, row_top, row_bottom)]
-        end = min(ends, default=start)
-
-        if end - start < LEAST_EMPTY_WIDTH:
-            raise StepFailure("find empty strip space", f"at least {LEAST_EMPTY_WIDTH} wide after the last entry",
-                f"{end - start} wide")
-
-        return Point((start + end) / 2, (row_top + row_bottom) / 2)
-
     # The one control of the role, which kind puts into words, with the label. Fails the step unless the tree holds
     # exactly one.
     def _labeled(self, role: Role, kind: str, label: str) -> Control:
@@ -255,8 +229,3 @@ def _walk_except(control: Control, left_out: tuple[Control, ...]) -> Iterator[Co
 
     for child in control.children:
         yield from _walk_except(child, left_out)
-
-
-# Whether the control's middle lies between the row's top and bottom.
-def _in_row(control: Control, row_top: float, row_bottom: float) -> bool:
-    return row_top <= control.bounds.center.top < row_bottom

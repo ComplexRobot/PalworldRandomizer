@@ -148,7 +148,8 @@ jobs:
     steps:
       - *checkout
       - name: Driver contract and shared case tests
-        run: python -B .github/checks/system_checks.py "$RUNNER_OS" platform
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS platform
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
   desktop-start:
@@ -204,7 +205,8 @@ jobs:
         env: &token
           GH_TOKEN: ${{ github.token }}
       - name: Publish and lint the desktop app and compare its start
-        run: python3 -B .github/checks/system_checks.py "$RUNNER_OS" desktop
+        shell: pwsh
+        run: python3 -B .github/checks/system_checks.py $env:RUNNER_OS desktop
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
@@ -339,7 +341,7 @@ jobs:
       - name: Tests of the real app
         timeout-minutes: 10
         shell: pwsh
-        run: node .github/checks/real-app-tests/Run${{ runner.os }}.ts .build/app .build/real-app ${{ matrix.part }}
+        run: node ".github/checks/real-app-tests/Run${env:RUNNER_OS}.ts" .build/app .build/real-app ${{ matrix.part }}
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40

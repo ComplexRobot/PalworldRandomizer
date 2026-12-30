@@ -60,12 +60,6 @@ def setup_texts(root: Control) -> list[str]:
     return [control.name for control in section_controls(root, GAME_FILES_SECTION)]
 
 
-# The names of the controls outside of that section, among which are the texts of the messages.
-def other_texts(root: Control) -> list[str]:
-    in_section = {id(control) for control in section_controls(root, GAME_FILES_SECTION)}
-    return [control.name for control in root.walk() if id(control) not in in_section]
-
-
 # Whether each text stands in one of the names.
 def holds_each(names: list[str], texts: tuple[str, ...]) -> bool:
     return all(any(text in name for name in names) for text in texts)

@@ -28,12 +28,6 @@ def scroll_to_text_box(context: CaseContext, label: str) -> Control:
     return scroll_to(context, "text box", label, lambda locators: locators.text_box(label))
 
 
-# Scrolls to the text box with the label as scroll_to_text_box does, but also up to one that lies above the part of the
-# page that shows, as after another control was scrolled to.
-def scroll_back_to_text_box(context: CaseContext, label: str) -> Control:
-    return scroll_to(context, "text box", label, lambda locators: locators.text_box(label), can_go_up=True)
-
-
 # Turns the wheel over the page with the title, which opens at its start, until a user sees the whole control of the
 # kind with the label, and returns the control at its place at rest. Fails the step with that place when the page cannot
 # show it: when it lies above the part that shows and the wheel cannot go up, when a turn moved it past that part, or

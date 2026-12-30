@@ -44,11 +44,6 @@ class NewestFiles:
         if not holds_each(names, (LOADING,)):
             raise self.ended_early()
 
-    # Fails the step when the loading of the first archive is over before the second choice.
-    def require_loading(self) -> None:
-        if not holds_each(self._texts(), (LOADING,)):
-            raise self.ended_early()
-
     # The failure of a test in which the loading of the first archive was over before the second choice.
     def ended_early(self) -> StepFailure:
         return StepFailure(SECOND_CHOICE,

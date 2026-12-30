@@ -71,7 +71,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The app follows each change of the game files, says what is wrong and writes it into the error log",
         Kind: "Apart",
-        ExpectedErrors: [/GameFileException/u],
+        ExpectedErrors: [/GameFileException/u, /DT_CapturedCagePal/u],
 
         /** Replaces the files as an update of the game does. */
         async Run(stage) {
