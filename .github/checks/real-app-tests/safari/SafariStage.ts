@@ -9,30 +9,12 @@ import { Limits } from "../driver/Limits.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { Within } from "../driver/Waits.ts";
-import type { AppServer } from "./AppServer.ts";
-import { PageGone, type PageLink } from "./PageLink.ts";
+import { PageGone } from "./PageLink.ts";
 import type { SafariBrowser } from "./SafariBrowser.ts";
+import type { SafariMachine } from "./SafariMachine.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
-
-/** What each stage uses of the machine. */
-interface ISafariMachine {
-    /** Safari. */
-    readonly Browser: SafariBrowser;
-
-    /** The link to its page. */
-    readonly Link: PageLink;
-
-    /** What serves the app. */
-    readonly Server: AppServer;
-
-    /** The window of another program. */
-    readonly Source: IDragSource;
-
-    /** The folder with the made-up files of the game. */
-    readonly MadeUpFiles: string;
-}
 
 /** Ignores that a page went away, which a script that leaves the page can hear before its answer. */
 function IgnoreEndOfPage(error: unknown): void {
@@ -53,7 +35,7 @@ export class SafariStage {
     public readonly Source: IDragSource;
 
     /** The machine. */
-    private readonly _machine: ISafariMachine;
+    private readonly _machine: SafariMachine;
 
     /** The folder of the check. The dialog takes no path in a folder that hides, so it lies in that of the user. */
     private readonly _folder = mkdtempSync(Path.join(homedir(), "safari-"));
@@ -65,13 +47,13 @@ export class SafariStage {
     private _repeatCount = 0;
 
     /** Opens the stage of one try of a check. */
-    public constructor(machine: ISafariMachine) {
+    public constructor(machine: SafariMachine, madeUpFiles: string) {
         this._machine = machine;
         this.Browser = machine.Browser;
         this.App = new App(machine.Browser);
         this.Source = machine.Source;
-        copyFileSync(Path.join(machine.MadeUpFiles, "archive.pak"), this.GameFile("Archive"));
-        copyFileSync(Path.join(machine.MadeUpFiles, "mappings.usmap"), this.GameFile("Mappings"));
+        copyFileSync(Path.join(madeUpFiles, "archive.pak"), this.GameFile("Archive"));
+        copyFileSync(Path.join(madeUpFiles, "mappings.usmap"), this.GameFile("Mappings"));
     }
 
     /** How often the check loaded the app. */

@@ -28,7 +28,7 @@ const _sharedNames: readonly string[] = [
 ];
 
 /** The most starts of the app for the checks. */
-const _startLimit = 12;
+const _startLimit = 13;
 
 /** The shared checks of the names, each of which has to exist. */
 function SharedChecks(): readonly ICheck[] {

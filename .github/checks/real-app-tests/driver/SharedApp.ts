@@ -6,6 +6,9 @@ import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 
+/** The settings file with the paths of the two files of the game. */
+const _settings = "Setup.json";
+
 /** The app with the stage on which it runs and the window that it had at its start. */
 interface IOpenApp {
     /** The app. */
@@ -25,6 +28,19 @@ interface IOpenApp {
 function RestingState(state: IWindowState): string {
     const { Left: left, Top: top, Width: width, Height: height, IsActive: isActive, IsMaximized: isMaximized } = state;
     return JSON.stringify([left, top, width, height, isActive, isMaximized, state.PopUpCount, state.Dialogs.length]);
+}
+
+/** Loads the page of the app again, and returns once it shows. */
+async function Reload(app: RunningApp): Promise<void> {
+    const count = app.PhaseCount("UIShown");
+    await app.Evaluate("setTimeout(() => { location.reload(); }); return '';");
+    await app.Phase("UIShown", count + 1);
+}
+
+/** Whether the settings on the disk name the files of the user, whatever else they hold. */
+function HasOwnFiles(user: UserData): boolean {
+    const settings = user.Settings(_settings);
+    return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
 }
 
 /** Whether the app runs and has the window that it had at its start. */
@@ -75,11 +91,13 @@ export class SharedApp implements ISharedApp {
             return this.StartNew();
         }
 
-        // A page that starts with other files than those of the user opens Setup.
-        open.User.KeepSettings("Setup.json", open.User.GamePaths);
-        const count = open.Running.PhaseCount("UIShown");
-        await open.Running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
-        await open.Running.Phase("UIShown", count + 1);
+        // A page that starts with other files than those of the user opens Setup. The page before can save its own
+        // files until it is gone, and the next one then may have read them.
+        do {
+            open.User.KeepSettings(_settings, open.User.GamePaths);
+            await Reload(open.Running);
+        } while (!HasOwnFiles(open.User));
+
         const app = new App(open.Running);
         await WaitForUse(app);
         return app;

@@ -30,8 +30,8 @@ const _greenKinds: readonly string[] = ["AXFullScreenButton", "AXZoomButton"];
 /** The distance between the middle of a button of the system and its right edge. */
 const _buttonRadius = 6;
 
-/** The moves that bring the title bar back in full screen: from the middle of the screen to its top. */
-const _movesToTop = [80, 60, 40, 20, 10, 5, 0].flatMap(top => [{ Move: [400, top] }, { Pause: 5 }] as const);
+/** The heights of the moves to the top of the screen that bring the title bar back in full screen. */
+const _heightsToTop = [80, 60, 40, 20, 10, 5, 0] as const;
 
 /** The most milliseconds until the title bar shows after these moves. */
 const _titleBarLimit = 1000;
@@ -53,7 +53,7 @@ function FirstTabLeft(app: App): Promise<number> {
 /** Moves the pointer to the top of the screen until the green button shows there, and clicks it. */
 async function LeaveFullScreen(app: App, system: MacApp): Promise<void> {
     await LookFor("the green button at the top of the screen", async () => {
-        await app.Input(..._movesToTop);
+        await app.Input(..._heightsToTop.flatMap(top => [{ Move: [400, top] }, { Pause: 5 }] as const));
         return LookFor("the green button", async () => _greenKinds.includes(await system.KindAt(_fullScreenButton)),
             () => "", _titleBarLimit).catch(() => false);
     });
@@ -96,7 +96,7 @@ async function ProgramsOf(app: MacApp): Promise<readonly number[]> {
 /** The checks of what only macOS has. */
 export const MacChecks: readonly ICheck[] = [
     {
-        Name: "The green button opens and leaves full screen, and only the window has room for the buttons beside the tabs",
+        Name: "The green button opens and leaves full screen, and the tabs keep clear of the buttons in the window",
         Kind: "Window",
 
         /** Clicks the green button twice. */

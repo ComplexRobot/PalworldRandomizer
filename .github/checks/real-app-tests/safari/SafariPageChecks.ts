@@ -21,8 +21,8 @@ export const SafariPageChecks: readonly ISafariCheck[] = [
             await OpenRandomizer(app, "0", false);
             await app.ClickLabeled(RandomizerLabels.Lock);
             await app.ClickLabeled(RandomizerLabels.Seed);
-            await app.Until("the seed with the keys", (label: string) => document.activeElement === probe.Labeled(label),
-                RandomizerLabels.Seed);
+            await app.Until("the seed with the keys", (label: string) =>
+                document.activeElement === probe.Labeled(label), RandomizerLabels.Seed);
             await app.Type("7654321");
             await app.Keys("Enter");
             await app.Until("the seed in its box without the keys", (label: string, seed: string) =>

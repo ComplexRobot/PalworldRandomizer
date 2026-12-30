@@ -6,7 +6,7 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { OpenSetup, OpenTab, PressInPage, WaitForToast } from "./PageSteps.ts";
+import { OpenSetup, OpenTab, WaitForToast } from "./PageSteps.ts";
 import { OpenRandomizer, RandomizerLabels } from "./RandomizerSteps.ts";
 
 /** The probe, for the functions that run in the page. */

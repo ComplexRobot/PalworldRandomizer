@@ -2,7 +2,7 @@ import { spawnSync } from "node:child_process";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { ISystem } from "../driver/ISystem.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
-import { Within } from "../driver/Waits.ts";
+import { LookFor, Within } from "../driver/Waits.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
 import type { PageLink } from "./PageLink.ts";
 import { SafariHelper } from "./SafariHelper.ts";
@@ -14,7 +14,7 @@ const _openLimit = 120_000;
 const _windowPlace = [10, 40, 1010, 700] as const;
 
 /** The settings of WebKit that correct typed text. With one of them on, a letter waits for the check of the system. */
-const _textChecks = ["WebAutomaticSpellingCorrectionEnabled", "WebAutomaticTextReplacementEnabled",
+const _textChecks: readonly string[] = ["WebAutomaticSpellingCorrectionEnabled", "WebAutomaticTextReplacementEnabled",
     "WebAutomaticQuoteSubstitutionEnabled", "WebAutomaticDashSubstitutionEnabled"];
 
 /** How many of the last inputs and dialogs the text of a failure shows. */
@@ -24,6 +24,12 @@ const _historyLength = 25;
 const _firstState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: true, IsActive: true,
     IsMaximized: false, IsMinimized: false, IsMouseHeld: false, IsDragged: null, IsPageInPlace: true, PopUpCount: 0,
     Dialogs: [] } as const;
+
+/** The number of the process of Safari, or null when it does not run. */
+function FindSafari(): number | null {
+    const [id = ""] = spawnSync("pgrep", ["-x", "Safari"], { encoding: "utf8" }).stdout.split("\n");
+    return id === "" ? null : Number(id);
+}
 
 /** Fails a step that nothing in Safari can do. */
 function NoSuchStep(reason: string): Promise<never> {
@@ -40,6 +46,9 @@ export class SafariBrowser implements ISystem {
 
     /** The link to the page. */
     private readonly _link: PageLink;
+
+    /** The number of the process of Safari. */
+    private readonly _process: number;
 
     /** The program that sends the input. */
     private readonly _helper: SafariHelper;
@@ -58,9 +67,15 @@ export class SafariBrowser implements ISystem {
 
     /** Drives the Safari that runs. */
     private constructor(link: PageLink, program: string) {
-        const [id = ""] = spawnSync("pgrep", ["-x", "Safari"], { encoding: "utf8" }).stdout.split("\n");
+        const safari = FindSafari();
+
+        if (safari === null) {
+            throw new Error("Safari does not run.");
+        }
+
         this._link = link;
-        this._helper = new SafariHelper(program, Number(id), dialog => {
+        this._process = safari;
+        this._helper = new SafariHelper(program, safari, dialog => {
             this._dialog = dialog;
             this.Note(JSON.stringify(dialog));
             this.Tell();
@@ -164,6 +179,14 @@ export class SafariBrowser implements ISystem {
     /** Takes the place of the page on the screen. */
     public PlacePage(left: number, top: number, width: number, height: number): void {
         this._state = { ..._firstState, Left: left, Top: top, Width: width, Height: height };
+    }
+
+    /** Releases the mouse, ends Safari and the helper, and returns once Safari is gone. */
+    public async Quit(): Promise<void> {
+        await this._helper.Input([{ Up: 1 }]);
+        this.Close();
+        process.kill(this._process, "SIGKILL");
+        await LookFor("the end of Safari", () => FindSafari() === null);
     }
 
     /** Ends the helper. Safari stays open. */

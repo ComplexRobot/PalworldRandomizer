@@ -21,7 +21,10 @@ export class AppServer {
     /** The folder of the publication. */
     private readonly _publication: string;
 
-    /** The page with the scripts of the driver. */
+    /** The script element that links a page to the driver. */
+    private readonly _scripts: string;
+
+    /** The page of the app with that element. */
     private readonly _page: string;
 
     /** The open servers. */
@@ -31,18 +34,22 @@ export class AppServer {
     public constructor(publication: string, link: string) {
         this._publication = publication;
         const connect = stripTypeScriptTypes(readFileSync(new URL("PageLinkScript.ts", import.meta.url), "utf8"));
-        this._page = readFileSync(Path.join(publication, _pageFile), "utf8").replace("<head>", () =>
-            `<head><script data-link="${link}">${ReadPageScript()}(() => {${connect}\n})();</script>`);
+        this._scripts = `<script data-link="${link}">${ReadPageScript()}(() => {${connect}\n})();</script>`;
+        this._page = readFileSync(Path.join(publication, _pageFile), "utf8")
+            .replace("<head>", () => `<head>${this._scripts}`);
     }
 
     /** Serves the app under a port of its own, where Safari has no data of a page before, and gives the address. */
     public async Serve(): Promise<string> {
-        const server = createServer(this.Answer);
-        this._servers.push(server);
-        await new Promise<void>(resolve => {
-            server.listen(0, "127.0.0.1", resolve);
-        });
-        return `${ServerAddress(server)}${_root}`;
+        return `${ServerAddress(await this.Listen(this.Answer))}${_root}`;
+    }
+
+    /** Serves a page without the app, which Safari shows before the first check, and gives the address. */
+    public async ServeEmptyPage(): Promise<string> {
+        return ServerAddress(await this.Listen((request, response) => {
+            response.writeHead(request.url === "/" ? 200 : 404, { "Content-Type": _types[".html"] });
+            response.end(`<!DOCTYPE html><title>Start</title>${this._scripts}`);
+        }));
     }
 
     /** Closes each port. */
@@ -51,6 +58,16 @@ export class AppServer {
             server.close();
             server.closeAllConnections();
         });
+    }
+
+    /** Opens a port whose requests the function answers. */
+    private async Listen(answer: RequestListener): Promise<Server> {
+        const server = createServer(answer);
+        this._servers.push(server);
+        await new Promise<void>(resolve => {
+            server.listen(0, "127.0.0.1", resolve);
+        });
+        return server;
     }
 
     /** Sends the file of the request, or tells that there is none. */
