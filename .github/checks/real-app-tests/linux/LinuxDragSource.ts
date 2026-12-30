@@ -8,7 +8,7 @@ import { LookFor } from "../driver/Waits.ts";
 /** The place of the window beside that of the app, which xfwm4 and Mutter open in the middle of the screen. */
 const _place = { Left: 1165, Top: 660, Size: 100 } as const;
 
-/** The program of DragSource.c, whose window the driver drags from. */
+/** The program of native/Linux/DragSource.rs, whose window the driver drags from. */
 export class LinuxDragSource implements IDragSource {
     /** The program. */
     private readonly _process: ChildProcess;

@@ -35,7 +35,7 @@ const _programEnded = process.platform === "win32" ? "The .NET program of the ap
 /** What it says when nothing takes the output of the app. */
 const _noReader = "The standard output of the app takes no more lines";
 
-/** The numbers of the processes of the app whose names match, once there are any. */
+/** The numbers of the processes of the app whose names match, once it has any. */
 function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> {
     let names = "";
     return LookFor(`a process ${String(name)}`, async () => {
@@ -43,7 +43,7 @@ function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> 
         names = family.map(process => process.Name).join(", ");
         const found = family.filter(process => name.test(process.Name)).map(process => process.Id);
         return found.length > 0 && found;
-    }, () => `There are ${names}.`);
+    }, () => `It has ${names}.`);
 }
 
 /** The one message that the app shows outside of its page. */
@@ -238,7 +238,8 @@ export const RecoveryChecks: readonly ICheck[] = [
             const family = await running.Family();
             running.Process.kill("SIGKILL");
             await LookFor("the end of all processes", () => family.every(({ Id: id }) => !running.IsRunning(id)),
-                () => family.filter(({ Id: id }) => running.IsRunning(id)).map(({ Name: name }) => name).join(", "));
+                () => family.filter(({ Id: id }) => running.IsRunning(id)).map(({ Name: name }) => name).join(", "),
+                Limits.Load);
         },
     },
     {

@@ -47,11 +47,6 @@ class AppWindows:
 
         return windows[0]
 
-    # Whether the process has exactly one managed window and the X server shows it.
-    def shows_one(self, process_id: int) -> bool:
-        windows = self.of_process(process_id)
-        return len(windows) == 1 and self._server.is_viewable(windows[0])
-
     # Asks the window manager to minimize the one managed window of the process.
     def minimize(self, process_id: int) -> None:
         self._ask(MINIMIZE, self.only_window(process_id))

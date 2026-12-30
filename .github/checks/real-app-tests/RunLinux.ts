@@ -1,6 +1,6 @@
-// Usage: node RunLinux.ts <app> <folder that linux_tools.sh filled> <xfwm4 or Mutter>
+// Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4 or Mutter>
 // Runs the checks of the real app on Linux under the window manager, and fails when one of them fails each time.
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";
@@ -27,13 +27,16 @@ const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([["xfwm4", _check
     ["Mutter", [...DotNetChecks, ..._checks.filter(check => check.Kind !== "Apart")]]]);
 
 /** Runs the checks of the app with the native tools under the window manager. */
-async function RunLinux(program = "", tools = "", manager = ""): Promise<void> {
+async function RunLinux(folder = "", tools = "", manager = ""): Promise<void> {
     if (manager !== "xfwm4" && manager !== "Mutter") {
         throw new Error(`No window manager is called "${manager}".`);
     }
 
+    const program = Path.resolve(folder, "PalworldRandomizer");
+    // An artifact of GitHub loses the right to run.
+    chmodSync(program, 0o755);
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
-    const machine = await LinuxMachine.Open({ Program: Path.resolve(program), Tools: Path.resolve(tools),
+    const machine = await LinuxMachine.Open({ Program: program, Tools: Path.resolve(tools),
         Sessions: sessions }, manager);
 
     try {

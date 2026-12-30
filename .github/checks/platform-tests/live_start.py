@@ -1,14 +1,6 @@
 # Live tests of how the published desktop app starts and ends: the place of its window on the screen, a window that is
-# minimized during the splash, a display scale of 2 on Linux, the close button and, on macOS, Command+Q. live_desktop.py
-# runs them.
-import errno
-import os
-import sys
-import unittest
+# minimized during the splash, the close button and Command+Q. live_desktop.py runs them.
 from collections.abc import Callable
-from contextlib import closing
-from pathlib import Path
-from unittest import mock
 
 import psutil
 
@@ -18,45 +10,21 @@ from desktop.app_processes import dotnet_programs, page_processes, started_proce
 from desktop.least_window import START_SIZE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.window_steps import Place, click_window_button, place, wait_for_place
-from desktop.window_test_case import LEAST_SIZE, ROUNDING, WindowTestCase
-from driver.app_data import APP_TITLE, settings_path
+from desktop.window_test_case import ROUNDING, WindowTestCase
+from driver.app_data import APP_TITLE
 from driver.driver_error import DriverError
 from driver.key import Key
 from driver.phases import PAGE_ANSWERED, SPLASH_SHOWN, UI_SHOWN
 from driver.session import Session
 from driver.show_state import ShowState
 from driver.step_failure import StepFailure
-from driver.systems import LINUX, MAC, WINDOWS
-from text_files import ENCODING
 
 REOPENED_SECONDS = 3
-
-# The property in which X holds the sizes that a window asks for, and the place of the least width and height in it.
-SIZE_HINTS = "WM_NORMAL_HINTS"
-LEAST_SIZE_HINTS = slice(5, 7)
 
 # The starts of the app in which a test tries to minimize the window before the UI shows, and the seconds between two
 # looks for the splash.
 SPLASH_STARTS = 5
 SPLASH_POLL_SECONDS = 0.01
-
-# The environment variable from which GTK takes the scale of the display on X, and the scale of the test.
-DISPLAY_SCALE = {"GDK_SCALE": "2"}
-
-# The seconds for which a test holds the settings back from the page. WebKitGTK has drawn the few frames that a page
-# outside of the window gets by then.
-HELD_SECONDS = 1
-
-
-# Opens the pipe for writing and returns its file descriptor, or None while no program reads the pipe.
-def writing_end(pipe: Path) -> int | None:
-    try:
-        return os.open(pipe, os.O_WRONLY | os.O_NONBLOCK)
-    except OSError as error:
-        if error.errno != errno.ENXIO:
-            raise
-
-        return None
 
 
 # The start and the end of the app.
@@ -129,26 +97,6 @@ class StartTests(WindowTestCase):
             self.assertEqual((APP_TITLE, True, True, ShowState.NORMAL),
                 (window.title, window.visible, window.foreground, window.show_state))
 
-    # The window has its full size in the middle of the free area of the screen, as far as that has room.
-    @unittest.skipIf(sys.platform == MAC, "The test of the small free area does the same on the low screen of a Mac.")
-    def test_the_started_window_lies_in_the_middle_of_the_free_area(self) -> None:
-        with self.session() as session:
-            self.check_start_place(session)
-
-    # The window has its least size as soon as it shows, while its page still loads.
-    @unittest.skipUnless(sys.platform == LINUX, "Only X tells another program the least size of a window.")
-    def test_the_window_has_its_least_size_from_its_first_moment(self) -> None:
-        from linux.app_windows import AppWindows
-        from linux.x_server import XServer
-
-        with closing(XServer()) as server, self.session(self.target.app.launch) as session:
-            windows = AppWindows(server)
-            process_id = self.target.app.process_id
-            session.waits.wait_until("show the window", "one window of the app", lambda: windows.shows_one(process_id),
-                bool, START_SECONDS)
-            hints = server.values(SIZE_HINTS, windows.only_window(process_id))
-            self.assertEqual(LEAST_SIZE, hints[LEAST_SIZE_HINTS])
-
     # On a screen that is too low for the window, the window fits into what the taskbar, the panel or the Dock leaves.
     def test_the_started_window_fits_a_small_free_area(self) -> None:
         scale = self.system.shrink_free_area(self.addCleanup)
@@ -156,35 +104,6 @@ class StartTests(WindowTestCase):
 
         with self.session() as session:
             self.check_start_place(session, scale)
-
-    # Puts a pipe in the place of the file with the settings of the app until the end of the test, and returns the pipe
-    # and what the file held.
-    def settings_pipe(self) -> tuple[Path, str]:
-        settings = settings_path()
-        text = settings.read_text(ENCODING)
-        self.addCleanup(settings.write_text, text, ENCODING)
-        settings.unlink()
-        os.mkfifo(settings)
-        self.addCleanup(settings.unlink)
-        return settings, text
-
-    # The UI also shows at a display scale of 2 when the page draws it late. GTK places the page at whole points, and
-    # WebKitGTK draws only a few frames of a page that lies wholly outside of the window, where it waits for its UI.
-    # Whether the UI came in time for these frames was up to chance, so the test holds back the settings, without which
-    # the page draws no UI.
-    @unittest.skipUnless(sys.platform == LINUX, "Only WebKitGTK stops drawing a page outside of the window.")
-    def test_a_late_ui_shows_at_a_display_scale_of_2(self) -> None:
-        pipe, text = self.settings_pipe()
-
-        with mock.patch.dict(os.environ, DISPLAY_SCALE), self.session() as session:
-            end = session.waits.wait_until("hold back the settings", "a page that reads its settings",
-                lambda: writing_end(pipe), lambda end: end is not None, START_SECONDS)
-
-            with os.fdopen(end, "w", encoding=ENCODING) as settings:
-                self.clock.sleep(HELD_SECONDS)
-                settings.write(text)
-
-            self.wait_for_ui(session)
 
     # The page of a window that the user minimizes during the splash answers the host, which would otherwise show a
     # message that the page does not respond. The window comes back complete: at its place, with the page all over it
@@ -200,16 +119,7 @@ class StartTests(WindowTestCase):
             self.wait_for_layout(session)
             self.add_tab(session)
 
-    # A shortcut set to "Run: Minimized" starts the app too. Tao, the window library of the host, hides the window first
-    # and shows it then, so that the window opens as from any other shortcut.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Only shortcuts of Windows hold how the window shows.")
-    def test_a_shortcut_that_starts_minimized_opens_the_app(self) -> None:
-        with self.session(self.target.app.launch_minimized) as session:
-            self.check_start_place(session)
-            self.add_tab(session)
-
     # Command+Q ends the app without an error, through the menu that the app gives macOS.
-    @unittest.skipUnless(sys.platform == MAC, "Only macOS ends an app with a key of its menu.")
     def test_command_and_q_end_the_app(self) -> None:
         with self.session() as session:
             self.wait_for_ui(session)

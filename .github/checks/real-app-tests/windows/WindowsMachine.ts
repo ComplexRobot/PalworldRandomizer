@@ -19,7 +19,7 @@ export class WindowsMachine implements IMachine {
     /** The program of the app. */
     private readonly _program: string;
 
-    /** The program of Helper.c. */
+    /** The program of native/Windows/Helper.rs. */
     private readonly _helper: string;
 
     /** Starts the helper with the window of the drags from the folder that windows_tools.sh filled. */

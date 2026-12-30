@@ -13,7 +13,7 @@ interface ILinuxStart {
     /** The program of the app. */
     readonly Program: string;
 
-    /** The library of Probe.c. */
+    /** The library of the native part. */
     readonly Probe: string;
 
     /** The file with the script of the probe. */

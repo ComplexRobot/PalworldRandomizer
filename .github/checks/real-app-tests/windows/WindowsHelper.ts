@@ -25,7 +25,7 @@ const _place = { Left: 1, Top: 1, Size: 60 } as const;
 /** The number of an order whose answer nobody reads. */
 const _unread = "0";
 
-/** The program of Helper.c without an app: the window from which the driver drags, and changes of the whole machine. */
+/** The program of native/Windows/Helper.rs without an app: the window from which the driver drags, and changes of the whole machine. */
 export class WindowsHelper implements IDragSource {
     /** The program. */
     private readonly _process: ChildProcess;

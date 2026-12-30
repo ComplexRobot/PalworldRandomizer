@@ -1,11 +1,10 @@
-# Usage: bash .github/checks/platform-tests/linux_session.sh <xfwm4 or mutter> <command> [argument...]
-# Runs the command in a desktop session of its own: Xvfb with the window manager xfwm4, or GNOME's compositor mutter,
-# headless, with its Xwayland. In both, a window that is dragged to the left or right edge of the screen fills that half
-# of it: xfwm4 does so only while it moves no window to the next workspace there, and mutter once a setting turns it on,
-# as GNOME does. GDK_BACKEND makes GTK apps X11 clients in both. Starts a D-Bus session bus, turns accessibility on,
-# which starts the AT-SPI bus, hands the bus the display of mutter for the services it starts, waits until the window
-# manager has claimed the X screen and runs the command with DISPLAY set. Prints the output of the X server and the
-# window manager when the session does not come up or the command fails, and stops them either way.
+# Usage: bash .github/checks/platform-tests/linux_session.sh xfwm4 <command> [argument...]
+# Runs the command in a desktop session of its own: Xvfb with the window manager xfwm4, in which a window that is
+# dragged to the left or right edge of the screen fills that half of it. xfwm4 does so only while it moves no window to
+# the next workspace there. GDK_BACKEND makes GTK apps X11 clients. Starts a D-Bus session bus, turns accessibility on,
+# which starts the AT-SPI bus, waits until the window manager has claimed the X screen and runs the command with DISPLAY
+# set. Prints the output of the X server and the window manager when the session does not come up or the command fails,
+# and stops them either way.
 set -euo pipefail
 limit=30
 screen=1280x800
@@ -20,8 +19,6 @@ export GDK_BACKEND=x11
 logs=$(mktemp -d "$RUNNER_TEMP/linux-session.XXXXXX")
 export XDG_RUNTIME_DIR="$logs/runtime"
 mkdir -m 700 "$XDG_RUNTIME_DIR"
-# The pattern of the authority file that mutter writes for its Xwayland.
-authority="$XDG_RUNTIME_DIR/.mutter-Xwaylandauth.*"
 trap 'kill $(jobs -p) 2> /dev/null || true' EXIT
 
 # Prints the output of every process this script started in the background.
@@ -49,21 +46,6 @@ wait_for() {
     done
 }
 
-# The public X11 display of mutter's Xwayland, as mutter names it in its output.
-mutter_display() {
-    sed -nE 's/.*Using public X11 display (:[0-9]+),.*/\1/p' "$logs/mutter.txt"
-}
-
-# The Wayland display of mutter, as mutter names it in its output.
-wayland_display() {
-    sed -nE "s/.*Using Wayland display name '([^']+)'.*/\1/p" "$logs/mutter.txt"
-}
-
-# Whether mutter named its public X11 display and wrote the authority file for it.
-xwayland_ready() {
-    [[ -n $(mutter_display) ]] && compgen -G "$authority"
-}
-
 wait_for "The AT-SPI bus turned on" gdbus call --session --dest org.a11y.Bus --object-path /org/a11y/bus \
     --method org.freedesktop.DBus.Properties.Set org.a11y.Status IsEnabled '<true>'
 
@@ -74,17 +56,6 @@ case "$session" in
         export DISPLAY=":$(< "$logs/display")"
         xfconf-query --channel xfwm4 --property /general/wrap_windows --create --type bool --set false
         xfwm4 --compositor=off > "$logs/xfwm4.txt" 2>&1 &
-        ;;
-    mutter)
-        gsettings set org.gnome.mutter edge-tiling true
-        mutter --headless --wayland --virtual-monitor "$screen" > "$logs/mutter.txt" 2>&1 &
-        wait_for "Xwayland's display" xwayland_ready
-        DISPLAY=$(mutter_display)
-        XAUTHORITY=$(compgen -G "$authority")
-        export DISPLAY XAUTHORITY
-        # The desktop portal that the session bus starts must reach mutter itself. Through Xwayland it would wait for
-        # Xwayland while Xwayland waits for the portal to allow the input of XTEST, and every X client would hang.
-        dbus-update-activation-environment XDG_RUNTIME_DIR "WAYLAND_DISPLAY=$(wayland_display)"
         ;;
     *)
         echo "::error::No Linux session named $session."

@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import type { ICheck } from "../driver/ICheck.ts";
+import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { OpenTab } from "./PageSteps.ts";
 
@@ -21,7 +22,8 @@ export const StartChecks: readonly ICheck[] = [
             Assert.equal(await running.End(), 0, "the exit code");
             const next = await stage.Start(user);
             await LookFor("the end of all processes", () => family.every(({ Id: id }) => !running.IsRunning(id)),
-                () => family.filter(({ Id: id }) => running.IsRunning(id)).map(({ Name: name }) => name).join(", "));
+                () => family.filter(({ Id: id }) => running.IsRunning(id)).map(({ Name: name }) => name).join(", "),
+                Limits.Load);
             await OpenTab(next);
         },
     },

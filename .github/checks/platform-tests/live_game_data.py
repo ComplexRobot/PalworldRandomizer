@@ -3,11 +3,7 @@
 # replaces during the loading and the end of .NET. live_dotnet.py tests what Setup says while .NET is missing.
 # live_desktop.py runs them.
 import json
-import sys
 import tempfile
-import unittest
-from collections.abc import Iterator
-from contextlib import contextmanager
 from pathlib import Path
 
 import psutil
@@ -25,24 +21,20 @@ from desktop.kept_files import (FILE_NAMES, FOLDER, MADE_UP_NAMES, MISSING_TABLE
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.newest_files import SECOND_CHOICE, NewestFiles, write_archives
 from desktop.replaced_file import read_replaced_file
-from desktop.setup_texts import (ARCHIVE_DAMAGED, EMPTY_TITLE, LOADING, LOADING_FAILED, LOADING_FAILED_TITLE,
-    MAPPINGS_ADVICE, MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, REFUSED_TITLE, STOPPED,
-    TEST_AGAIN, VERSION_TEXT, VERSION_TITLE, WORKS, other_texts)
+from desktop.setup_texts import (ARCHIVE_DAMAGED, EMPTY_TITLE, LOADING_FAILED, LOADING_FAILED_TITLE, MAPPINGS_ADVICE,
+    MAPPINGS_DAMAGED, OLD_MAPPINGS, OLD_MAPPINGS_TITLE, PASSED_TITLE, READY, REFUSED_TITLE, STOPPED, TEST_AGAIN,
+    VERSION_TEXT, VERSION_TITLE, WORKS, other_texts)
 from driver.app_data import CLOSE_MESSAGE, images_folder, settings_path
 from driver.key import Key
 from driver.refused_files import GameFileState, refusal_of
 from driver.screen_picture import take_picture
 from driver.session import Session
-from driver.systems import WINDOWS
 from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, CUT_ARCHIVE_FILE, DAMAGED_MAPPINGS_FILE, FILES,
-    GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE, made_up_archive)
+    GAME_VERSION, LATER_ARCHIVE_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE)
 from text_files import ENCODING
 
 # The names of the two files on the disk.
 ARCHIVE, MAPPINGS = FILE_NAMES.values()
-
-# So many more Pals that the app still loads the game data when a test has read on Setup that it does.
-MANY_PALS = {f"MadeUpPal{number}": {"IsPal": 1, "ZukanIndex": number, "Hp": 70} for number in range(2, 10000)}
 
 # The folder of the files at the first start, whose path the test types, and the one at the next start. The keyboards of
 # the systems do not have every letter of the second name.
@@ -103,23 +95,6 @@ class GameDataTests(DesktopTestCase):
         program, = dotnet_programs(self.app_process())
         return program
 
-    # Tests the files again, and freezes the .NET program for the block while it loads the game data and has the archive
-    # open.
-    @contextmanager
-    def frozen_loading(self, session: Session, archive: Path) -> Iterator[None]:
-        from windows import win32
-
-        program = self.dotnet_program()
-        self.try_again(session)
-        self.wait_for_setup(session, "test the files again", START_SECONDS, LOADING)
-        program.suspend()
-
-        try:
-            self.assertTrue(win32.is_open(archive), "The loading ended before the test froze it.")
-            yield
-        finally:
-            program.resume()
-
     # Closes the messages and tests the files again.
     def try_again(self, session: Session) -> None:
         close_messages(session, WAIT_SECONDS)
@@ -165,31 +140,6 @@ class GameDataTests(DesktopTestCase):
                 HOLD_SECONDS)
             self.check_changes(session, folder)
             self.check_program_end(session)
-
-    # Another program can replace the archive while the app loads the game data from it. It removes the file and gives
-    # its name to that of a later version. The app goes on with the archive that it opened, and loads the later one when
-    # it tests the files again.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Only Windows can keep a program from removing an open file.")
-    def test_another_program_replaces_the_archive_during_the_loading(self) -> None:
-        step = "replace the archive during the loading"
-        folder = self.folder / TYPED_FOLDER
-        keep_game_files(folder)
-        archive = folder / ARCHIVE
-        archive.write_bytes(made_up_archive(later_pals=MANY_PALS))
-
-        with self.session() as session:
-            self.wait_for_ui(session)
-            self.open_settings_page(session)
-            self.wait_for_setup(session, "start with many Pals", START_SECONDS, READY.format(GAME_VERSION))
-
-            with self.frozen_loading(session, archive):
-                archive.unlink()
-                self.replace_file(archive, LATER_ARCHIVE_FILE)
-
-            self.wait_for_setup(session, step, START_SECONDS, READY.format(GAME_VERSION))
-            self.wait_for_messages(session, step, (PASSED_TITLE,))
-            self.try_again(session)
-            self.wait_for_setup(session, "test the later archive", START_SECONDS, READY.format(LATER_VERSION))
 
     # The user types the path of an archive whose loading lasts, and that of a later version during the loading. Setup
     # and the settings then tell of the later version alone.

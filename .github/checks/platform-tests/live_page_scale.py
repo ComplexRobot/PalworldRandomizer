@@ -1,6 +1,5 @@
 # Live tests of the keys that enlarge and shrink the page of the published desktop app, and of its tab strip then.
 # live_desktop.py runs them.
-import sys
 
 from cases.geometry import right
 from cases.locators import Locators
@@ -8,7 +7,6 @@ from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import place, wait_for_place
 from desktop.window_test_case import DRAG, MANY_TABS, ROUNDING, WindowTestCase
 from driver.session import Session
-from driver.systems import WINDOWS
 
 # The keys that change the size of the page with the modifier of the system, each with how often a test presses it and
 # the scale of the page then. The page follows each press but the last one of the keys that enlarge and shrink it.
@@ -33,10 +31,6 @@ class PageScaleTests(WindowTestCase):
 
         for distance in (DRAG, -DRAG):
             self.check_window_drag(session, distance, distance, ROUNDING, self.system.traits.move_error)
-
-        if sys.platform == WINDOWS:
-            from desktop.maximize_place import wait_for_maximize_place
-            wait_for_maximize_place(session, "scale the page", ROUNDING)
 
         before = place(session.read_window())
         self.maximize(session, ROUNDING)

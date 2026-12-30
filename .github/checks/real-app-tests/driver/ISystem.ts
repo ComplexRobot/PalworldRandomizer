@@ -12,6 +12,9 @@ export interface ISystem {
     /** The state of the windows that the system told last. */
     readonly State: IWindowState;
 
+    /** The last states and inputs, for the text of a failure. */
+    readonly History: string;
+
     /** Runs the body of an async function in the page and gives its answer. */
     Evaluate(script: string): Promise<string>;
 

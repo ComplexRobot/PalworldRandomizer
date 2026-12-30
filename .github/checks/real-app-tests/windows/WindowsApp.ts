@@ -24,7 +24,7 @@ export class WindowsApp extends RunningApp {
     /** ISystem. */
     public readonly MoveError = 0;
 
-    /** The program of Helper.c for this app. */
+    /** The program of native/Windows/Helper.rs for this app. */
     private readonly _helper: ChildProcess;
 
     /** What the app got at its start. */

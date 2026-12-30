@@ -1,0 +1,40 @@
+//! What the driver learns of the windows of the app.
+
+use crate::Dialog::Dialog;
+use serde::Serialize;
+
+/// The windows of the app now, in the pixels of the screen, with the names of IWindowState.ts.
+#[derive(Default, PartialEq, Serialize)]
+pub(crate) struct WindowState {
+    /// The distance of the inside of the window from the left side of the screen.
+    pub Left: i32,
+    /// The distance from the top of the screen.
+    pub Top: i32,
+    /// The width of the inside of the window.
+    pub Width: i32,
+    /// The height.
+    pub Height: i32,
+    /// The title of the window.
+    pub Title: String,
+    /// Whether the window shows.
+    pub IsVisible: bool,
+    /// Whether the window is the one in front, which has the keys.
+    pub IsActive: bool,
+    /// Whether the window is maximized.
+    pub IsMaximized: bool,
+    /// Whether the window is minimized.
+    pub IsMinimized: bool,
+    /// Whether a program holds the mouse, so that a press reaches that program alone.
+    pub IsMouseHeld: bool,
+    /// Whether the system moves or sizes the window with the pointer, or none where the system does not tell that.
+    pub IsDragged: Option<bool>,
+    /// The least width and height of the window, where the system tells other programs of it.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub LeastSize: Option<(i32, i32)>,
+    /// Whether the page fills the window. At the start it lies beside the splash, which would take a click.
+    pub IsPageInPlace: bool,
+    /// The number of open lists and menus of the system.
+    pub PopUpCount: usize,
+    /// The open dialogs and messages.
+    pub Dialogs: Vec<Dialog>,
+}
