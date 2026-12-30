@@ -66,7 +66,9 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             await browser.WatchDialog(false);
             await WaitForFiles(app, GameFileNames.Archive, "");
             await stage.Load(() => app.Shortcut("r"));
-            Assert.deepEqual(await app.Page(() => probe.FileBoxes()), ["", ""], "the boxes after a reload");
+            const boxes = await app.Until("the boxes after a reload", () =>
+                probe.FileBoxes().length > 0 ? probe.FileBoxes() : null);
+            Assert.deepEqual(boxes, ["", ""], "the boxes after a reload");
         },
     },
 ];

@@ -186,6 +186,7 @@ export class SafariBrowser implements ISystem {
         await this._helper.Input([{ Up: 1 }]);
         this.Close();
         process.kill(this._process, "SIGKILL");
+        this._link.Leave();
         await LookFor("the end of Safari", () => FindSafari() === null);
     }
 

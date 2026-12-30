@@ -26,6 +26,12 @@ export class PageLink {
     /** The stream to the page that connected last. */
     private _page: ServerResponse | null = null;
 
+    /** The address of the server from which the page came that connected last. */
+    private _origin: string | undefined;
+
+    /** The addresses of the pages whose Safari ended. */
+    private readonly _ended = new Set<string | undefined>();
+
     /** The number of pages so far. */
     private _pageCount = 0;
 
@@ -92,6 +98,12 @@ export class PageLink {
         };
     }
 
+    /** Leaves the page for good. A process of its Safari can outlive the program for a moment and connect again. */
+    public Leave(): void {
+        this._ended.add(this._origin);
+        this._page?.end();
+    }
+
     /** Closes the port and leaves the page. */
     public Close(): void {
         this._server.close();
@@ -102,7 +114,14 @@ export class PageLink {
     private async Serve(request: IncomingMessage, response: ServerResponse): Promise<void> {
         response.setHeader("Access-Control-Allow-Origin", "*");
 
+        if (request.method === "GET" && this._ended.has(request.headers.origin)) {
+            // With this status, no page connects again.
+            response.writeHead(204).end();
+            return;
+        }
+
         if (request.method === "GET") {
+            this._origin = request.headers.origin;
             this.Welcome(response);
             return;
         }

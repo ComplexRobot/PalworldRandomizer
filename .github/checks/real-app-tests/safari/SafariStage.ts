@@ -90,7 +90,7 @@ export class SafariStage {
         const { Link: link } = this._machine;
         const before = link.PageCount;
         this._pageCount++;
-        await act().catch(IgnoreEndOfPage);
+        await Within(Limits.Load, "the order to load a page", act()).catch(IgnoreEndOfPage);
         await this.WaitForPage(() => link.PageCount > before);
         await this.WaitForApp();
     }
