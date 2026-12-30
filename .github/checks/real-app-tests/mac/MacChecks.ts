@@ -36,6 +36,9 @@ const _heightsToTop = [80, 60, 40, 20, 10, 5, 0] as const;
 /** The milliseconds after which the key that closes a dialog counts as lost. */
 const _closeLimit = 400;
 
+/** The milliseconds after which the keys for the box for a path count as lost. */
+const _pathBoxLimit = 1500;
+
 /** The most milliseconds until the title bar shows after these moves. */
 const _titleBarLimit = 1000;
 
@@ -84,12 +87,18 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
  */
 async function ChooseFile(stage: Stage, app: App, path: string, ...arrows: readonly string[]): Promise<void> {
     const system = MacAppOf(app);
+
+    /** Counts an input that the new dialog lost. */
+    function CountRepeat(problem: unknown): void {
+        stage.CountRepeat(problem);
+    }
+
+    await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
+        HasWorked: () => system.State.HasPathBox }, CountRepeat);
     await system.Select(path);
     await app.Keys(...arrows);
     await RepeatInput(app, { What: "the closed dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
-        HasWorked: () => system.State.Dialogs.length === 0 }, problem => {
-        stage.CountRepeat(problem);
-    });
+        HasWorked: () => system.State.Dialogs.length === 0 }, CountRepeat);
     // The closed dialog fades over the window and takes the clicks until then.
     await app.Window("the window on top with the keys", state => state.IsActive && system.State.IsOnTop);
 }
@@ -133,8 +142,8 @@ export const MacChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
 
-            // The way back ends clear of the left side of the screen, to which macOS pulls a window near it.
-            for (const distance of [40, -20]) {
+            // The ways end clear of the sides of the small screen, to which macOS pulls a window near them.
+            for (const distance of [12, 12]) {
                 await moves.QuickPress(0, 0);
                 await moves.FastDrag(distance);
             }

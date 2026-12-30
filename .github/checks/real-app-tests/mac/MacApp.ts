@@ -95,10 +95,13 @@ export class MacApp extends ConnectedApp {
         return this.Order("H", `${point.join(",")}\n`);
     }
 
-    /** ISystem. The dialog of macOS takes a path only from the keys, in a box that Command, Shift and G open. */
-    public override async Select(path: string): Promise<void> {
+    /** Presses the keys that open the box for a path in the dialog. */
+    public async OpenPathBox(): Promise<void> {
         await this.Input(ChordSteps(["Command", "Shift"], "g"));
-        await this.StateWith("the box for a path", state => state.HasPathBox);
+    }
+
+    /** ISystem. The dialog of macOS takes a path only from the keys, in the box that has to be open. */
+    public override async Select(path: string): Promise<void> {
         await this.Input([...TypingSteps(path), ...ChordSteps([], "Enter")]);
         await this.StateWith(`${path} in the dialog`, state => state.Dialogs[0]?.File === path);
     }

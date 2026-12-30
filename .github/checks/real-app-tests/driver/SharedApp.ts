@@ -46,6 +46,17 @@ function HasOwnFiles(user: UserData): boolean {
     return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
 }
 
+/** Waits until the app handled everything so far, and gives how it ended when it did so by an error. */
+async function EndOf(app: RunningApp): Promise<string> {
+    const { Process: process } = app;
+
+    if (process.exitCode === null && process.signalCode === null) {
+        await app.Settle().catch(() => null);
+    }
+
+    return process.signalCode === null && (process.exitCode ?? 0) === 0 ? "" : `The app ${app.EndInWords()}.`;
+}
+
 /** Whether the app runs and has the window that it had at its start. */
 async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
     if (app.Running.Process.exitCode !== null || app.Running.Process.signalCode !== null) {
@@ -90,10 +101,10 @@ export class SharedApp implements ISharedApp {
 
     /**
      * Gives what the apps logged since the last call without a check that read it, once the app handled everything that
-     * the check did. An app that ended since then counts as such an error.
+     * the check did. An app that ended by an error since then counts as such an error. A check may close it.
      */
     public async TakeUnreadLog(): Promise<string> {
-        const end = await this._app?.Running.Settle().then(() => "", String) ?? "";
+        const end = this._app === null ? "" : await EndOf(this._app.Running);
         const log = `${this._unreadLog}${this._app?.User.TakeUnreadLog() ?? ""}${end}`;
         this._unreadLog = "";
         return log;

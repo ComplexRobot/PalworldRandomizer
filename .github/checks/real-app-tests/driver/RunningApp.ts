@@ -303,7 +303,7 @@ export abstract class RunningApp implements ISystem {
     }
 
     /** How the app ended, if it did. */
-    private EndInWords(): string {
+    public EndInWords(): string {
         const { exitCode: code, signalCode: signal } = this.Process;
         return code === null && signal === null ? "still runs" : `ended with ${String(code ?? signal)}`;
     }
