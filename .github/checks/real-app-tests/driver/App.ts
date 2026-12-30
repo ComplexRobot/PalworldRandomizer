@@ -4,6 +4,7 @@ import type { IPageProbe } from "./IPageProbe.ts";
 import type { ISystem } from "./ISystem.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
+import { StateInWords } from "./StateInWords.ts";
 import { ChordSteps, TypingSteps } from "./TypedText.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -100,6 +101,15 @@ export class App {
         return this.System.State;
     }
 
+    /** Waits until the page is drawn at the scale, and counts with it from then on. */
+    public async WaitForScale(scale: number): Promise<void> {
+        const { Width: width, Height: height } = this.System.State;
+        await this.Until("the page at its scale and its size", (wanted: number, wide: number, high: number) =>
+            Math.abs(innerWidth * wanted - wide) <= wanted && Math.abs(innerHeight * wanted - high) <= wanted, scale,
+        width, height);
+        this.Scale = scale;
+    }
+
     /** Sends the steps of input. */
     public Input(...steps: readonly InputStep[]): Promise<void> {
         return this.System.Input(steps);
@@ -119,6 +129,14 @@ export class App {
             const found = called === null ? probe.All(wanted)[0] : probe.Named(wanted, called);
             return found === undefined ? null : probe.SpotOf(found);
         }, selector, name);
+    }
+
+    /** The middle of the element of the selector at the place among them, once a click there reaches it. */
+    public SpotAt(selector: string, place: number): Promise<ScreenPoint> {
+        return this.SpotFor(`a free element ${String(place)}`, (wanted: string, index: number) => {
+            const found = probe.All(wanted)[index];
+            return found === undefined ? null : probe.SpotOf(found);
+        }, selector, place);
     }
 
     /** The middle of the box or the list with the label, once a click there reaches it. */
@@ -145,6 +163,14 @@ export class App {
     public async ClickAt(point: ScreenPoint): Promise<void> {
         await this.Press(point);
         await this.Input({ Up: 1 });
+    }
+
+    /** Clicks a button that the system handles before the page, which hears only the click. */
+    public async ClickWindowButton(name: string): Promise<void> {
+        const spot = await this.Spot(".window-button", name);
+        await this.Input({ Move: spot });
+        await this.Settled();
+        await this.Input({ Down: 1 }, { Up: 1 });
     }
 
     /** Clicks the element of the selector, with the name if one is given. */
@@ -180,6 +206,6 @@ export class App {
 
     /** The state of the windows as a failure names it. */
     private WindowInWords(): string {
-        return JSON.stringify(this.System.State);
+        return StateInWords(this.System.State);
     }
 }

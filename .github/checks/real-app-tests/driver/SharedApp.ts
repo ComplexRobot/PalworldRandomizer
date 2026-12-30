@@ -3,12 +3,16 @@ import type { ISharedApp } from "./ISharedApp.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import type { Stage } from "./Stage.ts";
+import type { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 
 /** The app with the stage on which it runs and the window that it had at its start. */
 interface IOpenApp {
     /** The app. */
     readonly Running: RunningApp;
+
+    /** The user of the app. */
+    readonly User: UserData;
 
     /** What ends the app. */
     readonly Stage: Stage;
@@ -71,6 +75,8 @@ export class SharedApp implements ISharedApp {
             return this.StartNew();
         }
 
+        // A page that starts with other files than those of the user opens Setup.
+        open.User.KeepSettings("Setup.json", open.User.GamePaths);
         const count = open.Running.PhaseCount("UIShown");
         await open.Running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
         await open.Running.Phase("UIShown", count + 1);
@@ -92,11 +98,12 @@ export class SharedApp implements ISharedApp {
         this._startCount++;
 
         try {
-            const running = await stage.Launch(stage.NewUserWithFiles());
+            const user = stage.NewUserWithFiles();
+            const running = await stage.Launch(user);
             await running.Phase("UIShown");
             const app = new App(running);
             await WaitForUse(app);
-            this._app = { Running: running, Stage: stage, Start: RestingState(running.State) };
+            this._app = { Running: running, User: user, Stage: stage, Start: RestingState(running.State) };
             return app;
         } catch (error: unknown) {
             await stage.Close();

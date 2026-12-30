@@ -9,6 +9,9 @@ const _heardTypes: readonly string[] = ["pointerdown", "pointerup", "mousedown",
 /** The milliseconds after which a wait looks again although it heard of no change. */
 const _lookPause = 4;
 
+/** For how many milliseconds a page that keeps the keys has had them. A window that comes back takes them twice. */
+const _keysRest = 50;
+
 /** The text of the element without the spaces around it. */
 function TextOf(element: Element | null | undefined): string {
     return (element?.textContent ?? "").trim();
@@ -21,6 +24,9 @@ class PageChanges {
 
     /** What to call after a change. */
     private readonly _listeners = new Set<() => void>();
+
+    /** When the page last lost or got the keys, in milliseconds since its start. */
+    private _keysMoved = 0;
 
     /** The number of frames that were asked for and drawn. */
     private _frame = 0;
@@ -47,6 +53,11 @@ class PageChanges {
     /** The number of frames so far. */
     public get Frame(): number {
         return this._frame;
+    }
+
+    /** When the page last lost or got the keys, in milliseconds since its start. */
+    public get KeysMoved(): number {
+        return this._keysMoved;
     }
 
     /** Whether the page did not change since the frame before the last one. */
@@ -80,6 +91,10 @@ class PageChanges {
 
     /** Records the input. */
     private Hear(event: Event): void {
+        if (event.type === "blur" || event.type === "focus") {
+            this._keysMoved = performance.now();
+        }
+
         const [left, top] = event instanceof MouseEvent ? [event.clientX, event.clientY] : [-1, -1];
         const key = event instanceof KeyboardEvent ? event.key : "";
         const target = event.target instanceof Element ? event.target.outerHTML.slice(0, 80) : "";
@@ -109,6 +124,11 @@ class PageProbe implements IPageProbe {
     /** IPageProbe. */
     public get Heard(): IPageProbe["Heard"] {
         return this._changes.Heard;
+    }
+
+    /** IPageProbe. */
+    public get KeepsKeys(): boolean {
+        return document.hasFocus() && performance.now() - this._changes.KeysMoved > _keysRest;
     }
 
     /** IPageProbe. */
@@ -152,10 +172,10 @@ class PageProbe implements IPageProbe {
     }
 
     /** IPageProbe. */
-    public Labeled(label: string): HTMLInputElement | HTMLSelectElement | undefined {
+    public Labeled(label: string): ReturnType<IPageProbe["Labeled"]> {
         const control = [...document.querySelectorAll("label")].find(element => TextOf(element) === label)?.control;
-        return [control, ...this.All("input, select")].filter(element => element instanceof HTMLInputElement
-            || element instanceof HTMLSelectElement)
+        return [control, ...this.All("input, select, textarea")].filter(element => element instanceof HTMLInputElement
+            || element instanceof HTMLSelectElement || element instanceof HTMLTextAreaElement)
             .find(element => element === control || element.getAttribute("aria-label") === label);
     }
 
@@ -205,7 +225,7 @@ class PageProbe implements IPageProbe {
 
     /** IPageProbe. */
     public FileBoxes(): readonly string[] {
-        return this.All("[data-game-file] .text-box").filter(box => box instanceof HTMLInputElement)
+        return this.All("[data-game-file] .text-box").filter(box => box instanceof HTMLTextAreaElement)
             .map(box => box.value);
     }
 

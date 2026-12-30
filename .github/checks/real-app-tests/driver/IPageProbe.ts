@@ -36,6 +36,9 @@ export interface IPageProbe {
      */
     Until(test: () => unknown, limit: number): Promise<string>;
 
+    /** Whether the page has the keys and has neither lost nor got them within the last moment. */
+    readonly KeepsKeys: boolean;
+
     /** The elements of the selector that show. */
     All(selector: string): readonly HTMLElement[];
 
@@ -46,7 +49,7 @@ export interface IPageProbe {
     Named(selector: string, name: string): HTMLElement | undefined;
 
     /** The box or list with the label that shows. */
-    Labeled(label: string): HTMLInputElement | HTMLSelectElement | undefined;
+    Labeled(label: string): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | undefined;
 
     /**
      * The middle of the element once a click there reaches it: the element rests, nothing covers it, and the page did

@@ -21,6 +21,9 @@ export class WindowsApp extends RunningApp {
     /** ISystem. */
     public readonly Modifier = "Control";
 
+    /** ISystem. */
+    public readonly MoveError = 0;
+
     /** The program of Helper.c for this app. */
     private readonly _helper: ChildProcess;
 
@@ -87,12 +90,40 @@ export class WindowsApp extends RunningApp {
         return this.Order("N", `${point.join(",")}\n`);
     }
 
+    /** Sets the scale of the display, in steps from the one that Windows recommends. */
+    public async SetDisplayScale(step: number): Promise<void> {
+        await this.Order("G", `${String(step)}\n`);
+    }
+
+    /** Turns the contrast theme of Windows on or off. */
+    public async SetContrast(isOn: boolean): Promise<void> {
+        await this.Order("V", `${String(Number(isOn))}\n`);
+    }
+
+    /** Opens the file that the pattern finds as soon as it exists, so that no program can rename or remove it. */
+    public async HoldFile(pattern: string): Promise<void> {
+        await this.Order("O", `${pattern}\n`);
+    }
+
+    /** Closes that file. */
+    public async LetGoOfFile(): Promise<void> {
+        await this.Order("X", "\n");
+    }
+
     /** RunningApp. */
     public async Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
         const answer = await this.Order("P", "\n");
         return answer.split(";").filter(entry => entry !== "").map(entry => {
             const [id, ...name] = entry.split(" ");
             return { Id: Number(id), Name: name.join(" ") };
+        });
+    }
+
+    /** RunningApp. A message of Windows tells its text only through the interface for screen readers. */
+    public MessageText(): Promise<string> {
+        return LookFor("the text of the message", async () => {
+            const text = await this.Order("Q", "\n");
+            return text === "" ? null : text;
         });
     }
 

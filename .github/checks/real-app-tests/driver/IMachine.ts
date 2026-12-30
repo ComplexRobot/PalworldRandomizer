@@ -10,6 +10,9 @@ export interface IMachine {
     /** Whether an app that StartApart starts leaves the keys and the screen to the one of Start. */
     readonly HidesApps: boolean;
 
+    /** Makes the screen as new after a check that failed, which can leave a drag or a dialog of the system behind. */
+    Renew(): Promise<void>;
+
     /** Starts an app that gets input, and returns once its probe answers. */
     Start(start: IAppStart): Promise<RunningApp>;
 

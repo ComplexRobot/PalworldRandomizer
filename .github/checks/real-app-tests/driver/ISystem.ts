@@ -6,6 +6,9 @@ export interface ISystem {
     /** The key that the shortcuts of the app take. */
     readonly Modifier: string;
 
+    /** How many pixels a drag of the window may end beside its goal, because the window manager rounds. */
+    readonly MoveError: number;
+
     /** The state of the windows that the system told last. */
     readonly State: IWindowState;
 

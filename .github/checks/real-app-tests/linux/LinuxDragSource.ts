@@ -16,8 +16,12 @@ export class LinuxDragSource implements IDragSource {
     /** What the program told and nobody waited for yet. */
     private readonly _words = new Set<string>();
 
+    /** Whether Mutter manages the windows. xfwm4 has no part in a drag. */
+    private readonly _isUnderMutter: boolean;
+
     /** Starts the program on the screen of the environment. */
-    public constructor(program: string, environment: Readonly<NodeJS.ProcessEnv>) {
+    public constructor(program: string, environment: Readonly<NodeJS.ProcessEnv>, isUnderMutter: boolean) {
+        this._isUnderMutter = isUnderMutter;
         this._process = spawn(program, [], { env: environment, stdio: ["pipe", "pipe", "inherit"] });
 
         if (this._process.stdout !== null) {
@@ -34,6 +38,13 @@ export class LinuxDragSource implements IDragSource {
         this._process.stdin?.write(`show ${[left, top, size].join(" ")} ${offer}\n`);
         await this.Hear("ready");
         return [left + size / 2, top + size / 2];
+    }
+
+    /** IDragSource. */
+    public async WaitForDrag(): Promise<void> {
+        if (this._isUnderMutter) {
+            await this.Hear("taken-over");
+        }
     }
 
     /** IDragSource. */

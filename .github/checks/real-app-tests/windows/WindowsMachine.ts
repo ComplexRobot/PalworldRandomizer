@@ -5,6 +5,9 @@ import type { RunningApp } from "../driver/RunningApp.ts";
 import { WindowsApp } from "./WindowsApp.ts";
 import { WindowsHelper } from "./WindowsHelper.ts";
 
+/** The steps that let go of the left and the right button and of the keys Control and Shift. */
+const _release = "u1 u3 K17 K16";
+
 /** The one screen of a machine with Windows. */
 export class WindowsMachine implements IMachine {
     /** IMachine. */
@@ -27,6 +30,13 @@ export class WindowsMachine implements IMachine {
     }
 
     /** IMachine. */
+    public async Renew(): Promise<void> {
+        await this.Source.Order("I", _release);
+        await this.Source.Order("G", "0");
+        await this.Source.Order("V", "0");
+    }
+
+    /** IMachine. */
     public async Start(start: IAppStart): Promise<RunningApp> {
         const app = await WindowsApp.Start(this._program, this._helper, start);
         await app.Phase("SplashShown");
@@ -36,8 +46,6 @@ export class WindowsMachine implements IMachine {
             await app.BringToFront();
         }
 
-        // Lets go of what a check that failed can still hold.
-        await app.Input([{ Up: 1 }, { Up: 2 }, { Release: "Control" }, { Release: "Shift" }]);
         return app;
     }
 

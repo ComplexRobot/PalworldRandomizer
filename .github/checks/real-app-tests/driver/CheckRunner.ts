@@ -32,6 +32,9 @@ export class CheckRunner {
     /** The number of starts of the app for the first tries. */
     private _startCount = 0;
 
+    /** The number of inputs that the checks sent again. */
+    private _repeatedInputs = 0;
+
     /** Runs on the machine with the files in the folder. */
     public constructor(machine: IMachine, madeUpFiles: string) {
         this._machine = machine;
@@ -43,8 +46,14 @@ export class CheckRunner {
         return this._startCount;
     }
 
+    /** How often a check sent input again that a window drag or a dialog of the system lost. */
+    public get RepeatedInputs(): number {
+        return this._repeatedInputs;
+    }
+
     /** Runs the checks, and gives the tries of each. */
     public async Run(checks: readonly ICheck[]): Promise<readonly ICheckResult[]> {
+        const start = performance.now();
         checks.forEach(check => this._tries.set(check, []));
         const apart = checks.filter(check => check.Kind === "Apart");
         const withInput = checks.filter(check => check.Kind !== "Apart");
@@ -55,6 +64,8 @@ export class CheckRunner {
             await this.RunTogether(apart);
             await this.RunInTurn(withInput);
         }
+
+        console.log(`The first tries took ${String(Math.round(performance.now() - start))} ms.`);
 
         for (const check of checks.flatMap(failed => Array.from({ length: MostTries - 1 }, () => failed))) {
             if (this._tries.get(check)?.at(-1) !== null) {
@@ -88,6 +99,7 @@ export class CheckRunner {
 
             if (this._tries.get(check)?.at(-1) !== null) {
                 await shared.Close();
+                await this._machine.Renew();
             }
         }
 
@@ -102,6 +114,7 @@ export class CheckRunner {
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         await this.Try(check, stage, () => `${shared.History}${stage.History}`);
         await shared.Close();
+        await this._machine.Renew();
     }
 
     /** Runs the check once on the stage, notes what became of it, and ends its apps. */
@@ -111,6 +124,7 @@ export class CheckRunner {
             (error: unknown) => `${InWords(error)}\nThe last states and inputs:\n${history()}`);
         const time = Math.round(performance.now() - start);
         this._tries.get(check)?.push(failure);
+        this._repeatedInputs += stage.RepeatedInputs;
         console.log(`${failure === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
 
         if (failure !== null) {

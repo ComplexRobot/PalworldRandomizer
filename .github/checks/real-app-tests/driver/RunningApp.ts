@@ -6,6 +6,7 @@ import type { InputStep } from "./InputStep.ts";
 import type { ISystem } from "./ISystem.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
+import { StateInWords } from "./StateInWords.ts";
 import { Within } from "./Waits.ts";
 
 /** A line of the probe: a new state of the windows, or the answer to the order with the number. */
@@ -35,11 +36,19 @@ interface IOpenOrder {
     readonly Reject: (error: Error) => void;
 }
 
+/** The state of an app whose probe told none yet. */
+const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: false, IsActive: false,
+    IsMaximized: false, IsMinimized: false, IsMouseHeld: false, IsDragged: null, IsPageInPlace: false, PopUpCount: 0,
+    Dialogs: [] };
+
+/** How many of the last characters that the app wrote the text of a failure shows. */
+const _outputLength = 1500;
+
 /** The letter of an order with input. */
 const _inputKind = "I";
 
-/** How many of the last states and inputs the text of a failure shows. */
-const _historyLength = 25;
+/** How many states and inputs around the last press the text of a failure shows, and how many of the last ones. */
+const _historyLengths = { BeforePress: 8, FromPress: 14, Last: 6 } as const;
 
 /** The line in which the app tells that a phase of its start ended. */
 const _phaseLine = /^Phase (\w+) \d+$/;
@@ -48,6 +57,9 @@ const _phaseLine = /^Phase (\w+) \d+$/;
 export abstract class RunningApp implements ISystem {
     /** ISystem. */
     public abstract readonly Modifier: string;
+
+    /** ISystem. */
+    public abstract readonly MoveError: number;
 
     /** The process of the app. */
     public readonly Process: ChildProcess;
@@ -74,7 +86,7 @@ export abstract class RunningApp implements ISystem {
     private _number = 0;
 
     /** The state that the probe told last. */
-    private _state: IWindowState | null = null;
+    private _state = _noWindow;
 
     /** Listens to the process, whose output goes into two pipes. */
     protected constructor(process: ChildProcess) {
@@ -91,16 +103,17 @@ export abstract class RunningApp implements ISystem {
 
     /** ISystem. */
     public get State(): IWindowState {
-        if (this._state === null) {
-            throw new Error(`The probe told no state of the window yet. The app wrote ${this.Output}`);
-        }
-
         return this._state;
     }
 
     /** The last states and inputs. */
     public get History(): string {
-        return this._history.slice(-_historyLength).join("\n");
+        const { BeforePress: before, FromPress: after, Last: last } = _historyLengths;
+        const press = this._history.findLastIndex(entry => entry.includes(" d1"));
+        const start = press < 0 ? 0 : Math.max(0, press - before);
+        const end = press < 0 ? after : press + after;
+        return [...this._history.slice(start, end), ...this._history.slice(end).slice(-last),
+            `The app ${this.EndInWords()} and wrote: ${this.Output.slice(-_outputLength)}`].join("\n");
     }
 
     /** ISystem. */
@@ -111,6 +124,9 @@ export abstract class RunningApp implements ISystem {
 
     /** The processes that the app and its own processes started, with their names. */
     public abstract Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]>;
+
+    /** What the open message of the app says, as a user reads it. */
+    public abstract MessageText(): Promise<string>;
 
     /** Whether the process of the number runs. */
     public abstract IsRunning(id: number): boolean;
@@ -151,7 +167,15 @@ export abstract class RunningApp implements ISystem {
 
     /** ISystem. */
     public async ClickMessageButton(label: string): Promise<void> {
-        await this.Order("B", `${label}\n`);
+        const labels = this.State.Dialogs.flatMap(dialog => dialog.Buttons);
+        // A mark stands before the letter that the keyboard takes, another one on Linux than on Windows.
+        const found = labels.find(shown => shown.replaceAll(/[_&]/gu, "") === label);
+
+        if (found === undefined) {
+            throw new Error(`No open message has the button ${label}. There are ${JSON.stringify(labels)}.`);
+        }
+
+        await this.Order("B", `${found}\n`);
     }
 
     /** ISystem. */
@@ -189,8 +213,8 @@ export abstract class RunningApp implements ISystem {
         };
         const stop = this.Follow(look);
         look();
-        this.Ended.then(code => {
-            reject(new Error(`the app ended with the code ${String(code)}`));
+        this.Ended.then(() => {
+            reject(new Error(`the app ${this.EndInWords()}`));
         }).catch(reject);
 
         try {
@@ -219,7 +243,7 @@ export abstract class RunningApp implements ISystem {
 
         if (line.State !== undefined) {
             this._state = line.State;
-            this.Note(JSON.stringify(line.State));
+            this.Note(`window ${StateInWords(line.State)}`);
             this.Tell();
         } else if (line.Id !== undefined) {
             const order = this._orders.get(line.Id);
@@ -241,7 +265,7 @@ export abstract class RunningApp implements ISystem {
     private CloseOrders(): void {
         this._orders.forEach(order => {
             this.Answer(order, order.Kind === _inputKind ? {}
-                : { Error: `the app ended with the code ${String(this.Process.exitCode)} and wrote ${this.Output}` });
+                : { Error: `the app ${this.EndInWords()} and wrote ${this.Output}` });
         });
         this._orders.clear();
         this.Tell();
@@ -257,6 +281,12 @@ export abstract class RunningApp implements ISystem {
             this.Output += `${line}\n`;
             this.Tell();
         });
+    }
+
+    /** How the app ended, if it did. */
+    private EndInWords(): string {
+        const { exitCode: code, signalCode: signal } = this.Process;
+        return code === null && signal === null ? "still runs" : `ended with ${String(code ?? signal)}`;
     }
 
     /** Adds the entry to the history. */

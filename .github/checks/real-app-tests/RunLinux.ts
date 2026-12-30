@@ -4,7 +4,8 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";
-import { StartChecks } from "./checks/StartChecks.ts";
+import { AllChecks } from "./checks/AllChecks.ts";
+import { LinuxChecks } from "./checks/LinuxChecks.ts";
 import { CheckRunner } from "./driver/CheckRunner.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
 
@@ -20,9 +21,10 @@ async function RunLinux(program = "", tools = "", manager = ""): Promise<void> {
 
     try {
         const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run(StartChecks);
+        const results = await runner.Run([...AllChecks, ...LinuxChecks]
+            .filter(check => manager === "xfwm4" || check.Kind !== "Apart"));
         ReportPart({ Part: `Real app on Linux under ${manager}`, Checks: results, Starts: runner.StartCount,
-            StartLimit: 1, RepeatedInputs: 0 });
+            StartLimit: 40, RepeatedInputs: runner.RepeatedInputs });
     } finally {
         machine.Close();
     }

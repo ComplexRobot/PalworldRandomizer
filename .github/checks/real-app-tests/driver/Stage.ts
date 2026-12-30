@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { App } from "./App.ts";
@@ -32,6 +33,9 @@ export class Stage {
     /** The number of users so far. */
     private _users = 0;
 
+    /** How often the check sent input again that a window drag or a dialog of the system lost. */
+    private _repeatedInputs = 0;
+
     /** Opens the stage of one try of a check. */
     public constructor(machine: IMachine, madeUpFiles: string, isApart: boolean, shared: ISharedApp | null = null) {
         this._machine = machine;
@@ -45,6 +49,11 @@ export class Stage {
         return this._machine.Source;
     }
 
+    /** How often the check sent input again that a window drag or a dialog of the system lost. */
+    public get RepeatedInputs(): number {
+        return this._repeatedInputs;
+    }
+
     /** How often the check started the app. */
     public get StartCount(): number {
         return this._apps.length;
@@ -55,9 +64,22 @@ export class Stage {
         return this._apps.map(app => app.History).join("\n\n");
     }
 
+    /** Counts an input that the check sends again, and tells what was wrong with the last one. */
+    public CountRepeat(problem: unknown): void {
+        this._repeatedInputs++;
+        console.log(`Repeats an input: ${String(problem)}\n${this.History}`);
+    }
+
     /** The path of the made-up file of the name. */
     public MadeUpFile(name: string): string {
         return Path.join(this._madeUpFiles, name);
+    }
+
+    /** The path of a file that is no file of the game. */
+    public OtherFile(): string {
+        const file = Path.join(this._folder, "Other.unknown");
+        writeFileSync(file, "Other");
+        return file;
     }
 
     /** A new user, whose folder with the files of the game holds a valid archive and a valid mapping file. */
@@ -88,7 +110,11 @@ export class Stage {
 
     /** Starts the app for the user, and returns once the user can use it. */
     public async Start(user: UserData, variables: Readonly<Record<string, string>> = {}): Promise<App> {
-        const running = await this.Launch(user, variables);
+        return this.Use(await this.Launch(user, variables));
+    }
+
+    /** Returns once the user can use the app that Launch started. */
+    public async Use(running: RunningApp): Promise<App> {
         await running.Phase("UIShown");
         const app = new App(running);
 
@@ -100,8 +126,7 @@ export class Stage {
     }
 
     /**
-     * An app with a page that no check used yet, whose user chose both files of the game before. Other checks can have
-     * changed the settings of that user.
+     * An app with a page that no check used yet, whose user chose both files of the game before and nothing else.
      */
     public NewPage(): Promise<App> {
         if (this._shared === null) {
@@ -111,18 +136,16 @@ export class Stage {
         return this._shared.NewPage();
     }
 
-    /** Ends each app of the check and removes its folder. */
+    /** Ends each app of the check, and has its folder removed. */
     public async Close(): Promise<void> {
         this._apps.forEach(app => {
             app.Kill();
         });
         await Promise.all(this._apps.map(app => app.Ended));
 
-        try {
-            rmSync(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
-        } catch (error: unknown) {
-            // Windows can hold a file of an ended web view for longer. No other check uses the folder.
+        // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
+        rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {
             console.log(`The folder ${this._folder} stays: ${String(error)}`);
-        }
+        });
     }
 }

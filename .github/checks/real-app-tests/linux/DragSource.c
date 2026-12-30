@@ -21,6 +21,17 @@ extern int gtk_selection_data_set_text(void *data, const char *text, int length)
 extern int gtk_selection_data_set_uris(void *data, char **addresses);
 extern unsigned long g_signal_connect_data(Object object, const char *signal, void *call, void *data, void *end,
     int flags);
+extern unsigned long g_signal_add_emission_hook(unsigned signal, unsigned detail, void *call, void *data, void *end);
+extern unsigned g_signal_lookup(const char *name, size_t type);
+extern void *g_type_class_ref(size_t type);
+extern Object g_value_get_object(const void *value);
+extern unsigned g_idle_add(void *call, void *data);
+extern size_t gtk_widget_get_type(void);
+extern Object gtk_widget_get_window(Object widget);
+extern void gdk_x11_window_set_frame_sync_enabled(Object window, int isOn);
+extern void *gdk_atom_intern(const char *name, int isOld);
+extern int gtk_selection_convert(Object widget, void *selection, void *target, unsigned time);
+extern int gtk_selection_data_get_length(const void *data);
 extern Object g_io_channel_unix_new(int file);
 extern unsigned g_io_add_watch(Object channel, int condition, void *call, void *data);
 extern void gtk_main(void);
@@ -42,6 +53,28 @@ static void Fill(Object window, Object drag, void *data, unsigned info, unsigned
 static int TellShown(Object window, void *event, void *user) {
     printf("ready\n");
     return 0;
+}
+
+// Asks the window manager for a selection of its own. It takes a drag over when it hears of the drag, and the X server
+// hands it its events in their order, so its answer comes after that.
+static int AskManager(void *user) {
+    gtk_selection_convert(Window, gdk_atom_intern("WM_S0", 0), gdk_atom_intern("TIMESTAMP", 0), 0);
+    return 0;
+}
+
+// Asks once GTK has told of the drag.
+static void Begin(Object window, Object drag, void *user) { g_idle_add(AskManager, NULL); }
+
+// Tells that the window manager answered.
+static void TellTakenOver(Object window, void *data, unsigned time, void *user) {
+    if (gtk_selection_data_get_length(data) > 0) printf("taken-over\n");
+}
+
+// Has no window wait for the report of Mutter that it drew a frame. Mutter can miss the first frame of a new window,
+// and then the report and with it the drag never comes.
+static int StopWaiting(void *hint, unsigned count, const void *values, void *user) {
+    gdk_x11_window_set_frame_sync_enabled(gtk_widget_get_window(g_value_get_object(values)), 0);
+    return 1;
 }
 
 // Tells that the drag ended.
@@ -83,11 +116,15 @@ int main(int count, char **values) {
 
     if (!gtk_init_check(&count, &values)) return 1;
 
+    g_type_class_ref(gtk_widget_get_type());
+    g_signal_add_emission_hook(g_signal_lookup("realize", gtk_widget_get_type()), 0, StopWaiting, NULL, NULL);
     // A window without a frame, which no window manager places. The left button drags, and the drop copies.
     Window = gtk_window_new(1);
     gtk_drag_source_set(Window, 1 << 8, NULL, 0, 1 << 1);
     g_signal_connect_data(Window, "drag-data-get", Fill, NULL, NULL, 0);
     g_signal_connect_data(Window, "map-event", TellShown, NULL, NULL, 0);
+    g_signal_connect_data(Window, "drag-begin", Begin, NULL, NULL, 0);
+    g_signal_connect_data(Window, "selection-received", TellTakenOver, NULL, NULL, 0);
     g_signal_connect_data(Window, "drag-end", TellEnded, NULL, NULL, 0);
     // Watches for an order and for the end of the driver.
     g_io_add_watch(g_io_channel_unix_new(0), 1 | 16, TakeOrder, NULL);

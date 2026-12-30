@@ -10,6 +10,7 @@
 //   S <number>: answers once the app came to rest
 //   C <number> <path>: puts the path into the open dialog for a file
 //   T <number> <name>: has the open dialog show the files of the type
+//   Q <number>: answers with what the open message says
 //   B <number> <label>: clicks the button of the open message
 //   M <number> and R <number>: minimizes the window, and brings it back
 //   F <number>: brings the window of the app to the front
@@ -32,6 +33,8 @@
 #include <stdarg.h>
 #include <stdio.h>
 #include <tlhelp32.h>
+#include <initguid.h>
+#include <uiautomationclient.h>
 
 // The milliseconds between two looks at the windows.
 #define LOOK_MILLISECONDS 4
@@ -583,6 +586,53 @@ static BOOL ClickButton(const char *label) {
     return search.button != NULL;
 }
 
+// Answers with the texts of the open message. One with a heading tells them only to what asks as a screen reader does.
+static void TellMessage(long number) {
+    Found found = FindWindows();
+    IUIAutomation *reader = NULL;
+    IUIAutomationElement *message = NULL;
+    IUIAutomationCondition *everything = NULL;
+    IUIAutomationElementArray *parts = NULL;
+    wchar_t all[4096] = L"";
+    int count = 0;
+    Text text = {0};
+    CoInitializeEx(NULL, COINIT_MULTITHREADED);
+
+    if (found.dialogCount && SUCCEEDED(CoCreateInstance(&CLSID_CUIAutomation, NULL, CLSCTX_INPROC_SERVER,
+        &IID_IUIAutomation, (void **)&reader))
+        && SUCCEEDED(IUIAutomation_ElementFromHandle(reader, found.dialogs[0], &message))
+        && SUCCEEDED(IUIAutomation_CreateTrueCondition(reader, &everything))
+        && SUCCEEDED(IUIAutomationElement_FindAll(message, TreeScope_Descendants, everything, &parts)) && parts) {
+        IUIAutomationElementArray_get_Length(parts, &count);
+    }
+
+    for (int at = 0; at < count; at++) {
+        IUIAutomationElement *part = NULL;
+        BSTR name = NULL;
+
+        if (SUCCEEDED(IUIAutomationElementArray_GetElement(parts, at, &part))
+            && SUCCEEDED(IUIAutomationElement_get_CurrentName(part, &name)) && name
+            && wcslen(all) + wcslen(name) + 2 < 4096) {
+            wcscat(wcscat(all, name), L"\n");
+        }
+
+        SysFreeString(name);
+
+        if (part) IUIAutomationElement_Release(part);
+    }
+
+    if (parts) IUIAutomationElementArray_Release(parts);
+    if (everything) IUIAutomationCondition_Release(everything);
+    if (message) IUIAutomationElement_Release(message);
+    if (reader) IUIAutomation_Release(reader);
+
+    AddString(&text, all);
+    // The answer is a text of JSON already, so this one loses its quotes.
+    text.data[text.length - 1] = 0;
+    Reply(number, TRUE, text.data + 1);
+    free(text.data);
+}
+
 // Brings the window of the app to the front. Windows lets a program do that when an input that this one sent was the
 // last of the system, so a key that does nothing goes first.
 static void BringToFront(void) {
@@ -927,8 +977,11 @@ static void Watch(DWORD process) {
 
 // Brings the minimized window back.
 static void Restore(void) {
-    ShowWindowAsync(FindWindows().window, SW_RESTORE);
-    BringToFront();
+    HWND window = FindWindows().window;
+    DWORD_PTR answer;
+    SendMessageTimeoutW(window, WM_SYSCOMMAND, SC_RESTORE, 0, SMTO_ABORTIFHUNG, 5000, &answer);
+
+    if (GetForegroundWindow() != window) BringToFront();
 }
 
 // Closes the held file.
@@ -949,6 +1002,7 @@ static void TakeOrder(char letter, long number, char *rest) {
     if (letter == 'Z') { Judge(number, Hold(atoi(rest), TRUE), "Windows does not stop the process."); return; }
     if (letter == 'Y') { Judge(number, Hold(atoi(rest), FALSE), "The process does not go on."); return; }
     if (letter == 'V') { Judge(number, SetContrast(atoi(rest)), "Windows keeps its theme."); return; }
+    if (letter == 'Q') { TellMessage(number); return; }
     if (letter == 'O') { HoldFile(number, rest); return; }
 
     if (letter == 'W') Watch(strtoul(rest, NULL, 10));

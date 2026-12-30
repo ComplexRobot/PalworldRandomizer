@@ -34,6 +34,8 @@ export class UserData {
         this.GameFolder = Path.join(home, "Game");
         mkdirSync(this.AllApps, { recursive: true });
         mkdirSync(this.GameFolder);
+        // The dialogs of Windows show a message when the user has no folder for the desktop.
+        mkdirSync(Path.join(home, "Desktop"));
     }
 
     /** The paths of the two files of the game, by their names in the settings. */
@@ -52,10 +54,15 @@ export class UserData {
         copyFileSync(madeUp, this.GamePaths[name]);
     }
 
+    /** The text of the settings file of the name. */
+    public RawSettings(name: string): string {
+        return this.Read(Path.join("Config", name));
+    }
+
     /** What the settings file of the name holds, nothing when it is missing. */
     public Settings(name: string): Readonly<Record<string, unknown>> {
         const reader: IJsonReader<Readonly<Record<string, unknown>>> = JSON;
-        return reader.parse(this.Read(Path.join("Config", name)) || "{}");
+        return reader.parse(this.RawSettings(name) || "{}");
     }
 
     /** Writes the file of the name as the settings from an earlier start. */

@@ -1,4 +1,4 @@
-import { spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
@@ -69,8 +69,20 @@ export class LinuxApp extends RunningApp {
     /** ISystem. */
     public readonly Modifier = "Control";
 
+    /** ISystem. */
+    public readonly MoveError: number;
+
     /** The connection to the probe, once it is there. */
     private _socket: Socket | null = null;
+
+    /**
+     * Drives the app. Mutter multiplies the width of a moved window by the part of it left of the press, and drops the
+     * fraction of the result.
+     */
+    private constructor(app: ChildProcess, isUnderMutter: boolean) {
+        super(app);
+        this.MoveError = isUnderMutter ? 1 : 0;
+    }
 
     /** Starts the app and waits until its probe answers. */
     public static async Start(start: ILinuxStart): Promise<LinuxApp> {
@@ -86,7 +98,7 @@ export class LinuxApp extends RunningApp {
             PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest",
             PROBE_SCRIPT: start.Script,
             PROBE_SOCKET: start.Socket,
-        } }));
+        } }), start.IsUnderMutter);
 
         try {
             app.Attach(await Within(Limits.Load, "the page or a message of the app",
@@ -115,6 +127,11 @@ export class LinuxApp extends RunningApp {
     /** RunningApp. */
     public Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
+    }
+
+    /** RunningApp. */
+    public MessageText(): Promise<string> {
+        return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
     }
 
     /** RunningApp. */

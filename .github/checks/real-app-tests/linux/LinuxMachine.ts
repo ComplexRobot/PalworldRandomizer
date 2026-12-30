@@ -23,19 +23,19 @@ interface ILinuxPaths {
 /** The screens on Linux: one with a window manager for the app with the input, and one for all others. */
 export class LinuxMachine implements IMachine {
     /** IMachine. */
-    public readonly Source: LinuxDragSource;
+    public Source: LinuxDragSource;
 
     /** IMachine. */
     public readonly HidesApps = true;
 
     /** The screen of the app with the input. */
-    private readonly _screen: LinuxScreen;
+    private _screen: LinuxScreen;
 
     /** The screen of the other apps. */
     private readonly _apart: LinuxScreen;
 
-    /** Whether Mutter manages the windows of the screen. */
-    private readonly _isUnderMutter: boolean;
+    /** What manages the windows of the screen. */
+    private readonly _manager: "xfwm4" | "Mutter";
 
     /** The paths. */
     private readonly _paths: ILinuxPaths;
@@ -47,26 +47,34 @@ export class LinuxMachine implements IMachine {
     private _count = 0;
 
     /** Takes the screens. */
-    private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, isUnderMutter: boolean) {
+    private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, manager: "xfwm4" | "Mutter") {
         this._paths = paths;
         this._screen = screen;
         this._apart = apart;
-        this._isUnderMutter = isUnderMutter;
+        this._manager = manager;
         this._script = Path.join(paths.Sessions, "PageScript.js");
         writeFileSync(this._script, ReadPageScript());
-        this.Source = new LinuxDragSource(Path.join(paths.Tools, "DragSource"), screen.Environment);
+        this.Source = this.OpenSource();
     }
 
     /** Opens the screens. */
     public static async Open(paths: ILinuxPaths, manager: "xfwm4" | "Mutter"): Promise<LinuxMachine> {
         const [screen, apart] = await Promise.all([LinuxScreen.Open(manager, paths.Sessions),
             LinuxScreen.Open("None", paths.Sessions)]);
-        return new LinuxMachine(paths, screen, apart, manager === "Mutter");
+        return new LinuxMachine(paths, screen, apart, manager);
+    }
+
+    /** IMachine. */
+    public async Renew(): Promise<void> {
+        this.Source.Close();
+        this._screen.Close();
+        this._screen = await LinuxScreen.Open(this._manager, this._paths.Sessions);
+        this.Source = this.OpenSource();
     }
 
     /** IMachine. */
     public Start(start: IAppStart): Promise<RunningApp> {
-        return this.StartOn(this._screen, start, this._isUnderMutter);
+        return this.StartOn(this._screen, start, this._manager === "Mutter");
     }
 
     /** IMachine. */
@@ -79,6 +87,12 @@ export class LinuxMachine implements IMachine {
         this.Source.Close();
         this._screen.Close();
         this._apart.Close();
+    }
+
+    /** Opens the window of another program on the screen. */
+    private OpenSource(): LinuxDragSource {
+        return new LinuxDragSource(Path.join(this._paths.Tools, "DragSource"), this._screen.Environment,
+            this._manager === "Mutter");
     }
 
     /** Starts the app on the screen. */

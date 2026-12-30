@@ -72,6 +72,11 @@ export class WindowsHelper implements IDragSource {
         return [left + size / 2, top + size / 2];
     }
 
+    /** IDragSource. Windows leaves the drag to the program under the pointer, wherever that is. */
+    public WaitForDrag(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** IDragSource. */
     public async End(): Promise<void> {
         await this.Hear("ended");
