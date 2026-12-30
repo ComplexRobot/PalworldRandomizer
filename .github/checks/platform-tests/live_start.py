@@ -1,6 +1,5 @@
 # Live tests of how the published desktop app starts and ends: the place of its window on the screen, a window that is
 # minimized during the splash, the close button and Command+Q. live_desktop.py runs them.
-import unittest
 from collections.abc import Callable
 
 import psutil

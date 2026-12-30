@@ -175,7 +175,7 @@ export abstract class RunningApp implements ISystem {
         const found = labels.find(shown => shown.replaceAll(/[_&]/gu, "") === label);
 
         if (found === undefined) {
-            throw new Error(`No open message has the button ${label}. There are ${JSON.stringify(labels)}.`);
+            throw new Error(`No open message has the button ${label}. It has ${JSON.stringify(labels)}.`);
         }
 
         await this.Order("B", `${found}\n`);

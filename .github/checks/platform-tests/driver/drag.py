@@ -5,8 +5,8 @@ from driver.clock import Clock
 from driver.input_actions import InputActions
 from driver.point import Point
 
-# The least steps of a drag, the most pixels of one step and the seconds after each. Mutter, for one, ignores the drag of
-# an edge once the pointer is 64 pixels away before it takes hold.
+# The least steps of a drag, the most pixels of one step and the seconds after each. Mutter, for one, ignores the drag
+# of an edge once the pointer is 64 pixels away before it takes hold.
 LEAST_STEPS = 4
 LONGEST_STEP = 40
 STEP_SECONDS = 0.05
@@ -18,10 +18,11 @@ def point_on_way(start: Point, right: float, down: float, share: float) -> Point
 
 
 # Presses the left button of the actions at the point, holds it there for a time on the clock, moves the pointer by the
-# distances in steps, lets it rest and releases the button. The last step is one pixel long, because Chrome on Linux tells the program of the drag at each move what the page
-# answered to the move before, and a refusal ends the drag without a drop. If jump_to is given, the pointer then goes to
-# that point in one move, without such a last step, and rests once more before the button is released. Calls
-# before_release, if given, while the pointer rests for the last time.
+# distances in steps, lets it rest and releases the button. The last step is one pixel long, because Chrome on Linux
+# tells the program of the drag at each move what the page answered to the move before, and a refusal ends the drag
+# without a drop. If jump_to is given, the pointer then goes to that point in one move, without such a last step, and
+# rests once more before the button is released. Calls before_release, if given, while the pointer rests for the last
+# time.
 def drag(actions: InputActions, clock: Clock, start: Point, right: float, down: float, hold: float, rest: float,
     jump_to: Point | None = None, before_release: Callable[[], None] | None = None) -> None:
     length = max(abs(right), abs(down), 1)

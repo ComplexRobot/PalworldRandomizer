@@ -233,9 +233,37 @@ jobs:
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
+  native-part:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    name: Native part of the real app tests on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-latest
+    steps:
+      - *checkout
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: 5
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - name: Compile the native part
+        run: bash .github/checks/real-app-tests/native_part.sh .build/real-app
+      - name: Upload the native part for the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-part-${{ runner.os }}
+          path: .build/real-app
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
   # The tests of a job take under a minute on a new machine, so that a part that grows gets a job of its own.
   real-app-tests:
-    needs: desktop-start
+    needs: [desktop-start, native-part]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     name: Real app on ${{ matrix.name }}
@@ -266,18 +294,19 @@ jobs:
         with:
           name: tested-desktop-app-${{ runner.os }}
           path: .build/app
+      - name: "Prepare: download the native part"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: native-part-${{ runner.os }}
+          path: .build/real-app
       - name: "Prepare: install the window managers and WebKitGTK"
         timeout-minutes: 5
         if: runner.os == 'Linux'
-        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt mutter xwayland libwebkit2gtk-4.1-0 libxtst-dev
-      - name: "Prepare: get the tools of the tests ready on Linux"
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt mutter xwayland libwebkit2gtk-4.1-0
+      - name: "Prepare: get the machine ready for the tests"
         timeout-minutes: 5
-        if: runner.os == 'Linux'
-        run: bash .github/checks/real-app-tests/linux_tools.sh .build/real-app
-      - name: "Prepare: get the tools of the tests ready on Windows"
-        timeout-minutes: 5
-        if: runner.os == 'Windows'
-        run: bash .github/checks/real-app-tests/windows_tools.sh .build/real-app
+        run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests of the real app
         run: node ".github/checks/real-app-tests/Run$RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
   browser-start:

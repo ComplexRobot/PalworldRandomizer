@@ -8,7 +8,6 @@ from desktop.desktop_test_case import DesktopTestCase
 from desktop.dotnet_program import PROGRAM
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from driver.app_data import program_folder
-from driver.synchronizer import wait_until
 
 # What the page tells the program about .NET when the app installed none.
 NO_DOTNET = {"PALWORLD_RANDOMIZER_DOTNET": '{"Used":null,"Unneeded":[]}'}

@@ -7,7 +7,7 @@ from cases.language_cases import LANGUAGE, open_language_list
 from cases.tab_menu import open_first_tab_menu, wait_menu_closed
 from cases.window_button import WindowButton
 from desktop.limits import WAIT_SECONDS
-from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
+from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window
 from desktop.window_test_case import DRAG, ROOM, ROUNDS, WindowTestCase
 from driver.drag import point_on_way
 from driver.point import Point

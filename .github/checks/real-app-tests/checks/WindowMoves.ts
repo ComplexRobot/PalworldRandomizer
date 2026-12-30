@@ -93,7 +93,7 @@ export class WindowMoves {
 
     /** Counts a drag that starts again because of the problem. */
     public CountRepeat(problem: unknown): void {
-        this._stage.CountRepeat(problem);
+        this._stage.CountRepeat(`${String(problem)}\n${this._app.System.History}`);
     }
 
     /** Requires that the window comes to the place, and is still there once everything so far had its effect. */
@@ -127,7 +127,7 @@ export class WindowMoves {
 
     /**
      * Drags the strip in four quick steps, and requires that the window goes exactly as far and stays there. A move in
-     * the very moment in which Windows takes the drag over leaves the window beside the pointer, about once in 700
+     * the moment in which Windows takes the drag over leaves the window beside the pointer, about once in 700
      * drags. Such a drag starts again, and an app that does so each time still fails.
      */
     public async FastDrag(distance: number): Promise<void> {
@@ -196,7 +196,7 @@ export class WindowMoves {
         await this._app.Press([left, top]);
         await this._app.Input(..._parts.flatMap((part): readonly InputStep[] =>
             [{ Pause: 4 }, { Move: [Math.round(left + right * part), Math.round(top + down * part)] }]));
-        // Windows tells that it took over. A move in that very moment can leave the window beside the pointer.
+        // Windows tells that it took over. A move in that moment can leave the window beside the pointer.
         await this._app.Window("the start of the drag by the system", state => state.IsDragged !== false);
     }
 

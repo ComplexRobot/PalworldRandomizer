@@ -1,4 +1,4 @@
-// Usage: node RunWindows.ts <folder of the app> <folder that windows_tools.sh filled> <window, files or dotnet>
+// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, files or dotnet>
 // Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import Path from "node:path";

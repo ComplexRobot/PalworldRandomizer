@@ -1,4 +1,4 @@
-// Usage: node RunLinux.ts <folder of the app> <folder that linux_tools.sh filled> <xfwm4 or Mutter>
+// Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4 or Mutter>
 // Runs the checks of the real app on Linux under the window manager, and fails when one of them fails each time.
 import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
