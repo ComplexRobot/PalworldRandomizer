@@ -81,8 +81,13 @@ class JobRun(NamedTuple):
         if not self.has_failed() or self.is_canceled():
             return None
 
-        reasons = (reason for text, reason in MACHINE_REASONS.items() if any(text in each for each in self.messages))
-        return next(reasons, Reason.NO_TEST if ended_before_tests(self.steps) else None)
+        reasons = [reason for text, reason in MACHINE_REASONS.items() if any(text in each for each in self.messages)]
+
+        # Of a machine that died GitHub can say only that the job ran into its time limit, and then it lists no step.
+        if not reasons and not self.steps:
+            return Reason.LOST_MACHINE
+
+        return reasons[0] if reasons else Reason.NO_TEST if ended_before_tests(self.steps) else None
 
 
 # Whether the first of the steps that failed is a preparation and no test came before it.

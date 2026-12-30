@@ -12,10 +12,12 @@ defaults:
 env:
   PYTHONUTF8: "1"
 # A step whose name starts with "Prepare: " only gets its machine ready. Such steps come before the first test of their
-# job, and each one has a time limit. When one of them fails, restart-jobs.yml starts the job again.
+# job, and each one has a time limit. When one of them fails, restart-jobs.yml starts the job again. It does the same
+# when a machine died. GitHub can notice that only at the end of the job's time limit, so each job has one.
 jobs:
   merge-check:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     permissions:
       actions: read
       contents: read
@@ -44,6 +46,7 @@ jobs:
           retention-days: 30
   build:
     runs-on: windows-latest
+    timeout-minutes: 40
     steps:
       - &checkout
         name: "Prepare: check out the change"
@@ -61,6 +64,7 @@ jobs:
         run: bash .github/checks/csharp_style_cases.sh
   generated-files:
     runs-on: windows-latest
+    timeout-minutes: 20
     name: C# tests of the generated files on Windows
     steps:
       - *checkout
@@ -70,6 +74,7 @@ jobs:
   # Runs on Windows, so that the TypeScript code and the scripts of its tests meet the paths of Windows.
   typescript-tests:
     runs-on: windows-latest
+    timeout-minutes: 20
     name: TypeScript tests
     steps:
       - *checkout
@@ -116,6 +121,7 @@ jobs:
         run: python -B .github/checks/typescript_summaries_cases.py
   platform-checks:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
     name: Platform checks on ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -135,6 +141,7 @@ jobs:
           BASH_PROGRAM: ${{ matrix.bash }}
   desktop-start:
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
     name: Desktop start on ${{ matrix.name }}
     permissions:
       actions: read
@@ -230,6 +237,7 @@ jobs:
           retention-days: 7
   browser-start:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     name: Browser start in Chromium
     outputs:
       publication: ${{ steps.publication.outcome }}
@@ -305,7 +313,8 @@ jobs:
     needs: browser-start
     if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
     runs-on: ${{ matrix.runner }}
-    timeout-minutes: ${{ matrix.minutes || 360 }}
+    # The cases end before the job does, so that the screenshots still get uploaded.
+    timeout-minutes: 45
     name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
     strategy:
       fail-fast: false
@@ -320,13 +329,10 @@ jobs:
             runner: ubuntu-latest
             packages: psutil Pillow PyGObject
             session: bash .github/checks/platform-tests/linux_session.sh xfwm4
-          # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip. The cases end before the job
-          # does, so that the screenshots still get uploaded.
+          # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
           - browser: Safari
             system: macOS
             runner: macos-26-intel
-            minutes: 45
-            case-minutes: 38
             packages: psutil Pillow
     env:
       PACKAGES: ${{ github.workspace }}/.build/python-packages
@@ -388,7 +394,7 @@ jobs:
         if: runner.os == 'macOS'
         run: python3 -B -W error .github/checks/platform-tests/mac_crashing_programs.py
       - name: Shared cases
-        timeout-minutes: ${{ matrix.case-minutes || 360 }}
+        timeout-minutes: 38
         run: $SESSION python3 -B -u -W error .github/checks/platform-tests/browser_cases.py "$BROWSER" "$SCREENSHOTS"
         env:
           BROWSER: ${{ matrix.browser }}
@@ -406,6 +412,7 @@ jobs:
           retention-days: 7
   csharp-tests:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: C# tests
     steps:
       - *checkout
@@ -415,6 +422,7 @@ jobs:
           TESTS: .github/checks/csharp-tests/CSharpTests.csproj
   crates:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Rust crates
     steps:
       - *checkout
@@ -440,6 +448,7 @@ jobs:
         run: bash .github/checks/crates_cases.sh
   text-checks:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Text checks
     steps:
       - *checkout
@@ -531,6 +540,7 @@ jobs:
         run: python -B .github/checks/rust_names_cases.py
   format:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Format
     steps:
       - *checkout
@@ -550,6 +560,7 @@ jobs:
           PYTHONPATH: *packages
   csharp-rules:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: C# rules
     steps:
       - *checkout
@@ -564,6 +575,7 @@ jobs:
         run: bash .github/checks/abbreviations_cases.sh
   linux-packages:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Linux package download
     steps:
       - *checkout
@@ -571,6 +583,7 @@ jobs:
         run: bash .github/checks/linux_packages_cases.sh
   npm-faults:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Known faults of the npm packages
     steps:
       - *checkout
@@ -581,6 +594,7 @@ jobs:
         run: bash .github/checks/npm_faults_cases.sh
   nuget-faults:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Known faults of the NuGet packages
     steps:
       - *checkout
@@ -591,6 +605,7 @@ jobs:
         run: bash .github/checks/nuget_faults_cases.sh
   npm-licenses:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Licenses of the npm packages
     steps:
       - *checkout
@@ -601,6 +616,7 @@ jobs:
         run: bash .github/checks/npm_licenses_cases.sh
   nuget-licenses:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Licenses of the NuGet packages
     steps:
       - *checkout
@@ -611,6 +627,7 @@ jobs:
         run: bash .github/checks/nuget_licenses_cases.sh
   shared-mac:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     name: Shared Mac
     steps:
       - *checkout
