@@ -6,7 +6,6 @@ from dataclasses import replace
 from coordinator import Coordinator
 from coordinator_history import CoordinatorHistory
 from coordinator_hub import CoordinatorHub
-from coordinator_merges import CoordinatorMerges
 from mac_run import COMPLETED, IN_PROGRESS, MacRun
 from mark import Mark
 from pull_request import PullRequest
@@ -15,7 +14,6 @@ from status import Status
 from tests_state import TestsState
 
 QUEUED = "queued"
-COORDINATOR_RUN = 9
 
 # The state and the text that a head shows after it passed, after it failed and while it waits.
 GREEN = ("success", "Passed")
@@ -28,7 +26,7 @@ OUTAGE = subprocess.CalledProcessError(1, "gh", "", "HTTP 502")
 
 # Holds what the coordinator and the Macs read and write. Contains names the numbers of the pull requests whose heads
 # each number contains.
-class FakeHub(CoordinatorHub, CoordinatorHistory, CoordinatorMerges):
+class FakeHub(CoordinatorHub, CoordinatorHistory):
     run_url = "https://github.com/owner/repo/actions/runs"
 
     # Holds the pull requests and no run.
@@ -40,12 +38,11 @@ class FakeHub(CoordinatorHub, CoordinatorHistory, CoordinatorMerges):
         self.shown: list[tuple[str, Status]] = []
         self.canceled: list[int] = []
         self.asked: list[str] = []
-        self._left_out: set[int] = set()
         self._contains = contains or {}
 
     # A coordinator that has not looked yet.
     def coordinator(self) -> Coordinator:
-        return Coordinator(self, self, self, COORDINATOR_RUN)
+        return Coordinator(self, self)
 
     # Adds the Macs of the runs, lets a new coordinator look once and returns it.
     def start(self, *runs: int) -> Coordinator:
@@ -65,10 +62,6 @@ class FakeHub(CoordinatorHub, CoordinatorHistory, CoordinatorMerges):
         self.mac_runs |= {run: replace(self.mac_runs.get(run, MacRun(run, "", IN_PROGRESS, 0)), status=IN_PROGRESS)
             for run in runs}
         self.machines |= set(runs)
-
-    # Makes the pull requests with the numbers the only ones that need no Mac.
-    def leave_out(self, *numbers: int) -> None:
-        self._left_out = set(numbers)
 
     # Ends the run.
     def end(self, run: int) -> None:
@@ -103,10 +96,6 @@ class FakeHub(CoordinatorHub, CoordinatorHistory, CoordinatorMerges):
     # The others of the heads that each one contains, as History gives them.
     def below(self, heads: set[str]) -> dict[str, set[str]]:
         return {head: {f"head{number}" for number in self._contains.get(self.heads[head].number, ())} for head in heads}
-
-    # The heads of the pull requests that need no Mac, as Merges gives them.
-    def unneeded(self, pull_requests: list[PullRequest]) -> list[str]:
-        return [each.head for each in pull_requests if each.number in self._left_out]
 
     # The run with the ID, as MacHub gives it.
     def run(self, run: int) -> MacRun:

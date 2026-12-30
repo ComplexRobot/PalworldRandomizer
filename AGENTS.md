@@ -5,9 +5,15 @@
 - Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
     Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
     script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
-- When no line with a leading `/` in `.github/checks/TestGroups.gitattributes` covers a new file, add a line that names
-    each group of tests that uses the file, or `only-text-checks` if none does. When a test starts to use a file, read
-    the top of `TestGroups.gitattributes`, and give the file the test's group.
+- Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
+    `PalworldRandomizer.DomRenderer`, or `.github/checks/csharp-tests/`. A test in a browser or in the real app needs a
+    comment that says why a test of the logic cannot show the fault. The tests in headless Chromium are the
+    `browser_*.py` files in `.github/checks/`, and those in the real browsers and the real app are in
+    `.github/checks/platform-tests/`.
+- Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
+- Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine
+    ready with `Prepare: `, put it before the first test of its job, and give the step and the job a time limit. When
+    such a step fails or the machine dies, the job starts again by itself.
 - Do not land your own pull request or ask the owner. A separate landing agent lands it.
 - Reference an issue as `Part of #N.`, with no closing keyword.
 - Give each bug and each feature request that you file one `priority:` label, by the descriptions of the labels. An

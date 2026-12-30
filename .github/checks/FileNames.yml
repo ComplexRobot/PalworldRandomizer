@@ -25,7 +25,7 @@ names:
         .*.tsx: regex:.*
         # Git, EditorConfig and npm.
         .editorconfig: regex:^$
-        .gitattributes: regex:(?:[A-Z][A-Za-z0-9]*)?
+        .gitattributes: regex:^$
         .gitignore: regex:^$
         .npmrc: regex:^$
         # The .NET SDK, npm, TypeScript and Tauri.

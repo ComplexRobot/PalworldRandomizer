@@ -1,0 +1,10 @@
+{
+    "extends": "../../PalworldRandomizer.DomRenderer/tsconfig.json",
+    "compilerOptions": {
+        "rootDir": ".",
+        "noEmit": true,
+        "erasableSyntaxOnly": true,
+        "typeRoots": ["../../PalworldRandomizer.DomRenderer/node_modules/@types"]
+    },
+    "include": ["**/*.ts"]
+}

@@ -1,0 +1,34 @@
+# Starts the jobs of a Tests run again that ended without a result because of their machine, as restart_jobs.py says.
+# GitHub starts this workflow at the end of each attempt of a run, also of one that it restarted itself, and takes this
+# file and the script from the default branch.
+name: Restart jobs
+run-name: Restart jobs of run ${{ github.event.workflow_run.id }}, attempt ${{ github.event.workflow_run.run_attempt }}
+on:
+  workflow_run:
+    workflows: [Tests]
+    types: [completed]
+permissions:
+  actions: write
+  checks: read
+  contents: read
+jobs:
+  restart:
+    if: >-
+      github.event.workflow_run.conclusion != 'success' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository
+    # GitHub ends a job on ubuntu-slim after 15 minutes, and restart_jobs.py waits longer for the end of a landing.
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    name: Restart the jobs without a result
+    steps:
+      - uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          persist-credentials: false
+      - name: Restart the jobs without a result
+        run: python3 -B .github/checks/restart_jobs.py "$RUN" "$ATTEMPT"
+        env:
+          ATTEMPT: ${{ github.event.workflow_run.run_attempt }}
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ github.event.workflow_run.id }}
