@@ -106,11 +106,11 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
 }
 
 /**
- * Chooses the file by its path in the open dialog, or leaves that out for null, when the dialog is in the right folder.
- * Then chooses with each arrow key the file of the path behind it. Enter closes the dialog only from the moment on that
- * it takes the key.
+ * Chooses the file by its path in the open dialog, which also brings the keys from the side bar to the files. Then
+ * chooses with each arrow key the file of the path behind it. Enter closes the dialog only from the moment on that it
+ * takes the key.
  */
-async function ChooseFile(stage: Stage, app: App, path: string | null,
+async function ChooseFile(stage: Stage, app: App, path: string,
     ...moves: readonly (readonly [string, string])[]): Promise<void> {
     const system = MacAppOf(app);
 
@@ -119,13 +119,10 @@ async function ChooseFile(stage: Stage, app: App, path: string | null,
         stage.CountRepeat(problem);
     }
 
-    if (path !== null) {
-        await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
-            HasWorked: () => system.State.HasPathBox }, CountRepeat);
-        await system.TypePath(path);
-        await app.Window(`${path} in the dialog`, state =>
-            state.Dialogs[0]?.File === path && !system.State.HasPathBox);
-    }
+    await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
+        HasWorked: () => system.State.HasPathBox }, CountRepeat);
+    await system.TypePath(path);
+    await app.Window(`${path} in the dialog`, state => state.Dialogs[0]?.File === path && !system.State.HasPathBox);
 
     for (const [key, file] of moves) {
         await MoveToFile(app, key, file, () => system.State.Dialogs[0]?.File, CountRepeat);
@@ -267,7 +264,7 @@ export const MacChecks: readonly ICheck[] = [
             await OpenDialog(app, GameFileNames.Mappings);
             await app.Window("the folder of the archive in the dialog", state =>
                 state.Dialogs[0]?.Folder === user.GameFolder);
-            await ChooseFile(stage, app, null, ["Down", mappings]);
+            await ChooseFile(stage, app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await CloseToasts(app);
@@ -278,7 +275,7 @@ export const MacChecks: readonly ICheck[] = [
             await app.Click(".all-files-switch input");
             Assert.deepEqual(await app.Page(() => probe.FileBoxes()), [archive, mappings], "the files after Escape");
             await OpenDialog(app, GameFileNames.Archive);
-            await ChooseFile(stage, app, null, ["Down", other], ["Down", mappings]);
+            await ChooseFile(stage, app, archive, ["Up", mappings]);
             await WaitForFiles(app, mappings, mappings);
         },
     },
