@@ -6,8 +6,7 @@
 # folder of such a group needs no summary.
 # typescript_tests.sh and typescript_rules.sh write the summaries to <folder>.<ts or tsx>.tap in the runner's temporary
 # folder, so a summary is missing when one of them ended in success before its tests ran. The folders come from the test
-# files that git tracks, so a folder whose tests no step runs fails too. Prints the count of tests of each summary that
-# passes.
+# files that git tracks. Prints the count of tests of each summary that passes.
 import itertools
 import operator
 import os
@@ -20,13 +19,14 @@ from report import fail, fail_on_any
 from text_files import ENCODING, NUL
 
 # The path of a test file of the renderer: its path in the renderer, its first folder and its kind. A test file in no
-# folder gives its own name as the folder, for which no step writes a summary.
+# folder would count for the folder of its own name, as UI.test.ts for UI, so test_groups_cases.py fails on it.
 TEST_FILE = re.compile(rf"{re.escape(RENDERER)}/(([^/]+?)(?:/.*)?\.test\.(tsx?))")
 
 # The name of a passed test at the top level of a TAP summary.
 PASSED = re.compile(r"^ok \d+ - (.*)$", re.MULTILINE)
 
-# The group in TestGroups.gitattributes of the tests in each folder. Those of a folder without one are never left out.
+# The group in TestGroups.gitattributes of the tests in each folder. test_groups_cases.py fails when a folder with test
+# files is not among them.
 FOLDER_GROUPS = {
     "Lint": "typescript-rules",
     "Notices": "license-notices",
@@ -81,11 +81,11 @@ def problem(path, files):
     return None
 
 
-# What is wrong with the summaries that lie in the folder summaries: one for the test files of each folder and kind, but
-# for a folder whose group is left out.
-def problems(files, left_out, summaries):
-    needed = {place: paths for place, paths in files.items() if f"[{FOLDER_GROUPS.get(place[0])}]" not in left_out}
-    found = {(folder, kind): problem(pathlib.Path(summaries, f"{folder}.{kind}.tap"), paths)
+# What is wrong with the summaries that lie in summary_folder: one for the test files of each folder and kind, but for a
+# folder whose group is left out.
+def problems(files, left_out, summary_folder):
+    needed = {place: paths for place, paths in files.items() if f"[{FOLDER_GROUPS[place[0]]}]" not in left_out}
+    found = {(folder, kind): problem(pathlib.Path(summary_folder, f"{folder}.{kind}.tap"), paths)
         for (folder, kind), paths in needed.items()}
     return [f"The tests *.test.{kind} in {RENDERER}/{folder}: {wrong}"
         for (folder, kind), wrong in found.items() if wrong]
@@ -99,11 +99,7 @@ def main():
         fail(f"No TypeScript test file found in {RENDERER}")
 
     fail_on_any(problems(files, os.environ["LEFT_OUT"], os.environ["RUNNER_TEMP"]),
-        "folders and kinds of TypeScript tests that did not run or did not pass",
-        "Read the step of each folder. A new folder needs a group in TESTS of test_groups.py, in the word "
-        "typescript-folders and behind its files in TestGroups.gitattributes, and in FOLDER_GROUPS of "
-        "typescript_summaries.py. In the job typescript-tests of tests.yml it needs its name in the condition and a "
-        "step that runs typescript_tests.sh.")
+        "folders and kinds of TypeScript tests that did not run or did not pass", "Read the step of each folder.")
 
 
 if __name__ == "__main__":

@@ -21,9 +21,6 @@ FAILING = 'import { test } from "node:test";\ntest("fails", () => { throw new Er
 # The end of the TAP summary of one passed test.
 PASSED_SUMMARY = "# tests 1\n# fail 0\n"
 
-# A folder with test files that has no group.
-NEW_FOLDER = "New"
-
 # A group of another job, whose name holds that of the group ui.
 OTHER_GROUP = "build"
 
@@ -76,30 +73,39 @@ class SummaryCases(unittest.TestCase):
         self.assertEqual(found, "their TAP summary does not count 0 failed tests")
 
 
-# The cases of problems, for a renderer with one test file in each folder of FOLDER_GROUPS and in NEW_FOLDER.
+# The cases of problems.
 class LeftOutCases(unittest.TestCase):
-    # What typescript_summaries.py says when the choice left out the groups and OTHER_GROUP, and only some of the
-    # folders have a summary. Hides the count of tests that it prints for each summary, because the case asks for each
-    # combination of groups.
-    def problems_with(self, left_out, summarized):
-        with tempfile.TemporaryDirectory() as summaries, contextlib.redirect_stdout(io.StringIO()):
-            for folder in summarized:
-                pathlib.Path(summaries, f"{folder}.ts.tap").write_text(PASSED_SUMMARY, encoding=ENCODING)
+    # What typescript_summaries.py says about the test files of the renderer when the choice left out the groups and
+    # OTHER_GROUP, and only the summaries with these names exist. Hides the count of tests that it prints for each
+    # summary, because a case asks for each combination of groups.
+    def problems_with(self, tests, left_out, summaries):
+        with tempfile.TemporaryDirectory() as summary_folder, contextlib.redirect_stdout(io.StringIO()):
+            for name in summaries:
+                pathlib.Path(summary_folder, f"{name}.tap").write_text(PASSED_SUMMARY, encoding=ENCODING)
 
-            files = test_files([f"{RENDERER}/{folder}/First.test.ts" for folder in (*FOLDER_GROUPS, NEW_FOLDER)])
-            return problems(files, "".join(f"[{group}]" for group in (OTHER_GROUP, *left_out)), summaries)
+            files = test_files([f"{RENDERER}/{test}" for test in tests])
+            return problems(files, "".join(f"[{group}]" for group in (OTHER_GROUP, *left_out)), summary_folder)
 
     # Whichever groups the choice left out, it passes when each other folder has a summary, and names each one that has
     # none.
     def test_each_combination_of_left_out_groups(self):
+        tests = [f"{folder}/First.test.ts" for folder in FOLDER_GROUPS]
+
         for choice in itertools.product((False, True), repeat=len(FOLDER_GROUPS)):
             left_out = [*itertools.compress(FOLDER_GROUPS.values(), choice)]
 
             with self.subTest(left_out=left_out):
-                needed = [folder for folder, group in FOLDER_GROUPS.items() if group not in left_out] + [NEW_FOLDER]
-                self.assertEqual([], self.problems_with(left_out, needed))
+                needed = [folder for folder, group in FOLDER_GROUPS.items() if group not in left_out]
+                self.assertEqual([], self.problems_with(tests, left_out, [f"{folder}.ts" for folder in needed]))
                 self.assertEqual(sorted(f"The tests *.test.ts in {RENDERER}/{folder}: no step left a TAP summary of "
-                    "them" for folder in needed), self.problems_with(left_out, []))
+                    "them" for folder in needed), self.problems_with(tests, left_out, []))
+
+    # The component tests of a folder need a summary of their own.
+    def test_each_kind_of_test_needs_a_summary(self):
+        tests = ["UI/First.test.ts", "UI/Second.test.tsx"]
+        self.assertEqual([], self.problems_with(tests, [], ["UI.ts", "UI.tsx"]))
+        self.assertEqual([f"The tests *.test.tsx in {RENDERER}/UI: no step left a TAP summary of them"],
+            self.problems_with(tests, [], ["UI.ts"]))
 
 
 if __name__ == "__main__":

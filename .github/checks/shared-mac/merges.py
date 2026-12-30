@@ -1,4 +1,5 @@
-# Which heads need no Mac, by the files that their pull requests change.
+# Which heads need no Mac, by the files that their pull requests change and by the files that a change of the list gives
+# to the tests on macOS or takes from them.
 from pathlib import Path
 
 from checks import GROUP, explanation, files_and_patterns, needed_groups

@@ -24,8 +24,8 @@
 #
 # Before its tests a group removes the files that it does not use, so that a wrong line makes it fail. A test or a tool
 # that only looks for a file does not fail without it, so give such a file its group. The cases of Format and the C#
-# style cases alone keep every file, because they format or build all C# files. The line for *.cs names no C# style
-# cases all the same, because the Build step finds a fault in those files.
+# style cases alone keep every file, because they format or build all C# files. The line for *.cs names neither of them
+# all the same, because Format and the Build step find a fault in those files.
 
 # The words for several groups.
 [attr]all tests-run mac
@@ -47,7 +47,8 @@
 
 # The folders whose files are alike, with the groups that these files use beside those of their kind, so that a new file
 # runs too many tests rather than too few. A group that only some of the files use stands in the last part, such as
-# platform-checks for CharacterData.cs. In platform-tests only the scripts that the Build step uses need build.
+# platform-checks for CharacterData.cs. In platform-tests only the scripts that start the desktop app as Visual
+# Studio does need build.
 /.github/actions/compared-apps/** browser desktop
 /.github/actions/mac-test/** only-text-checks
 /.github/checks/csharp-rules/** csharp-rules-cases
@@ -116,7 +117,8 @@
 
 # The single files, and the files that differ from their folder or kind. A fault in the choice of the tests, or in how
 # tests.yml runs a group, can spoil any result, so the files that take part in it have the word all or tests-run.
-# test_groups_cases.py has no group, because the choice itself runs it every time. cases_shortcut_table.py reads the two
+# Two of them have no group: test_groups_cases.py, because the choice itself runs it every time, and this list, because
+# the choice compares the groups of each file before and after a change of it. cases_shortcut_table.py reads the two
 # tests of shortcuts, which import TestHistory.ts and TestTabs.ts.
 /.editorconfig
 /.gitattributes

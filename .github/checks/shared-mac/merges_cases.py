@@ -19,9 +19,8 @@ from pull_request import PullRequest
 APP = "App/Main.rs"
 DOCUMENT = "README.md"
 GROUPS = f"/{TEST_GROUPS}\n/App/** desktop mac\n/{DOCUMENT}\n"
-# Lists that cannot be read: one in the old form, one with a group that is not in TESTS of test_groups.py, and one with
-# a line that is too long for Git, which leaves it out.
-UNREADABLE = ("[Files]\nApp/ = desktop mac\n", GROUPS.replace("desktop", "unknown"), f"{GROUPS}/{'x' * 2048} mac\n")
+# A list that cannot be read, because TESTS of test_groups.py does not hold one of its groups.
+UNREADABLE = GROUPS.replace("desktop", "unknown")
 
 
 # What Merges says of the pull requests in the repo.
@@ -98,21 +97,16 @@ class MergesCases(unittest.TestCase):
     # The list of the head or of its base cannot be read. The head needs a Mac, the look goes on with the next one,
     # and a warning names the commit.
     def test_an_unreadable_list_needs_a_mac(self) -> None:
-        readable = self.base
-
-        for text in UNREADABLE:
-            with self.subTest(text=text):
-                self.base = readable
-                unreadable = self.push(1, {TEST_GROUPS: text})
-                merge = git(self.folder, "rev-parse", "HEAD")
-                numbers, log = self.look(unreadable, self.push(2, {DOCUMENT: text}))
-                self.assertEqual([2], numbers)
-                self.assertEqual([True], [merge in line for line in log.splitlines() if "::warning::" in line])
-                self.base = self.commit({TEST_GROUPS: text})
-                numbers, log = self.look(self.push(1, {DOCUMENT: "2"}))
-                self.assertEqual([], numbers)
-                self.assertEqual(1, log.count("::warning::"))
-                self.assertIn(self.base, log)
+        unreadable = self.push(1, {TEST_GROUPS: UNREADABLE})
+        merge = git(self.folder, "rev-parse", "HEAD")
+        numbers, log = self.look(unreadable, self.push(2, {DOCUMENT: "2"}))
+        self.assertEqual([2], numbers)
+        self.assertEqual([True], [merge in line for line in log.splitlines() if "::warning::" in line])
+        self.base = self.commit({TEST_GROUPS: UNREADABLE})
+        numbers, log = self.look(self.push(1, {DOCUMENT: "3"}))
+        self.assertEqual([], numbers)
+        self.assertEqual(1, log.count("::warning::"))
+        self.assertIn(self.base, log)
 
     # GitHub gives no answer, which is an error and no decision.
     def test_a_failed_request_is_an_error(self) -> None:

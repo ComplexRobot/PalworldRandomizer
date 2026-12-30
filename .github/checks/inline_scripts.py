@@ -1,10 +1,10 @@
 # Usage: python -B .github/checks/inline_scripts.py, with PyYAML on the PYTHONPATH.
 # Each script in the workflows of .github/workflows and in the action definitions of .github/actions holds one line,
 # written on one line of the file or as a literal (|) block, so a folded (>) value fails. A script is the value of a run
-# key. Each value of a matrix counts as one too, because a run key can read it, as those of the job browser-cases do.
-# Finds the files by the patterns of FILES, so that it judges a new one without a change. Reads every YAML document in
-# each file with PyYAML and follows aliases; GitHub Actions takes no merge keys (<<). Fails also when it finds no
-# script.
+# key. Each value of a matrix counts as one too, because a variable can hand it to a run key, as SESSION does in the job
+# browser-cases. Finds the files by the patterns of FILES, so that it judges a new one without a change. Reads every
+# YAML document in each file with PyYAML and follows aliases; GitHub Actions takes no merge keys (<<). Fails also when
+# it finds no script.
 import pathlib
 
 import yaml

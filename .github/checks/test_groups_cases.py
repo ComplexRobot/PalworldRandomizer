@@ -43,10 +43,12 @@ FILES = {DATA: SMALL_DATA, "App/Page.ts": "1", "App/Notes.md": "2", "App/List.tx
     "browser_page.py": "5", "README.md": "6"}
 # The patterns of the lines for the desktop group.
 DESKTOP_PATTERNS = ["/App/**", "/Everything.txt", "*.settings"]
+# The number of bytes from which Git leaves out a line with a pattern.
+IGNORED_LENGTH = 2048
 # Texts of DATA that cannot be read, each with what the message about it names: a word that is defined twice, one with
 # the name of a group, a misspelled group, as after a group went, a value, a kind of file without a name, a word without
 # a group, a line with NONE beside a group, a kind of file with NONE, a word behind a minus, a path without its first
-# slash, the old form of DATA, a negative pattern, and a line that is too long, of which Git only warns.
+# slash, a negative pattern, and a line that is too long, of which Git only warns.
 UNREADABLE = {
     f"{SMALL_DATA}[attr]apps browser\n": "defines apps, a name that is taken",
     f"{SMALL_DATA}[attr]browser desktop\n": "[attr]browser desktop, defines browser, a name that is taken",
@@ -59,9 +61,8 @@ UNREADABLE = {
     f"{SMALL_DATA}*.md {NONE}\n": f"*.md {NONE}, must have {NONE} alone, behind a pattern that starts with /",
     f"{SMALL_DATA}/App/Page.ts -apps\n": "/App/Page.ts -apps, takes away the word apps",
     f"{SMALL_DATA}App/New.ts browser\n": "App/New.ts browser, must start with /",
-    "[App]\nApp/ = browser desktop\n": "Line 1, [App], must name groups or words",
     f"{SMALL_DATA}!/App/Page.ts browser\n": "Line 13, !/App/Page.ts browser, starts with !",
-    f"{SMALL_DATA}/{'x' * 2048} browser\n": "Git says: warning: ignoring overly long attributes line 13",
+    f"{SMALL_DATA}/{'x' * IGNORED_LENGTH} browser\n": "Git says: warning: ignoring overly long attributes line 13",
 }
 
 # The files whose change can alter every choice, and those besides whose change can alter the tests of every group that
@@ -497,7 +498,8 @@ class CheckoutCases(unittest.TestCase):
                     own = condition(STEP_CHOICE, groups_in(step)[-1:])
                     self.assertIn(step.get("if"), [f"${{{{ {start}{own} }}}}" for start in ("", "!cancelled() && ")])
 
-    # Each test file of the renderer is used by the group of its folder, which would otherwise remove it unnoticed.
+    # Each test file of the renderer lies in a folder, because no step runs another one, and is used by the group of the
+    # folder, which would otherwise remove it unnoticed.
     def test_each_test_file_is_used_by_the_group_of_its_folder(self):
         tracked = paths(".", "ls-files", "-z")
         groups = checkout_uses(tracked).groups
@@ -506,7 +508,12 @@ class CheckoutCases(unittest.TestCase):
             group = FOLDER_GROUPS.get(folder)
 
             with self.subTest(folder=folder):
-                self.assertIsNotNone(group, "The folder needs a group in FOLDER_GROUPS of typescript_summaries.py.")
+                self.assertEqual([], [file for file in files if "/" not in file],
+                    f"Move each into a folder of {RENDERER} whose tests a step of {WORKFLOW} runs.")
+                self.assertIsNotNone(group, "A new folder needs a group in TESTS of test_groups.py, in the word "
+                    f"typescript-folders and behind its files in {DATA}, and in FOLDER_GROUPS of "
+                    f"typescript_summaries.py. In the job typescript-tests of {WORKFLOW}, the condition must name the "
+                    "group, and a step must run typescript_tests.sh for the folder.")
                 self.assertEqual([], [file for file in files if group not in groups[f"{RENDERER}/{file}"]],
                     f"The line of each in {DATA} must name {group}.")
 
