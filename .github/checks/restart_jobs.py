@@ -123,8 +123,8 @@ def restarts(runs, conclusion):
         return []
 
     limited = [run.name for run in runs if run.reason() not in (None, Reason.NO_MACHINE)]
-    return sorted((run for run in current if run.reason() is Reason.NO_MACHINE
-        or run.reason() is not None and limited.count(run.name) <= MOST_RESTARTS), key=lambda run: run.ended)
+    return sorted((run for run in current if run.reason() is not None
+        and limited.count(run.name) <= MOST_RESTARTS), key=lambda run: run.ended)
 
 
 # The request that starts the jobs again. GitHub refuses a second restart while the run goes on, so one request has to
