@@ -17,8 +17,8 @@ jobs:
       github.event.workflow_run.conclusion != 'success' &&
       github.event.workflow_run.event == 'pull_request' &&
       github.event.workflow_run.head_repository.full_name == github.repository
-    runs-on: ubuntu-slim
-    # Longer than restart_jobs.py waits for the end of a landing.
+    # GitHub ends a job on ubuntu-slim after 15 minutes, and restart_jobs.py waits longer for the end of a landing.
+    runs-on: ubuntu-latest
     timeout-minutes: 75
     name: Restart the jobs that ran no test
     steps:
