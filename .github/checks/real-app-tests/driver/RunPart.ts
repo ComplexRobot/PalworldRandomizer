@@ -5,6 +5,7 @@ import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
 import { LateFailures } from "./LateFailures.ts";
+import { Limits } from "./Limits.ts";
 
 /** The most starts of the app for the first tries of a part. Each takes one to three seconds. */
 const _startLimit = 40;
@@ -25,5 +26,10 @@ export async function RunPart(part: string, machine: IMachine, tools: string,
         process.exitCode = 1;
     } finally {
         machine.Close();
+        // The timer alone does not keep the program alive, but what a check left open does.
+        setTimeout(() => {
+            console.error("The test program did not end, because a check left something open.");
+            process.exit(1);
+        }, Limits.Load).unref();
     }
 }
