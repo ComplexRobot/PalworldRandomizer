@@ -3,20 +3,33 @@
 # that a macro takes too. A declaration of a module is no such path. An inline module counts as a part of its file. The
 # files for each operating system count at once.
 import collections
+import pathlib
 
 from rust_syntax import COMMENTS, USE, text_of
 
-ROOTS = {("main",), ("lib",)}
+# The names of the file at the root of a crate. A program beside a library is a crate of its own, which reaches the
+# library by its name, so the library comes first and the program then counts as a module without a user.
+ROOTS = ("NativePart.rs", "lib.rs", "main.rs")
 NAMES = {"crate", "self", "super", "identifier", "type_identifier"}
 SEPARATOR = "::"
 
 
-# The folder of the crate that holds the file at the path, which lies at the top of the repo, and the names of the
+# The path of the file at the root of each crate, by its folder.
+def roots(paths):
+    found = {}
+
+    for path in map(pathlib.PurePosixPath, paths):
+        if path.name in ROOTS:
+            found[path.parent] = min(path, found.get(path.parent, path), key=lambda root: ROOTS.index(root.name))
+    return found
+
+
+# The folder of the crate that holds the file at the path, which is the nearest one with a root, and the names of the
 # modules down to that of the file, which are none for the root of the crate.
-def place(path):
-    folder, _, inner = path.partition("/")
-    names = tuple(inner.removesuffix(".rs").split("/"))
-    return folder, () if names in ROOTS else names
+def place(path, crate_roots):
+    path = pathlib.PurePosixPath(path)
+    folder = next(folder for folder in path.parents if folder in crate_roots)
+    return folder, () if path == crate_roots[folder] else path.relative_to(folder).with_suffix("").parts
 
 
 # The nodes without a node in them, in their order, except those of a use.
@@ -129,9 +142,10 @@ def shown(module):
 # No module depends on one that depends on it, directly or through others.
 def module_cycle(files):
     crates = collections.defaultdict(dict)
+    crate_roots = roots(file.path for file in files)
 
     for file in files:
-        folder, module = place(file.path)
+        folder, module = place(file.path, crate_roots)
         crates[folder][module] = file
 
     for modules in crates.values():

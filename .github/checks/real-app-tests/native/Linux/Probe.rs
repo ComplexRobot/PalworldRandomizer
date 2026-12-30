@@ -1,14 +1,8 @@
-//! The probe in the app on Linux. It takes these orders:
-//! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
-//!   app.
-//! - I sends the steps of input.
-//! - S answers once the window manager handled all input before it and moved a dragged window, and the main thread of
-//!   the app handled what it got until then. It fails when that takes too long. The page can still have work to do.
-//! - C with a path selects the file in the open dialog, and T with a name has it show the files of the type.
-//! - B with a label clicks the button of the open message.
-//! - M minimizes the window, and R brings it back.
+//! The probe in the app on Linux.
 
 use crate::Answer::{Answer, Nothing};
+use crate::Clock::LookPause;
+use crate::Dialog::{NoButton, NoFileDialog, NoType};
 use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
@@ -16,7 +10,8 @@ use crate::Linux::AppWindow::AppWindow;
 use crate::Linux::Dialogs;
 use crate::Linux::Input::Input;
 use crate::Order::Order;
-use crate::Probing::{Listen, LookPause, ReadScript, World};
+use crate::ProbeOrder::ProbeOrder;
+use crate::Probing::{Listen, ReadScript, World};
 use crate::WindowState::WindowState;
 use gdkx11::X11Window;
 use gtk::gio::Cancellable;
@@ -134,31 +129,29 @@ impl Probe {
     }
 
     /// Does what the order asks for, and answers. The answer to a click goes first, because the click can end the app.
-    fn Obey(&self, order: &Order) {
+    fn Obey(&self, order: &Order<ProbeOrder>) {
         let button = Dialogs::MessageButton(&order.Rest);
-        let done = match order.Letter {
-            'E' => return self.Evaluate(order, Some(World)),
-            'A' => return self.Evaluate(order, None),
-            'S' => {
+        let done = match order.Kind {
+            ProbeOrder::Evaluate => return self.Evaluate(order, Some(World)),
+            ProbeOrder::EvaluateInApp => return self.Evaluate(order, None),
+            ProbeOrder::Settle => {
                 self.Look();
                 Ok(())
             }
-            'C' => SelectFile(&order.Rest),
-            'T' => ChooseType(&order.Rest),
-            'B' => button
-                .as_ref()
-                .map(|_| ())
-                .ok_or_else(|| "No message with this button is open.".into()),
-            'M' => self.Window().map(|window| window.iconify()),
-            'R' => self.Window().map(|window| {
+            ProbeOrder::SelectFile => SelectFile(&order.Rest),
+            ProbeOrder::ChooseType => ChooseType(&order.Rest),
+            ProbeOrder::ClickButton => button.as_ref().map(|_| ()).ok_or_else(|| NoButton.into()),
+            ProbeOrder::Minimize => self.Window().map(|window| window.iconify()),
+            ProbeOrder::Restore => self.Window().map(|window| {
                 window.deiconify();
                 window.present();
             }),
-            _ => Err("The probe does not know this order.".into()),
+            // The thread that reads the orders does this one.
+            ProbeOrder::SendInput => return,
         };
         self._driver.Answer(order.Number, done.map(|()| Nothing.to_owned()));
 
-        if let Some(button) = button.filter(|_| order.Letter == 'B') {
+        if let Some(button) = button.filter(|_| order.Kind == ProbeOrder::ClickButton) {
             button.emit_clicked();
         }
     }
@@ -170,8 +163,9 @@ impl Probe {
             .ok_or_else(|| "The app opened no window.".into())
     }
 
-    /// Runs the script of the order in the world of the page, and answers with what it gives.
-    fn Evaluate(&self, order: &Order, world: Option<&str>) {
+    /// Runs the script of the order in the world of the page, and answers with the text that JavaScript makes
+    /// of what it gives.
+    fn Evaluate(&self, order: &Order<ProbeOrder>, world: Option<&str>) {
         let (driver, number) = (Arc::clone(&self._driver), order.Number);
 
         if let Some(view) = &*self._view.borrow() {
@@ -185,20 +179,24 @@ impl Probe {
 }
 
 /// Does an order that needs no main thread. S goes on to that thread once the window manager is done.
-fn ObeyBeside(input: &mut Input, order: &Order) -> Option<Answer> {
-    let done = match order.Letter {
-        'I' => InputStep::ReadAll(&order.Rest)
-            .map_err(Into::into)
-            .and_then(|steps| input.Send(&steps)),
-        'S' => return input.Settle().err().map(Err),
-        _ => return None,
+fn ObeyBeside(input: &mut Input, order: &Order<ProbeOrder>) -> Option<Answer> {
+    let done = match order.Kind {
+        ProbeOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),
+        ProbeOrder::Settle => return input.Settle().err().map(Err),
+        ProbeOrder::Evaluate
+        | ProbeOrder::EvaluateInApp
+        | ProbeOrder::SelectFile
+        | ProbeOrder::ChooseType
+        | ProbeOrder::ClickButton
+        | ProbeOrder::Minimize
+        | ProbeOrder::Restore => return None,
     };
     Some(done.map(|()| Nothing.to_owned()))
 }
 
 /// Selects the file in the open dialog.
 fn SelectFile(path: &str) -> Result<(), Box<dyn Error>> {
-    let chooser = Dialogs::OpenChooser().ok_or("No dialog for a file is open.")?;
+    let chooser = Dialogs::OpenChooser().ok_or(NoFileDialog)?;
     chooser.set_filename(path);
     Ok(())
 }
@@ -210,10 +208,7 @@ fn ChooseType(name: &str) -> Result<(), Box<dyn Error>> {
     let found = filters
         .into_iter()
         .find(|filter| filter.name().as_deref() == Some(name));
-    let (chooser, filter) = chooser
-        .as_ref()
-        .zip(found)
-        .ok_or("No open dialog offers this type of files.")?;
+    let (chooser, filter) = chooser.as_ref().zip(found).ok_or(NoType)?;
     chooser.set_filter(&filter);
     Ok(())
 }

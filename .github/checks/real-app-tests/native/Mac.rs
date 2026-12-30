@@ -11,3 +11,4 @@ mod Preload;
 mod Probe;
 mod SafariDialog;
 pub mod SafariHelper;
+mod SafariOrder;

@@ -1,14 +1,15 @@
 //! The dialogs for a file and the messages of the app.
 
-use crate::Dialog::Dialog;
-use crate::Windows::Window::{Ask, ChildOf, IsShown, KindOf, TextIn, TextOf, ThreadOf, WindowsIn};
+use crate::Dialog::{Dialog, NoButton, NoFileDialog, NoType};
+use crate::Windows::Text::TextIn;
+use crate::Windows::Window::{Ask, ChildOf, InputStateOf, IsInFront, IsShown, KindOf, TextOf, WindowsIn};
+use std::error::Error;
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Descendants};
 use windows::Win32::UI::WindowsAndMessaging::{
     BN_CLICKED, CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL, CBN_SELCHANGE, GA_ROOT,
-    GUITHREADINFO, GetAncestor, GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetGUIThreadInfo, GetParent,
-    PostMessageW, WM_COMMAND, WM_SETTEXT,
+    GetAncestor, GetDlgCtrlID, GetDlgItem, GetParent, PostMessageW, WM_COMMAND, WM_SETTEXT,
 };
 use windows::core::{HSTRING, Result};
 
@@ -20,6 +21,15 @@ const _typeList: i32 = 0x470;
 
 /// What stands before the folder in the bar of the dialog.
 const _folderStart: &str = "Address: ";
+
+/// The kind of a button.
+const _buttonKind: &str = "Button";
+
+/// The kind of a list that opens.
+const _listKind: &str = "ComboBox";
+
+/// The failure of a list that answers too late.
+const _silentList: &str = "The list of the types does not answer.";
 
 /// The most milliseconds of the wait for a list.
 const _listWait: u32 = 200;
@@ -60,37 +70,42 @@ pub(super) fn Describe(dialog: HWND) -> Dialog {
     Dialog {
         Title: title,
         Text: textsOf("Static").collect(),
-        Buttons: textsOf("Button").collect(),
-        // SAFETY: The function only looks up a window.
-        HasKeys: dialog == unsafe { GetForegroundWindow() },
+        Buttons: textsOf(_buttonKind).collect(),
+        HasKeys: IsInFront(dialog),
         ..Dialog::default()
     }
 }
 
-/// Puts the path into the box for the name. Gives none without such a box.
-pub(super) fn SelectFile(dialog: HWND, path: &str) -> Option<()> {
+/// Puts the path into the box for the name.
+pub(super) fn SelectFile(dialog: HWND, path: &str) -> std::result::Result<(), Box<dyn Error>> {
     let path = HSTRING::from(path);
-    Ask(NameBox(dialog)?, WM_SETTEXT, 0, path.as_ptr() as isize, _boxWait).map(|_| ())
+    let name = NameBox(dialog).ok_or(NoFileDialog)?;
+    Ask(name, WM_SETTEXT, 0, path.as_ptr() as isize, _boxWait).ok_or("The dialog does not take the path.")?;
+    Ok(())
 }
 
-/// Chooses the type of files with the name, as a click in the list does. Gives none when the dialog has no such type.
-pub(super) fn ChooseType(dialog: HWND, name: &str) -> Option<()> {
-    let list = TypeList(dialog)?;
-    let count = Ask(list, CB_GETCOUNT, 0, 0, _listWait)?;
-    let place = (0..count).find(|&place| TypeAt(list, place).as_deref() == Some(name))?;
-    Ask(list, CB_SETCURSEL, place, 0, _listWait)?;
-    TellParent(list, CBN_SELCHANGE).ok()
+/// Chooses the type of files with the name, as a click in the list does.
+pub(super) fn ChooseType(dialog: HWND, name: &str) -> std::result::Result<(), Box<dyn Error>> {
+    let list = TypeList(dialog).ok_or(NoFileDialog)?;
+    let count = Ask(list, CB_GETCOUNT, 0, 0, _listWait).ok_or(_silentList)?;
+    let place = (0..count)
+        .find(|&place| TypeAt(list, place).as_deref() == Some(name))
+        .ok_or(NoType)?;
+    Ask(list, CB_SETCURSEL, place, 0, _listWait).ok_or(_silentList)?;
+    Ok(TellParent(list, CBN_SELCHANGE)?)
 }
 
-/// Clicks the button with the label, which can mark its first letter with an ampersand. Gives none without such a
-/// button. The message gets what a clicked button sends, because BM_CLICK does nothing while it is not in front.
-pub(super) fn ClickButton(dialog: HWND, label: &str) -> Option<()> {
-    let mut parts = WindowsIn(dialog).into_iter().filter(|&part| KindOf(part) == "Button");
+/// Clicks the button with the label, which can mark its first letter with an ampersand. The message gets what a
+/// clicked button sends, because BM_CLICK does nothing while it is not in front.
+pub(super) fn ClickButton(dialog: HWND, label: &str) -> std::result::Result<(), Box<dyn Error>> {
+    let mut parts = WindowsIn(dialog)
+        .into_iter()
+        .filter(|&part| KindOf(part) == _buttonKind);
     let button = parts.find(|&part| {
         let text = TextOf(part);
         text.strip_prefix('&').unwrap_or(&text) == label
-    })?;
-    TellParent(button, BN_CLICKED).ok()
+    });
+    Ok(TellParent(button.ok_or(NoButton)?, BN_CLICKED)?)
 }
 
 /// The texts of the message, each with a line break after it. One with a heading tells them only to what asks as a
@@ -116,7 +131,7 @@ pub(super) fn MessageText(dialog: HWND) -> Result<String> {
 fn NameBox(dialog: HWND) -> Option<HWND> {
     let name = ItemOf(dialog, _nameBox)?;
     Some(
-        ChildOf(name, "ComboBox")
+        ChildOf(name, _listKind)
             .and_then(|list| ChildOf(list, "Edit"))
             .unwrap_or(name),
     )
@@ -130,22 +145,14 @@ fn ItemOf(dialog: HWND, number: i32) -> Option<HWND> {
 
 /// Whether the window has the keys.
 fn HasKeys(window: HWND) -> bool {
-    let mut info = GUITHREADINFO {
-        cbSize: size_of::<GUITHREADINFO>() as u32,
-        ..GUITHREADINFO::default()
-    };
-
-    // SAFETY: The functions only look up windows, and write into the variable alone.
-    unsafe {
-        GetGUIThreadInfo(ThreadOf(window), &raw mut info).is_ok()
-            && info.hwndFocus == window
-            && GetForegroundWindow() == GetAncestor(window, GA_ROOT)
-    }
+    // SAFETY: The function only looks up a window.
+    let top = unsafe { GetAncestor(window, GA_ROOT) };
+    IsInFront(top) && InputStateOf(window).is_some_and(|state| state.hwndFocus == window)
 }
 
 /// The list of the types in the dialog, or none before the dialog has it.
 fn TypeList(dialog: HWND) -> Option<HWND> {
-    ItemOf(dialog, _typeList).or_else(|| ChildOf(dialog, "ComboBox"))
+    ItemOf(dialog, _typeList).or_else(|| ChildOf(dialog, _listKind))
 }
 
 /// The names of the types of files that the dialog offers, the chosen one first.
@@ -172,12 +179,18 @@ fn TypeAt(list: HWND, place: usize) -> Option<String> {
     Some(TextIn(&name, length))
 }
 
+/// The bits of a message that hold the number of a part.
+const _numberBits: u32 = 0xFFFF;
+
+/// The place of the event before them.
+const _eventPlace: u32 = 16;
+
 /// Tells the window around the part what happened to the part.
 fn TellParent(part: HWND, event: u32) -> Result<()> {
     // SAFETY: The message takes the number of the part with the event, and the part.
     unsafe {
-        let number = GetDlgCtrlID(part) as u32 & 0xFFFF;
-        let word = WPARAM((event << 16 | number) as usize);
+        let number = GetDlgCtrlID(part) as u32 & _numberBits;
+        let word = WPARAM((event << _eventPlace | number) as usize);
         PostMessageW(Some(GetParent(part)?), WM_COMMAND, word, LPARAM(part.0 as isize))
     }
 }

@@ -4,8 +4,12 @@ use std::hint::spin_loop;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-/// The longest time by which a sleep ends late. On a Mac of GitHub it is long.
-const _late: Duration = Duration::from_millis(if cfg!(target_os = "macos") { 10 } else { 2 });
+/// The time between two looks at the windows. No single event of a system tells of each change.
+pub const LookPause: Duration = Duration::from_millis(4);
+
+/// A wait of this time does not sleep at all, because a sleep can end later than that. On a Mac of GitHub it can end
+/// much later.
+const _shortest: Duration = Duration::from_millis(if cfg!(target_os = "macos") { 10 } else { 2 });
 
 /// The time between two tries of `Repeat`.
 const _tryPause: Duration = Duration::from_millis(10);
@@ -28,12 +32,13 @@ pub(crate) fn Repeat<Value, Failure>(
     }
 }
 
-/// Waits exactly as long as told. A sleep can last several times longer, so the end of the time is a loop.
+/// Waits exactly as long as told. A sleep can end late, so it takes only half of the time beyond the shortest one, and
+/// a loop takes the rest.
 pub(crate) fn Wait(time: Duration) {
     let end = Instant::now() + time;
 
-    if time > _late {
-        sleep((time - _late) / 2);
+    if time > _shortest {
+        sleep((time - _shortest) / 2);
     }
 
     while Instant::now() < end {

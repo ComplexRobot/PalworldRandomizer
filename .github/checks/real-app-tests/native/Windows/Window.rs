@@ -1,12 +1,14 @@
 //! Questions to any window, which can belong to a program that hangs.
 
 use crate::Windows::Process::Process;
+use crate::Windows::Text::TextIn;
 use std::ptr::from_mut;
 use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, FindWindowExW, GetClassNameW, GetWindowRect, GetWindowThreadProcessId,
-    IsWindowVisible, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT, WNDENUMPROC, WindowFromPoint,
+    EnumChildWindows, EnumWindows, FindWindowExW, GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo,
+    GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
+    WNDENUMPROC, WindowFromPoint,
 };
 use windows::core::{BOOL, HSTRING, PCWSTR, Result};
 
@@ -80,8 +82,8 @@ pub(super) fn ThreadOf(window: HWND) -> u32 {
     unsafe { GetWindowThreadProcessId(window, None) }
 }
 
-/// The kind of the window, the name of its program and its left, top, right and bottom on the screen, with a tab between
-/// them. A person reads them after a failure.
+/// The kind of the window, the name of its program and its left, top, right and bottom on the screen, with a tab
+/// between them. A person reads them after a failure.
 pub(super) fn Describe(window: HWND) -> String {
     let RECT {
         left,
@@ -101,6 +103,23 @@ pub(super) fn Describe(window: HWND) -> String {
 pub(super) fn WindowsAbove(window: HWND) -> Result<Vec<HWND>> {
     let above = TopWindows()?.into_iter().take_while(|&other| other != window);
     Ok(above.filter(|&other| IsShown(other) && !IsCloaked(other)).collect())
+}
+
+/// What Windows says of the input to the thread of the window, or none for a window that is gone.
+pub(super) fn InputStateOf(window: HWND) -> Option<GUITHREADINFO> {
+    let mut state = GUITHREADINFO {
+        cbSize: size_of::<GUITHREADINFO>() as u32,
+        ..GUITHREADINFO::default()
+    };
+    // SAFETY: The function writes into the variable alone.
+    unsafe { GetGUIThreadInfo(ThreadOf(window), &raw mut state) }.ok()?;
+    Some(state)
+}
+
+/// Whether the window is in front.
+pub(super) fn IsInFront(window: HWND) -> bool {
+    // SAFETY: The function only looks up a window.
+    window == unsafe { GetForegroundWindow() }
 }
 
 /// Whether the window shows.
@@ -156,9 +175,4 @@ pub(super) fn TextOf(window: HWND) -> String {
     let mut text = vec![0_u16; _textLimit];
     let length = Ask(window, WM_GETTEXT, _textLimit, text.as_mut_ptr() as isize, _textWait);
     TextIn(&text, length.unwrap_or_default())
-}
-
-/// The text of the first letters.
-pub(super) fn TextIn(letters: &[u16], length: usize) -> String {
-    String::from_utf16_lossy(letters.get(..length).unwrap_or(letters))
 }

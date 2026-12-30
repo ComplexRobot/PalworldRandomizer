@@ -45,8 +45,8 @@ impl Marks {
         })
     }
 
-    /// Waits until the main thread of the app took all input before this call. The window server drops the marks that come
-    /// before it has ended a drag, so new ones go out until the app takes one.
+    /// Waits until the main thread of the app took all input before this call. The window server drops the marks that
+    /// come before it has ended a drag, so new ones go out until the app takes one.
     pub(super) fn WaitForApp(&self, input: &mut Input) -> Result<(), Box<dyn Error>> {
         WaitFor(&self._app, input, "The app")
     }

@@ -13,6 +13,7 @@ SYSTEM_DISK = f"{DESKTOP_HOST}/SystemDisk.rs"
 DISK = f"{DESKTOP_HOST}/IDisk.rs"
 SPLASH = f"{DESKTOP_HOST}/ISplash.rs"
 MAIN = f"{DESKTOP_HOST}/main.rs"
+NATIVE_PART = ".github/checks/real-app-tests/native"
 DISK_USE = "use crate::IDisk::IDisk;"
 STD_USE = "use std::error::Error;"
 
@@ -517,6 +518,10 @@ def cycle_cases():
         planted("A module in a cycle with the root of its crate", "fn Planted() {\n    Show(crate::OpenWindow);\n}",
             {2: "SystemDisk depends on crate"}, SYSTEM_DISK,
             [at_code(MAIN, "SystemDisk::SystemDisk", "crate depends on SystemDisk")]),
+        planted("Two modules in a cycle in a crate deeper in the repo",
+            "fn Planted() {\n    Show(crate::LastTold::LastTold);\n}", {2: "Driver depends on LastTold"},
+            f"{NATIVE_PART}/Driver.rs", [at_code(f"{NATIVE_PART}/LastTold.rs", "use crate::Driver::Driver;",
+                "LastTold depends on Driver")]),
     ]
 
 

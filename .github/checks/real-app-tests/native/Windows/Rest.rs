@@ -1,9 +1,9 @@
 //! The wait until the app took its input. No message to a window waits behind the input for that window. But SendInput
-//! returns only once each window has its input, because it asks the hooks of all programs meanwhile. So the app took the
-//! input once each thread that has a window of the app waits for its next message.
+//! returns only once each window has its input, because it asks the hooks of all programs meanwhile. So the app took
+//! the input once each thread that has a window of the app waits for its next message.
 //!
-//! The threads of WebView2 wait for a message or another event, and Windows does not tell which. One that waits only for
-//! another event answers no message, so each thread has to answer one too.
+//! The threads of WebView2 wait for a message or another event, and Windows does not tell which. One that waits only
+//! for another event answers no message, so each thread has to answer one too.
 
 use crate::Windows::Window::{Ask, Describe, ThreadOf};
 use std::collections::{BTreeMap, BTreeSet};
