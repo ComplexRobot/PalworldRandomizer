@@ -20,6 +20,9 @@ const _startSize = [1000, 700] as const;
 /** The distances of the quick presses: within the reach of a click, and beyond it. */
 const _quickWays: readonly (readonly [number, number])[] = [[0, 10], [1, -10], [4, 10]];
 
+/** The distance of the fast drags. */
+const _fastWay = 20;
+
 /** The sides and corners of the window, each as the shares of a drag that go to its left, top, width and height. */
 const _edges: readonly (readonly [string, readonly [number, number]])[] = [
     ["Left", [-1, 0]], ["Top", [0, -1]], ["Right", [1, 0]], ["Bottom", [0, 1]], ["Left Top", [-1, -1]],
@@ -40,6 +43,16 @@ const _halfLimit = 2000;
 
 /** How far inside the window a drag takes hold of an edge. */
 const _edgeInset = 2;
+
+/**
+ * The way of the first fast drag, right down or left up, on which the window has the more room. Near the end of the
+ * screen, xfwm4 moves the window to that end and not with the pointer.
+ */
+async function RoomyWay(app: App): Promise<number> {
+    const { Top: top, Height: height } = await app.Settled();
+    const screenHeight = await app.Page(() => screen.height * devicePixelRatio);
+    return screenHeight - top - height > top ? _fastWay : -_fastWay;
+}
 
 /** Opens the menu of the first tab with the right button. */
 async function OpenTabMenu(app: App): Promise<void> {
@@ -155,13 +168,15 @@ export const WindowChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
 
+            const way = await RoomyWay(app);
+
             for (const [twitch, distance] of _quickWays) {
                 await moves.QuickPress(twitch, 0);
                 await moves.QuickPress(distance, distance);
                 await OpenTabMenu(app);
-                await moves.FastDrag(20);
+                await moves.FastDrag(way);
                 await RequireNoMenu(app);
-                await moves.FastDrag(-20);
+                await moves.FastDrag(-way);
             }
 
             await OpenTab(app);
