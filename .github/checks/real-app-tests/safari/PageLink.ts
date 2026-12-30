@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
+import type { IPageFault } from "./IPageFault.ts";
 import type { IPageMessage } from "./IPageMessage.ts";
 import type { IPageScript } from "./IPageScript.ts";
 import { ServerAddress } from "./ServerAddress.ts";
@@ -20,7 +21,7 @@ export class PageLink {
     private readonly _open = new Map<number, PromiseWithResolvers<string>>();
 
     /** The faults that the pages told so far. */
-    private readonly _faults: string[] = [];
+    private readonly _faults: IPageFault[] = [];
 
     /** The stream to the page that connected last. */
     private _page: ServerResponse | null = null;
@@ -59,7 +60,7 @@ export class PageLink {
     }
 
     /** The faults that the pages told so far. */
-    public get Faults(): readonly string[] {
+    public get Faults(): readonly IPageFault[] {
         return this._faults;
     }
 
@@ -139,7 +140,7 @@ export class PageLink {
     /** Takes the message of a page. */
     private Take({ Id: id, Value: value, Error: error, Fault: fault }: IPageMessage): void {
         if (id === undefined) {
-            this._faults.push(fault ?? "");
+            this._faults.push({ Page: this._pageCount, Text: fault ?? "" });
             this.Tell();
             return;
         }

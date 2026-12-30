@@ -23,6 +23,12 @@ export class SafariRunner {
     /** How many faults of the pages the runner looked at. */
     private _faultCount = 0;
 
+    /** The check before, whose page stays open until the next one opens its own. */
+    private _before: ISafariCheck | undefined;
+
+    /** The number of the last page of the check before. */
+    private _lastPage = 0;
+
     /** How often the first tries loaded the app. */
     private _pageCount = 0;
 
@@ -60,20 +66,31 @@ export class SafariRunner {
             results.push({ Name: check.Name, Tries: tries });
         }
 
-        // The page of the last check goes on until then.
-        await this._machine.Renew();
-        this.NoteFaults(checks.at(-1)?.Name ?? "");
+        // Whatever the last page still told is here once it answers.
+        await this._machine.Browser.Settle();
+        this.NoteFaults(checks.at(-1));
         return [...results, ...await this._late.Results()];
     }
 
-    /** Fails the part when a page of the check told a fault since the last look. */
-    private NoteFaults(name: string): void {
+    /**
+     * Fails the part when a page told an error since the last look that its check does not expect. A page of the check
+     * before can tell one until the first page of this check opens.
+     */
+    private NoteFaults(check: ISafariCheck | undefined): void {
         const faults = this._machine.Link.Faults.slice(this._faultCount);
         this._faultCount += faults.length;
 
-        if (faults.length > 0) {
-            this._late.Add(name, `The page told an error that no check expects:\n${faults.join("\n")}`);
+        for (const { Page: page, Text: text } of faults) {
+            const source = page > this._lastPage ? check : this._before;
+
+            if (!(source?.ExpectedErrors ?? []).some(error => error.test(text))) {
+                this._late.Add(source?.Name ?? "The start of Safari",
+                    `The page told an error that the check does not expect:\n${text}`);
+            }
         }
+
+        this._before = check;
+        this._lastPage = this._machine.Link.PageCount;
     }
 
     /** Runs the check once, and gives null or why it failed. */
@@ -94,8 +111,8 @@ export class SafariRunner {
             await this._machine.Renew();
         }
 
-        // Also after a failure, because the fault can come from the check before.
-        this.NoteFaults(check.Name);
+        // Also after a failure, because the error can come from the check before.
+        this.NoteFaults(check);
 
         return failure;
     }

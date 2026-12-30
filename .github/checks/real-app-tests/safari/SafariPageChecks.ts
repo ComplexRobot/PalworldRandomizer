@@ -12,6 +12,8 @@ declare const probe: IPageProbe;
 export const SafariPageChecks: readonly ISafariCheck[] = [
     {
         Name: "Changed settings survive a reload, and with Auto-Restore Settings off a hard reload begins anew",
+        // The check loads the page again while the one before still gets the files of .NET.
+        ExpectedErrors: [/(?:mono_download_assets|: download ').*(?:Load failed|Importing a module script failed)/su],
 
         /** Changes a number and a switch, and loads the page twice. */
         async Run(stage) {

@@ -114,7 +114,7 @@ export class SafariBrowser implements ISystem {
 
     /** The last inputs and dialogs, then the faults of the pages. */
     public get History(): string {
-        return [...this._history.slice(-_historyLength), ...this._link.Faults].join("\n");
+        return [...this._history.slice(-_historyLength), ...this._link.Faults.map(fault => fault.Text)].join("\n");
     }
 
     /** ISystem. */
