@@ -131,16 +131,17 @@ export class SafariStage {
     }
 
     /**
-     * Waits until the page is isolated and shows the app. The first page of an address loads itself once more, when its
-     * service worker is there.
+     * Waits until the page is isolated and shows Setup. The first page of an address loads itself once more, when its
+     * service worker is there. Each new page lacks the files of the game, so the app opens Setup a moment after the
+     * first tab, and would do so over what a check opened before that.
      */
     private async WaitForApp(): Promise<void> {
         let isThere = false;
 
         while (!isThere) {
             await this.WaitForPage(() => this._machine.Link.HasPage);
-            isThere = await this.App.UntilFor(Limits.Load, "the isolated app", () => crossOriginIsolated
-                && document.querySelector(".splash-close") !== null && probe.All("[role=tab]").length > 0)
+            isThere = await this.App.UntilFor(Limits.Load, "the isolated app with Setup", () => crossOriginIsolated
+                && document.querySelector(".splash-close") !== null && probe.FileBoxes().length > 0)
                 .catch((error: unknown) => {
                     IgnoreEndOfPage(error);
                     return false;
