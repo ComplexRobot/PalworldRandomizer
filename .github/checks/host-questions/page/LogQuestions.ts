@@ -35,6 +35,11 @@ export function ReportQuestion(): IQuestion {
     };
 }
 
+/** Whether one of the entries holds all parts. */
+function HoldEntry(entries: readonly string[], parts: readonly string[]): boolean {
+    return entries.some(entry => parts.every(part => entry.includes(part)));
+}
+
 /** The question whether the host itself writes an entry with the parts. The driver looks at all entries at the end. */
 function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
     return {
@@ -45,12 +50,11 @@ function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
         /** Waits for the entry. Gives all entries when it does not come. */
         async Ask({ Hand: hand }) {
             let entries: readonly string[] = [];
-            const hasEntry = () => entries.some(entry => parts.every(part => entry.includes(part)));
             await Promise.race([Pause(_mostWait), Until(async () => {
                 entries = await hand.ReadLog();
-                return hasEntry();
+                return HoldEntry(entries, parts);
             })]);
-            return hasEntry() ? null : entries;
+            return HoldEntry(entries, parts) ? null : entries;
         },
     };
 }
