@@ -1,31 +1,37 @@
-/** The scripts of the app, among which the count of the open requests lies. */
-interface IRequestScope {
-    /** Sends a request to the app. */
-    fetch: typeof fetch;
+/**
+ * Counts the open requests of the page from now on, in an attribute of its root. Runs among the scripts of the app,
+ * which send each request with fetch.
+ */
+function CountRequests(): void {
+    const { fetch: send } = globalThis;
+    const { dataset } = document.documentElement;
+    let count = 0;
 
-    /** The number of requests without a whole answer. */
-    openRequests: number;
-}
+    /** Changes the count. */
+    function Add(change: number): void {
+        count += change;
+        dataset.openRequests = String(count);
+    }
 
-/** Counts the open requests of the page from now on. Runs among the scripts of the app. */
-function CountRequests(scope: IRequestScope): void {
-    const { fetch: send } = scope;
-    scope.openRequests = 0;
-    scope.fetch = (...request) => {
-        scope.openRequests++;
+    /** Sends the request, and counts it until its whole answer is there or it failed. */
+    function Send(...request: Parameters<typeof fetch>): Promise<Response> {
+        /** Counts the request as answered. */
+        function End(): void {
+            Add(-1);
+        }
+
+        Add(1);
         const answer = send(...request);
-
-        /** Counts the request as answered, also when it failed. */
-        const end = (): void => {
-            scope.openRequests--;
-        };
-        answer.then(response => response.clone().arrayBuffer()).then(end, end);
+        answer.then(response => response.clone().arrayBuffer()).then(End, End);
         return answer;
-    };
+    }
+
+    Add(0);
+    globalThis.fetch = Send;
 }
 
 /** The script that counts the open requests of the page from now on, for the world of the app. */
-export const CountScript = `(${CountRequests.toString()})(globalThis); return "";`;
+export const CountScript = `(${CountRequests.toString()})(); return "";`;
 
 /** The script that gives the number of the open requests. */
-export const OpenScript = "return String(globalThis.openRequests);";
+export const OpenScript = "return document.documentElement.dataset.openRequests;";

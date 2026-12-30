@@ -72,7 +72,12 @@ pub(super) fn FamilyOf(number: u32, app: &Process) -> Result<Vec<Relative>> {
         Name: String::new(),
         StartTime: app.StartTime()?,
     }];
-    family.extend(entries.iter().filter_map(Relative::Of).filter(|relative| relative.IsBrowserOf(number)));
+    family.extend(
+        entries
+            .iter()
+            .filter_map(Relative::Of)
+            .filter(|relative| relative.IsBrowserOf(number)),
+    );
     let mut parent = 0;
 
     while let Some(own) = family.get(parent) {

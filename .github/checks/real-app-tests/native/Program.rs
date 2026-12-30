@@ -16,9 +16,9 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     DragSource::Run()
 }
 
-/// Refuses the alerts about local networks when it gets the word "alerts" and the number of the process that shows them.
-/// Helps the driver with Safari until the driver ends when it gets the number of its process alone. Shows the window from
-/// which the driver drags without any argument.
+/// Refuses the alerts about local networks when it gets the word "alerts" and the number of the process that shows
+/// them. Helps the driver with Safari until the driver ends when it gets the number of its process alone. Shows the
+/// window from which the driver drags without any argument.
 #[cfg(target_os = "macos")]
 pub fn Run() -> Result<(), Box<dyn Error>> {
     let values = args().skip(1).collect::<Vec<_>>();
