@@ -52,9 +52,8 @@ export class MacApp extends ConnectedApp {
 
     /** Starts the app and waits until its probe answers. */
     public static Start(start: IMacStart): Promise<MacApp> {
-        const libraries = [process.env.PLANTED_FAULTS, start.Probe].filter(Boolean).join(":");
         return this.Connect({ ...start, Environment: { ...start.Environment, HOME: start.Home,
-            CFFIXED_USER_HOME: start.Home, DYLD_INSERT_LIBRARIES: libraries,
+            CFFIXED_USER_HOME: start.Home, DYLD_INSERT_LIBRARIES: start.Probe,
             ...start.IsBehind ? { PROBE_BEHIND: "1" } : {} } }, process => new MacApp(process));
     }
 

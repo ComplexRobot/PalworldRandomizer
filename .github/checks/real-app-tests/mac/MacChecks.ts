@@ -62,7 +62,7 @@ async function LeaveFullScreen(app: App, system: MacApp): Promise<void> {
 
 /** Has the app end by the act, and fails unless its .NET and its page end with it. */
 async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promise<void>): Promise<void> {
-    const app = await stage.Start(stage.NewUserWithFiles());
+    const app = await stage.NewPage();
     const system = MacAppOf(app);
     const page = await system.PageProcess();
     const programs = await LookFor("the .NET program", async () => {
@@ -118,6 +118,23 @@ export const MacChecks: readonly ICheck[] = [
         },
     },
     {
+        Name: "The empty strip moves the window exactly, and a click there leaves it",
+        Kind: "Window",
+
+        /** Clicks and drags the strip there and back. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            const moves = new WindowMoves(app, stage);
+
+            for (const distance of [20, -20]) {
+                await moves.QuickPress(0, 0);
+                await moves.FastDrag(distance);
+            }
+
+            await OpenTab(app);
+        },
+    },
+    {
         Name: "Command+Q ends the app with its .NET program and its page",
         Kind: "Window",
 
@@ -159,23 +176,6 @@ export const MacChecks: readonly ICheck[] = [
             await ChooseFile(stage, app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-        },
-    },
-    {
-        Name: "The empty strip moves the window exactly, and a click there leaves it",
-        Kind: "Window",
-
-        /** Clicks and drags the strip there and back. */
-        async Run(stage) {
-            const app = await stage.NewPage();
-            const moves = new WindowMoves(app, stage);
-
-            for (const distance of [20, -20]) {
-                await moves.QuickPress(0, 0);
-                await moves.FastDrag(distance);
-            }
-
-            await OpenTab(app);
         },
     },
     {
