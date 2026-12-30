@@ -320,6 +320,7 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests of the real app
+        timeout-minutes: 10
         run: node ".github/checks/real-app-tests/Run$RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
   browser-start:
     runs-on: ubuntu-latest

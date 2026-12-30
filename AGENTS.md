@@ -8,7 +8,8 @@
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
     `PalworldRandomizer.DomRenderer`, or `.github/checks/csharp-tests/`. A test in a browser or in the real app needs a
     comment that says why a test of the logic cannot show the fault. The tests in headless Chromium are the
-    `browser_*.py` files in `.github/checks/`, and those in the real browsers and the real app are in
+    `browser_*.py` files in `.github/checks/`. Those of the real app on Windows and Linux are in
+    `.github/checks/real-app-tests/`, and those of the real app on macOS and in the real browsers in
     `.github/checks/platform-tests/`.
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
 - Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine
