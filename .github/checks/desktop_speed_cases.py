@@ -5,9 +5,10 @@ import contextlib
 import io
 import sys
 import unittest
+from unittest import mock
 
 import desktop_speed
-from desktop_speed import MAC_MARGINS
+from desktop_speed import MAC_MARGINS, MAC_PAIRS
 from driver.systems import MAC, WINDOWS
 from start_speed import BASE, FASTEST, PAIRS, SPLASH, UI
 
@@ -115,7 +116,7 @@ class DecisionTests(unittest.TestCase):
                 self.assertEqual(1, exit_code)
                 self.assertIn(f"::error::The app shows its {shown} later than the app of commit {COMMIT}: by {delay} "
                     f"ms in round 1 and by {delay} ms in round 2, as the difference of the means of the {FASTEST} "
-                    f"fastest of {PAIRS} starts each.", output)
+                    f"fastest of {MAC_PAIRS} starts each.", output)
                 self.assertNotIn(f"shows its {other}", output)
 
     # On macOS, a time beyond its margin in the first round alone passes after the second.
@@ -132,6 +133,20 @@ class DecisionTests(unittest.TestCase):
         exit_code, _, rounds = self._judge(hindered, system=MAC)
 
         self.assertEqual((0, 1), (exit_code, rounds))
+
+
+# How often the check starts the apps.
+class PairTests(unittest.TestCase):
+    # Each app starts once to warm up, and then as often as the rule of the system asks for.
+    def test_each_app_starts_as_often_as_the_rule_asks(self):
+        for system, count in ((WINDOWS, PAIRS), (MAC, MAC_PAIRS)):
+            app = mock.Mock()
+            app.start.return_value = {SPLASH: SPLASH_AFTER, UI: UI_AFTER}
+
+            with self.subTest(system), contextlib.redirect_stdout(io.StringIO()):
+                desktop_speed.comparison_on(system).run(app, app, COMMIT)
+
+            self.assertEqual(2 * (1 + count), app.start.call_count)
 
 
 # What the check reads from the log of a start.

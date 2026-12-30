@@ -29,9 +29,11 @@ STOP_SECONDS = 10
 PAUSE_SECONDS = 0.5
 POLL_SECONDS = 0.05
 COMPARED = (SPLASH, UI)
-# The margins on macOS, in milliseconds. In a million tests of two equal apps, drawn from the starts of 240 comparisons
-# on the Macs of GitHub, fewer than 1 in 1,000 failed with them.
-MAC_MARGINS = {SPLASH: 60, UI: 600}
+# The margins on macOS, in milliseconds, and the pairs of a round there. In 150,000 tests of two equal apps, drawn from
+# the starts of 39 comparisons on the Macs of GitHub, 1.2 in 1,000 failed with them. Of 5,000 tests in which the whole UI
+# of one app came a second later, 97 in 100 failed.
+MAC_MARGINS = {SPLASH: 65, UI: 650}
+MAC_PAIRS = 7
 
 
 # One of the two compared apps, by the name that the log gives it and the command that starts it.
@@ -103,6 +105,7 @@ def stop(process):
 # than the margin, the interquartile range of the base's times, with 95 percent confidence, by the one-sided Wilcoxon
 # signed-rank test of SciPy on the differences of the pairs less the margin.
 class MedianStarts:
+    pair_count = PAIRS
     measure = f"medians of {PAIRS} starts each"
 
     # The comparison of the times of both apps, given in the order of the pairs. The margin is the same for each phase.
@@ -116,7 +119,7 @@ class MedianStarts:
 
 # The comparison of the starts on the system.
 def comparison_on(system):
-    return StartComparison(COMPARED, FastestStarts(MAC_MARGINS) if system == MAC else MedianStarts())
+    return StartComparison(COMPARED, FastestStarts(MAC_MARGINS, MAC_PAIRS) if system == MAC else MedianStarts())
 
 
 # Compares the app of the base, which the commit names, with the changed one. Both start with two game files that the
