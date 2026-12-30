@@ -4,7 +4,7 @@ import Path from "node:path";
 import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
-import { PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
+import { Overshoot, PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -35,6 +35,9 @@ const _buttonRadius = 6;
 
 /** The most pixels between the middle of the buttons and that of the row of the tabs. */
 const _heightError = 2;
+
+/** How far a drag moves the window first, without what a fast drag adds. The second one brings it back. */
+const _stripWay = 12;
 
 /** The scale of the page after three presses of the key that enlarges it. */
 const _largeScale = 1.5;
@@ -103,10 +106,11 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
 }
 
 /**
- * Chooses the file by its path in the open dialog, and then with each arrow key the file of the path behind it. Enter
- * closes the dialog only from the moment on that it takes the key.
+ * Chooses the file by its path in the open dialog, or leaves that out for null, when the dialog is in the right folder.
+ * Then chooses with each arrow key the file of the path behind it. Enter closes the dialog only from the moment on that
+ * it takes the key.
  */
-async function ChooseFile(stage: Stage, app: App, path: string,
+async function ChooseFile(stage: Stage, app: App, path: string | null,
     ...moves: readonly (readonly [string, string])[]): Promise<void> {
     const system = MacAppOf(app);
 
@@ -115,10 +119,13 @@ async function ChooseFile(stage: Stage, app: App, path: string,
         stage.CountRepeat(problem);
     }
 
-    await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
-        HasWorked: () => system.State.HasPathBox }, CountRepeat);
-    await system.TypePath(path);
-    await app.Window(`${path} in the dialog`, state => state.Dialogs[0]?.File === path && !system.State.HasPathBox);
+    if (path !== null) {
+        await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
+            HasWorked: () => system.State.HasPathBox }, CountRepeat);
+        await system.TypePath(path);
+        await app.Window(`${path} in the dialog`, state =>
+            state.Dialogs[0]?.File === path && !system.State.HasPathBox);
+    }
 
     for (const [key, file] of moves) {
         await MoveToFile(app, key, file, () => system.State.Dialogs[0]?.File, CountRepeat);
@@ -185,8 +192,7 @@ export const MacChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
 
-            // The ways end clear of the sides of the small screen, to which macOS pulls a window near them.
-            for (const distance of [12, 12]) {
+            for (const distance of [_stripWay, -_stripWay - 2 * Overshoot]) {
                 await moves.QuickPress(0, 0);
                 await moves.FastDrag(distance);
             }
@@ -195,6 +201,8 @@ export const MacChecks: readonly ICheck[] = [
             await moves.DoubleClickStrip();
             await app.Window("the maximized window", state => state.IsMaximized && state.Width > place[2]);
             await app.Until("the page in the maximized window", () => innerWidth === screen.availWidth);
+            // The app gets no press while macOS still brings the window to its new size.
+            await app.Settled();
             await moves.DoubleClickStrip();
             await moves.IsAt("a second double click", place);
             await OpenTab(app);
@@ -259,7 +267,7 @@ export const MacChecks: readonly ICheck[] = [
             await OpenDialog(app, GameFileNames.Mappings);
             await app.Window("the folder of the archive in the dialog", state =>
                 state.Dialogs[0]?.Folder === user.GameFolder);
-            await ChooseFile(stage, app, mappings);
+            await ChooseFile(stage, app, null, ["Down", mappings]);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await CloseToasts(app);
@@ -270,7 +278,7 @@ export const MacChecks: readonly ICheck[] = [
             await app.Click(".all-files-switch input");
             Assert.deepEqual(await app.Page(() => probe.FileBoxes()), [archive, mappings], "the files after Escape");
             await OpenDialog(app, GameFileNames.Archive);
-            await ChooseFile(stage, app, archive, ["Up", mappings]);
+            await ChooseFile(stage, app, null, ["Down", other], ["Down", mappings]);
             await WaitForFiles(app, mappings, mappings);
         },
     },

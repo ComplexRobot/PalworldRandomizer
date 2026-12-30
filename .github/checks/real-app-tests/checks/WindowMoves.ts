@@ -42,7 +42,7 @@ const _parts: readonly number[] = [0.25, 0.5, 0.75, 1];
  * How far a fast drag goes beyond its quick steps. Mutter leaves the window where it is when the pointer comes back to
  * the point at which Mutter took the drag over, which is one of these steps.
  */
-const _beyond = 3;
+export const Overshoot = 3;
 
 /** Where the window is. */
 export function PlaceOf(state: IWindowState): WindowPlace {
@@ -234,7 +234,7 @@ export class WindowMoves {
         await this.DragFast([left, top], [distance, distance]);
 
         try {
-            for (const way of [distance + 2 * _beyond, distance + _beyond]) {
+            for (const way of [distance + 2 * Overshoot, distance + Overshoot]) {
                 const goal = Moved(place, [way, way]);
                 await this.MoveUntil(`${what}: the window at ${goal.join(", ")}`, [left + way, top + way], _dragLimit,
                     state => this.IsNear(state, goal));
@@ -250,7 +250,7 @@ export class WindowMoves {
             await this._app.Input({ Up: 1 });
         }
 
-        await this.IsAt(what, Moved(place, [distance + _beyond, distance + _beyond]));
+        await this.IsAt(what, Moved(place, [distance + Overshoot, distance + Overshoot]));
         return true;
     }
 
