@@ -38,6 +38,7 @@ PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
 RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
 PUBLISH = "Publish"
+ASKING_APP = "Build the app that asks its host"
 PROVIDE_BASE = "Provide the app to compare the start with"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
@@ -118,14 +119,25 @@ def mac_desktop_steps() -> list[Step]:
     ]
 
 
-# The steps that drive the published app, on Linux under the first window manager, with the variables of the driver, of
-# the Python packages and of the folder of .NET.
-def live_steps(driver: dict[str, str], packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
+# The steps that ask the host of the app and the made-up host of the interface tests the same questions, with the
+# variable of the folder of .NET. The shared Mac hands the tests no file for the summary of a run, so the report of the
+# questions stands in the log alone there.
+def question_steps(system: str, runtime: dict[str, str]) -> list[Step]:
+    questions = f"{CHECKS}/host-questions"
+    summary = {"GITHUB_STEP_SUMMARY": str(NOTES.with_name("host-questions.md"))} if system == MACOS else {}
+    return [
+        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=PUBLISH),
+        Step("Host questions", ["node", f"{questions}/RunQuestions.ts", DESKTOP, PYTHON], needs=ASKING_APP,
+            session=XFWM4, environment={**runtime, **summary}),
+    ]
+
+
+# The steps that drive the published app, on Linux under the first window manager, with the variables of the driver and
+# of the folder of .NET.
+def live_steps(driver: dict[str, str], runtime: dict[str, str]) -> list[Step]:
     return [
         Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], session=XFWM4,
             environment={**driver, **runtime}),
-        Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
-            session=XFWM4, environment={**packages, **runtime}),
         Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], session=XFWM4,
             environment={**driver, **runtime}),
         Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], session=XFWM4,
@@ -207,7 +219,8 @@ def steps(system: str) -> list[Step]:
         Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
             needs_all=True, environment=NO_LINT),
         *mac_desktop_steps(),
-        *live_steps(driver, packages, runtime),
+        *question_steps(system, runtime),
+        *live_steps(driver, runtime),
         *speed_steps(app, packages, runtime),
         *mutter_steps(driver),
         *built_steps(packages),

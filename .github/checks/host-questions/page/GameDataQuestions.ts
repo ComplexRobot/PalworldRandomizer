@@ -81,6 +81,12 @@ function IconName(name: string | null): string | null {
     return name?.replaceAll("\\", "/") ?? null;
 }
 
+/** The name of each icon that the lists tell, that of the first character first. */
+function IconNames(lists: IGameLists): readonly string[] {
+    const pictured = [...lists.Characters, ...lists.ElementTypes, ...lists.WorkKinds].map(value => value.Icon);
+    return [...new Set([...pictured, lists.AlphaIcon, lists.NightIcon])].filter(name => name !== null);
+}
+
 /** What the lists tell about the character. */
 function CharacterFacts(character: IGameCharacter): Readonly<Record<string, unknown>> {
     const { Names: names, Icon: icon, ...facts } = character;
@@ -139,7 +145,7 @@ export function WaitingRequestQuestion(): IQuestion {
             const states = await request.Finished();
             const ready = request.States.find(state => state.Kind === "Ready");
             const lists = ready?.Lists ?? null;
-            left.set(IconNamesLeft, lists?.Characters.map(character => character.Icon));
+            left.set(IconNamesLeft, lists && IconNames(lists));
             return [states, lists && ListFacts(lists)];
         },
     };

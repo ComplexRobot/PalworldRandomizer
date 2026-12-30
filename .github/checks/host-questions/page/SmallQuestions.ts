@@ -84,7 +84,7 @@ export function DotNetQuestions(): readonly IQuestion[] {
 /** The questions about the icons that a loading saved. */
 export function IconQuestions(): readonly IQuestion[] {
     return [{
-        Name: "Icons: each icon of the loaded characters, and a name without an icon",
+        Name: "Icons: each icon that the lists tell, and a name without an icon",
         Limit: _limit,
 
         /** Reads the icons. */

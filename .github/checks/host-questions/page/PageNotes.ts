@@ -1,11 +1,16 @@
+import { NotedToasts } from "./NotedToasts.ts";
+
 /** What the call of the host holds with which the page answers that it still runs. */
-const _answer = '"event":"PageAnswered"';
+const _answer = "\"event\":\"PageAnswered\"";
 
 /** The answer that gets lost. The first one tells the host that the UI shows. */
 const _lost = 2;
 
 /** What the web view does with the page of a real host, noted from the start of the questions. */
 export class PageNotes {
+    /** The toasts that the host shows. */
+    public readonly Toasts = new NotedToasts();
+
     /** What the policy of the page blocked: each directive with the kind of the address. */
     private readonly _blocked: string[] = [];
 

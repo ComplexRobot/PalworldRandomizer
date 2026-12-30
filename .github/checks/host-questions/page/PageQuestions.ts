@@ -9,6 +9,9 @@ const _limit = 5000;
 /** The milliseconds in which the web view can still report code that it blocked. */
 const _lateReports = 200;
 
+/** The font of the UI, which this page without a UI loads only for a question. */
+const _font = "16px Inter";
+
 /** The file with the licenses, which Settings shows. */
 const _licenses = "Assets/Notices.txt";
 
@@ -79,12 +82,15 @@ export function PageQuestions(): readonly IQuestion[] {
         {
             Name: "Page: the policy blocks each script that comes into the page as text, and nothing of the app",
             Limit: _limit,
-            Expected: { Blocked: _blocked, RefusesEval: true, Ran: null, HasLoadedItsFiles: true, HasLicenses: true },
+            Expected: {
+                Blocked: _blocked, RefusesEval: true, Ran: null, HasItsFiles: true, HasFont: true, HasLicenses: true,
+            },
 
             /** Plants the code after the page has loaded its own files. */
             async Ask({ Notes: notes }) {
                 await Until(HasLoadedItsFiles);
                 const hasLoaded = HasLoadedItsFiles();
+                const fonts = await document.fonts.load(_font);
                 const licenses = await fetch(_licenses);
                 PlantCode();
                 const isRefused = RefusesEval();
@@ -92,7 +98,7 @@ export function PageQuestions(): readonly IQuestion[] {
                 await Pause(_lateReports);
                 return {
                     Blocked: notes?.Blocked, RefusesEval: isRefused, Ran: document.documentElement.dataset.ran ?? null,
-                    HasLoadedItsFiles: hasLoaded, HasLicenses: licenses.ok,
+                    HasItsFiles: hasLoaded, HasFont: fonts.length > 0, HasLicenses: licenses.ok,
                 };
             },
         },

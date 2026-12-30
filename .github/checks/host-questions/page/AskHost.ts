@@ -16,7 +16,6 @@ import type { IAsked } from "./IAsked.ts";
 import type { IDriverLink } from "./IDriverLink.ts";
 import type { IHand } from "./IHand.ts";
 import { MadeUpHand, NewQuestionHost, StartDotNet } from "./MadeUpHand.ts";
-import { NoToasts } from "./NoToasts.ts";
 import { PageNotes } from "./PageNotes.ts";
 import { EarlyQuestions, LaterQuestions } from "./QuestionsFor.ts";
 import { RealHand } from "./RealHand.ts";
@@ -85,7 +84,7 @@ class QuestionPage {
 
     /**
      * Asks the host the other questions and the made-up host all, and hands the answers to the driver. Then closes the
-     * window, if there is one, which has to end the app.
+     * window of a desktop app, which has to end the app.
      */
     public async Finish(situation: Situation): Promise<void> {
         const { System: system } = this._start;
@@ -127,5 +126,5 @@ export const StartUI: UIStart = async host => {
             host.ReportError(String(error));
         });
     });
-    return new NoToasts();
+    return notes.Toasts;
 };

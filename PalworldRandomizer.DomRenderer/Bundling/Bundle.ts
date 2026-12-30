@@ -68,10 +68,14 @@ function ReplacedModule(module: string, file: string): Plugin {
     };
 }
 
-/** The plugins for the scripts. The replacement names a module and a file, with an equals sign between them. */
-function PluginsFor(replacement: string | undefined): Plugin[] {
+/**
+ * The options for the way in which the bundler finds and reads modules. The replacement names a module and a file, with
+ * an equals sign between them. That file lies outside of this folder and still takes its packages from here.
+ */
+function ModuleOptions(replacement: string | undefined): BuildOptions {
     const [module, file] = replacement?.split("=") ?? [];
-    return module === undefined || file === undefined ? [YamlFiles()] : [ReplacedModule(module, file), YamlFiles()];
+    return module === undefined || file === undefined ? { plugins: [YamlFiles()] }
+        : { plugins: [ReplacedModule(module, file), YamlFiles()], nodePaths: [resolve("node_modules")] };
 }
 
 /** The options for the scripts and style sheets that a page loads. */
@@ -107,8 +111,7 @@ async function Bundle(): Promise<void> {
 
     const options: BuildOptions = {
         entryPoints: positionals, outdir: values.outdir, outbase: ".", bundle: true, format: "esm", logLevel: "warning",
-        metafile: true, nodePaths: [resolve("node_modules")], plugins: PluginsFor(values.replace),
-        ...values.tests ? TestOptions() : PageOptions(),
+        metafile: true, ...ModuleOptions(values.replace), ...values.tests ? TestOptions() : PageOptions(),
     };
     const { metafile } = await build(options);
 

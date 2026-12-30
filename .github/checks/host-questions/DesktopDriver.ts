@@ -69,6 +69,9 @@ function FindDataFolder(): string {
 /** The data folder of the app. */
 const _data = FindDataFolder();
 
+/** The file in the second folder of the web views, which its web view has as long as it runs. */
+const _nextFile = Path.join(_data, "WebView/2/EBWebView/lockfile");
+
 /** The folder with the settings files. */
 const _settings = Path.join(_data, "Config");
 
@@ -78,6 +81,12 @@ const _icons = Path.join(_data, "Images");
 /** The icon that a deed refuses. */
 const _lockedIcon = Path.join(_icons, "PalIcon/T_MadeUpPal.png");
 
+/** The entries of the error log. */
+function ReadLog(): readonly string[] {
+    const log = Path.join(_data, "Logs/errors.log");
+    return existsSync(log) ? ErrorEntries(readFileSync(log, "utf8")) : [];
+}
+
 /** Ends the .NET program of the app. */
 function EndDotNet(): void {
     if (process.platform === "win32") {
@@ -85,6 +94,29 @@ function EndDotNet(): void {
     } else {
         execFileSync("pkill", ["-KILL", "-f", _program]);
     }
+}
+
+/** Lets the app read and save every settings file. */
+function FreeSettings(disk: SmallDisk | null): void {
+    Allow(_settings, _folderMode);
+    disk?.Clear();
+    readdirSync(_settings).forEach(file => {
+        Allow(Path.join(_settings, file), _fileMode);
+    });
+}
+
+/** Removes the settings, the log and the icons. The folder of the settings stays, as a small disk can lie in it. */
+function ClearData(disk: SmallDisk | null): void {
+    if (existsSync(_lockedIcon)) {
+        Allow(_lockedIcon, _fileMode);
+    }
+
+    RemoveFolder(_icons);
+    RemoveFolder(Path.join(_data, "Logs"));
+    FreeSettings(disk);
+    readdirSync(_settings).forEach(file => {
+        RemoveFolder(Path.join(_settings, file));
+    });
 }
 
 /** Whether the value is a message of the script of the questions. */
@@ -135,7 +167,13 @@ class DesktopStart {
 
         try {
             const report = await this.Follow(app);
+            const entries = ReadLog().length;
             await this.RequireEnd(app);
+
+            if (ReadLog().length !== entries) {
+                throw new Error(`The app wrote to its error log at its end:\n${ReadLog().slice(entries).join("\n")}`);
+            }
+
             return report;
         } finally {
             clearTimeout(stop);
@@ -146,19 +184,10 @@ class DesktopStart {
 
     /**
      * Leaves the settings of an earlier session, in which the user chose both files, no log and no icons, and brings
-     * about what the start shall meet. The folder of the settings stays, because a small disk can lie in it.
+     * about what the start shall meet.
      */
     private Prepare(): void {
-        if (existsSync(_lockedIcon)) {
-            Allow(_lockedIcon, _fileMode);
-        }
-
-        RemoveFolder(_icons);
-        RemoveFolder(Path.join(_data, "Logs"));
-        this.Free();
-        readdirSync(_settings).forEach(file => {
-            RemoveFolder(Path.join(_settings, file));
-        });
+        ClearData(this._disk);
         this._files.Restore();
         this.Reply(0, null);
 
@@ -235,13 +264,20 @@ class DesktopStart {
             case "Do":
                 this.Do(message.Deed);
                 return true;
-            case "ReadLog": {
-                const log = Path.join(_data, "Logs/errors.log");
-                return existsSync(log) ? ErrorEntries(readFileSync(log, "utf8")) : [];
-            }
-            case "Kept":
+            case "ReadLog":
+                return ReadLog();
             case "Answers":
+                this.RequireNextWebView();
                 return true;
+            case "Kept":
+                return true;
+        }
+    }
+
+    /** Fails when the app did not take the folder after the held one. Only WebView2 is sure to write there. */
+    private RequireNextWebView(): void {
+        if (this._situation === "HeldWebView" && process.platform === "win32" && !existsSync(_nextFile)) {
+            throw new Error(`The app has no web view in the folder after the held one: ${_nextFile} is missing.`);
         }
     }
 
@@ -271,18 +307,9 @@ class DesktopStart {
         }
     }
 
-    /** Lets the app read and save every settings file. */
-    private Free(): void {
-        Allow(_settings, _folderMode);
-        this._disk?.Clear();
-        readdirSync(_settings).forEach(file => {
-            Allow(Path.join(_settings, file), _fileMode);
-        });
-    }
-
     /** Lets the app read and save the settings file, or refuses what the access says. */
     private SetAccess(path: string, access: FileAccess): void {
-        this.Free();
+        FreeSettings(this._disk);
 
         if (access === "Locked") {
             Refuse(path, "R", 0);
@@ -328,8 +355,9 @@ export class DesktopDriver implements IHostDriver {
         return new DesktopStart(this._files, this._disk, situation).Run();
     }
 
-    /** Takes the small disk out of the data folder. */
+    /** Leaves nothing of the questions in the data folder, which later tests on this computer use too. */
     public End(): Promise<void> {
+        ClearData(this._disk);
         this._disk?.Unmount();
         return Promise.resolve();
     }

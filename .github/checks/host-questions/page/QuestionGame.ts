@@ -113,8 +113,13 @@ export function QuestionGame(system: MadeUpSystem): IGameLists {
     };
 }
 
-/** The pictures that .NET saves for the characters of the archive. */
+/** The pictures that .NET saves for the characters, the values and the symbols of the archive. */
 export function QuestionIcons(system: MadeUpSystem): Readonly<Record<string, Blob>> {
+    const game = QuestionGame(system);
+    const names = [
+        ...[...game.Characters, ...game.ElementTypes, ...game.WorkKinds].map(value => value.Icon),
+        game.AlphaIcon, game.NightIcon,
+    ];
     const picture = new Blob(["a picture"], { type: "image/png" });
-    return Object.fromEntries(Characters(system).map(character => [character.Icon ?? "", picture] as const));
+    return Object.fromEntries(names.filter(name => name !== null).map(name => [name, picture] as const));
 }

@@ -5,7 +5,7 @@ import {
     DotNetEndQuestion, EarlyDataQuestion, GameDataQuestions, KeptRequestQuestion, WaitingRequestQuestion,
 } from "./GameDataQuestions.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { EndEntryQuestions, ReportQuestion, StartEntryQuestions } from "./LogQuestions.ts";
+import { EndQuestions, ReportQuestion, StartEntryQuestions } from "./LogQuestions.ts";
 import { LostAnswerQuestion, PageQuestions } from "./PageQuestions.ts";
 import {
     DotNetQuestions, EarlyStartQuestion, IconQuestions, LockedIconQuestion, PartsQuestion,
@@ -24,7 +24,7 @@ function UsualQuestions(system: MadeUpSystem): readonly IQuestion[] {
         ...DotNetQuestions(), WaitingRequestQuestion(), KeptRequestQuestion(), ...StorageQuestions(),
         ...FileQuestions(), ...WindowQuestions(), ...GameDataQuestions(), ...IconQuestions(),
         ...IsDesktop(system) ? PageQuestions() : [], LockedIconQuestion(), ReportQuestion(), DotNetEndQuestion(),
-        ...EndEntryQuestions(system),
+        ...EndQuestions(system),
     ];
 }
 

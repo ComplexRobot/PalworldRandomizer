@@ -1,3 +1,5 @@
+import { PageTexts } from "../../../../PalworldRandomizer.DomRenderer/UI/Languages/PageTexts.ts";
+import { TextOf } from "../../../../PalworldRandomizer.DomRenderer/UI/Texts/Texts.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import type { Situation } from "../Situation.ts";
 import type { IQuestion } from "./IQuestion.ts";
@@ -69,8 +71,26 @@ export function StartEntryQuestions(situation: Situation): readonly IQuestion[] 
     return parts === undefined ? [] : [EntryQuestion("the one entry of the start", parts)];
 }
 
-/** The question about the entry after the end of the .NET program, which is the only one of the usual start. */
-export function EndEntryQuestions(system: MadeUpSystem): readonly IQuestion[] {
-    return !IsDesktop(system) ? []
-        : [EntryQuestion("the one entry of the start, about the end of the .NET program", [_ended])];
+/** The question about the toasts of the start, which tell the user of the end of the .NET program and nothing else. */
+function EndToastQuestion(): IQuestion {
+    return {
+        Name: "Toasts: the one toast of the start, about the end of the .NET program",
+        Limit: _limit,
+        Expected: [TextOf(PageTexts(), "ProgramFaultTitle")],
+
+        /** Waits for the toast. */
+        async Ask({ Notes: notes }) {
+            await Until(() => (notes?.Toasts.Titles.length ?? 0) > 0);
+            return [...notes?.Toasts.Titles ?? []];
+        },
+    };
+}
+
+/** The questions about what the usual start leaves in the log and shows the user after the end of the .NET program. */
+export function EndQuestions(system: MadeUpSystem): readonly IQuestion[] {
+    return !IsDesktop(system) ? [] : [
+        EntryQuestion("the one entry of the start, about the end of the .NET program",
+            [`${_ended}${system === "Windows" ? "ended with the exit code" : "was ended by the signal"}`]),
+        EndToastQuestion(),
+    ];
 }
