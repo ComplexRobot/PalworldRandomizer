@@ -29,10 +29,13 @@ pub fn Refuse(process: i32) -> Result<(), Box<dyn Error>> {
             return Err("The alert about local networks stays on the screen.".into());
         }
 
-        let button = alert.Parts("AXChildren").into_iter().find(|part| {
-            part.IsOfRole("AXButton") && part.Text("AXTitle").as_deref() == Some(_refusal)
-        });
-        button.ok_or("The alert about local networks has no button that refuses.")?.Press()?;
+        let button = alert
+            .Parts("AXChildren")
+            .into_iter()
+            .find(|part| part.IsOfRole("AXButton") && part.Text("AXTitle").as_deref() == Some(_refusal));
+        button
+            .ok_or("The alert about local networks has no button that refuses.")?
+            .Press()?;
         println!("Refused an alert about local networks.");
         sleep(_lookPause);
     }

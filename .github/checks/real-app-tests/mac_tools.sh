@@ -1,5 +1,5 @@
 # Usage: bash .github/checks/real-app-tests/mac_tools.sh <folder with the files of native_part.sh>
-# Gets the screen of a new Mac of GitHub ready for the tests: refuses the alert about local networks, which would lie
+# Gets a new Mac of GitHub ready for the tests: names the folder of its .NET to the later steps, refuses the alert about local networks, which would lie
 # over the app, makes the icons in the Dock small, and on an Intel Mac switches off the programs of macOS that crash
 # there. Fails when one of these has no effect within wait_seconds.
 set -euo pipefail
@@ -40,6 +40,9 @@ is_gone() {
     launchctl print "$1" > /dev/null 2>&1 || code=$?
     ((code == 113))
 }
+
+# The app finds the .NET of a Mac of GitHub only through this variable.
+echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
 
 # An artifact of GitHub loses the right to run.
 chmod +x "$tools"/{DragSource,SafariHelper}

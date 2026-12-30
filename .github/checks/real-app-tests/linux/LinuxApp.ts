@@ -65,9 +65,9 @@ export class LinuxApp extends ConnectedApp {
 
     /** Starts the app and waits until its probe answers. */
     public static Start(start: ILinuxStart): Promise<LinuxApp> {
-        const environment = { ...start.Environment, LD_PRELOAD: start.Probe,
-            PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest" };
-        return this.Connect({ ...start, Environment: environment }, app => new LinuxApp(app, start.IsUnderMutter));
+        return this.Connect({ ...start, Environment: { ...start.Environment, LD_PRELOAD: start.Probe,
+            PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest" } }, app =>
+            new LinuxApp(app, start.IsUnderMutter));
     }
 
     /** ISystem. */
