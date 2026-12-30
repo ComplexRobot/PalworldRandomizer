@@ -3,13 +3,12 @@
 use crate::Clock::Repeat;
 use crate::Linux::XServer::XServer;
 use crate::MouseButton::MouseButton;
-use gtk::gio::{
-    BusType, Cancellable, DBusCallFlags, DBusConnection, DBusSignalFlags, SignalSubscription, bus_get_sync,
-};
+use gtk::gio::{BusType, Cancellable, DBusCallFlags, DBusConnection, DBusSignalFlags, bus_get_sync};
 use gtk::glib::{Error as GlibError, MainContext, Variant};
 use gtk::prelude::*;
 use std::cell::Cell;
 use std::error::Error;
+use std::mem::forget;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -99,8 +98,6 @@ pub(super) struct MutterPointer {
     _handledCount: Rc<Cell<u32>>,
     /// Gets the signals of Mutter on this thread.
     _context: MainContext,
-    /// Counts the marks as long as it lives.
-    _subscription: SignalSubscription,
 }
 
 impl MutterPointer {
@@ -121,6 +118,8 @@ impl MutterPointer {
                 }
             })
         })?;
+        // The end of the subscription would end the count, and the probe counts as long as the app runs.
+        forget(subscription);
         let mut pointer = Self {
             _bus: bus,
             _path: _path.to_owned(),
@@ -132,7 +131,6 @@ impl MutterPointer {
             _sentCount: 0,
             _handledCount: handledCount,
             _context: context,
-            _subscription: subscription,
         };
         pointer.TakeMarkKey()?;
         let answer = pointer.Call(_interface, "CreateSession", None)?;
