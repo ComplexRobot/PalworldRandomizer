@@ -87,10 +87,10 @@ export const DotNetChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
-            const longestTurn = await MeasureTurns(app);
             await PressInPage(app, ".strip-end button:last-child");
             await app.UntilFor(Limits.Load, "the share of the download on Setup", () =>
                 probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
+            const longestTurn = await MeasureTurns(app);
             const told = WaitForToast(app, ".NET is installed");
             await WaitForInstallation(running, user);
             await told;
