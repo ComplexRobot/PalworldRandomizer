@@ -321,6 +321,7 @@ jobs:
             part: Mutter
           - name: macOS
             os: macos-latest
+            program: Mac
     steps:
       - *checkout
       - name: "Prepare: download the desktop app"
@@ -349,7 +350,7 @@ jobs:
       - name: Tests of the real app
         timeout-minutes: 10
         shell: pwsh
-        run: node ".github/checks/real-app-tests/Run${env:RUNNER_OS}.ts" .build/app .build/real-app ${{ matrix.part }}
+        run: node ".github/checks/real-app-tests/Run${{ matrix.program || runner.os }}.ts" .build/app .build/real-app ${{ matrix.part }}
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
