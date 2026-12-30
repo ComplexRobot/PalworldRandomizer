@@ -34,7 +34,7 @@ export abstract class ConnectedApp extends RunningApp {
     }
 
     /** RunningApp. */
-    public Kill(): void {
+    protected EndAll(): void {
         const { pid: id } = this.Process;
 
         if (id === undefined) {
