@@ -9,6 +9,23 @@ use objc2_core_graphics::{
     CGMouseButton,
 };
 use std::error::Error;
+use std::time::{Duration, Instant};
+
+/// The longest time between two presses of a double click, as macOS has it unless the user changes it.
+const _doubleClickLimit: Duration = Duration::from_millis(500);
+
+/// The most points between two presses of a double click.
+const _doubleClickReach: f64 = 4.0;
+
+/// A press of the button, for the count of the clicks at one place.
+struct Press {
+    /// When it came.
+    pub Time: Instant,
+    /// Where it was.
+    pub Point: CGPoint,
+    /// Which click at the place it is.
+    pub Count: i64,
+}
 
 /// The key Command.
 const _command: u32 = 55;
@@ -33,6 +50,8 @@ pub(super) struct Input {
     _point: CGPoint,
     /// Whether the button is down.
     _isHeld: bool,
+    /// The last press.
+    _lastPress: Option<Press>,
     /// The modifiers that are down, which each event tells too.
     _modifiers: CGEventFlags,
     /// Whether input went out that the app may not have taken yet.
@@ -52,6 +71,7 @@ impl Input {
             _source: source,
             _point: CGPoint::ZERO,
             _isHeld: false,
+            _lastPress: None,
             _modifiers: CGEventFlags::empty(),
             _isOpen: false,
             _isDrag: false,
@@ -139,13 +159,35 @@ impl Input {
     /// The event that presses the button, or releases it.
     fn PressButton(&mut self, MouseButton::Left: MouseButton, isDown: bool) -> Option<CFRetained<CGEvent>> {
         self._isHeld = isDown;
+
+        if isDown {
+            self.CountPress();
+        }
+
+        let count = self._lastPress.as_ref().map_or(1, |press| press.Count);
         let event = self.MouseEvent(if isDown {
             CGEventType::LeftMouseDown
         } else {
             CGEventType::LeftMouseUp
         });
-        CGEvent::set_integer_value_field(event.as_deref(), CGEventField::MouseEventClickState, 1);
+        CGEvent::set_integer_value_field(event.as_deref(), CGEventField::MouseEventClickState, count);
         event
+    }
+
+    /// Counts a press as a further click when the last one was near in place and time, as macOS does for a real mouse.
+    /// The system leaves the count of an event that a program makes as it is.
+    fn CountPress(&mut self) {
+        let (now, point) = (Instant::now(), self._point);
+        let last = self._lastPress.take().filter(|last| {
+            now - last.Time < _doubleClickLimit
+                && (last.Point.x - point.x).abs() <= _doubleClickReach
+                && (last.Point.y - point.y).abs() <= _doubleClickReach
+        });
+        self._lastPress = Some(Press {
+            Time: now,
+            Point: point,
+            Count: last.map_or(1, |last| last.Count + 1),
+        });
     }
 
     /// The event that presses the key of the code, or releases it.

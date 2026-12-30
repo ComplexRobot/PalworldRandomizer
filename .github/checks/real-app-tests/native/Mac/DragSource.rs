@@ -1,10 +1,12 @@
 //! The window of another program on macOS, from which the driver drags a file or a text. It takes an order of
 //! `DragOffer` on each line, also during a drag, which then ends without an effect, and tells the words of
-//! `SourceWord`.
+//! `SourceWord`. An order that comes before the word of the last one takes its place.
 
+use crate::Clock::LookPause;
 use crate::DragOffer::DragOffer;
 use crate::InputStep::InputStep;
 use crate::Mac::Input::Input;
+use crate::Mac::MacWindowState::{IsOnScreen, PlacesOf};
 use crate::SourceWord::SourceWord;
 use block2::RcBlock;
 use dispatch2::{MainThreadBound, run_on_main};
@@ -14,12 +16,15 @@ use objc2::{AnyThread as _, DefinedClass as _, MainThreadMarker, MainThreadOnly,
 use objc2_app_kit::{
     NSApplication, NSApplicationActivationPolicy, NSBackingStoreType, NSColor, NSDragOperation, NSDraggingContext,
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSFloatingWindowLevel, NSImage, NSPanel,
-    NSPasteboardWriting, NSRectFill, NSScreen, NSView, NSWindowDelegate, NSWindowOcclusionState, NSWindowStyleMask,
+    NSPasteboardWriting, NSRectFill, NSScreen, NSView, NSWindowOcclusionState, NSWindowStyleMask,
 };
-use objc2_foundation::{NSArray, NSNotification, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, NSURL};
+use objc2_foundation::{
+    NSArray, NSObjectProtocol, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString, NSTimer, NSURL,
+};
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::io::{self, stdin};
+use std::ptr::NonNull;
 use std::sync::Arc;
 use std::thread;
 
@@ -34,7 +39,7 @@ const _escape: u32 = 53;
 struct SourceState {
     /// What a drag holds, or none while the window is hidden.
     pub Offer: RefCell<Option<DragOffer>>,
-    /// Whether the driver still has to learn that the window shows.
+    /// Whether the driver still has to learn that the window shows, or that it is hidden.
     pub IsAwaited: Cell<bool>,
     /// Whether a drag goes on.
     pub IsDragging: Cell<bool>,
@@ -91,15 +96,6 @@ define_class!(
             }
         }
     }
-
-    // SAFETY: The method has the type of the protocol.
-    unsafe impl NSWindowDelegate for SourceView {
-        /// Tells the driver once the window shows.
-        #[unsafe(method(windowDidChangeOcclusionState:))]
-        fn OcclusionChanged(&self, _: &NSNotification) {
-            self.TellReady();
-        }
-    }
 );
 
 impl SourceView {
@@ -111,13 +107,24 @@ impl SourceView {
         unsafe { msg_send![super(view), init] }
     }
 
-    /// Tells the driver once that the window shows.
-    fn TellReady(&self) {
-        let shown = self.window().map(|window| window.occlusionState());
-        let isShown = shown.is_some_and(|state| state.contains(NSWindowOcclusionState::Visible));
+    /// Tells the driver once that the window server did the last order. A press before that goes to the window behind.
+    fn Look(&self) {
+        let state = self.ivars();
+        let Some(window) = self.window().filter(|_| state.IsAwaited.get()) else {
+            return;
+        };
+        let isShown = IsOnScreen(&window);
+        let (isDone, word) = if state.Offer.borrow().is_some() {
+            let isFree = window.occlusionState().contains(NSWindowOcclusionState::Visible);
+            let [server, own] = PlacesOf(&window);
+            (isShown && isFree && server == own, SourceWord::Ready)
+        } else {
+            (!isShown, SourceWord::Hidden)
+        };
 
-        if isShown && self.ivars().IsAwaited.take() {
-            SourceWord::Ready.Say();
+        if isDone {
+            state.IsAwaited.set(false);
+            word.Say();
         }
     }
 
@@ -135,7 +142,7 @@ impl SourceView {
         Input::New().Send(&[InputStep::Key(_escape, true), InputStep::Key(_escape, false)])
     }
 
-    /// Hides the window, and shows it again when it has an offer.
+    /// Shows the window when it has an offer, and hides it otherwise.
     fn Place(&self) {
         let state = self.ivars();
         let (offer, window) = (state.Offer.borrow(), self.window());
@@ -143,18 +150,15 @@ impl SourceView {
         let Some((window, screen)) = window.zip(screen) else {
             return SourceWord::Report(&"It has no screen.");
         };
-        window.orderOut(None);
-        state.IsAwaited.set(offer.is_some());
+        state.IsAwaited.set(true);
         let Some(offer) = &*offer else {
-            return SourceWord::Hidden.Say();
+            return window.orderOut(None);
         };
         let (left, top, size) = (offer.Left.into(), f64::from(offer.Top), f64::from(offer.Size));
         // The driver counts from the top of the screen, and AppKit from its bottom.
         let corner = NSPoint::new(left, screen.frame().size.height - top - size);
         window.setFrame_display(NSRect::new(corner, NSSize::new(size, size)), true);
         window.orderFrontRegardless();
-        // AppKit tells of no change when the window was hidden only for this moment.
-        self.TellReady();
     }
 
     /// Starts a drag of the offer at the press.
@@ -203,6 +207,15 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     let app = NSApplication::sharedApplication(thread);
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let window = Arc::new(MainThreadBound::new(MakeWindow(thread), thread));
+    let looking = Arc::clone(&window);
+    let look = RcBlock::new(move |_: NonNull<NSTimer>| looking.get_on_main(|(_, view)| view.Look()));
+
+    // SAFETY: The block stays on the main thread, whose loop alone gets the timer.
+    unsafe {
+        let timer = NSTimer::timerWithTimeInterval_repeats_block(LookPause.as_secs_f64(), true, &look);
+        NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
+    }
+
     thread::spawn(move || {
         let taken = stdin().lines().try_for_each(|line| {
             let line = line?;
@@ -235,7 +248,6 @@ fn MakeWindow(thread: MainThreadMarker) -> (Retained<NSPanel>, Retained<SourceVi
     );
     let view = SourceView::New(thread);
     window.setContentView(Some(&view));
-    window.setDelegate(Some(ProtocolObject::from_ref(&*view)));
     window.setLevel(NSFloatingWindowLevel);
     window.setHidesOnDeactivate(false);
     (window, view)
