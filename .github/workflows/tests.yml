@@ -25,9 +25,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: "Prepare: fail once"
+      - name: "Prepare: fail in each attempt"
         timeout-minutes: 1
-        run: test "$GITHUB_RUN_ATTEMPT" != 1
+        run: exit 1
       - name: Tests
         run: echo passed
   after-it:
@@ -43,3 +43,10 @@ jobs:
     steps:
       - name: Tests
         run: exit 1
+  slow:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: "Prepare: wait"
+        timeout-minutes: 8
+        run: sleep 300
