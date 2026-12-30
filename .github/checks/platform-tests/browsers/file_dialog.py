@@ -1,4 +1,3 @@
-import sys
 from collections.abc import Callable
 from pathlib import Path
 
@@ -11,9 +10,7 @@ from driver.key import Key
 from driver.limits import DIALOG_SECONDS
 from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
-from driver.systems import MAC
 from driver.window_reader import WindowReader
-from macos.path_entry import enter_path
 
 # The seconds that an open dialog gets until its text box takes the keys, which this step does not read.
 READY_SECONDS = 3
@@ -50,13 +47,9 @@ class FileDialog:
     # dialog take it.
     def _enter(self, file: Path) -> None:
         self._pause()
-
-        if sys.platform == MAC:
-            enter_path(file, self.press, self._device.type_text, self._pause)
-        else:
-            self._device.type_text(str(file))
-            self._pause()
-            self.press(Key.ENTER)
+        self._device.type_text(str(file))
+        self._pause()
+        self.press(Key.ENTER)
 
     # Waits the seconds after which the dialog takes the next input.
     def _pause(self) -> None:

@@ -1,4 +1,3 @@
-import ctypes
 import sys
 from collections.abc import Callable
 from pathlib import Path
@@ -6,11 +5,10 @@ from pathlib import Path
 import psutil
 
 from desktop.dotnet_program import PROGRAM
-from driver.systems import MAC, WINDOWS
+from driver.systems import WINDOWS
 
 # The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
-PAGE_PROCESS = {WINDOWS: "msedgewebview2.exe", MAC: "com.apple.WebKit.WebContent"}.get(sys.platform,
-    "WebKitWebProcess")
+PAGE_PROCESS = "msedgewebview2.exe" if sys.platform == WINDOWS else "WebKitWebProcess"
 PAGE_ARGUMENT = "--type=renderer"
 
 # The start of the argument that the browser process of WebView2 alone lacks and that tells what another one does.
@@ -22,24 +20,12 @@ FOLDER_ARGUMENT = "--user-data-dir="
 BROWSER_LOCK = "lockfile"
 
 
-# The processes that belong to the app: those that it started, and on macOS, which starts those of a web view itself,
-# also each one younger than the app whose name starts as that of the page does and for which the system names the same
-# responsible program as for the app. Other programs, such as the software update of macOS, open web views at any time
-# too, and theirs stay after the app. None once the app ended.
+# The processes that the app started. None once the app ended.
 def started_processes(app: psutil.Process) -> list[psutil.Process]:
     try:
-        processes = app.children(recursive=True)
-        started = app.create_time()
+        return app.children(recursive=True)
     except psutil.NoSuchProcess:
         return []
-
-    if sys.platform != MAC:
-        return processes
-
-    responsible = ctypes.CDLL(None).responsibility_get_pid_responsible_for_pid
-    return processes + _accepted(_running_processes(),
-        lambda process: process.name().startswith(PAGE_PROCESS.rpartition(".")[0]) and process.create_time() >= started
-        and responsible(process.pid) == responsible(app.pid))
 
 
 # The processes that run the pages of the app. None once the app ended.

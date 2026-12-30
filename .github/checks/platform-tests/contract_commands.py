@@ -1,6 +1,5 @@
 # Contract tests of the commands of the system that the drivers run: each way in which one fails is a DriverError, which
 # fails one case and leaves the others to run.
-import subprocess
 import sys
 import unittest
 from pathlib import Path
@@ -9,7 +8,6 @@ from unittest import mock
 from driver.commands import run_command
 from driver.driver_error import DriverError
 from fakes.sleeping_program import SLEEP
-from macos.visible_area import read_visible_area
 
 LIMIT_SECONDS = 60
 
@@ -37,11 +35,3 @@ class CommandTests(unittest.TestCase):
 
         with self.assertRaisesRegex(DriverError, "could not be started"):
             run_command([Path("missing")], LIMIT_SECONDS)
-
-    # A fault: osascript hangs or fails while the driver of macOS asks for the free area of the screen.
-    def test_a_failing_osascript_fails_as_a_driver_does(self) -> None:
-        for error in (subprocess.TimeoutExpired("osascript", 10),
-            subprocess.CalledProcessError(1, "osascript", "", "")):
-            with (self.subTest(error=error), mock.patch("subprocess.run", side_effect=error),
-                self.assertRaisesRegex(DriverError, "osascript")):
-                read_visible_area()

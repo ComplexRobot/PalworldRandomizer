@@ -33,7 +33,7 @@ from driver.rectangle import Rectangle
 from driver.refused_files import GameFileState, refusal_of
 from driver.session import Session
 from driver.step_failure import StepFailure
-from driver.systems import LINUX, MAC, WINDOWS
+from driver.systems import LINUX, WINDOWS
 from made_up_game_files import (ARCHIVE_WITHOUT_CAGES_FILE, LATER_VERSION, OLD_MAPPINGS_FILE, UPDATED_ARCHIVE_FILE,
     made_up_archive)
 
@@ -50,7 +50,7 @@ CHANGED_VERSION = "1.2.4.15"
 # came 5 seconds after the loading began on Windows and 7 on Linux, most of which are waits for the dialog. The loading
 # lasted at least 23 seconds in Chrome and 39 in Firefox on Windows, and 26 and 29 on Linux. In Safari on an Intel Mac,
 # the second choice came after 23 to 26 seconds, and the loading lasted at least 65.
-ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000, MAC: 1500}
+ICON_COUNTS = {WINDOWS: 3000, LINUX: 6000}
 
 # The seconds for each loading of these archives. The limit only ends a hang.
 MANY_ICONS_SECONDS = 2 * LOAD_SECONDS

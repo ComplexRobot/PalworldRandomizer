@@ -10,7 +10,6 @@ from driver.permission_refused import PermissionRefused
 from driver.step_failure import StepFailure
 from driver.synchronizer import ANSWER_SECONDS, POLL_SECONDS, Synchronizer
 from fakes.fake_target import FakeTarget
-from macos.no_answer import NoAnswer
 
 
 # Synchronizer on fakes.
@@ -114,13 +113,13 @@ class SynchronizerTests(unittest.TestCase):
 
     # A read without an answer and one that a control left count as reads of a state not there yet.
     def test_a_wait_goes_on_after_an_unanswered_read_and_a_control_that_left(self) -> None:
-        read = mock.Mock(side_effect=[NoAnswer("no answer"), ControlLeftError("a control left"), 2])
+        read = mock.Mock(side_effect=[TransientError("no answer"), ControlLeftError("a control left"), 2])
 
         self.assertEqual(2, self.waits.wait_until("load", "2 tabs", read, lambda count: count == 2, 5))
 
     # A fault: no read gets an answer. The wait fails at its limit and names the call without an answer.
     def test_a_wait_without_any_answer_names_the_unanswered_call(self) -> None:
-        read = mock.Mock(side_effect=NoAnswer("no answer to the read of the tabs"))
+        read = mock.Mock(side_effect=TransientError("no answer to the read of the tabs"))
 
         with self.assertRaises(StepFailure) as raised:
             self.waits.wait_until("load", "2 tabs", read, lambda count: count == 2, 5)
@@ -214,7 +213,7 @@ class SynchronizerTests(unittest.TestCase):
         # Gives no answer in the third second.
         def read() -> int:
             if 2 <= self.fake.clock.seconds < 3:
-                raise NoAnswer("no answer")
+                raise TransientError("no answer")
 
             return 1
 
@@ -223,7 +222,7 @@ class SynchronizerTests(unittest.TestCase):
 
     # A fault: no read of a hold gets an answer. The hold fails ANSWER_SECONDS after its end and names the call.
     def test_a_hold_without_any_answer_names_the_unanswered_call(self) -> None:
-        read = mock.Mock(side_effect=NoAnswer("no answer to the read of the tabs"))
+        read = mock.Mock(side_effect=TransientError("no answer to the read of the tabs"))
 
         with self.assertRaises(StepFailure) as raised:
             self.waits.hold("start", "a tab", read, lambda count: count == 1, 2)

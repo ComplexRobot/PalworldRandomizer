@@ -1,5 +1,5 @@
 # A window of another program, from which a user drags a file, a link or a text. Each system shows it with a program
-# that it already has: PowerShell on Windows, the script runner of macOS and GTK on Linux.
+# that it already has: PowerShell on Windows and GTK on Linux.
 import os
 import subprocess
 import sys
@@ -10,8 +10,7 @@ from typing import Self
 from cases.drag_kind import DragKind
 from driver.driver_error import DriverError
 from driver.point import Point
-from driver.systems import LINUX, MAC, WINDOWS
-from macos.script_runner import SCRIPT_RUNNER
+from driver.systems import LINUX, WINDOWS
 
 # The width and the height of the window, and how far from one of its lower corners a drag starts.
 SIZE = 400
@@ -65,71 +64,6 @@ $form.Add_Shown({ [Console]::WriteLine('ready') })
 [System.Windows.Forms.Application]::Run($form)
 """
 
-# The drag carries a small picture with the pointer in its middle, wherever in the window it starts. A large one covers
-# parts of the page that a test looks at before the drop.
-# The first numbers are constants of AppKit: NSUTF8StringEncoding, NSDragOperationCopy, NSWindowOcclusionStateVisible,
-# NSApplicationActivationPolicyAccessory, NSWindowStyleMaskBorderless, NSBackingStoreBuffered and NSFloatingWindowLevel.
-# acceptsFirstMouse: takes its type from NSView, because its answer is a char on an Intel Mac and a bool on the others.
-MAC_PROGRAM = r"""
-ObjC.import("AppKit");
-const utf8Encoding = 4;
-const copyOperation = 1;
-const visibleState = 2;
-const accessoryPolicy = 1;
-const borderlessStyle = 0;
-const bufferedStore = 2;
-const floatingLevel = 3;
-const pictureSize = 16;
-const read = name => ObjC.unwrap($.NSProcessInfo.processInfo.environment.objectForKey(name));
-const [left, top, size] = ["DRAG_LEFT", "DRAG_TOP", "DRAG_SIZE"].map(name => Number(read(name)));
-const value = $(read("DRAG_VALUE"));
-const data = read("DRAG_KIND") === "text" ? value : $.NSURL.URLWithString(value);
-const output = $.NSFileHandle.fileHandleWithStandardOutput;
-const write = line => output.writeData($(`${line}\n`).dataUsingEncoding(utf8Encoding));
-ObjC.registerSubclass({
-    name: "DragSourceView",
-    superclass: "NSView",
-    protocols: ["NSDraggingSource", "NSWindowDelegate"],
-    methods: {
-        "acceptsFirstMouse:": function () { return true; },
-        "draggingSession:sourceOperationMaskForDraggingContext:": {
-            types: ["unsigned long", ["id", "long"]],
-            implementation: function () { return copyOperation; },
-        },
-        "draggingSession:endedAtPoint:operation:": function (session, point) {
-            write(`ended ${point.x} ${height - point.y}`);
-        },
-        "windowDidChangeOcclusionState:": function () {
-            if (panel.occlusionState & visibleState) {
-                write("ready");
-            }
-        },
-        "mouseDown:": {
-            types: ["void", ["id"]],
-            implementation: function (event) {
-                const item = $.NSDraggingItem.alloc.initWithPasteboardWriter(data);
-                const pointer = event.locationInWindow;
-                const corner = [pointer.x - pictureSize / 2, pointer.y - pictureSize / 2];
-                item.setDraggingFrameContents($.NSMakeRect(...corner, pictureSize, pictureSize),
-                    $.NSImage.imageNamed("NSCaution"));
-                view.beginDraggingSessionWithItemsEventSource($.NSArray.arrayWithObject(item), event, view);
-            },
-        },
-    },
-});
-const app = $.NSApplication.sharedApplication;
-app.setActivationPolicy(accessoryPolicy);
-const height = $.NSScreen.screens.objectAtIndex(0).frame.size.height;
-const panel = $.NSWindow.alloc.initWithContentRectStyleMaskBackingDefer(
-    $.NSMakeRect(left, height - top - size, size, size), borderlessStyle, bufferedStore, false);
-const view = $.DragSourceView.alloc.initWithFrame($.NSMakeRect(0, 0, size, size));
-panel.setContentView(view);
-panel.setDelegate(view);
-panel.setLevel(floatingLevel);
-panel.orderFrontRegardless;
-app.run;
-"""
-
 LINUX_PROGRAM = r"""
 import os
 import gi
@@ -153,7 +87,6 @@ Gtk.main()
 
 COMMANDS = {
     WINDOWS: ["powershell", "-NoProfile", "-Command", WINDOWS_PROGRAM],
-    MAC: [*SCRIPT_RUNNER, MAC_PROGRAM],
     LINUX: [sys.executable, "-B", "-c", LINUX_PROGRAM],
 }
 

@@ -1,6 +1,5 @@
 # Contract tests of the dialog in which the user of a browser chooses a file, on fakes. They run on every system.
 import unittest
-from unittest import mock
 
 from browsers.file_dialog import FileDialog
 from browsers.page_reports import PageReports
@@ -8,7 +7,6 @@ from browsers.report_kind import ReportKind
 from driver.key import Key
 from driver.limits import DIALOG_SECONDS
 from driver.step_failure import StepFailure
-from driver.systems import LINUX, MAC
 from fakes.dialog_input import ENTER, FILE
 from fakes.fake_target import FakeTarget
 from fakes.page_messages import PageMessages
@@ -43,16 +41,10 @@ class FileDialogTests(unittest.TestCase):
         if key == Key.ENTER:
             self.show_dialog(False)
 
-    # The path and Enter go to an open dialog, on macOS after the keys that ask for a path and with a second Enter.
+    # The path and Enter go to an open dialog.
     def test_the_path_goes_to_the_open_dialog(self) -> None:
-        path_keys = ["press Command", "press Shift", "press g", "release g", "release Shift", "release Command"]
-        expected = {LINUX: [f"type {FILE}", *ENTER], MAC: [*path_keys, f"type {FILE}", *ENTER, *ENTER]}
-
-        for system, inputs in expected.items():
-            with self.subTest(system), mock.patch("sys.platform", system):
-                self.fake.events.clear()
-                self.dialog.choose(FILE, self.open)
-                self.assertEqual(inputs, self.fake.inputs())
+        self.dialog.choose(FILE, self.open)
+        self.assertEqual([f"type {FILE}", *ENTER], self.fake.inputs())
 
     # A fault: no dialog opens. The step fails and sends no key, which would go to the page.
     def test_a_dialog_that_does_not_open_gets_no_keys(self) -> None:
