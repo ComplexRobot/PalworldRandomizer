@@ -21,7 +21,7 @@ from windows.windows_window_reader import WindowsWindowReader
 
 
 # The Windows driver of the browser program, whose camera takes the pictures of failed cases. Switches this process to
-# physical pixels first, as windows_target does. Knows the file dialog by the window that owns it, because Firefox opens
+# physical pixels first. Knows the file dialog by the window that owns it, because Firefox opens
 # it in a process of its own.
 def windows_browser_driver(program: BrowserProgram, clock: Clock, camera: ScreenCamera) -> BrowserDriver:
     win32.use_physical_pixels()

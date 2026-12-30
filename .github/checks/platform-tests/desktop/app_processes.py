@@ -16,10 +16,8 @@ PAGE_ARGUMENT = "--type=renderer"
 # The start of the argument that the browser process of WebView2 alone lacks and that tells what another one does.
 KIND_ARGUMENT = "--type="
 
-# The argument of a process of WebView2 that names the folder of its page, and the file in that folder which the browser
-# process holds open.
+# The argument of a process of WebView2 that names the folder of its page.
 FOLDER_ARGUMENT = "--user-data-dir="
-BROWSER_LOCK = "lockfile"
 
 
 # The processes that belong to the app: those that it started, and on macOS, which starts those of a web view itself,

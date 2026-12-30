@@ -28,7 +28,6 @@ VIRTUAL_KEY_TO_SCAN_CODE = 0
 NO_KEY = -1
 SHIFT_STATE_BITS = 8
 KEY_DOWN_BIT = 0x8000
-WORK_AREA = 0x30
 PER_MONITOR_AWARE_V2 = -4
 ACCESS_DENIED = 5
 SHARING_VIOLATION = 32
@@ -49,7 +48,6 @@ WINDOW_BACKGROUND_BRUSH = 6
 CLOSE = 0x0010
 QUIT = 0x0012
 MESSAGE_FAILED = -1
-HIT_TEST = 0x0084
 LEFT_BUTTON = 1
 MOVING_OR_SIZING = 2
 KEEP_ORDER = 0x0004
@@ -124,8 +122,6 @@ _get_message = declare(_user32.GetMessageW, wintypes.BOOL, ctypes.c_void_p, wint
 _translate_message = declare(_user32.TranslateMessage, wintypes.BOOL, ctypes.c_void_p)
 _dispatch_message = declare(_user32.DispatchMessageW, ctypes.c_ssize_t, ctypes.c_void_p)
 _post_message = declare(_user32.PostMessageW, wintypes.BOOL, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
-    wintypes.LPARAM)
-_send_message = declare(_user32.SendMessageW, ctypes.c_ssize_t, wintypes.HWND, wintypes.UINT, wintypes.WPARAM,
     wintypes.LPARAM)
 _post_thread_message = declare(_user32.PostThreadMessageW, wintypes.BOOL, wintypes.DWORD, wintypes.UINT,
     wintypes.WPARAM, wintypes.LPARAM)
@@ -290,13 +286,6 @@ def window_at(point: Point) -> int:
     return (_get_ancestor(found, ROOT) or 0) if found else 0
 
 
-# What the window at the point on the screen says is there, as a code of WM_NCHITTEST. The system asks the same before
-# it acts on the pointer.
-def hit_test(point: Point) -> int:
-    left, top = round(point.left), round(point.top)
-    return _send_message(_window_from_point(wintypes.POINT(left, top)), HIT_TEST, 0, top << 16 | left)
-
-
 # The id of the thread that calls this.
 def current_thread_id() -> int:
     return _get_current_thread_id()
@@ -376,16 +365,6 @@ def frame_bounds(handle: int) -> Rectangle:
         raise DriverError(f"DwmGetWindowAttribute failed with HRESULT 0x{result & 0xFFFFFFFF:08X}")
 
     return _rectangle(frame)
-
-
-# The area of the main screen that the taskbar leaves free.
-def work_area() -> Rectangle:
-    area = wintypes.RECT()
-
-    if not _system_parameters_info(WORK_AREA, 0, ctypes.byref(area), 0):
-        raise _fail("SystemParametersInfoW")
-
-    return _rectangle(area)
 
 
 # The flags of the setting of the contrast theme, and the name of its theme, empty without one.

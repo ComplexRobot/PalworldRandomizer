@@ -1,5 +1,4 @@
 import re
-import subprocess
 import time
 
 from driver.clock import Clock
@@ -23,9 +22,8 @@ FOREGROUND_LIMIT_SECONDS = 5
 # The seconds after which Windows is asked again to bring the window to the foreground.
 FOREGROUND_REPEAT_SECONDS = 1
 
-# The show commands of Windows that minimize a window, by itself and from a shortcut set to "Run: Minimized".
+# The show command of Windows that minimizes a window.
 MINIMIZE = 6
-SHORTCUT_MINIMIZED = 7
 
 # The line of the app's output with the milliseconds since 1970 at which the whole UI showed.
 UI_SHOWN_TIME = re.compile(rf"^{UI_SHOWN}(\d+)$", re.MULTILINE)
@@ -37,12 +35,6 @@ class WindowsAppProcess(LaunchedDesktopApp):
     def __init__(self, process: LaunchedProcess, error_log: ErrorLog, device: InputDevice, clock: Clock) -> None:
         super().__init__(process, error_log, clock)
         self._device = device
-
-    # Starts the app as a shortcut set to "Run: Minimized" does, without waiting for its window.
-    def launch_minimized(self) -> None:
-        self._error_log.mark()
-        self._process.start(subprocess.STARTUPINFO(dwFlags=subprocess.STARTF_USESHOWWINDOW,
-            wShowWindow=SHORTCUT_MINIMIZED))
 
     # AppProcess: launches the app, waits for its window and brings the window to the foreground. Fails when the app
     # cannot start, exits first or shows no window in time.

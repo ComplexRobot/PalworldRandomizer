@@ -3,7 +3,6 @@
 import json
 import sys
 import tempfile
-import unittest
 from collections.abc import Iterator
 from contextlib import AbstractContextManager, contextmanager
 from pathlib import Path
@@ -24,17 +23,14 @@ from desktop.kept_files import FILE_NAMES, keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.replaced_file import read_replaced_file
 from desktop.setup_texts import CHOOSE, EMPTY_TEXT, UNOPENED
-from desktop.type_list_dialog import TypeListDialog
 from desktop.window_steps import controls, wait_for_window
 from desktop.window_test_case import WindowTestCase
 from driver.app_data import CLOSE_MESSAGE, settings_path
 from driver.control import Control
-from driver.key import Key
 from driver.limits import DIALOG_SECONDS
 from driver.refused_files import GameFileState, refusal_of
 from driver.role import Role
 from driver.session import Session
-from driver.systems import MAC, WINDOWS
 from system_drag import SystemDrag
 from text_files import ENCODING
 
@@ -51,16 +47,10 @@ NOT_READ = "The app cannot read {0}: "
 
 # The name of the switch on a Mac, and the name that the dialog gives the type of the archive.
 ALL_FILES_SWITCH = "Show all files in the dialog"
-ARCHIVE_TYPE = "Archives"
-
-# A file on a server at an address that belongs to no computer, and the seconds in which the dialog has to open all the
-# same. Windows looks for such a server for about 21 seconds.
-UNANSWERED_FILE = r"\\192.0.2.1\share\Pal-Windows.pak"
-SOON_SECONDS = 10
 
 # The archive on a network drive that the system did not connect again, as the start before kept its path. On Windows no
 # drive has the letter then, and on macOS the folder of the drive is missing.
-GONE_DRIVE_FILES = {WINDOWS: r"P:\Games\Pal-Windows.pak", MAC: "/Volumes/Gone Drive/Pal-Windows.pak"}
+GONE_DRIVE_FILE = "/Volumes/Gone Drive/Pal-Windows.pak"
 
 # A file with the ending of no game file, which no program of the system knows, and what the error log says once .NET
 # refused it as the archive beside a mapping file that passes. Below them, the step in which a test picks it.
@@ -271,21 +261,6 @@ class GameFilesTests(WindowTestCase):
         with self.session() as session:
             self.open_setup_with_files(session)
 
-    # The Tab key after a typed path goes on to the button of the next box, although the warning that lay between them
-    # goes.
-    @unittest.skipIf(sys.platform == MAC, "The Tab key of macOS leaves out the buttons in its first settings.")
-    def test_the_tab_key_goes_on_from_a_typed_path(self) -> None:
-        archive, _ = self.files
-        step, next_button = "press Tab after a typed path", f"{CHOOSE} {NAMES[MAPPINGS]}"
-
-        with self.new_user_session() as session:
-            self.write_path(session, NAMES[ARCHIVE], archive)
-            session.actions.press_keys(Key.TAB)
-            self.wait_for_boxes(session, step, [archive, ""], [EMPTY_TEXT.format(NAMES[MAPPINGS])])
-            session.waits.wait_until(step, f"the button {next_button!r} with the keys",
-                lambda: [control.name for control in Locators(session.read_controls()).focused()],
-                lambda names: names == [next_button], WAIT_SECONDS)
-
     # A new user chooses each file in the dialog.
     def test_the_dialog_chooses_each_file(self) -> None:
         archive, _ = self.files
@@ -313,18 +288,6 @@ class GameFilesTests(WindowTestCase):
             self.wait_for_name(session, dialog, NAMES[ARCHIVE])
             self.cancel(session, dialog)
 
-    # The dialog opens soon although the server of the present file does not answer.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Only Windows waits for the folder before it shows a dialog.")
-    def test_the_dialog_does_not_wait_for_a_server(self) -> None:
-        self.keep_archive(UNANSWERED_FILE)
-
-        with self.session() as session:
-            self.open_setup_with_files(session)
-            started = self.clock.now()
-            dialog = self.open_dialog(session, ARCHIVE)
-            self.assertLess(self.clock.now() - started, SOON_SECONDS, "seconds until the dialog opened")
-            self.cancel(session, dialog)
-
     # A dialog that stays open for long brings up no question about a restart, which would add an entry to the error
     # log. Escape then closes it and leaves the files as they were.
     def test_a_dialog_can_stay_open_and_be_canceled(self) -> None:
@@ -335,25 +298,8 @@ class GameFilesTests(WindowTestCase):
             self.cancel(session, dialog)
             self.wait_for_boxes(session, "cancel the dialog", self.files, [])
 
-    # The dialog opens in the folder of the present file and shows the files of its type alone until the user switches
-    # it to all files.
-    @unittest.skipIf(sys.platform == MAC, "The dialog of macOS has no list with types of files.")
-    def test_the_dialog_switches_to_all_files(self) -> None:
-        with self.session() as session:
-            self.open_setup_with_files(session)
-            dialog = self.open_dialog(session, ARCHIVE)
-            self.assertIsInstance(dialog, TypeListDialog)
-            files = {*NAMES, OTHER_FILE}
-            session.waits.wait_until("open the dialog", f"{NAMES[ARCHIVE]} alone of {files}",
-                lambda: files & dialog.names(), lambda found: found == {NAMES[ARCHIVE]}, DIALOG_SECONDS)
-            dialog.show_all_files(ARCHIVE_TYPE)
-            session.waits.wait_until("switch to all files", f"{files}", lambda: files & dialog.names(),
-                lambda found: found == files, DIALOG_SECONDS)
-            self.choose_other_file(session, dialog)
-
     # The dialog of macOS lists every file, but takes a click on one of another type only after the user turned the
     # switch of Setup on. Its box for a path takes any file.
-    @unittest.skipUnless(sys.platform == MAC, "The other systems have the switch in their dialogs.")
     def test_setup_switches_the_dialog_to_all_files(self) -> None:
         with self.session() as session:
             self.open_setup_with_files(session)
@@ -370,24 +316,6 @@ class GameFilesTests(WindowTestCase):
     # file beside the boxes changes nothing.
     def test_a_dropped_file_goes_into_the_box_under_the_pointer(self) -> None:
         self.check_drops_at_each_scale()
-
-    # The same holds on a display with a larger scale.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Only the hosted machines with Windows have a larger scale.")
-    def test_a_drop_finds_its_box_at_a_larger_scale_of_the_display(self) -> None:
-        self.system.shrink_free_area(self.addCleanup)
-        self.check_drops_at_each_scale()
-
-    # The same holds at 150 percent, at which a drop that counts with 125 percent misses its box.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Only the hosted machines with Windows have a larger scale.")
-    def test_a_drop_finds_its_box_at_150_percent(self) -> None:
-        from desktop.windows_system import WindowsSystem
-
-        WindowsSystem(self.clock).enlarge_display(self.addCleanup)
-
-        with self.session() as session:
-            steps = self.shared_steps(session)
-            self.open_setup_with_files(session)
-            self.check_drops(session, steps, "150 percent")
 
     # A start without one of the files opens Setup and keeps its path, so that the start after that finds the file when
     # it is there again, as on a drive that was not plugged in.
@@ -407,9 +335,8 @@ class GameFilesTests(WindowTestCase):
 
     # A start with the archive on a network drive that the system did not connect again opens Setup, says that the file
     # is missing and keeps its path.
-    @unittest.skipUnless(sys.platform in GONE_DRIVE_FILES, "GONE_DRIVE_FILES holds no path of Linux.")
     def test_a_start_without_the_network_drive_opens_setup(self) -> None:
-        self.keep_archive(GONE_DRIVE_FILES[sys.platform])
+        self.keep_archive(GONE_DRIVE_FILE)
 
         with self.setup_session(self.files, [MISSING.format(NAMES[ARCHIVE])]):
             pass

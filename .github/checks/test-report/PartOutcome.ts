@@ -31,6 +31,11 @@ function DescribeChecks(heading: string, checks: readonly ICheckResult[]): reado
     return checks.length === 0 ? [] : [`#### ${heading}`, ...checks.map(DescribeCheck)];
 }
 
+/** The notes with a line for each, or nothing without one. */
+function DescribeNotes(notes: readonly string[]): readonly string[] {
+    return notes.length === 0 ? [] : ["#### Notes", notes.map(note => `- ${note.replaceAll(/\s+/g, " ")}`).join("\n")];
+}
+
 /** What the part did, in Markdown. Names each check that failed or needed a retry, with what each try showed. */
 export function DescribePart(report: IPartReport): string {
     const failed = FailedChecks(report);
@@ -47,6 +52,7 @@ export function DescribePart(report: IPartReport): string {
         `${counts.join(", ")}.`,
         ...DescribeChecks("Failed", failed),
         ...DescribeChecks("Passed only on a later try", retried),
+        ...DescribeNotes(report.Notes ?? []),
     ].join("\n\n");
 }
 

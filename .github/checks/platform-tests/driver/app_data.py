@@ -52,11 +52,6 @@ def images_folder() -> Path:
     return app_data_folder() / "Images"
 
 
-# The folder in which the app gives each web view a numbered folder of its own.
-def web_views_folder() -> Path:
-    return app_data_folder() / "WebView"
-
-
 # The folder in which the app keeps its .NET program, in a folder for each version of the app.
 def program_folder() -> Path:
     return app_data_folder() / "Program"

@@ -1,11 +1,9 @@
 # Usage: python3 -B .github/checks/platform-tests/live_errors.py
 # Live tests of what the published desktop app writes to its error log and shows when it cannot start or when nothing
 # reads its output. host-questions tests the errors of an app that starts. Each test here starts the app that
-# DESKTOP_APP names with a fault in its surroundings. An error has to stand in the error log once, with its time. The
-# tests run on each system, on Linux in the session that linux_session.sh starts and on macOS with the Accessibility
-# permission, and need psutil from PyPI.
+# DESKTOP_APP names with a fault in its surroundings. An error has to stand in the error log once. The tests run on
+# macOS with the Accessibility permission, and need psutil from PyPI.
 import subprocess
-import sys
 import unittest
 from pathlib import Path
 
@@ -13,14 +11,13 @@ from desktop.app_messages import OK, app_messages
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
 from desktop.saving_result import SavingResult
-from driver.app_data import app_data_folder, web_views_folder
+from driver.app_data import app_data_folder
 from driver.clock import Clock
 from driver.desktop_executable import desktop_executable
 from driver.error_log import marked_error_log
 from driver.launched_process import LaunchedProcess
 from driver.phases import SPLASH_SHOWN
 from driver.synchronizer import wait_until
-from driver.systems import WINDOWS
 
 # What the error log says when nothing takes the output of the app any more.
 NO_READER = "The standard output of the app takes no more lines"
@@ -29,9 +26,6 @@ NO_READER = "The standard output of the app takes no more lines"
 NOT_STARTED = "Palworld Randomizer could not start."
 NOT_WRITTEN = "The app cannot write to"
 FAILED = 1
-
-# The time at the start of an entry of the error log.
-TIME = r"^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\n"
 
 # The seconds in which a second entry of the same error would come.
 SECOND_ENTRY_SECONDS = 2
@@ -74,7 +68,7 @@ class FailedStartTests(unittest.TestCase):
         app = LaunchedProcess(desktop_executable())
         app.start()
         self.addCleanup(app.stop)
-        messages = app_messages(app.process_id, self.clock, self.addCleanup)
+        messages = app_messages(self.clock)
 
         try:
             text, buttons = messages.wait_for_message(START_SECONDS)
@@ -91,16 +85,6 @@ class FailedStartTests(unittest.TestCase):
     def test_a_start_without_a_data_folder_says_why_it_fails(self) -> None:
         self.block(app_data_folder())
         self.check_failed_start()
-
-    # An app that cannot start but can write its error log says there too why.
-    @unittest.skipUnless(sys.platform == WINDOWS, "On Linux and macOS the app itself writes nothing else.")
-    def test_a_failed_start_is_logged(self) -> None:
-        self.block(web_views_folder())
-        log = marked_error_log()
-        self.check_failed_start()
-        entry, = log.new_entries()
-        self.assertRegex(entry, TIME)
-        self.assertEqual(1, entry.count(f"{NOT_STARTED} {NOT_WRITTEN}"))
 
 
 # An app whose output nothing reads any more.

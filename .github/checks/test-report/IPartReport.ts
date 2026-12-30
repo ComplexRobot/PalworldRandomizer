@@ -16,4 +16,7 @@ export interface IPartReport {
 
     /** How often the part repeated input to a dialog or a window drag of the system. */
     readonly RepeatedInputs: number;
+
+    /** What else the summary has to say, such as which check repeated an input. It fails nothing. */
+    readonly Notes?: readonly string[];
 }

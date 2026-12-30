@@ -1,0 +1,129 @@
+import { spawnSync } from "node:child_process";
+import Path from "node:path";
+import type { IAppStart } from "../driver/IAppStart.ts";
+import type { IMachine } from "../driver/IMachine.ts";
+import { Limits } from "../driver/Limits.ts";
+import { ProbeOrder } from "../driver/ProbeOrder.ts";
+import type { RunningApp } from "../driver/RunningApp.ts";
+import { LookFor } from "../driver/Waits.ts";
+import { EndFailedStart } from "./EndFailedStart.ts";
+import { HelperOrder } from "./HelperOrder.ts";
+import { WindowsApp } from "./WindowsApp.ts";
+import { WindowsHelper } from "./WindowsHelper.ts";
+
+/** The steps that let go of the left and the right button and of the keys Control and Shift. */
+const _release = "u1 u3 K17 K16";
+
+/** A move of the pointer to a point beside the window of the app and above the taskbar. */
+const _rest = "m1018,700";
+
+/** The point, for the order that names the window there. */
+const _restPoint = "1018,700";
+
+/** The kinds of windows that Explorer shows as the desktop. */
+const _desktopKinds: readonly string[] = ["SysListView32", "SHELLDLL_DefView", "WorkerW", "Progman"];
+
+/** The kinds of the popups of Explorer: the snap layouts, and one that stayed open in the tests. */
+const _popupKinds: readonly string[] = ["Xaml_WindowedPopupClass", "Microsoft.UI.Content.PopupWindowSiteBridge"];
+
+/** The one screen of a machine with Windows. */
+export class WindowsMachine implements IMachine {
+    /** IMachine. */
+    public Source: WindowsHelper;
+
+    /** IMachine. WebView2 opens on no other desktop than that of the user, so nothing can hide an app. */
+    public readonly HidesApps = false;
+
+    /** What Notes gives. */
+    private readonly _notes: string[] = [];
+
+    /** The program of the app. */
+    private readonly _program: string;
+
+    /** The program of native/Windows/Helper.rs. */
+    private readonly _helper: string;
+
+    /** Starts the helper with the window of the drags from the folder that tools.sh filled. */
+    public constructor(program: string, tools: string) {
+        this._program = program;
+        this._helper = Path.join(tools, "Helper.exe");
+        this.Source = new WindowsHelper(this._helper);
+    }
+
+    /** IMachine. */
+    public get Notes(): readonly string[] {
+        return this._notes;
+    }
+
+    /** IMachine. */
+    public async Renew(): Promise<void> {
+        // The old helper can hang or have ended, so nothing asks it for anything.
+        this.Source.Close();
+        this.Source = new WindowsHelper(this._helper);
+        await this.Source.Order(ProbeOrder.SendInput, _release);
+        await this.Rest();
+        await this.Source.Order(HelperOrder.SetScale, "0");
+        await this.Source.Order(HelperOrder.SetContrast, "0");
+    }
+
+    /** IMachine. */
+    public async Rest(): Promise<void> {
+        await this.Source.Order(ProbeOrder.SendInput, _rest);
+    }
+
+    /** IMachine. */
+    public async Start(start: IAppStart): Promise<RunningApp> {
+        await this.Rest();
+        const app = await WindowsApp.Start(this._program, this._helper, start);
+
+        try {
+            await this.Uncover(app);
+        } catch (error: unknown) {
+            throw await EndFailedStart(app, error);
+        }
+
+        return app;
+    }
+
+    /** IMachine. */
+    public StartApart(start: IAppStart): Promise<RunningApp> {
+        return WindowsApp.Start(this._program, this._helper, start);
+    }
+
+    /** Ends the helper. */
+    public Close(): void {
+        this.Source.Close();
+    }
+
+    /** Puts the window of the app in front once its splash shows, and replaces an Explorer that covers it. */
+    private async Uncover(app: WindowsApp): Promise<void> {
+        await app.Phase("SplashShown");
+        const above = await app.WindowsAbove();
+
+        if (_popupKinds.some(kind => above.includes(kind))) {
+            const note = `The driver replaced the Explorer of Windows, which covered the app: ${above}`;
+            console.log(note);
+            this._notes.push(note);
+            await this.RenewExplorer();
+        }
+
+        // A user who opens the app gives it the keys. Windows can refuse them to an app that a program opens.
+        if (!app.State.IsActive) {
+            await app.BringToFront();
+        }
+    }
+
+    /**
+     * Starts a new Explorer. The old one can keep a popup open over the place where the apps open, which takes the
+     * clicks there. On the machines of GitHub, Windows starts no new one by itself. A new one takes the front while it
+     * starts, so this waits until it waits for input.
+     */
+    private async RenewExplorer(): Promise<void> {
+        spawnSync("taskkill", ["/F", "/IM", "explorer.exe"], { timeout: Limits.Step });
+        spawnSync("powershell.exe", ["-NoProfile", "-Command",
+            `(Start-Process explorer.exe -PassThru).WaitForInputIdle(${String(Limits.Step)})`],
+        { timeout: Limits.Load });
+        await LookFor("the desktop of a new Explorer", async () =>
+            _desktopKinds.includes(await this.Source.Order(HelperOrder.TellKind, _restPoint)), () => "", Limits.Load);
+    }
+}

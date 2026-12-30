@@ -855,6 +855,9 @@ FILES = {
     "settings.ini": lambda: settings(GAME_VERSION),
     # The same with another game version and a settings file that is not compressed.
     LATER_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION),
+    # Passes the test and the loading, which lasts because of the many Pals.
+    "archive_many_pals.pak": lambda: made_up_archive(later_pals={f"MadeUpPal{number}": {"IsPal": 1,
+        "ZukanIndex": number, "Hp": 70} for number in range(2, 10000)}),
     # As after an update of the game: another version, and a new column that only the row of the second Pal uses.
     UPDATED_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
         {"MadeUpLaterPal": {"IsPal": 1, NEW_COLUMN: 1}}),

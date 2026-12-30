@@ -1,8 +1,5 @@
 # Live tests of the tab strip of the published desktop app: its tabs, its keys and the buttons at its end.
 # live_desktop.py runs them.
-import sys
-import unittest
-
 from cases.case_context import TAB_WORDS
 from cases.entry_kind import EntryKind
 from cases.geometry import lies_in
@@ -11,13 +8,12 @@ from cases.shortcut_cases import tab_keys_work_in_turn
 from cases.supplies import Supplies
 from cases.tab_cases import (control_click_leaves_the_tab_open, double_click_on_a_close_button_closes_one_tab,
     drag_first_tab_after_second, dragging_a_tab_reorders_the_tabs, menu_of_a_tab_moves_it,
-    middle_click_on_the_selected_tab_pastes_nothing, release_over_another_window_ends_the_drag, sweep_over_tabs)
+    release_over_another_window_ends_the_drag, sweep_over_tabs)
 from cases.window_cases import TOLERANCE, first_row_ends_with_the_buttons, strip_leaves_the_window_buttons_clear
 from desktop.window_steps import place
 from desktop.window_test_case import DRAG, SHRINK_WINDOW, WindowTestCase
 from driver.point import Point
 from driver.rectangle import Rectangle
-from driver.systems import LINUX
 
 # How many tabs a test adds so that their rows alone are higher than the least window.
 TABS_OVER_THE_WINDOW = 24
@@ -39,12 +35,6 @@ class TabTests(WindowTestCase):
     def test_the_keys_bring_back_a_tab_and_go_from_tab_to_tab(self) -> None:
         with self.session() as session:
             tab_keys_work_in_turn(self.shared_steps(session))
-
-    # A middle click on the selected tab closes it and pastes nothing into the page that shows then.
-    @unittest.skipUnless(sys.platform == LINUX, "Only Linux pastes on a middle click.")
-    def test_a_middle_click_on_the_selected_tab_pastes_nothing(self) -> None:
-        with self.session() as session:
-            middle_click_on_the_selected_tab_pastes_nothing(self.shared_steps(session))
 
     # A double-click on the X of a tab closes that tab alone and leaves the window as it is.
     def test_a_double_click_on_the_x_of_a_tab_closes_it_alone(self) -> None:
