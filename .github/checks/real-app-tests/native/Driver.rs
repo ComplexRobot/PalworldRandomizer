@@ -4,11 +4,8 @@ use serde::Serialize;
 use serde_json::json;
 use std::collections::HashMap;
 use std::fmt::Display;
-use std::io::{Error, Write};
+use std::io::{self, Write};
 use std::sync::{Mutex, PoisonError};
-
-/// The value of an order that is done and has nothing to tell.
-pub const Nothing: &str = "null";
 
 /// Where the lines for the driver go. Several threads write them.
 pub(crate) struct Driver<Output: Write> {
@@ -40,7 +37,7 @@ impl<Output: Write> Driver<Output> {
     /// Sends the line. Nobody needs it once the driver ended.
     fn Send(&self, line: &impl Serialize) {
         let mut output = self._output.lock().unwrap_or_else(PoisonError::into_inner);
-        let text = serde_json::to_string(line).map_err(Error::other);
+        let text = serde_json::to_string(line).map_err(io::Error::other);
         let written = text.and_then(|text| output.write_all(format!("{text}\n").as_bytes()));
 
         if let Err(failure) = written.and_then(|()| output.flush()) {

@@ -66,6 +66,7 @@ export class MacDragSource implements IDragSource {
     public async End(): Promise<void> {
         await this.Hear("ended");
         this._running.Process.stdin?.write("hide\n");
+        await this.Hear("hidden");
     }
 
     /** Ends the program. */

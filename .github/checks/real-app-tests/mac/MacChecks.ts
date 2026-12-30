@@ -33,7 +33,7 @@ const _greenKinds: readonly string[] = ["AXFullScreenButton", "AXZoomButton"];
 /** The distance between the middle of a button of the system and its right edge. */
 const _buttonRadius = 6;
 
-/** The most pixels between the middle of the buttons and that of the tabs. */
+/** The most pixels between the middle of the buttons and that of the row of the tabs. */
 const _heightError = 2;
 
 /** The scale of the page after three presses of the key that enlarges it. */
@@ -153,9 +153,10 @@ export const MacChecks: readonly ICheck[] = [
             const system = MacAppOf(app);
             await RequireRoomForButtons(app, system);
             const { CloseButton: close, ZoomButton: zoom } = system.State;
-            const [, middle] = await app.Spot("[role=tab]");
+            // A tab stands at the bottom of its row, and the buttons in the middle of it.
+            const [, middle] = await app.Spot(".strip-entry");
             Assert.ok([close, zoom].every(button => button !== null && Math.abs(button[1] - middle) <= _heightError),
-                `the buttons at ${String(close)} and ${String(zoom)} beside tabs at the height ${String(middle)}`);
+                `the buttons at ${String(close)} and ${String(zoom)}, and the row at the height ${String(middle)}`);
             await app.Shortcut("=", "=", "=");
             await app.WaitForScale(_largeScale);
             await RequireRoomForButtons(app, system);

@@ -2,10 +2,13 @@
 
 use crate::Dialog::Dialog;
 use crate::WindowState::WindowState;
-use objc2::MainThreadMarker;
 use objc2::rc::Retained;
+use objc2::runtime::AnyObject;
+use objc2::{MainThreadMarker, MainThreadOnly as _};
 use objc2_app_kit::{NSApplication, NSEvent, NSOpenPanel, NSSavePanel, NSScreen, NSWindow, NSWindowButton};
-use objc2_foundation::{NSPoint, NSRect, NSURL};
+use objc2_core_foundation::CFRetained;
+use objc2_core_graphics::{CGWindowListCopyWindowInfo, CGWindowListOption};
+use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSPoint, NSRect, NSString, NSURL, ns_string};
 use objc2_web_kit::WKWebView;
 use serde::Serialize;
 
@@ -66,6 +69,31 @@ impl MacWindowState {
             },
         })
     }
+}
+
+/// The corner of the window by the window server, and by AppKit in the app, which follows later. Gives none for the
+/// server when it does not know the window.
+pub(super) fn PlacesOf(window: &NSWindow) -> [Option<(i32, i32)>; 2] {
+    let screen = NSScreen::screens(window.mtm()).firstObject();
+    let corner = screen.map(|screen| CornerOf(window.frame(), screen.frame().size.height));
+    let app = corner.map(|corner| (corner.x as i32, corner.y as i32));
+    [ServerPlaceOf(window), app]
+}
+
+/// The corner of the window by the window server.
+fn ServerPlaceOf(window: &NSWindow) -> Option<(i32, i32)> {
+    let number = window.windowNumber().try_into().ok()?;
+    let list = CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, number)?;
+    // SAFETY: An array of Core Foundation is one of Foundation too, and this one holds a dictionary for each window. The
+    // new owner takes over the count of the old one.
+    let list = unsafe {
+        let list = CFRetained::into_raw(list).as_ptr();
+        Retained::from_raw(list.cast::<NSArray<NSDictionary<NSString, AnyObject>>>())
+    }?;
+    let place = list.firstObject()?.objectForKey(ns_string!("kCGWindowBounds"))?;
+    let place = place.downcast::<NSDictionary>().ok()?;
+    let read = |name: &NSString| Some(place.objectForKey(name)?.downcast::<NSNumber>().ok()?.as_f64() as i32);
+    Some((read(ns_string!("X"))?, read(ns_string!("Y"))?))
 }
 
 /// The upper left corner of the frame. The driver counts from the top of the screen, and AppKit from its bottom.

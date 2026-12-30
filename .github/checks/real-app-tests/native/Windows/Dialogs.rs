@@ -1,14 +1,14 @@
 //! The dialogs for a file and the messages of the app.
 
 use crate::Dialog::Dialog;
-use crate::Windows::Window::{Ask, ChildOf, KindOf, TextIn, TextOf, WindowsIn};
+use crate::Windows::Window::{Ask, ChildOf, IsShown, KindOf, TextIn, TextOf, ThreadOf, WindowsIn};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
 use windows::Win32::System::Com::{CLSCTX_INPROC_SERVER, COINIT_MULTITHREADED, CoCreateInstance, CoInitializeEx};
 use windows::Win32::UI::Accessibility::{CUIAutomation, IUIAutomation, TreeScope_Descendants};
 use windows::Win32::UI::WindowsAndMessaging::{
     BN_CLICKED, CB_GETCOUNT, CB_GETCURSEL, CB_GETLBTEXT, CB_GETLBTEXTLEN, CB_SETCURSEL, CBN_SELCHANGE, GA_ROOT,
     GUITHREADINFO, GetAncestor, GetDlgCtrlID, GetDlgItem, GetForegroundWindow, GetGUIThreadInfo, GetParent,
-    GetWindowThreadProcessId, IsWindowVisible, PostMessageW, WM_COMMAND, WM_SETTEXT,
+    PostMessageW, WM_COMMAND, WM_SETTEXT,
 };
 use windows::core::{HSTRING, Result};
 
@@ -46,11 +46,9 @@ pub(super) fn Describe(dialog: HWND) -> Dialog {
         };
     }
 
-    // SAFETY: The function only looks up whether the window shows.
-    let isShown = |&part: &HWND| unsafe { IsWindowVisible(part) }.as_bool();
     let parts = WindowsIn(dialog)
         .into_iter()
-        .filter(isShown)
+        .filter(|&part| IsShown(part))
         .map(|part| (KindOf(part), TextOf(part)));
     let parts: Vec<_> = parts.filter(|(_, text)| !text.is_empty()).collect();
     let textsOf = |own: &'static str| {
@@ -139,7 +137,7 @@ fn HasKeys(window: HWND) -> bool {
 
     // SAFETY: The functions only look up windows, and write into the variable alone.
     unsafe {
-        GetGUIThreadInfo(GetWindowThreadProcessId(window, None), &raw mut info).is_ok()
+        GetGUIThreadInfo(ThreadOf(window), &raw mut info).is_ok()
             && info.hwndFocus == window
             && GetForegroundWindow() == GetAncestor(window, GA_ROOT)
     }

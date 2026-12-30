@@ -5,6 +5,7 @@ mod Control;
 pub mod DragSource;
 mod Input;
 mod MacWindowState;
+mod Marks;
 pub mod NetworkAlert;
 mod Preload;
 mod Probe;

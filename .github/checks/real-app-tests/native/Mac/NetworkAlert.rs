@@ -2,6 +2,7 @@
 //! and shows on some new machines of GitHub.
 
 use crate::Mac::Control::Control;
+use objc2_app_kit::NSRunningApplication;
 use std::error::Error;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -19,35 +20,53 @@ const _limit: Duration = Duration::from_secs(10);
 const _lookPause: Duration = Duration::from_millis(100);
 
 /// Presses Don't Allow on each such alert of the process that shows the alerts of macOS, until none is left. Passes
-/// without an alert.
+/// without an alert, and fails when macOS does not tell in time whether there is one.
 pub fn Refuse(process: i32) -> Result<(), Box<dyn Error>> {
     let program = Control::OfProcess(process);
     let start = Instant::now();
 
-    while let Some(alert) = FindAlert(&program) {
+    loop {
+        let refused = RefuseOne(&program);
+
+        if matches!(refused, Ok(false)) {
+            return Ok(());
+        }
+
+        // The process ends after its last alert at times.
+        if refused.is_err() && NSRunningApplication::runningApplicationWithProcessIdentifier(process).is_none() {
+            return Ok(());
+        }
+
         if start.elapsed() > _limit {
+            refused?;
             return Err("The alert about local networks stays on the screen.".into());
         }
 
-        let button = alert
-            .Parts("AXChildren")
-            .into_iter()
-            .find(|part| part.IsOfRole("AXButton") && part.Text("AXTitle").as_deref() == Some(_refusal));
-        button
-            .ok_or("The alert about local networks has no button that refuses.")?
-            .Press()?;
-        println!("Refused an alert about local networks.");
         sleep(_lookPause);
     }
-
-    Ok(())
 }
 
-/// The first window of the program that holds the text of the alert.
-fn FindAlert(program: &Control) -> Option<Control> {
-    program.Parts("AXWindows").into_iter().find(|window| {
-        let parts = window.Parts("AXChildren");
-        let texts = parts.iter().filter_map(|part| part.Text("AXValue"));
-        texts.into_iter().any(|text| text.contains(_alertText))
-    })
+/// Presses the button of the first alert. Gives whether there was one.
+fn RefuseOne(program: &Control) -> Result<bool, Box<dyn Error>> {
+    let alert = program.FindIn("AXWindows", |window| Ok(IsAlert(&window)?.then_some(window)))?;
+    let Some(alert) = alert else {
+        return Ok(false);
+    };
+    let button = alert.FindIn("AXChildren", |part| {
+        let isRefusal = part.IsOfRole("AXButton")? && part.Text("AXTitle")?.as_deref() == Some(_refusal);
+        Ok(isRefusal.then_some(part))
+    })?;
+    button
+        .ok_or("The alert about local networks has no button that refuses.")?
+        .Press()?;
+    println!("Refused an alert about local networks.");
+    Ok(true)
+}
+
+/// Whether the window holds the text of the alert.
+fn IsAlert(window: &Control) -> Result<bool, Box<dyn Error>> {
+    let text = window.FindIn("AXChildren", |part| {
+        Ok(part.Text("AXValue")?.filter(|text| text.contains(_alertText)))
+    })?;
+    Ok(text.is_some())
 }

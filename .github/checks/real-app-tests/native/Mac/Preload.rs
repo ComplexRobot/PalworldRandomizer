@@ -2,6 +2,7 @@
 //! others and never takes the keys.
 
 use crate::Mac::Probe::{Probe, World};
+use crate::Probing::{ReadScript, SocketVariable};
 use block2::RcBlock;
 use objc2::ffi::imp_implementationWithBlock;
 use objc2::rc::Retained;
@@ -14,7 +15,6 @@ use objc2_web_kit::{WKUserScript, WKUserScriptInjectionTime, WKWebView, WKWebVie
 use std::cell::Cell;
 use std::env::{remove_var, var_os};
 use std::error::Error;
-use std::fs::read_to_string;
 use std::mem::transmute;
 use std::os::unix::net::UnixStream;
 
@@ -33,7 +33,7 @@ extern "C" fn Load() {
         remove_var("DYLD_INSERT_LIBRARIES");
     }
 
-    let stream = var_os("PROBE_SOCKET").map(UnixStream::connect);
+    let stream = var_os(SocketVariable).map(UnixStream::connect);
 
     if let Some(Err(failure)) = stream.map(|stream| Prepare(stream?)) {
         eprintln!("The probe does not work: {failure}");
@@ -58,7 +58,7 @@ fn FollowFirstView(stream: UnixStream) -> Result<(), Box<dyn Error>> {
         .ok_or("WebKit makes its views in another way.")?;
     // SAFETY: WebKit declares the method with these types.
     let next = unsafe { transmute::<Imp, Make>(method.implementation()) };
-    let script = read_to_string(var_os("PROBE_SCRIPT").ok_or("The driver named no script.")?)?;
+    let script = ReadScript()?;
     let stream = Cell::new(Some(stream));
     let make = RcBlock::new(
         move |view: *mut WKWebView, frame: CGRect, settings: *const WKWebViewConfiguration| {

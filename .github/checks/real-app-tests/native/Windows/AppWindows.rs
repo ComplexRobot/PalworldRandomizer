@@ -5,8 +5,11 @@ use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::WindowState::WindowState;
 use crate::Windows::Process::Process;
-use crate::Windows::Window::{Ask, ChildOf, KindOf, ProcessOf, TextIn, TopWindows, WindowsIn};
-use crate::Windows::{Dialogs, Input};
+use crate::Windows::Window::{
+    Ask, ChildOf, Describe, IsShown, KindOf, PlaceOf, ProcessOf, TextIn, ThreadOf, TopWindows, WindowsAbove, WindowsIn,
+};
+use crate::Windows::{Dialogs, DragSource, Input, Rest};
+use std::error;
 use std::io::{self, Error, Stdout};
 use std::sync::{Arc, Mutex, PoisonError};
 use windows::Win32::Foundation::{HWND, POINT, RECT};
@@ -14,8 +17,7 @@ use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetWindow,
-    GetWindowRect, GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindowVisible, IsZoomed, SC_RESTORE,
-    SW_MINIMIZE, SetForegroundWindow, ShowWindowAsync, WM_NULL, WM_SYSCOMMAND,
+    GetWindowTextW, IsIconic, IsZoomed, SC_RESTORE, SW_MINIMIZE, SetForegroundWindow, ShowWindowAsync, WM_SYSCOMMAND,
 };
 
 /// The kind of the window in which Tao, the window library of the app, takes the messages of its threads. It counts as
@@ -33,9 +35,6 @@ const _webView: &str = "msedgewebview2.exe";
 
 /// The number of a key that does nothing.
 const _nothing: u32 = 135;
-
-/// The most milliseconds of the wait until a window took its messages.
-const _meetWait: u32 = 1000;
 
 /// The most milliseconds of the wait until the window is back.
 const _restoreWait: u32 = 5000;
@@ -78,21 +77,33 @@ impl AppWindows {
         told.Tell(&self._driver, StateOf(self.Find()));
     }
 
-    /// Waits until the app and its web view took what came before, and tells the state after it.
-    pub(super) fn Settle(&self) {
-        if let Some(window) = self.Find().Window {
-            let windows = [window].into_iter().chain(WindowsIn(window));
-            windows.for_each(|window| {
-                Ask(window, WM_NULL, 0, 0, _meetWait);
-            });
-        }
-
+    /// Waits until the app, its web view and the window of a drag took all input before this call, and tells the state
+    /// after it. Gives an error when that takes too long.
+    pub(super) fn Settle(&self) -> Result<(), Box<dyn error::Error>> {
+        let found = self.Find();
+        let shown = found.Window.into_iter().chain(found.Dialogs);
+        let own = shown.flat_map(|window| [window].into_iter().chain(WindowsIn(window)));
+        let sources = TopWindows()?
+            .into_iter()
+            .filter(|&window| KindOf(window) == DragSource::Kind);
+        Rest::WaitFor(&own.chain(sources).collect::<Vec<_>>())?;
         self.Look();
+        Ok(())
     }
 
     /// The first open dialog or message.
     pub(super) fn OpenDialog(&self) -> Option<HWND> {
         self.Find().Dialogs.first().copied()
+    }
+
+    /// The windows of all programs that show above that of the app, the front one first, each on a line.
+    pub(super) fn Above(&self) -> io::Result<String> {
+        let window = self
+            .Find()
+            .Window
+            .ok_or_else(|| Error::other("The app shows no window."))?;
+        let above = WindowsAbove(window)?.into_iter();
+        Ok(above.map(|other| format!("{}\n", Describe(other))).collect())
     }
 
     /// Brings the window to the front. Windows lets a program do that when an input that this one sent was the last of
@@ -144,13 +155,11 @@ impl AppWindows {
 
     /// The windows of the app now.
     fn Find(&self) -> Found {
-        // SAFETY: The function only looks up whether the window shows.
-        let isShown = |window: &HWND| unsafe { IsWindowVisible(*window) }.as_bool();
         let mut found = Found::default();
         let windows = TopWindows().unwrap_or_default();
         windows
             .into_iter()
-            .filter(isShown)
+            .filter(|&window| IsShown(window))
             .for_each(|window| self.Sort(window, &mut found));
         found
     }
@@ -189,14 +198,6 @@ fn IsList(window: HWND, process: u32) -> bool {
         && PlaceOf(window).is_some_and(|place| place.right > place.left && place.bottom > place.top)
 }
 
-/// The place of the window on the screen, or none for a window that is gone.
-fn PlaceOf(window: HWND) -> Option<RECT> {
-    let mut place = RECT::default();
-    // SAFETY: The function writes into the variable alone.
-    unsafe { GetWindowRect(window, &raw mut place) }.ok()?;
-    Some(place)
-}
-
 /// What Windows says of the found windows. An app that could not start has only a message.
 fn StateOf(found: Found) -> WindowState {
     let state = found.Window.map(StateOfWindow).unwrap_or_default();
@@ -226,7 +227,7 @@ fn StateOfWindow(window: HWND) -> WindowState {
     let (isKnown, length, isMaximized, isMinimized) = unsafe {
         let isKnown = GetClientRect(window, &raw mut inside).is_ok()
             && ClientToScreen(window, &raw mut corner).as_bool()
-            && GetGUIThreadInfo(GetWindowThreadProcessId(window, None), &raw mut info).is_ok();
+            && GetGUIThreadInfo(ThreadOf(window), &raw mut info).is_ok();
         let length = GetWindowTextW(window, &mut title);
         (isKnown, length, IsZoomed(window).as_bool(), IsIconic(window).as_bool())
     };

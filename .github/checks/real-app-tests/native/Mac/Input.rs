@@ -7,6 +7,7 @@ use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGEventType,
     CGMouseButton,
 };
+use std::error::Error;
 
 /// A button of the mouse, with the events that it makes.
 #[derive(Clone, Copy)]
@@ -45,6 +46,9 @@ const _right: MouseButton = MouseButton {
     Dragged: CGEventType::RightMouseDragged,
 };
 
+/// A key that no keyboard of a Mac has and no program knows. Its release marks a place among the input.
+const _markKey: u16 = 90;
+
 /// Sends input where that of a mouse and a keyboard enters the system.
 pub(super) struct Input {
     /// The source of the events.
@@ -55,6 +59,12 @@ pub(super) struct Input {
     _held: Option<MouseButton>,
     /// The modifiers that are down, which each event tells too.
     _modifiers: CGEventFlags,
+    /// Whether input went out that the app may not have taken yet.
+    _isOpen: bool,
+    /// Whether the pointer moved with a pressed button since the last mark after a release.
+    _isDrag: bool,
+    /// The number of the last mark.
+    _mark: i64,
 }
 
 impl Input {
@@ -67,6 +77,9 @@ impl Input {
             _point: CGPoint::ZERO,
             _held: None,
             _modifiers: CGEventFlags::empty(),
+            _isOpen: false,
+            _isDrag: false,
+            _mark: 0,
         }
     }
 
@@ -84,15 +97,61 @@ impl Input {
             };
 
             if let Some(event) = event {
-                CGEvent::set_flags(Some(&event), self._modifiers);
-                CGEvent::post(CGEventTapLocation::HIDEventTap, Some(&event));
+                self._isOpen = true;
+                self.Post(&event);
             }
         }
+    }
+
+    /// Whether the app may still have to take some of the input.
+    pub(super) fn IsOpen(&self) -> bool {
+        self._isOpen
+    }
+
+    /// Notes that the app took all input.
+    pub(super) fn Close(&mut self) {
+        self._isOpen = false;
+    }
+
+    /// Sends a mark the same way as the input, and gives its number, which is greater than those before.
+    pub(super) fn Mark(&mut self) -> Result<i64, Box<dyn Error>> {
+        let event = CGEvent::new_keyboard_event(self._source.as_deref(), _markKey, false);
+        let event = event.ok_or("The system makes no event for a mark.")?;
+        self._mark += 1;
+        CGEvent::set_integer_value_field(Some(&event), CGEventField::EventSourceUserData, self._mark);
+        self.Post(&event);
+        Ok(self._mark)
+    }
+
+    /// The number of the mark that the event is, or none for any other event.
+    pub(super) fn MarkOf(event: &CGEvent) -> Option<i64> {
+        let key = CGEvent::integer_value_field(Some(event), CGEventField::KeyboardEventKeycode);
+        let mark = CGEvent::integer_value_field(Some(event), CGEventField::EventSourceUserData);
+        (key == i64::from(_markKey) && mark > 0).then_some(mark)
+    }
+
+    /// Whether a button is down.
+    pub(super) fn IsHeld(&self) -> bool {
+        self._held.is_some()
+    }
+
+    /// Whether the pointer can have moved a window since the last call that came after a release.
+    pub(super) fn TakeDrag(&mut self) -> bool {
+        let isDrag = self._isDrag;
+        self._isDrag &= self._held.is_some();
+        isDrag
+    }
+
+    /// Sends the event where that of a real device enters the system.
+    fn Post(&self, event: &CGEvent) {
+        CGEvent::set_flags(Some(event), self._modifiers);
+        CGEvent::post(CGEventTapLocation::HIDEventTap, Some(event));
     }
 
     /// The event that moves the pointer to the point of the screen, which drags while a button is down.
     fn Move(&mut self, left: f64, top: f64) -> Option<CFRetained<CGEvent>> {
         self._point = CGPoint::new(left, top);
+        self._isDrag |= self._held.is_some();
         let kind = self._held.map_or(CGEventType::MouseMoved, |button| button.Dragged);
         self.MouseEvent(kind, self._held.unwrap_or(_left))
     }
