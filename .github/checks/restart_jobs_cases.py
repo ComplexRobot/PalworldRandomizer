@@ -1,6 +1,6 @@
 # Usage: python -B .github/checks/restart_jobs_cases.py, with PyYAML from PyPI on the PYTHONPATH.
 # The cases of restart_jobs.py: which jobs of a run start again, by the lists of jobs that GitHub gives, and when the
-# script sends no request. No case asks GitHub. The last one checks the names of the steps in tests.yml.
+# script sends no request. No case asks GitHub. The last one checks the steps and the time limits in tests.yml.
 import contextlib
 import io
 import unittest
@@ -71,7 +71,8 @@ class Attempts:
 class RestartCases(unittest.TestCase):
     # Each reason of the machine starts the job again, beside one that passed.
     def test_a_job_without_a_result_starts_again(self):
-        for job in (("cancelled", [], NO_MACHINE), ("failure", TEST_FAILED, LOST), ("failure", NOT_READY),
+        for job in (("cancelled", [], NO_MACHINE), ("failure", TEST_FAILED, LOST), ("cancelled", [], LIMIT),
+            ("failure", NOT_READY),
             ("cancelled", [*READY, (f"{PREPARATION}download the app", "cancelled")], LIMIT),
             ("failure", [(FIRST_STEP, "failure")])):
             with self.subTest(job=job):
@@ -190,9 +191,10 @@ class RequestCases(unittest.TestCase):
             self.posted(states=("disabled_manually",))
 
 
-# The steps of tests.yml.
+# The jobs of tests.yml.
 class StepCases(unittest.TestCase):
     # Each preparation has a time limit, so that a download that hangs ends, and comes before the first test of its job.
+    # Each job has one too, so that GitHub notices a machine that died.
     def test_each_preparation_has_a_limit_and_comes_before_the_tests(self):
         with open(".github/workflows/tests.yml", encoding=ENCODING) as file:
             jobs = yaml.safe_load(file)["jobs"]
@@ -202,6 +204,7 @@ class StepCases(unittest.TestCase):
             limits = ["timeout-minutes" in step for step in content["steps"]]
 
             with self.subTest(job=job):
+                self.assertIn("timeout-minutes", content)
                 count = sum(are_preparations)
                 self.assertGreater(count, 0)
                 self.assertEqual([True] * count, are_preparations[:count])
