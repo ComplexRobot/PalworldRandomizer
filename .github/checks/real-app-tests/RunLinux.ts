@@ -1,6 +1,6 @@
 // Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4 or Mutter>
 // Runs the checks of the real app on Linux under the window manager, and fails when one of them fails each time.
-import { chmodSync, mkdtempSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
@@ -32,8 +32,6 @@ async function RunLinux(folder = "", tools = "", manager = ""): Promise<void> {
     }
 
     const program = Path.resolve(folder, "PalworldRandomizer");
-    // An artifact of GitHub loses the right to run.
-    chmodSync(program, 0o755);
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
     const machine = await LinuxMachine.Open({ Program: program, Tools: Path.resolve(tools),
         Sessions: sessions }, manager);

@@ -3,10 +3,9 @@ import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
-import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
-import { LookFor, Within } from "../driver/Waits.ts";
+import { LookFor } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
 import { CountScript, LeaveScript } from "./PageRequests.ts";
@@ -49,7 +48,19 @@ export class MacApp extends ConnectedApp {
     public readonly Modifier = "Command";
 
     /** ISystem. */
+    public readonly HearsDragsLate = true;
+
+    /** IDesktopSystem. */
     public readonly MoveError = 0;
+
+    /**
+     * IDesktopSystem. A move that comes before macOS took the drag over leaves the window behind the pointer (#691),
+     * and nothing tells when macOS has done so.
+     */
+    public readonly DragPause = 50;
+
+    /** IDesktopSystem. */
+    public readonly TitleBarShift = 6;
 
     /** Starts the app and waits until its probe answers. */
     public static Start(start: IMacStart): Promise<MacApp> {
@@ -58,7 +69,7 @@ export class MacApp extends ConnectedApp {
             ...start.IsBehind ? { PROBE_BEHIND: "1" } : {} } }, process => new MacApp(process));
     }
 
-    /** ISystem. */
+    /** IDesktopSystem. */
     public override get State(): IMacWindowState {
         const state = super.State;
 
@@ -100,10 +111,9 @@ export class MacApp extends ConnectedApp {
         await this.Input(ChordSteps(["Command", "Shift"], "g"));
     }
 
-    /** ISystem. The dialog of macOS takes a path only from the keys, in the box that has to be open. */
-    public override async Select(path: string): Promise<void> {
+    /** Types the path into the box, and closes the box with Enter. */
+    public async TypePath(path: string): Promise<void> {
         await this.Input([...TypingSteps(path), ...ChordSteps([], "Enter")]);
-        await this.StateWith(`${path} in the dialog`, state => state.Dialogs[0]?.File === path);
     }
 
     /** RunningApp. */
@@ -119,25 +129,5 @@ export class MacApp extends ConnectedApp {
     /** RunningApp. */
     protected OrderOf(step: InputStep): string {
         return OrderOfStep(step, MacKeyCode);
-    }
-
-    /** Waits until the state passes the test. */
-    private async StateWith(what: string, test: (state: IMacWindowState) => boolean): Promise<void> {
-        const { promise, resolve } = Promise.withResolvers<null>();
-
-        /** Looks at the state. */
-        const look = (): void => {
-            if (test(this.State)) {
-                resolve(null);
-            }
-        };
-        const stop = this.Follow(look);
-        look();
-
-        try {
-            await Within(Limits.Step, `${what} in ${JSON.stringify(this.State)}`, promise);
-        } finally {
-            stop();
-        }
     }
 }

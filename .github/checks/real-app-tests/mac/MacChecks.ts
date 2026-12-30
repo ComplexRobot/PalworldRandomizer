@@ -1,8 +1,10 @@
 import Assert from "node:assert/strict";
-import { RefusedFiles } from "../checks/DroppedFile.ts";
-import { CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
+import { writeFileSync } from "node:fs";
+import Path from "node:path";
+import { DropText, RefusedFiles } from "../checks/DroppedFile.ts";
+import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
-import { WindowMoves } from "../checks/WindowMoves.ts";
+import { PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -31,6 +33,18 @@ const _greenKinds: readonly string[] = ["AXFullScreenButton", "AXZoomButton"];
 /** The distance between the middle of a button of the system and its right edge. */
 const _buttonRadius = 6;
 
+/** The most pixels between the middle of the buttons and that of the tabs. */
+const _heightError = 2;
+
+/** The scale of the page after three presses of the key that enlarges it. */
+const _largeScale = 1.5;
+
+/** The dropped text. */
+const _droppedAddress = "http://127.0.0.1:9/";
+
+/** An archive whose name stands before those of both files of the game in the dialog. */
+const _firstArchive = "Another.pak";
+
 /** The heights of the moves to the top of the screen that bring the title bar back in full screen. */
 const _heightsToTop = [80, 60, 40, 20, 10, 5, 0] as const;
 
@@ -52,19 +66,28 @@ function MacAppOf(app: App): MacApp {
     return app.System;
 }
 
-/** The left edge of the first tab on the page. */
-function FirstTabLeft(app: App): Promise<number> {
-    return app.Page(() => Math.min(...probe.All(".strip-entry").map(entry => entry.getBoundingClientRect().left)));
-}
-
 /** Moves the pointer to the top of the screen until the green button shows there, and clicks it. */
-async function LeaveFullScreen(app: App, system: MacApp): Promise<void> {
-    await LookFor("the green button at the top of the screen", async () => {
+async function LeaveFullScreen(stage: Stage, app: App, system: MacApp): Promise<void> {
+    /** Moves there, and tells whether the green button came. */
+    async function ShowButton(): Promise<boolean> {
         await app.Input(..._heightsToTop.flatMap(top => [{ Move: [400, top] }, { Pause: 5 }] as const));
         return LookFor("the green button", async () => _greenKinds.includes(await system.KindAt(_fullScreenButton)),
-            () => "", _titleBarLimit).catch(() => false);
-    });
-    await app.Input({ Move: _fullScreenButton }, { Down: 1 }, { Up: 1 });
+            () => "", _titleBarLimit).catch((error: unknown) => {
+            stage.CountRepeat(error);
+            return false;
+        });
+    }
+
+    await LookFor("the green button at the top of the screen", ShowButton);
+    await app.ClickOutside(_fullScreenButton);
+}
+
+/** Requires that the first tab stands clear of the buttons of the system. */
+async function RequireRoomForButtons(app: App, system: MacApp): Promise<void> {
+    const { Left: left, ZoomButton: button } = system.State;
+    const tab = left + await app.Page(() => probe.FirstTabLeft()) * app.Scale;
+    Assert.ok(button !== null && button[0] + _buttonRadius < tab,
+        `the first tab at ${String(tab)} lies on the buttons, whose last one is at ${String(button)}`);
 }
 
 /** Has the app end by the act, and fails unless its .NET and its page end with it. */
@@ -83,10 +106,11 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
 }
 
 /**
- * Chooses the file by its path in the open dialog, or the one beside it that the arrow key then reaches. Enter closes
- * the dialog only from the moment on that it takes the key.
+ * Chooses the file by its path in the open dialog, and then with each arrow key the file of the path behind it. Enter
+ * closes the dialog only from the moment on that it takes the key.
  */
-async function ChooseFile(stage: Stage, app: App, path: string, ...arrows: readonly string[]): Promise<void> {
+async function ChooseFile(stage: Stage, app: App, path: string,
+    ...moves: readonly (readonly [string, string])[]): Promise<void> {
     const system = MacAppOf(app);
 
     /** Counts an input that the new dialog lost. */
@@ -96,10 +120,20 @@ async function ChooseFile(stage: Stage, app: App, path: string, ...arrows: reado
 
     await RepeatInput(app, { What: "the box for a path", Limit: _pathBoxLimit, Send: () => system.OpenPathBox(),
         HasWorked: () => system.State.HasPathBox }, CountRepeat);
-    await system.Select(path);
-    await app.Keys(...arrows);
-    await RepeatInput(app, { What: "the closed dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
-        HasWorked: () => system.State.Dialogs.length === 0 }, CountRepeat);
+    await system.TypePath(path);
+    await app.Window(`${path} in the dialog`, state => state.Dialogs[0]?.File === path && !system.State.HasPathBox);
+
+    for (const [key, file] of moves) {
+        await MoveToFile(app, key, file, () => system.State.Dialogs[0]?.File, CountRepeat);
+    }
+
+    await CloseDialog(app, system, "Enter", CountRepeat);
+}
+
+/** Closes the dialog with the key, and returns once the window takes clicks and has the keys. */
+async function CloseDialog(app: App, system: MacApp, key: string, onRepeat: (problem: unknown) => void): Promise<void> {
+    await RepeatInput(app, { What: "the closed dialog", Limit: _closeLimit, Send: () => app.Keys(key),
+        HasWorked: () => system.State.Dialogs.length === 0 }, onRepeat);
     // The closed dialog fades over the window and takes the clicks until then.
     await app.Window("the window on top with the keys", state => state.IsActive && system.State.IsOnTop);
 }
@@ -116,29 +150,39 @@ export const MacChecks: readonly ICheck[] = [
         Name: "The green button opens and leaves full screen, and the tabs keep clear of the buttons in the window",
         Kind: "Window",
 
-        /** Clicks the green button twice. */
+        /** Enlarges the page, and clicks the green button twice, with a shortcut in between. */
         async Run(stage) {
             const app = await stage.NewPage();
             const system = MacAppOf(app);
-            const { Left: left, Top: top, Width: width, Height: height, ZoomButton: button } = system.State;
-            const room = await FirstTabLeft(app);
-            Assert.ok(button !== null && button[0] + _buttonRadius < left + room, "the first tab lies on the buttons");
-            await app.Input({ Move: button }, { Down: 1 }, { Up: 1 });
+            await RequireRoomForButtons(app, system);
+            const { CloseButton: close, ZoomButton: zoom } = system.State;
+            const [, middle] = await app.Spot("[role=tab]");
+            Assert.ok([close, zoom].every(button => button !== null && Math.abs(button[1] - middle) <= _heightError),
+                `the buttons at ${String(close)} and ${String(zoom)} beside tabs at the height ${String(middle)}`);
+            await app.Shortcut("=", "=", "=");
+            await app.WaitForScale(_largeScale);
+            await RequireRoomForButtons(app, system);
+            await app.Shortcut("0");
+            await app.WaitForScale(1);
+            const place = PlaceOf(await app.Settled()).join();
+            const room = await app.Page(() => probe.FirstTabLeft());
+            await app.ClickOutside(zoom ?? [0, 0]);
             await app.Window("full screen", () => system.State.IsFullScreen);
-            await app.Until("the tabs in the room of the buttons", least => Math.min(...probe.All(".strip-entry")
-                .map(entry => entry.getBoundingClientRect().left)) < least, room / 2);
-            await LeaveFullScreen(app, system);
-            await app.Window("the window as before", state => !system.State.IsFullScreen && state.Left === left
-                && state.Top === top && state.Width === width && state.Height === height);
-            await app.Until("the room beside the buttons again", least => Math.min(...probe.All(".strip-entry")
-                .map(entry => entry.getBoundingClientRect().left)) === least, room);
+            await app.Until("the tabs in the room of the buttons", least => probe.FirstTabLeft() < least, room / 2);
+            // The page gets the keys only with a click there (#857).
+            await app.Click("[role=tab]");
+            await OpenTab(app);
+            await LeaveFullScreen(stage, app, system);
+            await app.Window("the window as before", state => !system.State.IsFullScreen
+                && PlaceOf(state).join() === place);
+            await app.Until("the room beside the buttons again", least => probe.FirstTabLeft() === least, room);
         },
     },
     {
-        Name: "The empty strip moves the window exactly, and a click there leaves it",
+        Name: "The empty strip moves the window exactly, a click there leaves it, and a double click fills the screen",
         Kind: "Window",
 
-        /** Clicks and drags the strip there and back. */
+        /** Clicks and drags the strip there and back, and clicks it twice in each size of the window. */
         async Run(stage) {
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
@@ -149,6 +193,25 @@ export const MacChecks: readonly ICheck[] = [
                 await moves.FastDrag(distance);
             }
 
+            const place = PlaceOf(await app.Settled());
+            await moves.DoubleClickStrip();
+            await app.Window("the maximized window", state => state.IsMaximized && state.Width > place[2]);
+            await app.Until("the page in the maximized window", () => innerWidth === screen.availWidth);
+            await moves.DoubleClickStrip();
+            await moves.IsAt("a second double click", place);
+            await OpenTab(app);
+        },
+    },
+    {
+        Name: "A text from another program changes neither the page nor its tabs",
+        Kind: "Input",
+
+        /** Drops an address, which a web view opens in the place of its page when nobody keeps it from that. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            const pages = await app.Page(() => probe.Pages());
+            await DropText(stage.Source, app, _droppedAddress);
+            Assert.equal(await app.Page(() => probe.Pages()), pages, "the tabs after the drop");
             await OpenTab(app);
         },
     },
@@ -170,7 +233,7 @@ export const MacChecks: readonly ICheck[] = [
             await RequireEnd(stage, async (app, system) => {
                 const { CloseButton: button } = system.State;
                 Assert.ok(button !== null, "the window has no red button");
-                await app.Input({ Move: button }, { Down: 1 }, { Up: 1 });
+                await app.ClickOutside(button);
             });
         },
     },
@@ -180,17 +243,19 @@ export const MacChecks: readonly ICheck[] = [
         LoggedErrors: [RefusedFiles],
 
         /**
-         * Chooses each file, and tries to reach the mapping file in the dialog for the archive. macOS takes every file
-         * from the box for a path, so only the arrow key shows which files the dialog refuses.
+         * Chooses each file, and moves in the dialog for the archive over the mapping file to another archive and back.
+         * macOS takes every file from the box for a path, so only the arrow keys show which files the dialog refuses.
          */
         async Run(stage) {
             const user = stage.NewUser();
             const { Archive: archive, Mappings: mappings } = user.GamePaths;
+            const other = Path.join(user.GameFolder, _firstArchive);
+            writeFileSync(other, "");
             const app = await stage.Start(user);
             await app.Until("the messages of a new user", () => probe.Toasts().length === 2);
             await CloseToasts(app);
             await OpenDialog(app, GameFileNames.Archive);
-            await ChooseFile(stage, app, archive, "Up");
+            await ChooseFile(stage, app, archive, ["Up", other], ["Down", archive]);
             await WaitForFiles(app, archive, "");
             await OpenDialog(app, GameFileNames.Mappings);
             await app.Window("the folder of the archive in the dialog", state =>
@@ -199,9 +264,14 @@ export const MacChecks: readonly ICheck[] = [
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await CloseToasts(app);
-            await app.Click(".all-files-switch input");
             await OpenDialog(app, GameFileNames.Archive);
-            await ChooseFile(stage, app, archive, "Up");
+            await CloseDialog(app, MacAppOf(app), "Escape", problem => {
+                stage.CountRepeat(problem);
+            });
+            await app.Click(".all-files-switch input");
+            Assert.deepEqual(await app.Page(() => probe.FileBoxes()), [archive, mappings], "the files after Escape");
+            await OpenDialog(app, GameFileNames.Archive);
+            await ChooseFile(stage, app, archive, ["Up", mappings]);
             await WaitForFiles(app, mappings, mappings);
         },
     },

@@ -1,5 +1,6 @@
 import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
+import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -37,9 +38,6 @@ const _edgeWay = 10;
 
 /** How long the system may take to give the window the half of the screen after the release, in milliseconds. */
 const _halfLimit = 2000;
-
-/** How far above its middle a tab is pressed, which on macOS lies under the title bar, by which the user moves it. */
-const _titleBarShift = process.platform === "darwin" ? 6 : 0;
 
 /** How far inside the window a drag takes hold of an edge. */
 const _edgeInset = 2;
@@ -92,13 +90,6 @@ async function DragEdges(app: App, moves: WindowMoves): Promise<void> {
             await moves.IsAt(what, goal);
         }
     }
-}
-
-/** Clicks the point twice, the second time once the page took the first click. */
-async function DoubleClick(app: App, point: readonly [number, number]): Promise<void> {
-    await app.ClickAt(point);
-    await app.Until("the first click", () => probe.Heard.some(event => event.Type === "mouseup"));
-    await app.Input({ Down: 1 }, { Up: 1 });
 }
 
 /** Requires that the window is maximized and that its page has the size and shows the button that restores it. */
@@ -205,9 +196,9 @@ export const WindowChecks: readonly ICheck[] = [
             await RequireNoMenu(app);
             await app.ClickWindowButton("Restore");
             await moves.IsAt("a click on the button Restore", before);
-            await DoubleClick(app, await moves.EmptyStrip());
+            await moves.DoubleClickStrip();
             await RequireMaximized(app);
-            await DoubleClick(app, await moves.EmptyStrip());
+            await moves.DoubleClickStrip();
             await moves.IsAt("a second double-click", before);
             const area = await app.Spot(".move-area");
 
@@ -261,7 +252,7 @@ export const WindowChecks: readonly ICheck[] = [
             await app.Click(".window-button", "Minimize");
             await app.Window("the minimized window without the keys", state => state.IsMinimized && !state.IsActive);
             await app.Until("a page that goes on", () => probe.All("[role=tab]").length === 1);
-            await app.System.Restore();
+            await ControlsOf(app.System).Restore();
             await app.Window("the window back at its place", state => !state.IsMinimized && state.IsActive
                 && PlaceOf(state).join() === before.join());
             await app.Until("the page with the keys", () => probe.KeepsKeys);
@@ -277,10 +268,10 @@ export const WindowChecks: readonly ICheck[] = [
         async Run(stage) {
             const running = await stage.Launch(stage.NewUserWithFiles());
             await running.Phase("SplashShown");
-            await running.Minimize();
+            await ControlsOf(running).Minimize();
             Assert.equal(running.PhaseCount("UIShown"), 0, "the page showed before the window was minimized");
             await running.Phase("PageAnswered");
-            await running.Restore();
+            await ControlsOf(running).Restore();
             const app = await stage.Use(running);
             Assert.deepEqual([app.System.State.Width, app.System.State.Height], _startSize);
             await OpenTab(app);
@@ -289,6 +280,7 @@ export const WindowChecks: readonly ICheck[] = [
     {
         Name: "A drag docks a tab and brings it back, also with the release right after the last move",
         Kind: "Window",
+        IsForMac: true,
 
         /** Drags a tab within the window, which has to stay, and out of it. */
         async Run(stage) {
@@ -301,13 +293,14 @@ export const WindowChecks: readonly ICheck[] = [
             const before = PlaceOf(await app.Settled());
             const [left, top, width, height] = before;
             const middle = top + Math.round(height / 2);
+            const { TitleBarShift: shift } = app.System;
             const [tabLeft, tabTop] = await app.Spot("[role=tab]");
-            await app.Press([tabLeft, tabTop - _titleBarShift]);
+            await app.Press([tabLeft, tabTop - shift]);
             // The app has to dock with what the last move tells, because no other one follows.
             await app.Input({ Move: [left + 40, middle] }, { Up: 1 });
             await app.Until("the first page docked beside the second", () => probe.Pages().endsWith("one* | two"));
             const [fromLeft, fromTop] = await app.Spot("[role=tab]");
-            await app.Press([fromLeft, fromTop - _titleBarShift]);
+            await app.Press([fromLeft, fromTop - shift]);
             await app.Input(...[0.25, 0.5, 0.75, 1].flatMap((part): readonly InputStep[] => [{ Pause: 2 }, { Move: [
                 Math.round(fromLeft + (left + width / 2 - fromLeft) * part),
                 Math.round(fromTop + (middle - fromTop) * part),

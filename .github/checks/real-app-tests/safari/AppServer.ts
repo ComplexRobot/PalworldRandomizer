@@ -1,20 +1,16 @@
 import { readFileSync, statSync } from "node:fs";
-import { createServer, type RequestListener, type Server } from "node:http";
+import type { RequestListener } from "node:http";
 import { stripTypeScriptTypes } from "node:module";
 import Path from "node:path";
+import { ContentTypeOf } from "../../web-server/ContentTypeOf.ts";
+import { LocalServer } from "../../web-server/LocalServer.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
-import { ServerAddress } from "./ServerAddress.ts";
 
 /** The folder of the app on its web server. */
 const _root = "PalworldRandomizer/";
 
 /** The page of the app. */
 const _pageFile = "index.html";
-
-/** The type of the files of each name extension that a browser needs to know. */
-const _types: Readonly<Record<string, string>> = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css",
-    ".wasm": "application/wasm", ".json": "application/json", ".png": "image/png", ".ico": "image/x-icon",
-    ".ttf": "font/ttf" };
 
 /** Serves the published browser version with the probe and the link to the driver in its page. */
 export class AppServer {
@@ -28,7 +24,7 @@ export class AppServer {
     private readonly _page: string;
 
     /** The open servers. */
-    private readonly _servers: Server[] = [];
+    private readonly _servers: LocalServer[] = [];
 
     /** Serves the publication, whose page connects to the address. */
     public constructor(publication: string, link: string) {
@@ -41,33 +37,29 @@ export class AppServer {
 
     /** Serves the app under a port of its own, where Safari has no data of a page before, and gives the address. */
     public async Serve(): Promise<string> {
-        return `${ServerAddress(await this.Listen(this.Answer))}${_root}`;
+        return `${await this.Listen(this.Answer)}${_root}`;
     }
 
-    /** Serves a page without the app, which Safari shows before the first check, and gives the address. */
-    public async ServeEmptyPage(): Promise<string> {
-        return ServerAddress(await this.Listen((request, response) => {
-            response.writeHead(request.url === "/" ? 200 : 404, { "Content-Type": _types[".html"] });
+    /** Serves a page without the app, which Safari shows before and after each check, and gives the address. */
+    public ServeEmptyPage(): Promise<string> {
+        return this.Listen((request, response) => {
+            response.writeHead(request.url === "/" ? 200 : 404, { "Content-Type": ContentTypeOf(_pageFile) });
             response.end(`<!DOCTYPE html><title>Start</title>${this._scripts}`);
-        }));
+        });
     }
 
     /** Closes each port. */
     public Close(): void {
         this._servers.forEach(server => {
-            server.close();
-            server.closeAllConnections();
+            server.Close();
         });
     }
 
-    /** Opens a port whose requests the function answers. */
-    private async Listen(answer: RequestListener): Promise<Server> {
-        const server = createServer(answer);
+    /** Opens a port whose requests the function answers, and gives its address. */
+    private Listen(answer: RequestListener): Promise<string> {
+        const server = new LocalServer(answer);
         this._servers.push(server);
-        await new Promise<void>(resolve => {
-            server.listen(0, "127.0.0.1", resolve);
-        });
-        return server;
+        return server.Open();
     }
 
     /** Sends the file of the request, or answers that no such file exists. */
@@ -81,7 +73,7 @@ export class AppServer {
             return;
         }
 
-        response.writeHead(200, { "Content-Type": _types[Path.extname(name)] ?? "application/octet-stream",
+        response.writeHead(200, { "Content-Type": ContentTypeOf(name),
             "Cache-Control": "no-cache" });
         response.end(name === _pageFile ? this._page : readFileSync(file));
     };

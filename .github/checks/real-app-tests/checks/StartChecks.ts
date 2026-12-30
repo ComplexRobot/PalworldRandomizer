@@ -30,10 +30,11 @@ export const StartChecks: readonly ICheck[] = [
     {
         Name: "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
         Kind: "Window",
+        IsForMac: true,
 
         /** Compares the window with its page and with the screen. */
         async Run(stage) {
-            const app = await stage.NewPage();
+            const app = await stage.Use(await stage.Launch(stage.NewUserWithFiles(), {}, { MustOpenInFront: true }));
             const { Title: title, Left: left, Top: top, Width: width, Height: height, ...state } = app.System.State;
             Assert.deepEqual([title, state.IsMaximized, state.IsMinimized, state.Dialogs],
                 ["Palworld Randomizer", false, false, []], "the window");

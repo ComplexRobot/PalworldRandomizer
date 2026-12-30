@@ -2,9 +2,9 @@ import type { Stage } from "./Stage.ts";
 
 /**
  * What a check needs: the window manager of the system, input alone, or neither. A check without input runs apart from
- * the others and beside them.
+ * the others and beside them, or alone when it measures a time, which other apps on the machine would change.
  */
-type CheckKind = "Window" | "Input" | "Apart";
+type CheckKind = "Window" | "Input" | "Apart" | "Alone";
 
 /** A check of the real app, which stands alone. */
 export interface ICheck {
@@ -13,6 +13,12 @@ export interface ICheck {
 
     /** What the check needs. */
     readonly Kind: CheckKind;
+
+    /**
+     * Whether macOS or its web view can fail the check alone, so that it runs on a Mac too. Every check runs on Windows
+     * or Linux.
+     */
+    readonly IsForMac?: true;
 
     /**
      * What the app writes into its error log because of the check. Each entry has to hold one of these texts. Without

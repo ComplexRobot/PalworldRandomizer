@@ -1,8 +1,10 @@
 import Assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import type { App } from "../driver/App.ts";
+import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
+import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
@@ -65,7 +67,7 @@ export const FileChecks: readonly ICheck[] = [
             const { Types: types } = await OpenDialog(app, GameFileNames.Archive);
             Assert.equal(types[0], _archiveType, "the first type of files in the dialog");
             Assert.equal(types.length, 2, `the types ${types.join(", ")}`);
-            await app.System.ChooseType(types[1] ?? "");
+            await ControlsOf(app.System).ChooseType(types[1] ?? "");
             await app.Window("the other type", state => state.Dialogs[0]?.Types[0] === types[1]);
             await ChooseFile(app, stage.OtherFile());
             await WaitForStatus(app, "is damaged or not the game's archive.");
@@ -99,7 +101,7 @@ export const FileChecks: readonly ICheck[] = [
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_old.usmap"));
             await TestAgain(app);
             await WaitForToast(app, `${GameFileNames.Mappings} looks out of date`);
-            user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
+            user.PutGameFile("Mappings", stage.MadeUpFile(MadeUpFiles.Mappings));
             user.PutGameFile("Archive", stage.MadeUpFile("archive_without_cages.pak"));
             await TestAgain(app);
             await WaitForToast(app, "The game data could not be loaded");
@@ -124,7 +126,7 @@ export const FileChecks: readonly ICheck[] = [
             running.Kill();
             await running.End();
             Assert.deepEqual(user.Settings("Setup.json"), user.GamePaths, "the settings after that start");
-            user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
+            user.PutGameFile("Mappings", stage.MadeUpFile(MadeUpFiles.Mappings));
             const next = await stage.Start(user);
             await next.Until("the New Tab page", () => probe.All("[role=tabpanel] .search-box").length === 1);
         },
@@ -132,6 +134,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
         Kind: "Input",
+        IsForMac: true,
         LoggedErrors: [RefusedFiles],
 
         /** Drops a file beside the boxes and on each of them. */
@@ -154,6 +157,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The keys with which a browser reloads, prints and searches a page do nothing",
         Kind: "Input",
+        IsForMac: true,
 
         /** Presses the keys and goes on typing. */
         async Run(stage) {
@@ -172,6 +176,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "Cut, copied and pasted text goes through the clipboard of the system",
         Kind: "Input",
+        IsForMac: true,
 
         /** Uses the clipboard with the keys. */
         async Run(stage) {

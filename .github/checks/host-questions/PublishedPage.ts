@@ -1,13 +1,9 @@
 import { readFile } from "node:fs/promises";
-import { createServer, type Server, type ServerResponse } from "node:http";
+import type { ServerResponse } from "node:http";
 import Path from "node:path";
+import { ContentTypeOf } from "../web-server/ContentTypeOf.ts";
+import { LocalServer } from "../web-server/LocalServer.ts";
 import type { Situation } from "./Situation.ts";
-
-/** The type of a file for the browser, by its extension. */
-const _types: Readonly<Partial<Record<string, string>>> = {
-    ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".ico": "image/x-icon",
-    ".json": "application/json", ".wasm": "application/wasm",
-};
 
 /** The script of the UI, whose place the script of the questions takes. */
 const _ui = "/Assets/UI/StartUI.js";
@@ -39,13 +35,13 @@ export class PublishedPage {
     private readonly _questions: string;
 
     /** The server. */
-    private readonly _server: Server;
+    private readonly _server: LocalServer;
 
     /** Creates the server, which serves nothing before Start. */
     public constructor(folder: string, questions: string) {
         this._folder = folder;
         this._questions = questions;
-        this._server = createServer((request, response) => {
+        this._server = new LocalServer((request, response) => {
             this.Answer(new URL(request.url ?? "/", "http://page").pathname, response).catch(() => {
                 response.writeHead(404).end();
             });
@@ -53,23 +49,13 @@ export class PublishedPage {
     }
 
     /** Starts to serve, and settles with the address of the page. */
-    public async Start(): Promise<string> {
-        await new Promise<void>(resolve => {
-            this._server.listen(0, "127.0.0.1", resolve);
-        });
-        const address = this._server.address();
-
-        if (address === null || typeof address === "string") {
-            throw new Error(`The server of the page has no port: ${String(address)}`);
-        }
-
-        return `http://127.0.0.1:${String(address.port)}/`;
+    public Start(): Promise<string> {
+        return this._server.Open();
     }
 
     /** Ends each connection and the server. */
     public Stop(): void {
-        this._server.closeAllConnections();
-        this._server.close();
+        this._server.Close();
     }
 
     /** Answers with the file of the path, or without one where the situation or the folder lacks it. */
@@ -85,7 +71,7 @@ export class PublishedPage {
         const file = name === _ui ? this._questions : Path.join(this._folder, Path.normalize(name));
         const data = change?.[0] === name ? Buffer.from(change[1] ?? "") : await readFile(file);
         response.writeHead(200, {
-            "content-type": _types[Path.extname(name)] ?? "application/octet-stream", "content-length": data.length,
+            "content-type": ContentTypeOf(name), "content-length": data.length,
         }).end(data);
     }
 }

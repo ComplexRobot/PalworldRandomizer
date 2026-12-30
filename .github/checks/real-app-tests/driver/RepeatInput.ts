@@ -1,12 +1,13 @@
 import type { App } from "./App.ts";
 import type { IRepeatedInput } from "./IRepeatedInput.ts";
+import type { ISystem } from "./ISystem.ts";
 import { Limits } from "./Limits.ts";
 
 /**
  * Sends the input until it had its effect, and reports each repetition with what was wrong. A dialog shows a moment
  * before it takes keys, and no event tells when it does.
  */
-export async function RepeatInput(app: App, input: IRepeatedInput,
+export async function RepeatInput(app: App<ISystem>, input: IRepeatedInput,
     onRepeat: (problem: unknown) => void): Promise<void> {
     const end = performance.now() + Limits.Step;
 

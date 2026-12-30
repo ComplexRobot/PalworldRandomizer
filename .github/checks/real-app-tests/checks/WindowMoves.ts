@@ -32,12 +32,6 @@ const _pressDistance = 10;
 /** How far a drag goes before it waits for the system, beyond the reach of a click. */
 const _firstMove = 10;
 
-/**
- * The milliseconds from a press until macOS moves the window with the pointer. A move before that leaves the window
- * behind (#691), and nothing tells when macOS takes the drag over.
- */
-const _macTakeOver = 50;
-
 /** The most pixels of a step of a hand. */
 const _glideStep = 40;
 
@@ -116,6 +110,13 @@ export class WindowMoves {
         Assert.ok(this.IsNear(state, place), `${text}, but ${StateInWords(state)}`);
         // The app takes the next press by the size of its page.
         await this._app.WaitForScale(this._app.Scale);
+    }
+
+    /** Clicks the empty strip twice, the second time once the page took the first click. */
+    public async DoubleClickStrip(): Promise<void> {
+        await this._app.ClickAt(await this.EmptyStrip());
+        await this._app.Until("the first click", () => probe.Heard.some(event => event.Type === "mouseup"));
+        await this._app.Input({ Down: 1 }, { Up: 1 });
     }
 
     /**
@@ -209,8 +210,10 @@ export class WindowMoves {
     private async DragFast([left, top]: Point, [right, down]: Point): Promise<void> {
         await this._app.Press([left, top]);
 
-        if (process.platform === "darwin") {
-            await this._app.Input({ Pause: _macTakeOver });
+        const { DragPause: pause } = this._app.System;
+
+        if (pause > 0) {
+            await this._app.Input({ Pause: pause });
         }
 
         await this._app.Input(..._parts.flatMap((part): readonly InputStep[] =>

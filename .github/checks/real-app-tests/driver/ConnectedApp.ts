@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
+import { EndProcess } from "./EndProcess.ts";
 import type { IConnectedStart } from "./IConnectedStart.ts";
 import { Limits } from "./Limits.ts";
 import { RunningApp } from "./RunningApp.ts";
@@ -28,7 +29,7 @@ export abstract class ConnectedApp extends RunningApp {
         return Promise.resolve();
     }
 
-    /** ISystem. */
+    /** IDesktopSystem. */
     public EvaluateInApp(script: string): Promise<string> {
         return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
     }
@@ -37,18 +38,9 @@ export abstract class ConnectedApp extends RunningApp {
     protected EndAll(): void {
         const { pid: id } = this.Process;
 
-        if (id === undefined) {
-            return;
-        }
-
-        try {
+        if (id !== undefined) {
             // The app leads a group of its own, in which its processes stay when it ends before them.
-            process.kill(-id, "SIGKILL");
-        } catch (error: unknown) {
-            // macOS refuses the signal to a group whose last process ended and is not gone yet.
-            if (!(error instanceof Error && "code" in error && (error.code === "ESRCH" || error.code === "EPERM"))) {
-                throw error;
-            }
+            EndProcess(-id);
         }
     }
 

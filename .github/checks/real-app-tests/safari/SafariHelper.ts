@@ -2,7 +2,10 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import type { InputStep } from "../driver/InputStep.ts";
+import { Limits } from "../driver/Limits.ts";
+import { OpenOrders } from "../driver/OpenOrders.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { Within } from "../driver/Waits.ts";
 import { MacKeyCode } from "../mac/MacKeyCode.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
 
@@ -26,14 +29,8 @@ export class SafariHelper {
     /** Takes each change of the watched dialog. */
     private readonly _onDialog: (dialog: ISafariDialog | null) => void;
 
-    /** The orders that are not done, by their numbers. */
-    private readonly _open = new Map<number, PromiseWithResolvers<undefined>>();
-
-    /** How the program ended, or null while it runs. */
-    private _end: string | null = null;
-
-    /** The number of the last order. */
-    private _number = 0;
+    /** The orders that are not done. */
+    private readonly _orders = new OpenOrders();
 
     /** Starts the program for the Safari of the process. */
     public constructor(program: string, safari: number, onDialog: (dialog: ISafariDialog | null) => void) {
@@ -49,11 +46,7 @@ export class SafariHelper {
         // A program that ends breaks the last order off, which learns that from the end itself.
         this._process.stdin?.on("error", () => null);
         this._process.once("exit", (code, signal) => {
-            this._end = `The program beside Safari ended with ${String(code ?? signal)}.`;
-            this._open.forEach(order => {
-                order.reject(new Error(this._end ?? ""));
-            });
-            this._open.clear();
+            this._orders.End(new Error(`The program beside Safari ended with ${String(code ?? signal)}.`));
         });
     }
 
@@ -78,35 +71,23 @@ export class SafariHelper {
     }
 
     /** Sends the order of the letter, and returns once it is done. Fails when the program cannot do it or ends. */
-    private Order(kind: string, rest: string): Promise<void> {
-        if (this._end !== null) {
-            return Promise.reject(new Error(this._end));
-        }
-
-        const number = ++this._number;
-        const order = Promise.withResolvers<undefined>();
-        this._open.set(number, order);
-        this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
-        return order.promise;
+    private async Order(kind: string, rest: string): Promise<void> {
+        const done = this._orders.Add(number => {
+            this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
+        });
+        await Within(Limits.Load, `the order ${kind} to the program beside Safari`, done);
     }
 
     /** Takes a line of the program. */
     private Take(text: string): void {
         const reader: IJsonReader<IHelperLine> = JSON;
-        const line = reader.parse(text);
+        const { Id: id, Error: error, Dialog: dialog = null } = reader.parse(text);
 
-        if (line.Id === undefined) {
-            this._onDialog(line.Dialog ?? null);
-            return;
-        }
-
-        const order = this._open.get(line.Id);
-        this._open.delete(line.Id);
-
-        if (line.Error === undefined) {
-            order?.resolve(undefined);
+        if (id === undefined) {
+            this._onDialog(dialog);
         } else {
-            order?.reject(new Error(`The program beside Safari failed: ${line.Error}`));
+            this._orders.Take({ Id: id, ...error !== undefined
+                && { Error: `The program beside Safari failed: ${error}` } });
         }
     }
 }

@@ -27,26 +27,28 @@ export class SafariMachine {
     /** The window of another program. */
     public readonly Source: MacDragSource;
 
-    /** The program that sends the input. */
+    /** The path of the program that sends the input. */
     private readonly _helper: string;
 
-    /** Safari. */
+    /** Safari, or null while none is open. */
     private _browser: SafariBrowser | null = null;
 
-    /** Serves the publication, whose pages use the link. */
-    private constructor(paths: ISafariPaths, link: PageLink) {
+    /** The address of the page without the app. */
+    private _emptyPage = "";
+
+    /** Serves the publication, whose pages connect to the address of the link. */
+    private constructor(paths: ISafariPaths, link: PageLink, address: string) {
         this.Link = link;
-        this.Server = new AppServer(paths.Publication, link.Address);
+        this.Server = new AppServer(paths.Publication, address);
         this.Source = new MacDragSource(Path.join(paths.Tools, "DragSource"), _sourcePlace);
         this._helper = Path.join(paths.Tools, "SafariHelper");
     }
 
-    /** Opens Safari with a page without the app. */
+    /** Opens the servers. Safari opens with Renew. */
     public static async Open(paths: ISafariPaths): Promise<SafariMachine> {
         const link = new PageLink();
-        await link.Open();
-        const machine = new SafariMachine(paths, link);
-        await machine.OpenSafari();
+        const machine = new SafariMachine(paths, link, await link.Open());
+        machine._emptyPage = await machine.Server.ServeEmptyPage();
         return machine;
     }
 
@@ -59,19 +61,21 @@ export class SafariMachine {
         return this._browser;
     }
 
-    /**
-     * Starts Safari and the window of the drags anew. A check that failed can leave a dialog, another tab, a pressed
-     * button or a drag behind.
-     */
-    public async Renew(): Promise<void> {
-        await this._browser?.Quit();
-        this.Source.Renew();
-        await this.OpenSafari();
+    /** The address of a page without the app. */
+    public get EmptyPage(): string {
+        return this._emptyPage;
     }
 
-    /** Opens Safari with a page without the app. */
-    private async OpenSafari(): Promise<void> {
-        this._browser = await SafariBrowser.Open(this.Link, this._helper, await this.Server.ServeEmptyPage());
+    /**
+     * Starts Safari with a page without the app and the window of the drags anew. A check that failed can leave a
+     * dialog, another tab, a pressed button or a drag behind.
+     */
+    public async Renew(): Promise<void> {
+        const before = this._browser;
+        this._browser = null;
+        await before?.Quit();
+        this.Source.Renew();
+        this._browser = await SafariBrowser.Open(this.Link, this._helper, this._emptyPage);
     }
 
     /** Ends everything but Safari. */

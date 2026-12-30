@@ -4,6 +4,7 @@ import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { WindowControls } from "../driver/WindowControls.ts";
 
 /** What a start of the app on Linux takes. */
 interface ILinuxStart extends IConnectedStart {
@@ -52,6 +53,18 @@ export class LinuxApp extends ConnectedApp {
     public readonly Modifier = "Control";
 
     /** ISystem. */
+    public readonly HearsDragsLate = false;
+
+    /** What works the dialogs and the window of the app without input. */
+    public readonly Controls = new WindowControls((kind, rest) => this.Order(kind, rest), () => this.State);
+
+    /** IDesktopSystem. */
+    public readonly DragPause = 0;
+
+    /** IDesktopSystem. */
+    public readonly TitleBarShift = 0;
+
+    /** IDesktopSystem. */
     public readonly MoveError: number;
 
     /**

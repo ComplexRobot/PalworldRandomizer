@@ -1,11 +1,12 @@
+import type { IDesktopSystem } from "./IDesktopSystem.ts";
 import type { IJsonReader } from "./IJsonReader.ts";
 import type { InputStep } from "./InputStep.ts";
 import type { IPageProbe } from "./IPageProbe.ts";
 import type { ISystem } from "./ISystem.ts";
-import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
-import { StateInWords } from "./StateInWords.ts";
 import { ChordSteps, TypingSteps } from "./TypedText.ts";
+import { WaitForChange } from "./WaitForChange.ts";
+import { Within } from "./Waits.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -32,15 +33,15 @@ interface IWaitAnswer<Result> {
  * An app under test, as a user sees and drives it. Each function that it takes runs in the page and uses nothing from
  * outside but its arguments and the probe.
  */
-export class App {
+export class App<System extends ISystem = IDesktopSystem> {
     /** The system under the app. */
-    public readonly System: ISystem;
+    public readonly System: System;
 
     /** The number of pixels of the screen along a pixel of the page. */
     public Scale = 1;
 
     /** Drives the app of the system. */
-    public constructor(system: ISystem) {
+    public constructor(system: System) {
         this.System = system;
     }
 
@@ -48,8 +49,9 @@ export class App {
     public async Page<Result, Values extends readonly unknown[]>(look: (...values: Values) => Result,
         ...values: Values): Promise<Result> {
         const reader: IJsonReader<Result> = JSON;
-        return reader.parse(await this.System.Evaluate(
-            `return JSON.stringify((${look.toString()})(...${JSON.stringify(values)})) ?? "null"`));
+        const answer = this.System.Evaluate(
+            `return JSON.stringify((${look.toString()})(...${JSON.stringify(values)})) ?? "null"`);
+        return reader.parse(await Within(Limits.Load, "an answer of the page", answer));
     }
 
     /** Waits until the function gives a value in the page, which is not false or an empty text, and gives it. */
@@ -64,42 +66,33 @@ export class App {
         const reader: IJsonReader<IWaitAnswer<Result>> = JSON;
         const script = `const look = ${look.toString()};
             return await probe.Until(() => look(...${JSON.stringify(values)}), ${String(limit)})`;
-        const answer = reader.parse(await this.System.Evaluate(script).catch((error: unknown) => {
+        // A page that stands still does not notice its own limit.
+        const answered = Within(limit + Limits.Step, "an answer of the page", this.System.Evaluate(script));
+        const answer = reader.parse(await answered.catch((error: unknown) => {
             throw new Error(what, { cause: error });
         }));
 
         if (answer.Value === undefined || answer.Value === null) {
             throw new Error(`${what} ${JSON.stringify(values)}: not within ${String(limit)} ms. ${answer.Failed ?? ""} `
-                + `The page shows ${JSON.stringify(answer.Shown)}, and the window is ${this.WindowInWords()}`);
+                + `The page shows ${JSON.stringify(answer.Shown)}, and the window is ${this.System.StateText}`);
         }
 
         return answer.Value;
     }
 
     /** Waits until the state of the windows passes the test, and gives the state. */
-    public Window(what: string, test: (state: IWindowState) => boolean,
-        limit: number = Limits.Step): Promise<IWindowState> {
-        const { promise, resolve, reject } = Promise.withResolvers<IWindowState>();
-
-        /** Looks at the state. */
-        const look = (): void => {
-            if (test(this.System.State)) {
-                resolve(this.System.State);
-            }
-        };
-        const stop = this.System.Follow(look);
-        const timer = setTimeout(() => {
-            reject(new Error(`${what}: not within ${String(limit)} ms. The window is ${this.WindowInWords()}`));
-        }, limit);
-        look();
-        return promise.finally(() => {
-            clearTimeout(timer);
-            stop();
-        });
+    public async Window(what: string, test: (state: System["State"]) => boolean,
+        limit: number = Limits.Step): Promise<System["State"]> {
+        let state: System["State"] = this.System.State;
+        await WaitForChange(this.System, limit, () => {
+            state = this.System.State;
+            return test(state);
+        }, () => `${what}: not within ${String(limit)} ms. The window is ${this.System.StateText}`);
+        return state;
     }
 
     /** The state of the windows once everything so far had its effect. */
-    public async Settled(): Promise<IWindowState> {
+    public async Settled(): Promise<System["State"]> {
         await this.System.Settle();
         return this.System.State;
     }
@@ -173,7 +166,12 @@ export class App {
         const spot = await this.Spot(".window-button", name);
         await this.Input({ Move: spot });
         await this.Settled();
-        await this.Input({ Down: 1 }, { Up: 1 });
+        await this.ClickOutside(spot);
+    }
+
+    /** Clicks the point where the system takes the press, so that the page hears none. */
+    public async ClickOutside(point: ScreenPoint): Promise<void> {
+        await this.Input({ Move: point }, { Down: 1 }, { Up: 1 });
     }
 
     /** Clicks the element of the selector, with the name if one is given. */
@@ -205,10 +203,5 @@ export class App {
     private async SpotFor<Values extends readonly unknown[]>(what: string, look: (...values: Values) => PagePoint,
         ...values: Values): Promise<ScreenPoint> {
         return this.OnScreen(await this.Until(what, look, ...values));
-    }
-
-    /** The state of the windows as a failure names it. */
-    private WindowInWords(): string {
-        return StateInWords(this.System.State);
     }
 }

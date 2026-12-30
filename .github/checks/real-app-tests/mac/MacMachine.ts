@@ -11,7 +11,7 @@ interface IMacPaths {
     /** The program of the app. */
     readonly Program: string;
 
-    /** The folder that mac_tools.sh filled. */
+    /** The folder with the files of native_part.sh. */
     readonly Tools: string;
 
     /** The folder for the sockets of the probes and their script. */
@@ -52,8 +52,11 @@ export class MacMachine implements IMachine {
     /** IMachine. */
     public async Start(start: IAppStart): Promise<MacApp> {
         const app = await this.Open(start, false);
-        // An app that another program starts can stay behind the window that had the keys before.
-        await app.BringToFront();
+
+        if (!start.MustOpenInFront) {
+            // An app that another program starts can stay behind the window that had the keys before.
+            await app.BringToFront();
+        }
 
         if (this._mustRelease) {
             await app.Input([{ Up: 1 }]);

@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { App } from "../driver/App.ts";
+import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -203,7 +204,7 @@ export const WindowsChecks: readonly ICheck[] = [
 
         /** Starts the app with that wish. */
         async Run(stage) {
-            const running = await stage.Launch(stage.NewUserWithFiles(), {}, true);
+            const running = await stage.Launch(stage.NewUserWithFiles(), {}, { IsHidden: true });
             await running.Phase("UIShown");
             await new App(running).Window("the window", state => state.IsVisible && !state.IsMinimized
                 && state.IsPageInPlace);
@@ -298,7 +299,7 @@ export const WindowsChecks: readonly ICheck[] = [
             const text = await running.MessageText();
             Assert.ok(text.includes("WebView2 Runtime"), text);
             Assert.ok(text.includes("https://developer.microsoft.com/en-us/microsoft-edge/webview2"), text);
-            await running.ClickMessageButton("OK");
+            await ControlsOf(running).ClickMessageButton("OK");
             await running.End();
             Assert.notEqual(running.Process.exitCode, 0, "the exit code");
         },

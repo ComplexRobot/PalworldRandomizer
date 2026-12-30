@@ -7,16 +7,13 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { OpenSetup, OpenTab, WaitForToast } from "./PageSteps.ts";
-import { OpenRandomizer, RandomizerLabels } from "./RandomizerSteps.ts";
+import { LockSeed, OpenRandomizer, RandomizerLabels, TypedSeed } from "./RandomizerSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
 /** The names of the settings files. */
 const _files = { Setup: "Setup.json", Randomizer: "RandomizerSettings.json" } as const;
-
-/** The seed that the user types. */
-const _seed = "7654321";
 
 /** The example of a date in the chosen form. */
 const _example = "31-12-2026 17:08";
@@ -62,6 +59,7 @@ export const SettingsChecks: readonly ICheck[] = [
     {
         Name: "The next start has the settings of the user, also after the app was killed",
         Kind: "Input",
+        IsForMac: true,
 
         /** Changes settings of the randomizer and the form of dates, and starts the app again. */
         async Run(stage) {
@@ -69,13 +67,8 @@ export const SettingsChecks: readonly ICheck[] = [
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
             await OpenRandomizer(app, "0", false);
-            await app.ClickLabeled(RandomizerLabels.Lock);
-            await app.ClickLabeled(RandomizerLabels.Seed);
-            await app.Until("the number with the keys", (label: string) =>
-                document.activeElement === probe.Labeled(label), RandomizerLabels.Seed);
-            await app.Type(_seed);
-            await app.Keys("Enter");
-            await WaitForValues(user, true, Number(_seed), true);
+            await LockSeed(app);
+            await WaitForValues(user, true, Number(TypedSeed), true);
             await OpenSetup(app);
             await Choose(app, "Order of day, month and year", "Day, month, year");
             await Choose(app, "Separator in dates", "Hyphen (-)");
@@ -91,7 +84,7 @@ export const SettingsChecks: readonly ICheck[] = [
             await next.Until("the form of dates", (wanted: string) =>
                 probe.Labeled("Example")?.value === wanted, _example);
             await OpenTab(next);
-            await OpenRandomizer(next, _seed, true);
+            await OpenRandomizer(next, TypedSeed, true);
             await next.ClickLabeled(RandomizerLabels.Restore);
             await LookFor("the switch on the disk", () => user.Settings(_files.Randomizer).AutoRestore === false);
         },
@@ -104,7 +97,7 @@ export const SettingsChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             user.KeepSettings(_files.Randomizer, { AutoRestore: false,
-                Values: { RandomSeed: Number(_seed), RandomSeedLocked: true }, ChangedMembers: {} });
+                Values: { RandomSeed: Number(TypedSeed), RandomSeedLocked: true }, ChangedMembers: {} });
             const app = await stage.Start(user);
             await OpenRandomizer(app, "0", false);
         },

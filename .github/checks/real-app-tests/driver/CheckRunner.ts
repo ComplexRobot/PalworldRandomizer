@@ -15,6 +15,9 @@ const _checkLimit = 90_000;
 /** How many checks without input run at once. */
 const _togetherCount = 4;
 
+/** The kinds of checks whose apps get no input. */
+const _kindsWithoutInput: readonly ICheck["Kind"][] = ["Apart", "Alone"];
+
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
 export class CheckRunner {
     /** The machine. */
@@ -60,7 +63,7 @@ export class CheckRunner {
         const start = performance.now();
         checks.forEach(check => this._tries.set(check, []));
         const apart = checks.filter(check => check.Kind === "Apart");
-        const withInput = checks.filter(check => check.Kind !== "Apart");
+        const withInput = checks.filter(check => !_kindsWithoutInput.includes(check.Kind));
 
         if (this._machine.HidesApps) {
             await Promise.all([this.RunTogether(apart), this.RunInTurn(withInput)]);
@@ -68,6 +71,8 @@ export class CheckRunner {
             await this.RunTogether(apart);
             await this.RunInTurn(withInput);
         }
+
+        await this.RunTogether(checks.filter(check => check.Kind === "Alone"), 1);
 
         console.log(`The first tries took ${String(Math.round(performance.now() - start))} ms.`);
 
@@ -80,10 +85,10 @@ export class CheckRunner {
         return checks.map(check => ({ Name: check.Name, Tries: this._tries.get(check) ?? [] }));
     }
 
-    /** Runs the checks without input, some at once. */
-    private async RunTogether(checks: readonly ICheck[]): Promise<void> {
+    /** Runs the checks without input, as many at once as the count says. */
+    private async RunTogether(checks: readonly ICheck[], count: number = _togetherCount): Promise<void> {
         const left = checks.values();
-        await Promise.all(Array.from({ length: _togetherCount }, async () => {
+        await Promise.all(Array.from({ length: count }, async () => {
             for (const check of left) {
                 const stage = new Stage(this._machine, this._madeUpFiles, true);
                 await this.Try(check, stage);
@@ -113,7 +118,7 @@ export class CheckRunner {
     /** Runs the check while no other one runs. */
     private async RunAlone(check: ICheck): Promise<void> {
         const shared = this.NewShared();
-        const stage = check.Kind === "Apart" ? new Stage(this._machine, this._madeUpFiles, true)
+        const stage = _kindsWithoutInput.includes(check.Kind) ? new Stage(this._machine, this._madeUpFiles, true)
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         await this.Try(check, stage, shared);
         await this.StartAnew(check, shared);
@@ -143,11 +148,9 @@ export class CheckRunner {
 
     /**
      * Runs the check once on the stage, ends its apps, and notes what became of it. What the apps did wrong without a
-     * failure of the check is a late failure, for which the check does not run again. After a check that failed on a
-     * shared app, it is one too, because it can come from the check before.
+     * failure of the check is a late failure, for which the check does not run again.
      */
     private async Try(check: ICheck, stage: Stage, shared?: SharedApp): Promise<void> {
-        const before = this._lastSharing;
         const start = performance.now();
         let failure = await Within(_checkLimit, "the whole check", this._late.Follow(check.Name, () =>
             check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
@@ -157,11 +160,10 @@ export class CheckRunner {
         }
 
         const time = Math.round(performance.now() - start);
-        const ofShared = shared?.Problems(check.LoggedErrors) ?? [];
         const problems = [
             ...await Within(Limits.Load, "the end of the apps", stage.Close(check.LoggedErrors)).catch(
                 (error: unknown) => [InWords(error)]),
-            ...ofShared,
+            ...shared?.Problems(check.LoggedErrors) ?? [],
         ];
         this._tries.get(check)?.push(failure);
         this._repeatedInputs += stage.RepeatedInputs;
@@ -174,12 +176,6 @@ export class CheckRunner {
             });
         } else {
             console.log([failure, ...problems].join("\n"));
-
-            if (before !== undefined) {
-                ofShared.forEach(problem => {
-                    this._late.Add(`${before}, or of ${check.Name}`, problem);
-                });
-            }
         }
     }
 }

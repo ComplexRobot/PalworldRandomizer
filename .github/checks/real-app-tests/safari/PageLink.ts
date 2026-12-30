@@ -1,10 +1,16 @@
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
+import { LocalServer } from "../../web-server/LocalServer.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
-import type { IPageFault } from "./IPageFault.ts";
+import { Limits } from "../driver/Limits.ts";
+import { Listeners } from "../driver/Listeners.ts";
+import { OpenOrders } from "../driver/OpenOrders.ts";
+import { Within } from "../driver/Waits.ts";
 import type { IPageMessage } from "./IPageMessage.ts";
 import type { IPageScript } from "./IPageScript.ts";
-import { ServerAddress } from "./ServerAddress.ts";
+
+/** The most milliseconds until the answer of a script, which can itself wait for as long as a step may take. */
+const _answerLimit = Limits.Load + Limits.Step;
 
 /** How a script ends whose page went away before the answer. */
 export const PageGone = "The page went away.";
@@ -12,16 +18,16 @@ export const PageGone = "The page went away.";
 /** The driver's end of the link to the page in front, over which it runs scripts there. See PageLinkScript.ts. */
 export class PageLink {
     /** The server to which the pages connect. */
-    private readonly _server: Server;
+    private readonly _server: LocalServer;
 
     /** What to call after each new page and each fault. */
-    private readonly _listeners = new Set<() => void>();
+    private readonly _listeners = new Listeners();
 
-    /** The scripts without an answer, by their numbers. */
-    private readonly _open = new Map<number, PromiseWithResolvers<string>>();
+    /** The scripts without an answer. */
+    private readonly _scripts = new OpenOrders();
 
-    /** The faults that the pages told so far. */
-    private readonly _faults: IPageFault[] = [];
+    /** The errors that the pages told so far. */
+    private readonly _faults: string[] = [];
 
     /** The stream to the page that connected last. */
     private _page: ServerResponse | null = null;
@@ -35,12 +41,9 @@ export class PageLink {
     /** The number of pages so far. */
     private _pageCount = 0;
 
-    /** The number of the last script. */
-    private _number = 0;
-
     /** Takes pages from now on. */
     public constructor() {
-        this._server = createServer((request, response) => {
+        this._server = new LocalServer((request, response) => {
             this.Serve(request, response).catch((error: unknown) => {
                 // A page that goes away can break its last message off.
                 if (!request.readableAborted) {
@@ -48,11 +51,6 @@ export class PageLink {
                 }
             });
         });
-    }
-
-    /** The address to which the pages connect. */
-    public get Address(): string {
-        return ServerAddress(this._server);
     }
 
     /** Whether a page is there. */
@@ -65,37 +63,33 @@ export class PageLink {
         return this._pageCount;
     }
 
-    /** The faults that the pages told so far. */
-    public get Faults(): readonly IPageFault[] {
+    /** The errors that the pages told so far. */
+    public get Faults(): readonly string[] {
         return this._faults;
     }
 
-    /** Opens the port. */
-    public async Open(): Promise<void> {
-        await new Promise<void>(resolve => {
-            this._server.listen(0, "127.0.0.1", resolve);
-        });
+    /** Opens the port, and gives the address to which the pages connect. */
+    public Open(): Promise<string> {
+        return this._server.Open();
     }
 
     /** Runs the body of an async function in the page and gives its answer. Fails while no page is there. */
     public Evaluate(body: string): Promise<string> {
-        if (this._page === null) {
+        const { _page: page } = this;
+
+        if (page === null) {
             return Promise.reject(new Error(PageGone));
         }
 
-        const script: IPageScript = { Id: ++this._number, Body: body };
-        const answer = Promise.withResolvers<string>();
-        this._open.set(script.Id, answer);
-        this._page.write(`data: ${JSON.stringify(script)}\n\n`);
-        return answer.promise;
+        return Within(_answerLimit, "the answer of the page", this._scripts.Add(number => {
+            const script: IPageScript = { Id: number, Body: body };
+            page.write(`data: ${JSON.stringify(script)}\n\n`);
+        }));
     }
 
     /** Calls the listener after each new page and each fault until the returned call. */
     public Follow(listener: () => void): () => void {
-        this._listeners.add(listener);
-        return () => {
-            this._listeners.delete(listener);
-        };
+        return this._listeners.Follow(listener);
     }
 
     /** Leaves the page for good. A process of its Safari can outlive the program for a moment and connect again. */
@@ -106,8 +100,7 @@ export class PageLink {
 
     /** Closes the port and leaves the page. */
     public Close(): void {
-        this._server.close();
-        this._server.closeAllConnections();
+        this._server.Close();
     }
 
     /** Takes a new page or a message of one. */
@@ -138,46 +131,25 @@ export class PageLink {
         response.flushHeaders();
         this._page = response;
         this._pageCount++;
-        this.EndScripts();
+        // A page takes the scripts along that it has not answered.
+        this._scripts.Fail(new Error(PageGone));
         response.on("close", () => {
             if (this._page === response) {
                 this._page = null;
-                this.EndScripts();
+                this._scripts.Fail(new Error(PageGone));
             }
         });
-        this.Tell();
-    }
-
-    /** Fails the scripts without an answer, which the page took along when it went away. */
-    private EndScripts(): void {
-        this._open.forEach(answer => {
-            answer.reject(new Error(PageGone));
-        });
-        this._open.clear();
+        this._listeners.Tell();
     }
 
     /** Takes the message of a page. */
-    private Take({ Id: id, Value: value, Error: error, Fault: fault }: IPageMessage): void {
-        if (id === undefined) {
-            this._faults.push({ Page: this._pageCount, Text: fault ?? "" });
-            this.Tell();
+    private Take({ Id: id, Fault: fault, ...answer }: IPageMessage): void {
+        if (id !== undefined) {
+            this._scripts.Take({ Id: id, ...answer });
             return;
         }
 
-        const answer = this._open.get(id);
-        this._open.delete(id);
-
-        if (error === undefined) {
-            answer?.resolve(value ?? "null");
-        } else {
-            answer?.reject(new Error(error));
-        }
-    }
-
-    /** Calls the listeners. */
-    private Tell(): void {
-        this._listeners.forEach(listener => {
-            listener();
-        });
+        this._faults.push(fault ?? "");
+        this._listeners.Tell();
     }
 }

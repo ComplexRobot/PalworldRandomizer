@@ -3,9 +3,11 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { App } from "./App.ts";
+import type { IAppStart } from "./IAppStart.ts";
 import type { IDragSource } from "./IDragSource.ts";
 import type { IMachine } from "./IMachine.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
+import { MadeUpFiles } from "./MadeUpFiles.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
@@ -91,8 +93,8 @@ export class Stage {
         mkdirSync(home);
         const user = new UserData(home);
         this._users.push(user);
-        user.PutGameFile("Archive", this.MadeUpFile("archive.pak"));
-        user.PutGameFile("Mappings", this.MadeUpFile("mappings.usmap"));
+        user.PutGameFile("Archive", this.MadeUpFile(MadeUpFiles.Archive));
+        user.PutGameFile("Mappings", this.MadeUpFile(MadeUpFiles.Mappings));
         return user;
     }
 
@@ -103,14 +105,12 @@ export class Stage {
         return user;
     }
 
-    /**
-     * Starts the app for the user, and returns before its page shows. The start can ask for a window that does not
-     * show, as a shortcut of Windows can.
-     */
+    /** Starts the app for the user, and returns before its page shows. */
     public async Launch(user: UserData, variables: Readonly<Record<string, string>> = {},
-        isHidden = false): Promise<RunningApp> {
+        { IsHidden: isHidden = false, MustOpenInFront: mustOpenInFront = false }: Partial<Pick<IAppStart,
+            "IsHidden" | "MustOpenInFront">> = {}): Promise<RunningApp> {
         await this._shared?.Close();
-        const start = { User: user, Variables: variables, IsHidden: isHidden };
+        const start = { User: user, Variables: variables, IsHidden: isHidden, MustOpenInFront: mustOpenInFront };
         const app = await (this._isApart ? this._machine.StartApart(start) : this._machine.Start(start));
         this._apps.push(app);
         return app;
