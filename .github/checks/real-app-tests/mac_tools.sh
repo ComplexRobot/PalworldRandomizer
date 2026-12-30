@@ -75,8 +75,8 @@ if [[ $(uname -m) == x86_64 ]]; then
 
     # The first start of Safari on a new Mac takes up to 40 seconds, and each later one a second.
     port=8847
-    answer='HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 20\r\n\r\n<title>Ready</title>'
-    printf "$answer" | nc -l 127.0.0.1 "$port" > /dev/null &
+    headers='HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 20\r\nConnection: close\r\n\r\n'
+    printf "$headers<title>Ready</title>" | nc -l 127.0.0.1 "$port" > /dev/null &
     open -a Safari "http://127.0.0.1:$port"
     wait $!
     killall Safari
