@@ -7,9 +7,9 @@
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
 # tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
 # desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
-# only while none failed, one that needs a change of the app runs only after such a change, and every other step runs in
-# any case. Prints each step's output in a group of its own, notes the start and the end of each in the file
-# system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and exits 1 when a step failed.
+# only while none failed, and every other step runs in any case. Prints each step's output in a group of its own, notes
+# the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and
+# exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
@@ -20,8 +20,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from string import Template
 
-from app_changes import CHECKS, changes_app
-from file_kinds import DESKTOP_HOST
+from file_kinds import CHECKS, DESKTOP_HOST
 from report import fail, print_error
 from step_notes import APP_STATE, BASE_APP, NOTES_FILE, Note, write_note
 from text_files import ENCODING
@@ -51,8 +50,7 @@ MUTTER = "mutter"
 SAME_UNDER_MUTTER = ("live_dotnet", "live_game_data", "live_member_lists", "live_program", "live_settings",
     "live_setup")
 
-# Turns the lint of the TypeScript files off, because the job build of tests.yml lints them for each pull request that
-# can change its result.
+# Turns the lint of the TypeScript files off, because the job build of tests.yml lints them.
 NO_LINT = {"LintScripts": "false"}
 
 # The classes of C# tests of the generated files, whose result depends on the system, because each system has its own
@@ -66,9 +64,9 @@ VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
-# failed, that a certain one passed or that the pull request changes the app, whether it only downloads, the window
-# manager of the desktop session in which it runs on Linux, the folder in which it runs and the variables that it gets.
-# An argument may name a variable of an earlier step as ${NAME}.
+# failed or that a certain one passed, whether it only downloads, the window manager of the desktop session in which it
+# runs on Linux, the folder in which it runs and the variables that it gets. An argument may name a variable of an
+# earlier step as ${NAME}.
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -77,7 +75,6 @@ class Step:
     systems: tuple[str, ...] = SYSTEMS
     needs_all: bool = False
     needs: str | None = None
-    needs_app_change: bool = False
     is_download: bool = False
     session: str | None = None
     folder: str = "."
@@ -147,7 +144,7 @@ def speed_steps(app: str, packages: dict[str, str], runtime: dict[str, str]) -> 
             [BASH, f"{CHECKS}/base_app_download_cases.sh"], systems=(LINUX,)),
         Step("Desktop start speed against the base branch",
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
-            needs_app_change=True, session=XFWM4, environment={**speed, **runtime}),
+            session=XFWM4, environment={**speed, **runtime}),
     ]
 
 
@@ -208,7 +205,7 @@ def steps(system: str) -> list[Step]:
         *publish_steps(system),
         *rust_steps(packages),
         Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
-            needs_all=True, needs_app_change=True, environment=NO_LINT),
+            needs_all=True, environment=NO_LINT),
         *mac_desktop_steps(),
         *live_steps(driver, packages, runtime),
         *speed_steps(app, packages, runtime),
@@ -244,10 +241,6 @@ def run_part(system: str, part: str, notes) -> list[str]:
 
     for step in steps(system):
         if step.part != part or system not in step.systems:
-            continue
-
-        if step.needs_app_change and not changes_app(DESKTOP):
-            print(f"{step.name}: left out, because the pull request changes nothing in the app.", flush=True)
             continue
 
         if (step.needs_all and failed) or (step.needs is not None and step.needs not in passed):
