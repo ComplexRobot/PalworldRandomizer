@@ -170,7 +170,9 @@ export const FileChecks: readonly ICheck[] = [
             await app.Type("two");
             await WaitForText(app, "two");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 2, "the tabs");
-            Assert.equal(app.System.State.Dialogs.length, 0, "the open dialogs");
+            // The dialog for printing takes the keys from the window. macOS does not list it among those for files.
+            await app.Window("the window with the keys and without a dialog", state => state.IsActive
+                && state.Dialogs.length === 0);
         },
     },
     {
