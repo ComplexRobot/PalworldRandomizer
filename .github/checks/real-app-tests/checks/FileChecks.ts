@@ -4,7 +4,6 @@ import Assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
-import type { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";

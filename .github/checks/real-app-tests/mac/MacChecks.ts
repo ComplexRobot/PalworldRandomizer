@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
+import { MinimizedWindow, RequireAnswersWhileMinimized } from "../checks/MinimizedWindow.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
 import { Overshoot, PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
@@ -203,6 +204,20 @@ export const MacChecks: readonly ICheck[] = [
             await moves.DoubleClickStrip();
             await moves.IsAt("a second double click", place);
             await OpenTab(app);
+        },
+    },
+    {
+        Name: MinimizedWindow,
+        Kind: "Window",
+
+        /** Minimizes the window with the yellow button, which lies in the middle between the red and the green one. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            const system = MacAppOf(app);
+            const { CloseButton: close, ZoomButton: zoom } = system.State;
+            Assert.ok(close !== null && zoom !== null, "the window has no buttons");
+            await RequireAnswersWhileMinimized(app,
+                () => app.ClickOutside([Math.round((close[0] + zoom[0]) / 2), close[1]]), () => system.BringToFront());
         },
     },
     {

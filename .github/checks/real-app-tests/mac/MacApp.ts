@@ -4,6 +4,7 @@ import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
 import { LookFor } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
@@ -88,7 +89,7 @@ export class MacApp extends ConnectedApp {
 
     /** The number of the process that runs the page. */
     public async PageProcess(): Promise<number> {
-        return Number(await this.Order("W", "\n"));
+        return Number(await this.Order(ProbeOrder.TellPageProcess, "\n"));
     }
 
     /** RunningApp. */
@@ -104,12 +105,12 @@ export class MacApp extends ConnectedApp {
 
     /** Brings the app to the front. */
     public async BringToFront(): Promise<void> {
-        await this.Order("F", "\n");
+        await this.Order(ProbeOrder.BringToFront, "\n");
     }
 
     /** The kind of the control at the point of the screen, as the accessibility interface names it. */
     public KindAt(point: readonly [number, number]): Promise<string> {
-        return this.Order("H", `${point.join(",")}\n`);
+        return this.Order(ProbeOrder.TellKind, `${point.join(",")}\n`);
     }
 
     /** Presses the keys that open the box for a path in the dialog. */

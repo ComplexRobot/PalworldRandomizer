@@ -1,19 +1,11 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import type { IPartReport } from "../../test-report/IPartReport.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
+import type { IClosable } from "./IClosable.ts";
 import { InWords } from "./InWords.ts";
 import type { IPartPlan } from "./IPartPlan.ts";
 import type { IPartRunner } from "./IPartRunner.ts";
 import type { LateFailures } from "./LateFailures.ts";
-
-/** What PartRun needs of a machine. */
-export interface IClosable {
-    /** What the machine did beside its orders so that the checks could go on, for the summary. */
-    readonly Notes: readonly string[];
-
-    /** Ends the programs of the driver. */
-    Close(): void;
-}
 
 /** One run of a part, which opens the machine and runs the checks there. Its report can come before its end. */
 export class PartRun<Machine extends IClosable, Check> {

@@ -7,9 +7,8 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
-import { Limits } from "../driver/Limits.ts";
 import { LeastSize, StartSize } from "../driver/WindowSizes.ts";
-import { CountAnswers, WaitForAnswers } from "./HostAnswers.ts";
+import { MinimizedWindow, RequireAnswersWhileMinimized } from "./MinimizedWindow.ts";
 import { FreeScreen, OpenTab, WaitForText } from "./PageSteps.ts";
 import { PlaceOf, QuickParts, WindowMoves } from "./WindowMoves.ts";
 import type { WindowPlace } from "./WindowPlace.ts";
@@ -260,25 +259,14 @@ export const WindowChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "The minimized window answers the app and comes back at its place with the keys",
+        Name: MinimizedWindow,
         Kind: "Window",
-        IsForMac: true,
 
         /** Minimizes the window with its button. */
         async Run(stage) {
             const app = await stage.NewPage();
-            await CountAnswers(app);
-            const before = PlaceOf(await app.Settled());
-            await app.Click(".window-button", "Minimize");
-            await app.Window("the minimized window without the keys", state => state.IsMinimized && !state.IsActive);
-            // The host offers a restart when a page does not answer it for 10 seconds.
-            await WaitForAnswers(app, Limits.Load);
-            await ControlsOf(app.System).Restore();
-            await app.Window("the window back at its place", state => !state.IsMinimized && state.IsActive
-                && PlaceOf(state).join() === before.join());
-            await app.Until("the page with the keys", () => probe.KeepsKeys);
-            await app.Type("x");
-            await WaitForText(app, "x");
+            await RequireAnswersWhileMinimized(app, () => app.Click(".window-button", "Minimize"),
+                () => ControlsOf(app.System).Restore());
         },
     },
     {

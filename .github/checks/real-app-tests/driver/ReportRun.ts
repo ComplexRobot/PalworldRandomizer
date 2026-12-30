@@ -1,10 +1,11 @@
 import { BeforeDeadline } from "../../test-report/Deadline.ts";
 import { ReportPart } from "../../test-report/ReportPart.ts";
+import type { IClosable } from "./IClosable.ts";
 import { InWords } from "./InWords.ts";
 import type { IPartPlan } from "./IPartPlan.ts";
 import { LateFailures } from "./LateFailures.ts";
 import { Limits } from "./Limits.ts";
-import { type IClosable, PartRun } from "./PartRun.ts";
+import { PartRun } from "./PartRun.ts";
 
 /** Runs the part of the name by the plan, reports it by the deadline of the report, and closes the machine. */
 export async function ReportRun<Machine extends IClosable, Check>(part: string,
