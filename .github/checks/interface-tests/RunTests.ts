@@ -9,15 +9,13 @@ import { LoadPackage } from "../host-questions/LoadPackage.ts";
 import { Within } from "../host-questions/Within.ts";
 import { BeforeDeadline, UnfinishedTry } from "../test-report/Deadline.ts";
 import { ReportPart } from "../test-report/ReportPart.ts";
+import { TakeDetailsOption } from "../test-report/TakeDetailsOption.ts";
 import { BrowserPool } from "./driver/BrowserPool.ts";
 import type { ITestResult } from "./driver/ITestResult.ts";
 import { OpenLimit } from "./driver/OpenLimit.ts";
 import { PageServer } from "./driver/PageServer.ts";
 import { ShapeOf } from "./driver/ShapeOf.ts";
 import { TestRun } from "./driver/TestRun.ts";
-
-/** The option that has the tests look at their small details too. */
-const _detailsOption = "--details";
 
 /** The most starts of the app that the tests may need without their details, a few more than they do. */
 const _startLimit = 145;
@@ -44,9 +42,7 @@ function PrintTimes(engine: BrowserName, results: readonly ITestResult[], start:
 /** Runs the tests as the arguments say, and reports them. */
 async function RunTests(): Promise<void> {
     const start = performance.now();
-    const values = process.argv.slice(2);
-    const hasDetails = values[0] === _detailsOption;
-    const [name, page, pictures, text = ""] = hasDetails ? values.slice(1) : values;
+    const [hasDetails, [name, page, pictures, text = ""]] = TakeDetailsOption(process.argv.slice(2));
     const engine = BrowserNames.find(one => one === name);
 
     if (engine === undefined || page === undefined || pictures === undefined) {

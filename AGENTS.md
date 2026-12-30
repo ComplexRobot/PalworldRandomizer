@@ -9,8 +9,8 @@
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
     `PalworldRandomizer.DomRenderer`, `.github/checks/csharp-tests/`, or `.github/checks/rust-tests/`. A test in a
     browser or in the real app needs a comment that says why a test of the logic cannot show the fault. The tests of the
-    interface in Chromium, Firefox and WebKit are in `.github/checks/interface-tests/`, and those of the browser app in
-    headless Chromium are the `browser_*.py` files in `.github/checks/`. Those of the real app and in Safari are in
+    interface in Chromium, Firefox and WebKit are in `.github/checks/interface-tests/`, and those of the browser app
+    in the same engines in `.github/checks/browser-version-tests/`. Those of the real app and in Safari are in
     `.github/checks/real-app-tests/`. A test of what a host answers to the interface is a question in
     `.github/checks/host-questions/`, which the real hosts and the made-up one in `.github/checks/made-up-host/` get.
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.

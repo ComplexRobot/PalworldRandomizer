@@ -11,7 +11,6 @@ export const EntryPoints: readonly string[] = [
     "Bundling/MakePage.ts",
     "eslint.config.ts",
     "Notices/MakeNotices.ts",
-    "PageReports/BrowserIcons.tsx",
     "Tauri/ArchiveWorker.ts",
     "Tauri/Host.ts",
     "TestRunner/ReadableAssertions.ts",

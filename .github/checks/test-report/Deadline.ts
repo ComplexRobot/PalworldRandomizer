@@ -9,11 +9,16 @@ export const UnfinishedTry = "The time of the part was over before this try ende
 
 /**
  * Settles as the work does, or with null at the deadline, so that the part can still report what it has. Start no try
- * after that, and give each try that still runs the text of UnfinishedTry. A check without a try fails by itself.
+ * after that, and give each try that still runs the text of UnfinishedTry. A check without a try fails by itself. A
+ * runner that waits until its program has nothing left to do passes false, so that this wait does not count.
  */
-export async function BeforeDeadline<Value>(work: Promise<Value>): Promise<Value | null> {
+export async function BeforeDeadline<Value>(work: Promise<Value>, keepsProgram = true): Promise<Value | null> {
     const { promise: end, resolve } = Promise.withResolvers<null>();
     const timer = setTimeout(resolve, _deadline - performance.now(), null);
+
+    if (!keepsProgram) {
+        timer.unref();
+    }
 
     try {
         return await Promise.race([work, end]);

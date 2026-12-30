@@ -13,9 +13,7 @@ import { PageDotNet } from "./PageDotNet.ts";
 import { OfferPageFunctions } from "./PageFunctions.ts";
 import { ForgetReloads, ObstacleOf, ReloadIsolated } from "./PageIsolation.ts";
 import { ShowRefusals } from "./RefusalToast.ts";
-
-/** The number of Web Workers that the .NET runtime starts for its threads before the app runs. */
-const _threadPoolSize = 16;
+import { ThreadPoolSize } from "./ThreadPoolSize.ts";
 
 /** What the UI gets of .NET and of what .NET saved. */
 type DotNetParts = Pick<IUIHost, "DotNet" | "DotNetStart" | "GameData" | "Icons">;
@@ -78,7 +76,7 @@ async function StartRuntime(end: (error: Error) => void) {
     const { dotnet } = await import("./_framework/dotnet.js");
     return dotnet
         .withDiagnosticTracing(false)
-        .withConfig({ pthreadPoolInitialSize: _threadPoolSize })
+        .withConfig({ pthreadPoolInitialSize: ThreadPoolSize })
         .withModuleConfig({
             /**
              * Has .NET start only once every assembly is in its memory. By default, it starts after a few of them, and

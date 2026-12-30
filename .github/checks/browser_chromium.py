@@ -4,11 +4,9 @@ import json
 import os
 import select
 import subprocess
-import tempfile
 import time
 
 from browser_devtools_error import DevToolsError
-from browsers.blocked_storage import CHROME_PREFERENCES_FILE
 
 # The folder of the job for the files that a run writes.
 TEMP = os.environ["RUNNER_TEMP"]
@@ -34,25 +32,12 @@ def moved_up(descriptor):
     return moved
 
 
-# A new folder for the user data of Chromium, whose one profile has the preferences.
-def user_data(preferences):
-    folder = tempfile.mkdtemp(dir=TEMP)
-    file_name = os.path.join(folder, CHROME_PREFERENCES_FILE)
-    os.makedirs(os.path.dirname(file_name))
-
-    with open(file_name, "w", encoding="utf-8") as file:
-        json.dump(preferences, file)
-
-    return folder
-
-
-# Headless Chromium on a DevTools pipe, which keeps every event that it sent.
+# Headless Chromium on a DevTools pipe.
 class Chromium:
     # Starts Chromium with the further arguments and writes its log to the file log_name.
     def __init__(self, log_name, *arguments):
         to_chromium_read, to_chromium = (moved_up(end) for end in os.pipe())
         from_chromium, from_chromium_write = (moved_up(end) for end in os.pipe())
-        self.log_name = log_name
         self._log = open(log_name, "w")
         self._process = subprocess.Popen(
             ["bash", "-c", 'exec "${@:3}" 3<&"$1" 4>&"$2"', "bash", str(to_chromium_read), str(from_chromium_write),
@@ -65,9 +50,8 @@ class Chromium:
         self._from_chromium = from_chromium
         self._received = b""
         self._last_command = 0
-        self._events = []
 
-    # Sends one command, to the page of the session when one is given, and returns its result. Keeps the events that
+    # Sends one command, to the page of the session when one is given, and returns its result. Drops the events that
     # arrive before the reply. Fails with DevToolsError when Chromium answers with an error, with TimeoutError when no
     # reply comes in CHROMIUM_START_SECONDS for the first command or in COMMAND_SECONDS for a later one and with
     # EOFError when Chromium is gone.
@@ -90,7 +74,6 @@ class Chromium:
             message = self._receive(deadline)
 
             if message.get("id") != command["id"]:
-                self._events.append(message)
                 continue
 
             if "error" in message:
@@ -116,14 +99,6 @@ class Chromium:
 
         message, self._received = self._received.split(b"\0", 1)
         return json.loads(message)
-
-    # Every event so far, from every page or from the page of the session.
-    def events(self, session=None):
-        return tuple(event for event in self._events if session in (None, event.get("sessionId")))
-
-    # The parameters of each event of the method, from every page or from the page of the session.
-    def events_of(self, method, session=None):
-        return [event["params"] for event in self.events(session) if event.get("method") == method]
 
     # Closes Chromium, or ends its process when it does not answer, and closes its log.
     def stop(self):

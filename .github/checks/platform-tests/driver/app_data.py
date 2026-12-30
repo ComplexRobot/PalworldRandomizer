@@ -10,12 +10,6 @@ APP_FOLDER = "Palworld-Randomizer"
 CONFIG_FOLDER = "Config"
 SETTINGS_FILE = "Setup.json"
 
-# The folder with which the browser app starts the key of every settings file in the local storage of its page.
-SETTINGS_FOLDER = f"{APP_FOLDER}/{CONFIG_FOLDER}/"
-
-# The title of the app, which its window and its page have.
-APP_TITLE = "Palworld Randomizer"
-
 
 # The folder in which the desktop app keeps its data: in LOCALAPPDATA on Windows, in Library/Application Support on
 # macOS, and on Linux in XDG_DATA_HOME, or in ~/.local/share when that is not set.

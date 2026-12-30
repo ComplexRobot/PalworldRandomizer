@@ -1,9 +1,9 @@
 import { PngType } from "../Renderer/PngType.ts";
 import type { IIconFiles } from "../UI/Host/IIconFiles.js";
+import { IconDatabaseName } from "./IconDatabaseName.ts";
 import { PageDatabase } from "./PageDatabase.ts";
 
-/** The name and the version of the database of the icons. */
-const _databaseName = "Palworld-Randomizer-Icons";
+/** The version of the database of the icons. */
 const _databaseVersion = 1;
 
 /** The part of the database that holds each icon by its name. */
@@ -29,7 +29,7 @@ export class IconStore implements IIconFiles {
 
     /** Keeps the icons in a database of the page, and keeps the log. */
     public constructor(page: Pick<Window, "indexedDB">, log: (error: unknown) => void) {
-        this._database = new PageDatabase(page, _databaseName, _databaseVersion, _storeName);
+        this._database = new PageDatabase(page, IconDatabaseName, _databaseVersion, _storeName);
         this._log = log;
     }
 

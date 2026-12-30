@@ -17,9 +17,6 @@ from text_files import ENCODING
 # The name of each game file in the settings of the app, with the name that the file has on the disk.
 FILE_NAMES: Mapping[str, str] = MappingProxyType({"Archive": "Pal-Windows.pak", "Mappings": "Mappings.usmap"})
 
-# The name of the version of the game in the settings of the app.
-VERSION_NAME = "GameVersion"
-
 # The folder of the files that the app finds at each start of a test.
 FOLDER = Path(tempfile.gettempdir()).resolve() / "PalworldRandomizerGameFiles"
 

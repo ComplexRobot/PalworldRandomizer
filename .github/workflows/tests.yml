@@ -157,10 +157,7 @@ jobs:
       PICTURES: ${{ github.workspace }}/.build/interface-tests/pictures
     steps:
       - *checkout
-      - name: "Prepare: install the npm packages"
-        timeout-minutes: 5
-        working-directory: PalworldRandomizer.DomRenderer
-        run: npm ci --ignore-scripts --no-audit --no-fund
+      - *npm-packages
       # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
       - name: "Prepare: install the packages that WebKit needs"
         timeout-minutes: &linux-packages-minutes 16
@@ -349,12 +346,40 @@ jobs:
       matrix:
         part: [xfwm4, Mutter, dotnet]
     steps: *real-app-tests
+  browser-app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Browser app
+    outputs:
+      publication: ${{ steps.publication.outcome }}
+    steps:
+      - *checkout
+      - &webassembly-tools
+        name: "Prepare: install the WebAssembly build tools"
+        timeout-minutes: 5
+        run: dotnet workload install wasm-tools --skip-manifest-update
+      - &browser-publish
+        name: Publish
+        run: bash .github/checks/browser_publish.sh
+      - name: Upload the browser publication
+        id: publication
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-publication
+          path: .publish/Browser
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+      - name: Licenses of everything in the browser app
+        run: python3 -B .github/checks/notices.py browser
+      - name: Licenses of everything in the browser app, failing cases
+        run: bash .github/checks/notices_cases.sh browser
+  # Publishes the app itself, because browser-app can run on a machine with another image. The tools of the image change
+  # the app, and later runs find an app by the name of the image. So one machine builds and names the compared apps.
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     name: Browser start in Chromium
-    outputs:
-      publication: ${{ steps.publication.outcome }}
     permissions:
       actions: read
       contents: read
@@ -366,44 +391,14 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/base_app_download.sh browser-app .build/base-app
         env: *token
-      - &webassembly-tools
-        name: "Prepare: install the WebAssembly build tools"
-        timeout-minutes: 5
-        run: dotnet workload install wasm-tools --skip-manifest-update
-      - name: Publish
-        run: bash .github/checks/browser_publish.sh
-      - name: Licenses of everything in the browser app
-        run: python3 -B .github/checks/notices.py browser
-      - name: Licenses of everything in the browser app, failing cases
-        run: bash .github/checks/notices_cases.sh browser
-      - name: Upload the browser publication
-        id: publication
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-publication
-          path: .publish/Browser
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
+      - *webassembly-tools
+      - *browser-publish
       - name: Provide the browser app to compare the start with
         run: bash .github/checks/browser_publish_base.sh .build/base .build/base-app
       - name: Browser start speed against the base branch
         run: python3 -B .github/checks/browser_speed.py .build/base-app/wwwroot "$BASE_COMMIT" .publish/Browser/wwwroot
-        env: &platform-tests
+        env:
           PYTHONPATH: .github/checks/platform-tests
-      - name: Browser start under a subpath
-        if: ${{ !cancelled() }}
-        run: python3 -B -u .github/checks/browser_subpath.py
-        env: *platform-tests
-      - name: Upload the screenshots of the browser cases
-        if: ${{ !cancelled() }}
-        continue-on-error: true
-        uses: actions/upload-artifact@v7
-        with:
-          name: browser-screenshots
-          path: ${{ runner.temp }}/browser-screenshots
-          if-no-files-found: ignore
-          retention-days: 1
       - name: Upload the browser apps for later runs
         if: ${{ !cancelled() }}
         continue-on-error: true
@@ -413,10 +408,66 @@ jobs:
           app-folder: .publish/Browser
           base: ${{ steps.base-app.outputs.found != 'yes' && steps.base-app.outputs.base || '' }}
           base-folder: .build/base-app
+  browser-version:
+    needs: browser-app
+    if: ${{ !cancelled() && needs.browser-app.outputs.publication == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    name: Browser version in ${{ matrix.engine }}, job ${{ matrix.share }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - engine: chromium
+            share: 1/2
+            place: 1
+          - engine: chromium
+            share: 2/2
+            place: 2
+          - engine: firefox
+            share: 1/1
+            place: 1
+          - engine: webkit
+            share: 1/1
+            place: 1
+    env:
+      ENGINE: ${{ matrix.engine }}
+      SHARE: ${{ matrix.share }}
+    steps:
+      - *checkout
+      - &browser-publication
+        name: "Prepare: download the browser app"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - *npm-packages
+      - name: "Prepare: install the packages of WebKit"
+        timeout-minutes: *linux-packages-minutes
+        if: matrix.engine == 'webkit'
+        run: bash .github/checks/webkit_packages.sh
+      - name: "Prepare: install the browser of Playwright"
+        timeout-minutes: 7
+        run: bash .github/checks/install_browser.sh "$ENGINE"
+      - name: Browser version tests
+        timeout-minutes: 5
+        run: node .github/checks/browser-version-tests/RunTests.ts "$ENGINE" "$SHARE"
+      # Also after a job that passed, because its summary names the pictures of the tests that passed on a retry.
+      - name: Upload the pictures of the failed tests
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-version-pictures-${{ matrix.engine }}-${{ matrix.place }}
+          path: ${{ runner.temp }}/browser-version-pictures
+          if-no-files-found: ignore
+          retention-days: 7
   safari-tests:
-    needs: [browser-start, native-part-macos]
+    needs: [browser-app, native-part-macos]
     if: >-
-      !cancelled() && needs.browser-start.outputs.publication == 'success' &&
+      !cancelled() && needs.browser-app.outputs.publication == 'success' &&
       needs.native-part-macos.result == 'success'
     # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
     runs-on: macos-26-intel
@@ -424,12 +475,7 @@ jobs:
     name: Safari
     steps:
       - *checkout
-      - name: "Prepare: download the browser publication"
-        timeout-minutes: 5
-        uses: actions/download-artifact@v8
-        with:
-          name: browser-publication
-          path: .publish/Browser
+      - *browser-publication
       - name: "Prepare: download the native part"
         timeout-minutes: 5
         uses: actions/download-artifact@v8
@@ -443,8 +489,8 @@ jobs:
         timeout-minutes: 5
         run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app
   browser-questions:
-    needs: browser-start
-    if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
+    needs: browser-app
+    if: ${{ !cancelled() && needs.browser-app.outputs.publication == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     name: Host questions in ${{ matrix.name }}
@@ -457,16 +503,8 @@ jobs:
           - {browser: webkit, name: WebKit}
     steps:
       - *checkout
-      - name: "Prepare: download the browser publication"
-        timeout-minutes: 5
-        uses: actions/download-artifact@v8
-        with:
-          name: browser-publication
-          path: .publish/Browser
-      - name: "Prepare: install the npm packages"
-        timeout-minutes: 5
-        working-directory: PalworldRandomizer.DomRenderer
-        run: npm ci --ignore-scripts --no-audit --no-fund
+      - *browser-publication
+      - *npm-packages
       # The small Chromium without a window gives a page each permission, so the whole one runs here.
       - name: "Prepare: install the browser of Playwright"
         timeout-minutes: 8

@@ -3,6 +3,7 @@ import { IsObject } from "../../made-up-host/IsObject.ts";
 import { MadeUpHost } from "../../made-up-host/MadeUpHost.ts";
 import type { MadeUpItem } from "../../made-up-host/MadeUpItem.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
+import { Details } from "../../test-report/Details.ts";
 import type { Clock } from "./Clock.ts";
 import type { IWorld } from "./IWorld.ts";
 import type { ListenerNotes } from "./ListenerNotes.ts";
@@ -29,12 +30,6 @@ export const GamePaths = { Archive: "Pal-Windows.pak", Mappings: "Mappings.usmap
 
 /** The version of the made-up game. */
 export const GameVersion = "1.0.0";
-
-/** The milliseconds that a test waits in all for details that do not come right, so that it can name each of them. */
-const _detailLimit = 2_000;
-
-/** The milliseconds that each detail gets in any case. The step before it waited already. */
-const _leastPatience = 100;
 
 /** The text size of a browser that the user did not change, in pixels. */
 export const UsualTextSize = 16;
@@ -103,14 +98,8 @@ export class TestApp extends User {
     /** The error logs of the starts of the app in the present test. */
     private _logs: (readonly string[])[] = [];
 
-    /** Whether the present test looks at its details. */
-    private _hasDetails = false;
-
-    /** The details of the present test that differ, with what they show. */
-    private readonly _wrongDetails = new Set<string>();
-
-    /** The milliseconds that the present test can still wait for details that do not come right. */
-    private _patience = _detailLimit;
+    /** The details of the present test. */
+    private _details = new Details(false);
 
     /** How often the page started the app. */
     private _starts = 0;
@@ -141,7 +130,7 @@ export class TestApp extends User {
 
     /** The details of the present test that differ, with what they show. */
     get WrongDetails(): readonly string[] {
-        return [...this._wrongDetails];
+        return this._details.Wrong;
     }
 
     /** The present step and the last inputs, for the text of a failure. */
@@ -153,9 +142,7 @@ export class TestApp extends User {
     Begin(hasDetails: boolean): readonly (readonly string[])[] {
         this._hosts = [];
         this._logs = [];
-        this._hasDetails = hasDetails;
-        this._wrongDetails.clear();
-        this._patience = _detailLimit;
+        this._details = new Details(hasDetails);
         return this._logs;
     }
 
@@ -202,24 +189,11 @@ export class TestApp extends User {
      * that differs fails the test at its end, and the steps and details after it still run.
      */
     async Detail(name: string, act: (() => unknown) | null, ...sights: readonly Sight[]): Promise<void> {
-        if (!this._hasDetails) {
-            return;
-        }
-
-        this._step = name;
-        this.Arrived.Clear();
-        await act?.();
-
-        for (const [look, wanted] of sights) {
-            const start = performance.now();
-
-            try {
-                await See(look, wanted, Math.max(this._patience, _leastPatience));
-            } catch (error) {
-                this._patience -= performance.now() - start;
-                this._wrongDetails.add(`detail: ${name}\n${error instanceof Error ? error.message : String(error)}`);
-            }
-        }
+        await this._details.Look(name, async () => {
+            this._step = name;
+            this.Arrived.Clear();
+            await act?.();
+        }, ...sights.map(([look, wanted]) => (milliseconds: number) => See(look, wanted, milliseconds)));
     }
 
     /** Fails unless the app cancels what the browser would do on the first event of the kind that the act causes. */
