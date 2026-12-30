@@ -1,7 +1,7 @@
 # Usage: bash .github/checks/real-app-tests/mac_tools.sh <folder with the files of native_part.sh>
-# Gets a new Mac of GitHub ready for the tests: names the folder of its .NET to the later steps, refuses the alert about local networks, which would lie
-# over the app, makes the icons in the Dock small, and on an Intel Mac switches off the programs of macOS that crash
-# there. Fails when one of these has no effect within wait_seconds.
+# Gets a new Mac of GitHub ready for the tests: names the folder of its .NET to the later steps, refuses the alert about
+# local networks, which would lie over the app, makes the icons in the Dock small, and on an Intel Mac switches off the
+# programs of macOS that crash there. Fails when one of these has no effect within wait_seconds.
 set -euo pipefail
 tools=$1
 wait_seconds=30

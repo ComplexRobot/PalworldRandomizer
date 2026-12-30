@@ -1,14 +1,12 @@
 # Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform, built or
 # generated-files>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
-# app, drives it on macOS and compares its start with that of an app of the base branch, and platform runs the driver
-# contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
-# built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
-# tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
-# desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
-# only while none failed, and every other step runs in any case. Prints each step's output in a group of its own, notes
-# the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and
-# exits 1 when a step failed.
+# app and compares its start with that of an app of the base branch, and platform runs the driver contract tests and the
+# shared case tests, on Windows and Linux. built starts the desktop app from the folder of a build in Debug, as Visual
+# Studio does, in the job build of tests.yml. generated-files runs the C# tests of the generated files on Windows, in a
+# job of its own. They belong to desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that
+# needs the ones before it runs only while none failed, and every other step runs in any case. Prints each step's output
+# in a group of its own and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
@@ -21,7 +19,6 @@ from string import Template
 
 from file_kinds import CHECKS, DESKTOP_HOST
 from report import fail, print_error
-from step_notes import APP_STATE, BASE_APP, NOTES_FILE, Note, write_note
 from text_files import ENCODING
 
 WINDOWS = "Windows"
@@ -35,6 +32,7 @@ GENERATED_FILES = "generated-files"
 
 PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 BUILD = Path(".build").resolve().as_posix()
+BASE_APP = ".build/base-app"
 RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
 PUBLISH = "Publish"
 PROVIDE_BASE = "Provide the app to compare the start with"
@@ -51,16 +49,13 @@ NO_LINT = {"LintScripts": "false"}
 # rules for file names.
 GENERATED_FILE_TESTS = ("GeneratedFileTests", "FileNameDateTests")
 
-# The files of RUNNER_TEMP that note the steps and take the variables that a step hands to the later ones through
-# GITHUB_ENV.
-NOTES = Path(os.environ["RUNNER_TEMP"], NOTES_FILE)
+# The file of RUNNER_TEMP that takes the variables that a step hands to the later ones through GITHUB_ENV.
 VARIABLES = Path(os.environ["RUNNER_TEMP"], "system-checks-variables.txt")
 
 
 # One step: its name, its command, the part and the systems to which it belongs, whether it needs that no step before it
-# failed or that a certain one passed, whether it only downloads, the window manager of the desktop session in which it
-# runs on Linux, the folder in which it runs and the variables that it gets. An argument may name a variable of an
-# earlier step as ${NAME}.
+# failed or that a certain one passed, the window manager of the desktop session in which it runs on Linux, the folder
+# in which it runs and the variables that it gets. An argument may name a variable of an earlier step as ${NAME}.
 @dataclass(frozen=True)
 class Step:
     name: str
@@ -69,7 +64,6 @@ class Step:
     systems: tuple[str, ...] = SYSTEMS
     needs_all: bool = False
     needs: str | None = None
-    is_download: bool = False
     session: str | None = None
     folder: str = "."
     environment: dict[str, str] = field(default_factory=dict)
@@ -100,33 +94,6 @@ def rust_steps(packages: dict[str, str]) -> list[Step]:
     ]
 
 
-# The steps that prepare the desktop of a Mac for the steps that drive the app.
-def mac_desktop_steps() -> list[Step]:
-    return [
-        Step("Dismiss the Local Network alert",
-            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_network_alert.py"], systems=(MACOS,), needs_all=True),
-        Step("Small icons in the Dock", [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_dock.py"],
-            systems=(MACOS,)),
-        Step("Release each key and mouse button",
-            [PYTHON, "-B", "-W", "error", f"{PLATFORM_TESTS}/mac_held_input.py"], systems=(MACOS,)),
-    ]
-
-
-# The steps that drive the published app on macOS, with the variables of the driver, of the Python packages and of the
-# folder of .NET. real-app-tests/ drives it on Windows and Linux.
-def live_steps(driver: dict[str, str], packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
-    return [
-        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], systems=(MACOS,),
-            environment={**driver, **runtime}),
-        Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
-            systems=(MACOS,), environment={**packages, **runtime}),
-        Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], systems=(MACOS,),
-            environment={**driver, **runtime}),
-        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], systems=(MACOS,),
-            environment={**driver, **runtime}),
-    ]
-
-
 # The steps that compare the start of the app at the path with that of an app of the base branch, and those that test
 # this comparison, with the variables of the Python packages and of the folder of .NET.
 def speed_steps(app: str, packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
@@ -147,7 +114,7 @@ def built_steps(packages: dict[str, str]) -> list[Step]:
     return [
         Step("Install psutil and comtypes from PyPI",
             [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
-            f"{CHECKS}/PythonPackages.txt", "psutil", "comtypes"], BUILT, systems=(WINDOWS,), is_download=True),
+            f"{CHECKS}/PythonPackages.txt", "psutil", "comtypes"], BUILT, systems=(WINDOWS,)),
         Step("Start and end of the app that the build made", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_built_app.py"],
             BUILT, systems=(WINDOWS,), environment={**packages,
             "DESKTOP_APP": ".build/Debug/PalworldRandomizer.Desktop/PalworldRandomizer.AppProcess.exe"}),
@@ -168,9 +135,9 @@ def platform_steps(packages: dict[str, str]) -> list[Step]:
     return [
         Step("Install comtypes for the Windows driver from PyPI",
             [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
-            f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,), is_download=True),
+            f"{CHECKS}/PythonPackages.txt", "comtypes"], PLATFORM, systems=(WINDOWS,)),
         Step("Driver contract and shared case tests", [BASH, f"{CHECKS}/platform_tests.sh"], PLATFORM,
-            environment=packages),
+            systems=(WINDOWS, LINUX), environment=packages),
     ]
 
 
@@ -178,19 +145,16 @@ def platform_steps(packages: dict[str, str]) -> list[Step]:
 def steps(system: str) -> list[Step]:
     app = f".publish/{system}/PalworldRandomizer{'.exe' if system == WINDOWS else ''}"
     packages = {"PYTHONPATH": f"{BUILD}/python-packages"}
-    driver = {**packages, "DESKTOP_APP": app, "APP_STATE": APP_STATE}
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
         Step("Install SciPy, psutil, Tree-sitter, Pillow, and PyGObject on Linux or comtypes on Windows, from PyPI",
-            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         *publish_steps(system),
         *rust_steps(packages),
         Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
             needs_all=True, environment=NO_LINT),
-        *mac_desktop_steps(),
-        *live_steps(driver, packages, runtime),
         *speed_steps(app, packages, runtime),
         *built_steps(packages),
         *generated_file_steps(),
@@ -217,7 +181,7 @@ def handed_variables() -> dict[str, str]:
 
 
 # Runs the steps of the part on the system, and returns the names of those that failed.
-def run_part(system: str, part: str, notes) -> list[str]:
+def run_part(system: str, part: str) -> list[str]:
     passed = []
     failed = []
 
@@ -229,15 +193,13 @@ def run_part(system: str, part: str, notes) -> list[str]:
             print(f"{step.name}: left out, because a step before it failed.", flush=True)
             continue
 
-        write_note(notes, Note.STARTED, step.name)
         print(f"::group::{step.name}", flush=True)
         started = time.monotonic()
         exit_code = run(step, system)
         print("::endgroup::", flush=True)
-        result = Note.FAILED if exit_code else Note.PASSED
         (failed if exit_code else passed).append(step.name)
-        write_note(notes, Note.UNAVAILABLE if exit_code and step.is_download else result, step.name)
-        print(f"{step.name}: {result.value} after {time.monotonic() - started:.0f} s.", flush=True)
+        result = "failed" if exit_code else "passed"
+        print(f"{step.name}: {result} after {time.monotonic() - started:.0f} s.", flush=True)
 
         if exit_code:
             print_error(f"{step.name} failed with exit code {exit_code}.")
@@ -250,9 +212,7 @@ def main(system: str, part: str) -> None:
     if not any(step.part == part and system in step.systems for step in steps(system)):
         fail(f"No step belongs to the part {part} on {system}.")
 
-    with open(NOTES, "a", encoding=ENCODING) as notes:
-        failed = run_part(system, part, notes)
-
+    failed = run_part(system, part)
     print(f"Failed: {', '.join(failed)}" if failed else f"Every step of the part {part} passed on {system}.")
     sys.exit(1 if failed else 0)
 
