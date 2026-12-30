@@ -80,20 +80,20 @@ async function DropText(source: IDragSource, app: App<ISystem>, text: string): P
 }
 
 /**
- * Drops the address of a page on the app and then uses the app. Fails when the web view loads that page, which it does
+ * Drops the address of a page on the app and does the act in the app. Fails when the web view loads that page, which it does
  * in the place of its own when nobody keeps the drop from it.
  */
-export async function DropAddress(source: IDragSource, app: App<ISystem>, use: () => Promise<void>): Promise<void> {
-    let visitCount = 0;
-    const server = new LocalServer((_, response) => {
-        visitCount++;
+export async function DropAddress(source: IDragSource, app: App<ISystem>, act: () => Promise<void>): Promise<void> {
+    const visits: unknown[] = [];
+    const server = new LocalServer((request, response) => {
+        visits.push(request.url);
         response.end("<!DOCTYPE html><title>Another page</title>");
     });
 
     try {
         await DropText(source, app, await server.Open());
-        await use();
-        Assert.equal(visitCount, 0, "the loads of the page whose address was dropped");
+        await act();
+        Assert.deepEqual(visits, [], "the loads of the page whose address was dropped");
     } finally {
         server.Close();
     }

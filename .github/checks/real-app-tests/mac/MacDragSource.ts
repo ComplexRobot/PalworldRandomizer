@@ -47,10 +47,11 @@ export class MacDragSource implements IDragSource {
         this._running = StartSource(this._program);
     }
 
-    /** IDragSource. */
+    /** IDragSource. Offers a text that is an address as a browser offers a link, which a web view opens. */
     public async Show(value: DraggedValue): Promise<readonly [number, number]> {
         const [left, top, size] = this._place;
-        const offer = "File" in value ? `address ${pathToFileURL(value.File).href}` : `text ${value.Text}`;
+        const content = "File" in value ? pathToFileURL(value.File).href : value.Text;
+        const offer = `${URL.canParse(content) ? "address" : "text"} ${content}`;
         this._running.Process.stdin?.write(`show ${this._place.join(" ")} ${offer}\n`);
         await this.Hear("ready");
         return [left + size / 2, top + size / 2];
