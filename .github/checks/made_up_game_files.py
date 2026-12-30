@@ -549,7 +549,7 @@ def areas_archive(more_pals=None, more_humans=None, more_spawners=None, more_fil
     all_spawners = spawners() | (more_spawners or {})
     names = {PAL_TEXT: NAMES["en"][0]} | (more_names or {})
     placed = {path: {"Path": f"/Game/Pal/Blueprint/{path}.{class_of(Path(path).name)}"} for path in all_spawners}
-    return archive(made_up_files(GAME_VERSION, columns, {}) | dict([
+    return archive_of(made_up_files(GAME_VERSION, columns, {}) | dict([
         table_at(types, ARCHIVE["MonsterTable"], CHARACTER_ROW, normal | bosses | (more_pals or {})),
         table_at(types, ARCHIVE["HumanTable"], CHARACTER_ROW, humans | (more_humans or {})),
         table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {name: cage(name) for name in (PAL, NIGHT_PAL)}),
@@ -610,6 +610,15 @@ def choices_archive():
             table_at(types, ASSETS["CapturedCageTable"], CAGE_ROW, {f"{n}": row for n, row in enumerate(cages)}),
             egg_spawner(types, PAL, NIGHT_PAL, name=LATER_EGG_SPAWNER),
         ]))
+
+
+# The archive for the questions of host-questions: what the one for the tests of the areas holds, a predator, a boss of
+# a tower and a human with a group of its own. PLAIN_PAL has one element type. The general icon of the Pals is missing,
+# so most of them have none.
+def kinds_archive():
+    plain = {**NORMAL_PAL, "ZukanIndex": 3, "Rarity": 2, "ElementType1": PAL_ELEMENTS["ElementType1"]}
+    bosses = dict.fromkeys((f"{PREDATOR_PREFIX}{PAL}", f"{TOWER_BOSS_PREFIX}{PAL}"), NORMAL_PAL | BOSS_VALUES)
+    return areas_archive({PLAIN_PAL: plain, **bosses}, {HUNTER: {}}, more_files={ASSETS["UnknownIcon"]: None})
 
 
 # An archive of the files, without those whose content is none.
@@ -857,6 +866,8 @@ FILES = {
     "archive_choices.pak": choices_archive,
     # Passes the test and the loading, and has far more nocturnal Pals than others.
     "archive_night.pak": night_archive,
+    # Passes the test and the loading, and has each kind of character that the interface shows in a way of its own.
+    "archive_kinds.pak": kinds_archive,
     # Lacks its last byte.
     CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.

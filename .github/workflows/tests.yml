@@ -204,8 +204,10 @@ jobs:
         env: &token
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
+      # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
       - name: Publish, lint and drive the desktop app
-        run: python3 -B .github/checks/system_checks.py "$RUNNER_OS" desktop
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS desktop
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
@@ -428,6 +430,43 @@ jobs:
           if-no-files-found: ignore
           include-hidden-files: true
           retention-days: 7
+  browser-questions:
+    needs: browser-start
+    if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    name: Host questions in ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {browser: chromium, name: Chromium}
+          - {browser: firefox, name: Firefox}
+          - {browser: webkit, name: WebKit}
+    steps:
+      - *checkout
+      - name: "Prepare: download the browser publication"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - name: "Prepare: install the npm packages"
+        timeout-minutes: 5
+        working-directory: PalworldRandomizer.DomRenderer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      # The small Chromium without a window gives a page each permission, so the whole one runs here.
+      - name: "Prepare: install the browser of Playwright"
+        timeout-minutes: 8
+        run: node "$PLAYWRIGHT" install --with-deps --no-shell "$BROWSER"
+        env:
+          BROWSER: ${{ matrix.browser }}
+          PLAYWRIGHT: PalworldRandomizer.DomRenderer/node_modules/playwright-core/cli.js
+      - name: Host questions
+        timeout-minutes: 15
+        run: node .github/checks/host-questions/RunQuestions.ts "$BROWSER" python3
+        env:
+          BROWSER: ${{ matrix.browser }}
   csharp-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20

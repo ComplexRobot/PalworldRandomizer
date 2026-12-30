@@ -100,7 +100,7 @@ from browsers.planted_files import PLANT_PATH
 from browsers.publication_handler import SUBPATH
 from browsers.publication_server import PublicationServer
 from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
-from desktop.told_game import RECORD_GAMES
+from browsers.told_game import RECORD_GAMES
 from driver.step_failure import StepFailure
 from text_files import ENCODING
 

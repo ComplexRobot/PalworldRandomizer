@@ -3,11 +3,13 @@ import { EntryPoints } from "./EntryPoints.ts";
 
 /**
  * The npm packages that are used without an import: the build runs eslint-formatter-visualstudio and typescript-7, the
- * project file copies the fonts of @fontsource/inter, and the license tool reads the texts of spdx-license-list.
+ * project file copies the fonts of @fontsource/inter, the license tool reads the texts of spdx-license-list, and the
+ * tests in .github/checks load playwright-core.
  */
 const _packagesUsedByPath: readonly string[] = [
     "@fontsource/inter",
     "eslint-formatter-visualstudio",
+    "playwright-core",
     "spdx-license-list",
     "typescript-7",
 ];
