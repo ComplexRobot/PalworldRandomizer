@@ -204,6 +204,16 @@ export abstract class RunningApp implements ISystem {
         return Within(Limits.Load, "the end of the app", this.Ended);
     }
 
+    /** Counts the requests of the page to the app from now on, where EndRequests needs that. */
+    public WatchRequests(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /** Returns once the page can go away without harm to the app. */
+    public EndRequests(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** How often the app told so far that the phase ended. */
     public PhaseCount(name: string): number {
         return this.Output.split("\n").filter(line => _phaseLine.exec(line)?.[1] === name).length;

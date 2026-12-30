@@ -6,9 +6,10 @@ import type { IWindowState } from "../driver/IWindowState.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
-import { Within } from "../driver/Waits.ts";
+import { LookFor, Within } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
+import { CountScript, OpenScript } from "./PageRequests.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -71,6 +72,17 @@ export class MacApp extends ConnectedApp {
     /** The number of the process that runs the page. */
     public async PageProcess(): Promise<number> {
         return Number(await this.Order("W", "\n"));
+    }
+
+    /** RunningApp. */
+    public override async WatchRequests(): Promise<void> {
+        await this.EvaluateInApp(CountScript);
+    }
+
+    /** RunningApp. The app ends when it answers a request of a page that is gone (#860). */
+    public override async EndRequests(): Promise<void> {
+        await LookFor("the answer to each request of the page",
+            async () => await this.EvaluateInApp(OpenScript) === "0");
     }
 
     /** Brings the app to the front. */

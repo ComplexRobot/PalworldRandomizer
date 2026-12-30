@@ -28,9 +28,7 @@ const _names = {
     OnOwnApp: [
         "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
         "The next start has the settings of the user, also after the app was killed",
-        "The app follows each change of the game files, says what is wrong and writes it into the error log",
         "The app installs .NET when the computer has none, and answers the user meanwhile",
-        "An installed .NET serves a start without the internet, and the error log says that no update came",
     ],
 } as const;
 

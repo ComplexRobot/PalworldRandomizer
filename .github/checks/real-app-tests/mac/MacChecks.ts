@@ -204,10 +204,13 @@ export const MacChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const app = await stage.Start(user);
             const system = MacAppOf(app);
+            await system.WatchRequests();
             await system.Phase("AppAnswered");
             const before = await ProgramsOf(system);
             Assert.equal(before.length, 1, "the .NET programs before");
-            process.kill(await system.PageProcess(), "SIGKILL");
+            const page = await system.PageProcess();
+            await system.EndRequests();
+            process.kill(page, "SIGKILL");
             await system.Phase("AppAnswered", 2);
             await app.Until("the tab of the new page", () => probe.All("[role=tab]").length === 1);
             await LookFor("one new .NET program", async () => {

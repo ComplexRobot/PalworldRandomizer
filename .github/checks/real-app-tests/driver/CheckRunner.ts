@@ -102,13 +102,12 @@ export class CheckRunner {
     private async RunInTurn(checks: readonly ICheck[]): Promise<void> {
         const shared = new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false));
 
-        let last = "";
         // The app can log the error of a check while the next one uses it.
         const expected: RegExp[] = [];
+        // The checks that can have caused what the app logged last.
+        let users = "";
 
         for (const check of checks) {
-            this.NoteLog(last, shared.TakeUnreadLog(), expected);
-            last = check.Name;
             expected.push(...check.ExpectedErrors ?? []);
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
             await this.Try(check, stage, () => `${shared.History}${stage.History}`);
@@ -118,10 +117,14 @@ export class CheckRunner {
                 await shared.Close();
                 await this._machine.Renew();
             }
+
+            users = users === "" ? check.Name : `${check.Name}, or the check before: ${users}`;
+            this.NoteLog(users, await shared.TakeUnreadLog(), expected);
+            users = check.Name;
         }
 
         await shared.Close();
-        this.NoteLog(last, shared.TakeUnreadLog(), expected);
+        this.NoteLog(users, await shared.TakeUnreadLog(), expected);
         this._startCount += shared.StartCount;
     }
 
@@ -132,7 +135,7 @@ export class CheckRunner {
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         await this.Try(check, stage, () => `${shared.History}${stage.History}`);
         await shared.Close();
-        this.NoteLog(check.Name, shared.TakeUnreadLog(), check.ExpectedErrors);
+        this.NoteLog(check.Name, await shared.TakeUnreadLog(), check.ExpectedErrors);
         await this._machine.Renew();
     }
 

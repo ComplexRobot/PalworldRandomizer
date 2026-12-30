@@ -32,9 +32,12 @@ function RestingState(state: IWindowState): string {
 
 /** Loads the page of the app again, and returns once it shows. */
 async function Reload(app: RunningApp): Promise<void> {
+    await app.EndRequests();
     const count = app.PhaseCount("UIShown");
     await app.Evaluate("setTimeout(() => { location.reload(); }); return '';");
     await app.Phase("UIShown", count + 1);
+    // Settings that the page before had not saved yet can make another reload necessary.
+    await app.WatchRequests();
 }
 
 /** Whether the settings on the disk name the files of the user, whatever else they hold. */
@@ -85,9 +88,13 @@ export class SharedApp implements ISharedApp {
         return this._app?.Stage.History ?? "";
     }
 
-    /** Gives what the apps logged since the last call without a check that read it. */
-    public TakeUnreadLog(): string {
-        const log = `${this._unreadLog}${this._app?.User.TakeUnreadLog() ?? ""}`;
+    /**
+     * Gives what the apps logged since the last call without a check that read it, once the app handled everything that
+     * the check did. An app that ended since then counts as such an error.
+     */
+    public async TakeUnreadLog(): Promise<string> {
+        const end = await this._app?.Running.Settle().then(() => "", String) ?? "";
+        const log = `${this._unreadLog}${this._app?.User.TakeUnreadLog() ?? ""}${end}`;
         this._unreadLog = "";
         return log;
     }
@@ -132,6 +139,7 @@ export class SharedApp implements ISharedApp {
             await running.Phase("UIShown");
             const app = new App(running);
             await WaitForUse(app);
+            await running.WatchRequests();
             this._app = { Running: running, User: user, Stage: stage, Start: RestingState(running.State) };
             return app;
         } catch (error: unknown) {
