@@ -171,7 +171,7 @@ jobs:
             os: ubuntu-latest
             bash: bash
             python: /usr/bin/python3
-    steps: &desktop-start-steps
+    steps:
       - &checkout-with-base
         name: "Prepare: check out the change with its base commit"
         timeout-minutes: 5
@@ -248,21 +248,6 @@ jobs:
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
-  # The Macs have jobs of their own, so that no test on another system waits for one.
-  mac-desktop-start:
-    # A Mac with an Apple chip, because the app for macOS runs on no other.
-    runs-on: macos-latest
-    timeout-minutes: 40
-    name: Desktop start on macOS
-    permissions:
-      actions: read
-      contents: read
-    strategy:
-      matrix:
-        include:
-          - bash: bash
-            python: python3
-    steps: *desktop-start-steps
   native-part:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -281,10 +266,6 @@ jobs:
         timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
-      - name: "Prepare: install the Rust library for the Intel Macs of the tests in Safari"
-        timeout-minutes: 5
-        if: runner.os == 'macOS'
-        run: rustup target add x86_64-apple-darwin
       - name: "Prepare: download the crates of the native part"
         timeout-minutes: 5
         working-directory: .github/checks/real-app-tests/native
@@ -299,12 +280,13 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
-  mac-native-part:
-    runs-on: macos-latest
+  # On the kind of Mac that runs Safari for the tests. The other jobs wait for no Mac.
+  safari-native-part:
+    runs-on: macos-26-intel
     timeout-minutes: 20
-    name: Native part of the real app tests on macOS
+    name: Native part of the tests in Safari
     steps: *native-part-steps
-  # Each job stays short because a part that grows gets a job of its own.
+  # Each job stays short, because a part that grows gets a job of its own. The shared Mac tests the app for macOS.
   real-app-tests:
     needs: [desktop-start, native-part]
     runs-on: ${{ matrix.os }}
@@ -357,34 +339,6 @@ jobs:
         timeout-minutes: 10
         shell: pwsh
         run: node ".github/checks/real-app-tests/Run${env:RUNNER_OS}.ts" .build/app .build/real-app ${{ matrix.part }}
-  mac-app-tests:
-    needs: [mac-desktop-start, mac-native-part]
-    runs-on: macos-latest
-    timeout-minutes: 20
-    name: Real app on macOS
-    steps:
-      - *checkout
-      - name: "Prepare: download the desktop app"
-        timeout-minutes: 5
-        uses: actions/download-artifact@v8
-        with:
-          name: tested-desktop-app-macOS
-          path: .build/app
-      - name: "Prepare: download the native part"
-        timeout-minutes: 5
-        uses: actions/download-artifact@v8
-        with:
-          name: native-part-macOS
-          path: .build/real-app
-      - name: "Prepare: get the Mac ready for the tests"
-        timeout-minutes: 5
-        run: bash .github/checks/real-app-tests/tools.sh .build/real-app .build/app
-      - name: "Prepare: start the app once"
-        timeout-minutes: 3
-        run: bash .github/checks/real-app-tests/mac_first_start.sh .build/app
-      - name: Tests of the real app
-        timeout-minutes: 10
-        run: node .github/checks/real-app-tests/RunMac.ts .build/app .build/real-app
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -536,9 +490,10 @@ jobs:
           include-hidden-files: true
           retention-days: 7
   safari-tests:
-    needs: [browser-start, mac-native-part]
+    needs: [browser-start, safari-native-part]
     if: >-
-      !cancelled() && needs.browser-start.outputs.publication == 'success' && needs.mac-native-part.result == 'success'
+      !cancelled() && needs.browser-start.outputs.publication == 'success' &&
+      needs.safari-native-part.result == 'success'
     # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
     runs-on: macos-26-intel
     timeout-minutes: 20
@@ -705,7 +660,7 @@ jobs:
       - name: Inline scripts
         if: ${{ !cancelled() }}
         run: python -B .github/checks/inline_scripts.py
-      - name: Number of Macs per run
+      - name: One macOS job per run
         if: ${{ !cancelled() }}
         run: python -B .github/checks/macos_jobs.py
       - name: Python rules
@@ -738,7 +693,7 @@ jobs:
       - name: Inline scripts passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/inline_scripts_cases.sh
-      - name: Number of Macs per run passing and failing cases
+      - name: One macOS job per run passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/macos_jobs_cases.sh
       - name: Restart of jobs passing and failing cases
@@ -843,3 +798,19 @@ jobs:
       - name: Licenses of the NuGet packages passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/nuget_licenses_cases.sh
+  shared-mac:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Shared Mac
+    steps:
+      - *checkout
+      - name: "Prepare: install psutil and PyYAML from PyPI"
+        timeout-minutes: 5
+        run: *pip
+        env:
+          PACKAGES: psutil PyYAML
+          PYTHONPATH: *packages
+      - name: Shared Mac passing and failing cases
+        run: python -B -m unittest discover -bv -s .github/checks/shared-mac -p '*_cases.py'
+        env:
+          PYTHONPATH: *packages

@@ -25,3 +25,4 @@ done
 # The app may have ended by itself.
 kill -KILL "$app" || true
 wait "$app" || true
+rm -rf "$home"

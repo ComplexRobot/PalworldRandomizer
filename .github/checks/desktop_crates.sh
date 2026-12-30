@@ -1,15 +1,18 @@
 # Usage: bash .github/checks/desktop_crates.sh <download or pack> <folder>, on a runner of GitHub, with GH_TOKEN for
 # download, which must be able to read the artifacts.
-# Hands the crates of the desktop host and what Cargo made of them from one run to the runs of all pull requests, for
-# which GitHub's cache does not serve, because it gives what one pull request saved to no other. pack packs them into
-# <folder>/<name>, which the job uploads. download gets them from the newest run that has them and unpacks them. It sets
-# the outputs crates, the name, and crates-found to yes after it unpacked them. The name holds the version of the
-# runner's image, which brings Rust, and the hash of Cargo.toml and Cargo.lock. tar keeps the times of the files, by
-# which Cargo tells that nothing has changed. Passes without an artifact.
+# Hands the crates of the desktop host, on the shared Mac those of the native part of its tests too, and what Cargo made
+# of them from one run to the runs of all pull requests, for which GitHub's cache does not serve, because it gives what
+# one pull request saved to no other. pack packs them into
+# <folder>/<name>, which the job uploads. download unpacks what is there, as on a Mac that tested another pull request
+# before, or else gets it from the newest run that has it. It sets the outputs crates, the name, and crates-found to yes
+# after it unpacked them while a run has them. The name holds the version of the runner's image, which brings Rust, and
+# the hash of Cargo.toml and Cargo.lock of both. tar keeps the times of the files, by which Cargo tells that nothing
+# has changed. Passes without an artifact.
 set -euo pipefail
 folder=$2
 compiled=$(< "$(dirname "$0")/CargoFolder.txt")
-manifests=$(git ls-tree HEAD PalworldRandomizer.Desktop/Cargo.toml PalworldRandomizer.Desktop/Cargo.lock)
+native=.github/checks/real-app-tests/native
+manifests=$(git ls-tree HEAD PalworldRandomizer.Desktop/Cargo.{toml,lock} "$native"/Cargo.{toml,lock})
 name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
 crates="$folder/$name"
 archive="$crates/crates.tar.zst"
@@ -26,12 +29,14 @@ download() {
     echo "crates=$name" >> "$GITHUB_OUTPUT"
     run=$(bash "$(dirname "$0")/artifact_run.sh" "$name")
 
-    if [[ -z "$run" ]]; then
+    if [[ -n "$run" && ! -f "$archive" ]]; then
+        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$crates"
+    fi
+
+    if [[ ! -f "$archive" ]]; then
         echo "No run holds the crates as $name."
         exit
     fi
-
-    gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$crates"
 
     if ! zstd -dc "$archive" | tar -xP; then
         rm -rf "$compiled" "$crates"
@@ -39,8 +44,11 @@ download() {
         exit 1
     fi
 
-    echo "crates-found=yes" >> "$GITHUB_OUTPUT"
-    echo "Took the crates $name, which run $run holds."
+    if [[ -n "$run" ]]; then
+        echo "crates-found=yes" >> "$GITHUB_OUTPUT"
+    fi
+
+    echo "Took the crates $name, which run ${run:-none} holds."
 }
 
 case "$1" in

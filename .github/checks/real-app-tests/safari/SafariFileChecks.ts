@@ -23,8 +23,8 @@ const _closeLimit = 600;
 const _droppedAddress = "http://127.0.0.1:9/";
 
 /**
- * The checks of the files of the game in Safari: the drop, the dialog and .NET. Safari itself carries the files into the
- * page, opens the dialog with the types that the page names, and runs .NET in its WebAssembly, which no test of the
+ * The checks of the files of the game in Safari: the drop, the dialog and .NET. Safari itself carries the files into
+ * the page, opens the dialog with the types that the page names, and runs .NET in its WebAssembly, which no test of the
  * logic and no other browser shows.
  */
 export const SafariFileChecks: readonly ISafariCheck[] = [

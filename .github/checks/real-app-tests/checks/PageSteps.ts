@@ -65,7 +65,7 @@ export async function CloseToasts(app: App<ISystem>): Promise<void> {
 }
 
 /** Opens a tab with the keys, and waits until its search box has them. */
-export async function OpenTab(app: App): Promise<void> {
+export async function OpenTab(app: App<ISystem>): Promise<void> {
     const count = await app.Page(() => probe.All("[role=tab]").length);
     await app.Shortcut("t");
     await app.Until("a new tab with the keys", (before: number) => probe.All("[role=tab]").length === before + 1

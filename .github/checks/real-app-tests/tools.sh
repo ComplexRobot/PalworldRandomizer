@@ -1,8 +1,8 @@
 # Usage: bash .github/checks/real-app-tests/tools.sh <folder with the files of native_part.sh> [<folder with the app>]
 # Gets a machine ready for the tests of the real app. Makes the programs in both folders ones that can run, and writes
-# the made-up files of the game into the folder files of the first one. On macOS, mac_tools.sh does the rest. On Windows, has the web view of the app open a port, over which the
-# tests reach its page. An app with the rights of an administrator, as on the machines of GitHub, takes no variable for
-# that.
+# the made-up files of the game into the folder files of the first one. On macOS, mac_tools.sh does the rest. On
+# Windows, has the web view of the app open a port, over which the tests reach its page. An app with the rights of an
+# administrator, as on the machines of GitHub, takes no variable for that.
 set -euo pipefail
 tools=$1
 

@@ -2,11 +2,9 @@
 
 - One change is one branch `agent/<name>` and one pull request against the default branch. It lands as a single commit
     under its first commit's message.
-- Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`. Each check's script is in
-    `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
-- GitHub gives the account five Macs at once, which all pull requests share. A run may ask for no more than four, as
-    `.github/checks/macos_jobs.py` checks. Run a test on a Mac only when it needs macOS or Safari. The desktop app needs
-    a Mac with an Apple chip, and Safari one with an Intel chip.
+- Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
+    Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
+    script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
     `PalworldRandomizer.DomRenderer`, or `.github/checks/csharp-tests/`. A test in a browser or in the real app needs a
     comment that says why a test of the logic cannot show the fault. The tests in headless Chromium are the
