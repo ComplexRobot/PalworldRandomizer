@@ -1,6 +1,7 @@
 // Takes the place of UI/StartUI.tsx in the page of a host. It draws no UI and asks the host for each thing that the UI
 // asks a host for. Then it asks the made-up host the same questions in the same page, and hands both answers to the
 // driver.
+import { ErrorText } from "../../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 import type { IUIHost } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IUIHost.js";
 import type { UIStart } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/UIStart.js";
@@ -28,6 +29,16 @@ const _kept: Readonly<Record<GameFileName, string>> = { Archive: "Kept.pak", Map
 /** What a question gets for the host. */
 function AskedOf(host: IUIHost, hand: IHand, notes: PageNotes | null): IAsked {
     return { Host: host, Hand: hand, Files: new FileSource(host, hand), Notes: notes, Left: new Map() };
+}
+
+/** Hands the host each error that no code of the page handles, as the UI does in whose place this script stands. */
+function ReportErrors(host: IUIHost): void {
+    addEventListener("error", event => {
+        host.ReportError(ErrorText(event.error ?? event.message));
+    });
+    addEventListener("unhandledrejection", event => {
+        host.ReportError(ErrorText(event.reason));
+    });
 }
 
 /** Asks the made-up host all questions of the situation. */
@@ -99,6 +110,7 @@ class QuestionPage {
 
 /** Asks the first questions, and the others once the host goes on with its start. */
 export const StartUI: UIStart = async host => {
+    ReportErrors(host);
     const link = NewDriverLink();
     const notes = new PageNotes();
     const start = await link.Send({ Kind: "Begin" });

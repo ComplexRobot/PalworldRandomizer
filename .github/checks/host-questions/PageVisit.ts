@@ -3,8 +3,10 @@ import { ErrorLogKey } from "../../../PalworldRandomizer.DomRenderer/Renderer/Er
 import type { Deed } from "./Deed.ts";
 import { ErrorEntries } from "./ErrorEntries.ts";
 import type { IQuestionStart } from "./IQuestionStart.ts";
+import type { IVisitOutcome } from "./IVisitOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
+import { TextOfError } from "./TextOfError.ts";
 
 /** The milliseconds after which a visit with all questions counts as stuck. */
 const _visitLimit = 120_000;
@@ -29,6 +31,9 @@ export class PageVisit {
     /** Settles with the last message of the page. */
     private readonly _end = Promise.withResolvers<PageMessage>();
 
+    /** What went wrong in the driver beside the messages of the page. */
+    private readonly _late: string[] = [];
+
     /** Takes the page, what its script gets and the files of the questions. */
     public constructor(page: Page, start: IQuestionStart, files: QuestionFiles) {
         this._page = page;
@@ -36,8 +41,8 @@ export class PageVisit {
         this._files = files;
     }
 
-    /** Opens the address, does what the page asks for, and settles with its last message. */
-    public async Run(address: string): Promise<PageMessage> {
+    /** Opens the address, does what the page asks for, and settles with its last message once the page has closed. */
+    public async Run(address: string): Promise<IVisitOutcome> {
         const errors: string[] = [];
         const stop = setTimeout(() => {
             this._end.reject(new Error(`The page had not all answers in time. Its errors:\n${errors.join("\n")}`));
@@ -53,12 +58,18 @@ export class PageVisit {
         await this._page.exposeFunction("SendToDriver", (message: PageMessage) => this.AnswerTo(message));
 
         try {
-            const [last] = await Promise.all([this._end.promise, this._page.goto(address, { waitUntil: "commit" })]);
-            return last;
+            const end = Promise.all([this._end.promise, this._page.goto(address, { waitUntil: "commit" })]);
+            const last = await end.then(([message]) => message, TextOfError);
+            return { Last: last, Entries: await this.ReadLog(), Late: this._late };
         } finally {
             clearTimeout(stop);
             await this._page.close();
         }
+    }
+
+    /** The entries of the error log, which the browser holds for the page. */
+    private async ReadLog(): Promise<readonly string[]> {
+        return ErrorEntries(await this._page.evaluate(key => localStorage.getItem(key) ?? "", ErrorLogKey));
     }
 
     /** Does what the message asks for and gives the reply. */
@@ -70,7 +81,7 @@ export class PageVisit {
                 await this.Do(message.Deed);
                 return true;
             case "ReadLog":
-                return ErrorEntries(await this._page.evaluate(key => localStorage.getItem(key) ?? "", ErrorLogKey));
+                return this.ReadLog();
             case "Kept":
             case "Answers":
                 this._end.resolve(message);
@@ -158,7 +169,7 @@ export class PageVisit {
                 ? dialog.element().evaluate(input => input.dispatchEvent(new Event("cancel")))
                 : dialog.setFiles(this._files.PathOf(name));
             answer.catch((error: unknown) => {
-                this._end.reject(error);
+                this._late.push(`The planned dialog failed: ${TextOfError(error)}`);
             });
         });
         await this._page.mouse.click(_place.Left, _place.Top);

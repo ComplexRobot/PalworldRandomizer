@@ -1,25 +1,13 @@
 import { PageTexts } from "../../../../PalworldRandomizer.DomRenderer/UI/Languages/PageTexts.ts";
 import { TextOf } from "../../../../PalworldRandomizer.DomRenderer/UI/Texts/Texts.ts";
-import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
+import type { MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
+import { HostEntry, LoggedTexts } from "../ExpectedEntries.ts";
 import type { Situation } from "../Situation.ts";
 import type { IQuestion } from "./IQuestion.ts";
 import { Until } from "./Waiting.ts";
 
 /** The milliseconds after which an entry is late. */
 const _limit = 5000;
-
-/** A text for the error log with what a wrong encoding or a wrong end of an entry damages. */
-const _logged = "Error: a question \u017B \uAC70\n    at the second line";
-
-/** What the log says about the end of the .NET program. */
-const _ended = "The .NET program of the app ";
-
-/** What the one entry of a start holds in which something is wrong. */
-const _entries: Readonly<Partial<Record<Situation, readonly string[]>>> = {
-    FileForDotNet: ["failed to read directory"],
-    HeldWebView: ["The app cannot remove", "lockfile"],
-    CrashingDotNet: [_ended, "Unhandled exception", "MissingHook.dll", "   at "],
-};
 
 /** The question about the texts that the UI reports. */
 export function ReportQuestion(): IQuestion {
@@ -30,11 +18,12 @@ export function ReportQuestion(): IQuestion {
         /** Reports both texts and reads the log. */
         async Ask({ Host: host, Hand: hand }) {
             const before = await hand.ReadLog();
-            host.ReportError(_logged);
-            host.ReportError("second");
+            LoggedTexts.forEach(text => {
+                host.ReportError(text);
+            });
             let entries = await hand.ReadLog();
 
-            while (entries.length < before.length + 2) {
+            while (entries.length < before.length + LoggedTexts.length) {
                 entries = await hand.ReadLog();
             }
 
@@ -54,7 +43,7 @@ function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
         async Ask({ Hand: hand }) {
             let entries: readonly string[] = [];
             await Until(async () => {
-                entries = (await hand.ReadLog()).filter(entry => entry !== _logged && entry !== "second");
+                entries = (await hand.ReadLog()).filter(entry => !LoggedTexts.some(text => text === entry));
                 return entries.length > 0;
             });
             return entries.map(entry => {
@@ -65,14 +54,14 @@ function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
     };
 }
 
-/** The question about the entry of a start in which something is wrong, where the host writes a known one. */
-export function StartEntryQuestions(situation: Situation): readonly IQuestion[] {
-    const parts = _entries[situation];
-    return parts === undefined ? [] : [EntryQuestion("the one entry of the start", parts)];
+/** The question about the entry that the host itself writes in the start, if it writes one. */
+export function EntryQuestions(system: MadeUpSystem, situation: Situation): readonly IQuestion[] {
+    const entry = HostEntry(system, situation);
+    return entry === null ? [] : [EntryQuestion("the one entry of the host about the start", entry)];
 }
 
-/** The question about the toasts of the start, which tell the user of the end of the .NET program and nothing else. */
-function EndToastQuestion(): IQuestion {
+/** The question about the toasts of the usual start of the desktop app, which tell of the end of .NET alone. */
+export function EndToastQuestion(): IQuestion {
     return {
         Name: "Toasts: the one toast of the start, about the end of the .NET program",
         Limit: _limit,
@@ -84,13 +73,4 @@ function EndToastQuestion(): IQuestion {
             return [...notes?.Toasts.Titles ?? []];
         },
     };
-}
-
-/** The questions about what the usual start leaves in the log and shows the user after the end of the .NET program. */
-export function EndQuestions(system: MadeUpSystem): readonly IQuestion[] {
-    return !IsDesktop(system) ? [] : [
-        EntryQuestion("the one entry of the start, about the end of the .NET program",
-            [`${_ended}${system === "Windows" ? "ended with the exit code" : "was ended by the signal"}`]),
-        EndToastQuestion(),
-    ];
 }

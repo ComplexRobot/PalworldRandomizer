@@ -4,10 +4,10 @@ import type * as playwrightCore from "playwright-core";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import type { BrowserName } from "./BrowserName.ts";
 import { BundleQuestions } from "./BundleQuestions.ts";
-import type { HostReport } from "./HostReport.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
 import type { IQuestionStart } from "./IQuestionStart.ts";
-import type { PageMessage } from "./PageMessage.ts";
+import type { IStartOutcome } from "./IStartOutcome.ts";
+import type { IVisitOutcome } from "./IVisitOutcome.ts";
 import { PageVisit } from "./PageVisit.ts";
 import { BrowserPageFolder, QuestionFolderPath, RendererFolder } from "./Paths.ts";
 import { PublishedPage } from "./PublishedPage.ts";
@@ -70,24 +70,23 @@ export class BrowserDriver implements IHostDriver {
         return new BrowserDriver(name, server, await server.Start(), files);
     }
 
-    /** Opens the page in a new profile, and settles with what its host and the made-up one answered. */
-    public async Ask(situation: Situation): Promise<HostReport> {
+    /**
+     * Opens the page in a new profile, for the usual start after a visit before, and settles once the browser ended.
+     * The log holds the entries of both visits.
+     */
+    public async Ask(situation: Situation): Promise<IStartOutcome> {
         this._files.Restore();
         RemoveFolder(_profile);
         this._server.Situation = "Usual";
-
-        if (situation === "Usual") {
-            await this.Visit("VisitBefore");
-        }
-
+        const before = situation === "Usual" ? await this.Visit("VisitBefore") : null;
         this._server.Situation = situation;
-        const last = await this.Visit(situation);
-
-        if (last.Kind !== "Answers") {
-            throw new Error(`The page ended with ${last.Kind} and no answers.`);
-        }
-
-        return last;
+        const { Last: last, Late: late, Entries: entries } = await this.Visit(situation);
+        const problem = typeof before?.Last === "string" ? [`The visit before broke off: ${before.Last}`] : [];
+        return {
+            Report: typeof last === "string" ? last
+                : last.Kind === "Answers" ? last : `The page ended with ${last.Kind} and no answers.`,
+            Late: [...problem, ...before?.Late ?? [], ...late], Entries: entries,
+        };
     }
 
     /** Ends the server. */
@@ -97,7 +96,7 @@ export class BrowserDriver implements IHostDriver {
     }
 
     /** Starts the browser with the profile, opens the page and ends the browser, as the user does for each visit. */
-    private async Visit(situation: IQuestionStart["Situation"]): Promise<PageMessage> {
+    private async Visit(situation: IQuestionStart["Situation"]): Promise<IVisitOutcome> {
         // The small Chromium without a window gives a page each permission, so this is the whole one.
         const browser = await LoadPlaywright()[this._name].launchPersistentContext(_profile,
             this._name === "chromium" ? { channel: "chromium" } : {});

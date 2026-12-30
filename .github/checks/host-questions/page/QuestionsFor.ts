@@ -5,7 +5,7 @@ import {
     DotNetEndQuestion, EarlyDataQuestion, GameDataQuestions, KeptRequestQuestion, WaitingRequestQuestion,
 } from "./GameDataQuestions.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { EndQuestions, ReportQuestion, StartEntryQuestions } from "./LogQuestions.ts";
+import { EndToastQuestion, EntryQuestions, ReportQuestion } from "./LogQuestions.ts";
 import { LostAnswerQuestion, PageQuestions } from "./PageQuestions.ts";
 import {
     DotNetQuestions, EarlyStartQuestion, IconQuestions, LockedIconQuestion, PartsQuestion,
@@ -24,7 +24,7 @@ function UsualQuestions(system: MadeUpSystem): readonly IQuestion[] {
         ...DotNetQuestions(), WaitingRequestQuestion(), KeptRequestQuestion(), ...StorageQuestions(),
         ...FileQuestions(), ...WindowQuestions(), ...GameDataQuestions(), ...IconQuestions(),
         ...IsDesktop(system) ? PageQuestions() : [], LockedIconQuestion(), ReportQuestion(), DotNetEndQuestion(),
-        ...EndQuestions(system),
+        ...EntryQuestions(system, "Usual"), ...IsDesktop(system) ? [EndToastQuestion()] : [],
     ];
 }
 
@@ -44,6 +44,6 @@ export function LaterQuestions(system: MadeUpSystem, situation: Situation): read
         case "NoDotNet":
         case "NoMemory":
         case "BrokenDotNet":
-            return [...DotNetQuestions(), WaitingRequestQuestion(), ...StartEntryQuestions(situation)];
+            return [...DotNetQuestions(), WaitingRequestQuestion(), ...EntryQuestions(system, situation)];
     }
 }

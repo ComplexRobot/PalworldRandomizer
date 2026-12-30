@@ -204,9 +204,10 @@ jobs:
         run: bash .github/checks/base_app_download.sh desktop-app .build/base-app
         env: &token
           GH_TOKEN: ${{ github.token }}
-      - name: Publish and lint the desktop app and compare its start
+      # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
+      - name: Publish and lint the desktop app, ask its host and compare its start
         shell: pwsh
-        run: python3 -B .github/checks/system_checks.py $env:RUNNER_OS desktop
+        run: ${{ matrix.python }} -B .github/checks/system_checks.py $env:RUNNER_OS desktop
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
