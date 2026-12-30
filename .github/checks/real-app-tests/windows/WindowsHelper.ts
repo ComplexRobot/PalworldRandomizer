@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { HasNoReader } from "./HasNoReader.ts";
 
 /** A line of the helper that belongs to no app: the word of the window of the drags, or the answer to an order. */
 interface IHelperLine {
@@ -46,6 +47,8 @@ export class WindowsHelper implements IDragSource {
     public constructor(program: string) {
         this._process = spawn(program, [], { stdio: ["pipe", "pipe", "inherit"] });
 
+        this._process.stdin?.on("error", HasNoReader);
+
         if (this._process.stdout !== null) {
             createInterface(this._process.stdout).on("line", text => {
                 this.Take(text);
@@ -57,7 +60,7 @@ export class WindowsHelper implements IDragSource {
     public async Order(kind: string, rest: string): Promise<string> {
         const number = ++this._number;
         this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
-        const line = await LookFor(`the answer to ${kind} ${rest}`, () => this._answers.get(number));
+        const line = await LookFor(`the answer to ${kind} ${rest}`, () => this._answers.get(number) ?? this.EndLine());
 
         if (line.Error !== undefined) {
             throw new Error(line.Error);
@@ -102,6 +105,13 @@ export class WindowsHelper implements IDragSource {
         } else if (line.Id !== undefined) {
             this._answers.set(line.Id, line);
         }
+    }
+
+    /** The answer in place of one that cannot come because the program ended, or null while it runs. */
+    private EndLine(): IHelperLine | null {
+        const { exitCode: code, signalCode: signal } = this._process;
+        return code === null && signal === null ? null
+            : { Error: `The helper of the machine ended with ${String(code ?? signal)}.` };
     }
 
     /** Waits until the window tells the word. */

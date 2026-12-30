@@ -29,9 +29,9 @@ export async function WaitForStatus(app: App, text: string): Promise<void> {
         (wanted: string) => probe.FilesStatus().includes(wanted), text);
 }
 
-/** Waits until a toast holds the text. */
-export async function WaitForToast(app: App, text: string): Promise<void> {
-    await app.UntilFor(Limits.Load, "the toast", (wanted: string) =>
+/** Waits until a toast holds the text, for at most as many milliseconds as the limit. */
+export async function WaitForToast(app: App, text: string, limit: number = Limits.Load): Promise<void> {
+    await app.UntilFor(limit, "the toast", (wanted: string) =>
         probe.Toasts().some(toast => toast.includes(wanted)), text);
 }
 
@@ -107,4 +107,10 @@ export async function PressInPage(app: App, selector: string, name: string | nul
         found?.click();
         return found !== undefined;
     }, selector, name);
+}
+
+/** Presses the button that tests the files again. */
+export async function TestAgain(app: App): Promise<void> {
+    await CloseToasts(app);
+    await PressInPage(app, ".files-status button", "Test again");
 }

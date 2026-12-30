@@ -47,6 +47,12 @@ await test("a check that passed on a later try passes, and the summary names it 
     Assert.doesNotMatch(summary, /A tab closes/);
 });
 
+await test("a part with a note passes, and the summary has a line for the note", () => {
+    const [summary, error] = Reported({ ..._passed, Notes: ["A tab closes: sent an input again\nafter 10 ms"] });
+    Assert.equal(error, null);
+    Assert.ok(summary.endsWith("#### Notes\n\n- A tab closes: sent an input again after 10 ms\n\n"));
+});
+
 await test("a check that failed on each try fails the part, and the summary names it", () => {
     const [summary, error] = Reported({
         ..._passed, Checks: [{ Name: "A tab opens", Tries: ["one", "two", "three"] }],

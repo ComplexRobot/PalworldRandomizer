@@ -49,9 +49,8 @@ async function RunLinux(folder = "", tools = "", part = ""): Promise<void> {
     // An artifact of GitHub loses the right to run.
     chmodSync(program, 0o755);
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
-    const machine = await LinuxMachine.Open({ Program: program, Tools: Path.resolve(tools),
-        Sessions: sessions }, chosen.Manager);
-    await RunPart(`Real app on Linux, ${part}`, machine, tools, chosen.Checks);
+    const paths = { Program: program, Tools: Path.resolve(tools), Sessions: sessions };
+    await RunPart(`Real app on Linux, ${part}`, () => LinuxMachine.Open(paths, chosen.Manager), tools, chosen.Checks);
 }
 
 await RunLinux(...process.argv.slice(2));

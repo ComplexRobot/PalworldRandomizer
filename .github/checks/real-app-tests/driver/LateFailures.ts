@@ -1,5 +1,6 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
+import { AddToSummary } from "../../test-report/ReportPart.ts";
 import type { CheckTry } from "./CheckTry.ts";
 import { InWords } from "./InWords.ts";
 
@@ -64,15 +65,21 @@ export class LateFailures {
 
     /** Makes each of the tries a failed one. */
     public Add(tries: readonly CheckTry[], failure: string): void {
-        console.error(`Late failure of ${tries.map(({ Name: name }) => name).join("; ")}: ${failure}`);
+        const text = `Late failure of ${tries.map(({ Name: name }) => name).join("; ")}: ${failure}`;
+        console.error(text);
         tries.forEach(attempt => {
             attempt.Fail(`Late failure: ${failure}`);
         });
 
-        // No check can run again after the report.
         if (this._isReported) {
-            process.exitCode = 1;
+            this.AddAfterReport(text);
         }
+    }
+
+    /** Fails the part for what shows after its report, when no check can run again, and says so in the summary. */
+    public AddAfterReport(failure: string): void {
+        process.exitCode = 1;
+        AddToSummary(`#### Failed after the report\n\n- ${failure.replaceAll(/\s+/gu, " ")}`);
     }
 
     /**
@@ -85,7 +92,7 @@ export class LateFailures {
     }
 
     /** Adds a failure of the test program to the try from which it comes, or else to those that run or ran last. */
-    private AddFromProgram(failure: string): void {
+    public AddFromProgram(failure: string): void {
         const last = this._last === undefined ? [] : [this._last];
         const running = this._running.size === 0 ? last : [...this._running];
         const tries = this.Current === undefined ? running : [this.Current];

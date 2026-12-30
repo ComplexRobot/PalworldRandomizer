@@ -4,6 +4,8 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
+import { Limits } from "../driver/Limits.ts";
+import { CountAnswers, WaitForAnswers } from "./HostAnswers.ts";
 import { OpenTab, WaitForText } from "./PageSteps.ts";
 import { PlaceOf, WindowMoves } from "./WindowMoves.ts";
 import type { WindowPlace } from "./WindowPlace.ts";
@@ -274,10 +276,12 @@ export const WindowChecks: readonly ICheck[] = [
         /** Minimizes the window with its button. */
         async Run(stage) {
             const app = await stage.NewPage();
+            await CountAnswers(app);
             const before = PlaceOf(await app.Settled());
             await app.Click(".window-button", "Minimize");
             await app.Window("the minimized window without the keys", state => state.IsMinimized && !state.IsActive);
-            await app.Until("a page that goes on", () => probe.All("[role=tab]").length === 1);
+            // The host offers a restart when a page does not answer it for 10 seconds.
+            await WaitForAnswers(app, Limits.Load);
             await app.System.Restore();
             await app.Window("the window back at its place", state => !state.IsMinimized && state.IsActive
                 && PlaceOf(state).join() === before.join());
@@ -304,7 +308,7 @@ export const WindowChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "A drag docks a tab and brings it back, also with the release right after the last move",
+        Name: "A drag docks a tab beside another page and brings it back, and the window stays at its place",
         Kind: "Window",
 
         /** Drags a tab within the window, which has to stay, and out of it. */
@@ -319,7 +323,6 @@ export const WindowChecks: readonly ICheck[] = [
             const [left, top, width, height] = before;
             const middle = top + Math.round(height / 2);
             await app.Press(await app.Spot("[role=tab]"));
-            // The app has to dock with what the last move tells, because no other one follows.
             await app.Input({ Move: [left + 40, middle] }, { Up: 1 });
             await app.Until("the first page docked beside the second", () => probe.Pages().endsWith("one* | two"));
             const [fromLeft, fromTop] = await app.Spot("[role=tab]");

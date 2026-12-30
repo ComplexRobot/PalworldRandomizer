@@ -1,4 +1,5 @@
-import { copyFileSync, cpSync, existsSync, readdirSync, writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import type { UserData } from "../driver/UserData.ts";
 
@@ -15,7 +16,7 @@ const _launcher = process.platform === "win32" ? "dotnet.exe" : "dotnet";
 /** The folder of the runtimes in one with .NET. */
 const _runtimes = Path.join("shared", "Microsoft.NETCore.App");
 
-/** The file that marks a .NET that the app installed completely. */
+/** The file that marks a .NET that the app installed completely, with the hash and the path of each file. */
 const _mark = "complete.txt";
 
 /** The folder in which the app keeps the .NET that it installs. */
@@ -43,7 +44,12 @@ export function CopyDotNet(folder: string, patch: string | null = null): void {
 export function InstallDotNet(user: UserData, name: string, patch: string | null = null): string {
     const folder = Path.join(DotNetFolder(user), name);
     CopyDotNet(folder, patch);
-    writeFileSync(Path.join(folder, _mark), "");
+    const list = readdirSync(folder, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
+        .map(entry => Path.join(entry.parentPath, entry.name)).map(path => {
+            const hash = createHash("sha512").update(readFileSync(path)).digest("hex");
+            return `${hash} ${Path.relative(folder, path).replaceAll(Path.sep, "/")}`;
+        });
+    writeFileSync(Path.join(folder, _mark), list.join("\n"));
     return folder;
 }
 

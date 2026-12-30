@@ -5,7 +5,6 @@ import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
 import type { LateFailures } from "./LateFailures.ts";
-import { Limits } from "./Limits.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
 import { Within } from "./Waits.ts";
@@ -33,8 +32,11 @@ export class CheckRunner {
     /** The number of starts of the app for the first tries. */
     private _startCount = 0;
 
-    /** The number of inputs that the checks sent again. */
-    private _repeatedInputs = 0;
+    /** The check of each input that a check sent again, with the reason. */
+    private readonly _repeatedInputs: string[] = [];
+
+    /** Whether no other try starts. */
+    private _isOver = false;
 
     /** Runs on the machine with the files in the folder. */
     public constructor(machine: IMachine, madeUpFiles: string, late: LateFailures) {
@@ -48,13 +50,24 @@ export class CheckRunner {
         return this._startCount;
     }
 
-    /** How often a check sent input again that a window drag or a dialog of the system lost. */
-    public get RepeatedInputs(): number {
+    /** The check of each input that a window drag or a dialog of the system lost and that went out again, and why. */
+    public get RepeatedInputs(): readonly string[] {
         return this._repeatedInputs;
     }
 
-    /** Runs the checks, and gives the tries of each. */
-    public async Run(checks: readonly ICheck[]): Promise<readonly ICheckResult[]> {
+    /** The tries of each check so far. */
+    public get Results(): readonly ICheckResult[] {
+        return [...this._tries].map(([check, tries]) =>
+            ({ Name: check.Name, Tries: tries.map(attempt => attempt.Result) }));
+    }
+
+    /** Starts no other try from now on. */
+    public Stop(): void {
+        this._isOver = true;
+    }
+
+    /** Runs the checks until each one passed or has no try left. */
+    public async Run(checks: readonly ICheck[]): Promise<void> {
         const start = performance.now();
         checks.forEach(check => this._tries.set(check, []));
         const apart = checks.filter(check => check.Kind === "Apart");
@@ -73,13 +86,14 @@ export class CheckRunner {
         for (let failed = this.CheckToRepeat; failed !== undefined; failed = this.CheckToRepeat) {
             await this.RunAlone(failed);
         }
-
-        return checks.map(check =>
-            ({ Name: check.Name, Tries: this._tries.get(check)?.map(attempt => attempt.Outcome) ?? [] }));
     }
 
     /** The first check whose last try failed and which may run again, or undefined. */
     private get CheckToRepeat(): ICheck | undefined {
+        if (this._isOver) {
+            return undefined;
+        }
+
         const [check] = [...this._tries].find(([, tries]) =>
             tries.length < MostTries && tries.at(-1)?.Outcome !== null) ?? [];
         return check;
@@ -87,7 +101,7 @@ export class CheckRunner {
 
     /** Runs the checks without input, some at once. */
     private async RunTogether(checks: readonly ICheck[]): Promise<void> {
-        const left = checks.values();
+        const left = checks.values().filter(() => !this._isOver);
         await Promise.all(Array.from({ length: _togetherCount }, async () => {
             for (const check of left) {
                 const stage = new Stage(this._machine, this._madeUpFiles, true);
@@ -101,7 +115,7 @@ export class CheckRunner {
     private async RunInTurn(checks: readonly ICheck[]): Promise<void> {
         const shared = this.NewShared();
 
-        for (const check of checks) {
+        for (const check of checks.values().filter(() => !this._isOver)) {
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
             const attempt = await this.Try(check, stage, shared);
             this._startCount += stage.StartCount;
@@ -127,7 +141,7 @@ export class CheckRunner {
 
         if (attempt.Outcome === null && shared.IsOpen) {
             await shared.NewPage().catch((error: unknown) => {
-                console.log(`No new page after ${check.Name}: ${InWords(error)}`);
+                this._late.Add([attempt], `no new page after it: ${InWords(error)}`);
             });
         }
 
@@ -168,21 +182,19 @@ export class CheckRunner {
 
         const time = Math.round(performance.now() - start);
 
-        try {
-            if (check.Kind !== "Apart") {
-                await this._machine.Rest();
-            }
-
-            const problems = await Within(Limits.Load, "the end of the apps", stage.Close(check.LoggedErrors));
-            problems.forEach(problem => {
-                this._late.Add([attempt], problem);
+        if (check.Kind !== "Apart") {
+            await this._machine.Rest().catch((error: unknown) => {
+                this._late.Add([attempt], InWords(error));
             });
-        } catch (error: unknown) {
-            this._late.Add([attempt], InWords(error));
         }
 
+        (await stage.Close(check.LoggedErrors)).forEach(problem => {
+            this._late.Add([attempt], problem);
+        });
         shared?.TakeProblems(check.LoggedErrors);
-        this._repeatedInputs += stage.RepeatedInputs;
+        this._repeatedInputs.push(...stage.RepeatedInputs.map(reason =>
+            `${check.Name}: sent an input again. ${reason}`));
+        attempt.End();
         const outcome = attempt.Outcome;
         console.log(`${outcome === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
 

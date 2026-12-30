@@ -8,6 +8,8 @@ import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BrowserPage } from "./BrowserPage.ts";
+import { EndFailedStart } from "./EndFailedStart.ts";
+import { HasNoReader } from "./HasNoReader.ts";
 import { PageAddress } from "./PageAddress.ts";
 
 /** The number that Windows gives each key that is no letter or digit. */
@@ -27,6 +29,9 @@ export class WindowsApp extends RunningApp {
     /** The program of native/Windows/Helper.rs for this app. */
     private readonly _helper: ChildProcess;
 
+    /** Fails once the helper ended. */
+    private readonly _helperEnd: Promise<never>;
+
     /** What the app got at its start. */
     private readonly _given: IAppStart;
 
@@ -42,6 +47,14 @@ export class WindowsApp extends RunningApp {
         this._helper = helper;
         this._given = start;
         this._startTime = startTime;
+        helper.stdin?.on("error", HasNoReader);
+        this._helperEnd = new Promise((_, reject) => {
+            helper.once("exit", code => {
+                reject(new Error(`the helper of the app ended with ${String(code)}`));
+            });
+        });
+        // Only an order that waits then has to fail.
+        this._helperEnd.catch(() => null);
 
         if (helper.stdout !== null) {
             createInterface(helper.stdout).on("line", line => {
@@ -59,8 +72,14 @@ export class WindowsApp extends RunningApp {
             env: { ...process.env, USERPROFILE: user.Home, LOCALAPPDATA: user.AllApps, ...variables } });
         const app = new WindowsApp(running, spawn(helper, [], { stdio: ["pipe", "pipe", "inherit"] }), start,
             startTime);
-        await app.Order("W", `${String(running.pid)}\n`);
-        await app.Settle();
+
+        try {
+            await app.Order("W", `${String(running.pid)}\n`);
+            await app.Settle();
+        } catch (error: unknown) {
+            throw await EndFailedStart(app, error);
+        }
+
         return app;
     }
 
@@ -159,6 +178,19 @@ export class WindowsApp extends RunningApp {
             page.Close();
         }, () => null);
         this._helper.stdin?.end("K 0\n");
+        // A helper that hangs or ended ends no app, and one that hangs keeps the test program alive.
+        setTimeout(() => {
+            this._helper.kill();
+
+            if (this.Process.exitCode === null && this.Process.signalCode === null) {
+                spawn("taskkill", ["/F", "/T", "/PID", String(this.Process.pid)], { stdio: "ignore" });
+            }
+        }, this._helper.exitCode === null ? Limits.Step : 0).unref();
+    }
+
+    /** RunningApp. */
+    protected override Order(kind: string, rest: string): Promise<string> {
+        return Promise.race([super.Order(kind, rest), this._helperEnd]);
     }
 
     /** RunningApp. */

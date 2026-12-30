@@ -29,12 +29,12 @@ export class UserData {
     /** The folder with the two files of the game. */
     public readonly GameFolder: string;
 
-    /** Makes the folders of the user. */
-    public constructor(home: string) {
+    /** Makes the folders of the user, that of the game under the given name. */
+    public constructor(home: string, gameFolder: string) {
         this.Home = home;
         this.AllApps = Path.join(home, _dataPaths.get(process.platform) ?? "");
         this.AppFolder = Path.join(this.AllApps, _appFolder);
-        this.GameFolder = Path.join(home, "Game");
+        this.GameFolder = Path.join(home, gameFolder);
         mkdirSync(this.AllApps, { recursive: true });
         mkdirSync(this.GameFolder);
         // The dialogs of Windows show a message when the user has no folder for the desktop.

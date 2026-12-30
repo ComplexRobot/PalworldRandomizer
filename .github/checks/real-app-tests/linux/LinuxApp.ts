@@ -210,6 +210,6 @@ export class LinuxApp extends RunningApp {
 
     /** Runs xprop, which reads or writes a property of a window. */
     private ReadProperty(...order: readonly string[]): string {
-        return execFileSync("xprop", order, { env: this._environment, encoding: "utf8" });
+        return execFileSync("xprop", order, { env: this._environment, encoding: "utf8", timeout: Limits.Step });
     }
 }

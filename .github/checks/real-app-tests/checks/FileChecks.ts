@@ -5,10 +5,10 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage,
-    WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
+import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab,
+    PressInPage, TestAgain, WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText,
+    WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -23,17 +23,8 @@ const _archiveType = "Archives";
 const _refusal = "The archive is Passed and the mapping file is Unreadable.";
 const _oldMappings = "The archive is Passed and the mapping file is OutOfDate.";
 
-/** What Setup says while the app loads the files. */
-const _loading = "Loading the game data.";
-
 /** The table that is missing in an archive, as the error log names it. */
 const _missingTable = "DT_CapturedCagePal";
-
-/** Presses the button that tests the files again. */
-async function TestAgain(app: App): Promise<void> {
-    await CloseToasts(app);
-    await PressInPage(app, ".files-status button", "Test again");
-}
 
 /** The checks of the files of the game and of what else the user takes from the system into the app. */
 export const FileChecks: readonly ICheck[] = [
@@ -110,32 +101,6 @@ export const FileChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "Another program can replace the archive while the app loads it",
-        Kind: "Apart",
-
-        /** Stops the .NET program during the loading, and replaces the archive as an update of the game does. */
-        async Run(stage) {
-            const user = stage.NewUserWithFiles();
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_many_pals.pak"));
-            const running = await stage.Launch(user);
-            const app = await stage.Use(running);
-            await PressInPage(app, ".strip-end button:last-child");
-            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            const programs = await ProcessesOf(running, DotNetProgram);
-            await TestAgain(app);
-            await WaitForStatus(app, _loading);
-            await Promise.all(programs.map(id => running.Hold(id, true)));
-            await app.Settled();
-            await WaitForStatus(app, _loading);
-            rmSync(user.GamePaths.Archive);
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
-            await Promise.all(programs.map(id => running.Hold(id, false)));
-            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            await TestAgain(app);
-            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
-        },
-    },
-    {
         Name: "A start without one of the files opens Setup and finds the file again at the next start",
         Kind: "Apart",
 
@@ -187,9 +152,10 @@ export const FileChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             await app.Type("one");
             await WaitForText(app, "one");
+            // A page that loads again has one tab.
+            await OpenTab(app);
             await app.Keys("F5");
             await app.Shortcut("r", "p", "f");
-            await OpenTab(app);
             await app.Type("two");
             await WaitForText(app, "two");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 2, "the tabs");

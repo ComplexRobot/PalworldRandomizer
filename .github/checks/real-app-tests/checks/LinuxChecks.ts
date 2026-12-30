@@ -5,6 +5,7 @@ import Path from "node:path";
 import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
+import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { LinuxApp } from "../linux/LinuxApp.ts";
 import { DropOn } from "./DroppedFile.ts";
@@ -59,20 +60,24 @@ export const LinuxChecks: readonly ICheck[] = [
         Name: "A middle click closes a tab and pastes no marked text into the next page",
         Kind: "Input",
 
-        /** Marks a text, which Linux pastes on a middle click, and closes the tab in front of it. */
+        /** Marks a text in the second tab, which Linux pastes on a middle click, and closes that tab. */
         async Run(stage) {
             const app = await stage.NewPage();
+            await OpenTab(app);
             await app.Type("one");
             await WaitForText(app, "one");
             await app.Shortcut("a");
-            await OpenTab(app);
+            // A paste over the marked text would leave the same text.
+            await app.Keys("Right");
+            await app.Input({ Move: await app.Spot(".search-box") }, { Down: 2 }, { Up: 2 });
+            await WaitForText(app, "oneone");
+            await app.Shortcut("a");
             await app.Input({ Move: await app.Spot("[role=tab][aria-selected=true]") }, { Down: 2 }, { Up: 2 });
             await app.Until("one tab", () => probe.All("[role=tab]").length === 1);
             await app.Settled();
-            await WaitForText(app, "one");
+            await WaitForText(app, "");
             await app.Type("two");
-            await app.Until("the typed text alone", () => probe.All(".search-box").some(box =>
-                box instanceof HTMLInputElement && ["two", "onetwo"].includes(box.value)));
+            await WaitForText(app, "two");
         },
     },
     {
@@ -85,7 +90,7 @@ export const LinuxChecks: readonly ICheck[] = [
             const settings = Path.join(user.AppFolder, "Config", "Setup.json");
             const text = readFileSync(settings, "utf8");
             rmSync(settings);
-            execFileSync("mkfifo", [settings]);
+            execFileSync("mkfifo", [settings], { timeout: Limits.Step });
             const running = await stage.Launch(user, { GDK_SCALE: "2" });
             const end = await LookFor("a page that reads its settings", () => WritingEnd(settings));
 

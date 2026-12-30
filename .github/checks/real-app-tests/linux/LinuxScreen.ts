@@ -1,4 +1,4 @@
-import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { type ChildProcess, execFileSync, spawn, spawnSync } from "node:child_process";
 import { mkdirSync, mkdtempSync, readdirSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { Readable } from "node:stream";
@@ -99,8 +99,8 @@ export class LinuxScreen {
         // Without a change with a time that xfwm4 hears of, the first window stays without the keys about once in 100
         // sessions. xfwm4 probably gives them for the time of the last event, and X11 refuses too early a time.
         if (this._manager === "xfwm4") {
-            spawnSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
-                { env: this.Environment });
+            execFileSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
+                { env: this.Environment, timeout: Limits.Step });
         }
     }
 
@@ -126,7 +126,7 @@ export class LinuxScreen {
     private async WaitForManager(): Promise<void> {
         await LookFor(`${this._manager} on the screen`, () => {
             const { stdout } = spawnSync("xprop", ["-root", "_NET_SUPPORTING_WM_CHECK", "_NET_ACTIVE_WINDOW"],
-                { env: this.Environment, encoding: "utf8" });
+                { env: this.Environment, encoding: "utf8", timeout: Limits.Step });
             return stdout.split("window id").length > (this._manager === "xfwm4" ? 2 : 1);
         }, () => "", Limits.Load);
     }

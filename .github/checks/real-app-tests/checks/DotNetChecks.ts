@@ -27,6 +27,10 @@ const _offline: Readonly<Record<string, string>> = { HTTPS_PROXY: "http://127.0.
 const _failedInstallation = ".NET could not be installed";
 const _notInstalled = `${_failedInstallation} (NoConnection)`;
 
+/** The library that is missing in a damaged .NET, and the one that is empty in another. */
+const _missingLibrary = "System.Private.CoreLib.dll";
+const _emptyLibrary = "System.Runtime.dll";
+
 /** What it says about a damaged .NET. */
 const _damaged = " is damaged: ";
 
@@ -88,7 +92,7 @@ export const DotNetChecks: readonly ICheck[] = [
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
             const longestTurn = await MeasureTurns(app);
-            const told = WaitForToast(app, ".NET is installed");
+            const told = WaitForToast(app, ".NET is installed", _installLimit);
             await WaitForInstallation(running, user);
             await told;
             const turn = await longestTurn();
@@ -142,11 +146,11 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Follows the installation to its end. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            rmSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Private.CoreLib.dll"));
+            rmSync(LibraryIn(InstallDotNet(user, "damaged"), _missingLibrary));
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             await WaitForInstallation(running, user);
             await WaitForOnly(user, "the new .NET alone", name => name !== "damaged");
-            Assert.ok(user.ErrorLog.includes(_damaged), user.ErrorLog);
+            Assert.ok(user.ErrorLog.includes(`${_missingLibrary} cannot be read: `), user.ErrorLog);
         },
     },
     {
@@ -157,12 +161,12 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Ends the app at the start of the installation, whose rest is the same as with a missing library. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            truncateSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Runtime.dll"));
+            truncateSync(LibraryIn(InstallDotNet(user, "damaged"), _emptyLibrary));
             const app = await stage.Start(user, WithoutComputerDotNet(user));
-            await LookFor("the damage in the error log", () => user.ErrorLog.includes(_damaged), () => user.ErrorLog,
-                Limits.Load);
+            await LookFor("the damage in the error log", () => user.ErrorLog.includes(`${_emptyLibrary} changed.`),
+                () => user.ErrorLog, Limits.Load);
             await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(Limits.Load, "the installation with the share of its download on Setup", () =>
+            await app.UntilFor(_installLimit, "the installation with the share of its download on Setup", () =>
                 probe.All(".dotnet-title").length > 0
                 && probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
         },

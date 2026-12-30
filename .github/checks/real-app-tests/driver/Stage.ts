@@ -7,9 +7,11 @@ import type { IDragSource } from "./IDragSource.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
+import { Limits } from "./Limits.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
+import { Within } from "./Waits.ts";
 
 /** What a check gets: users with folders of their own and starts of the app. Everything that it starts ends with it. */
 export class Stage {
@@ -37,8 +39,8 @@ export class Stage {
     /** What of the apps Problems looked at. */
     private readonly _seen = new Set<string>();
 
-    /** How often the check sent input again that a window drag or a dialog of the system lost. */
-    private _repeatedInputs = 0;
+    /** Why the check sent input again that a window drag or a dialog of the system lost, once for each time. */
+    private readonly _repeats: string[] = [];
 
     /** Opens the stage of one try of a check. */
     public constructor(machine: IMachine, madeUpFiles: string, isApart: boolean, shared: ISharedApp | null = null) {
@@ -53,9 +55,9 @@ export class Stage {
         return this._machine.Source;
     }
 
-    /** How often the check sent input again that a window drag or a dialog of the system lost. */
-    public get RepeatedInputs(): number {
-        return this._repeatedInputs;
+    /** Why the check sent input again that a window drag or a dialog of the system lost, once for each time. */
+    public get RepeatedInputs(): readonly string[] {
+        return this._repeats;
     }
 
     /** How often the check started the app. */
@@ -77,7 +79,7 @@ export class Stage {
 
     /** Counts an input that the check sends again, and tells what was wrong with the last one. */
     public CountRepeat(problem: unknown): void {
-        this._repeatedInputs++;
+        this._repeats.push(String(problem).split("\n")[0] ?? "");
         console.log(`Repeats an input: ${String(problem)}\n${this.History}`);
     }
 
@@ -93,20 +95,26 @@ export class Stage {
         return file;
     }
 
-    /** A new user, whose folder with the files of the game holds a valid archive and a valid mapping file. */
-    public NewUser(): UserData {
+    /**
+     * A new user, whose folder with the files of the game holds a valid archive and a valid mapping file. A check can
+     * type the name of the folder.
+     */
+    public NewUser(gameFolder = "Game files"): UserData {
         const home = Path.join(this._folder, `User ${String(this._users.length + 1)}`);
         mkdirSync(home);
-        const user = new UserData(home);
+        const user = new UserData(home, gameFolder);
         this._users.push(user);
         user.PutGameFile("Archive", this.MadeUpFile("archive.pak"));
         user.PutGameFile("Mappings", this.MadeUpFile("mappings.usmap"));
         return user;
     }
 
-    /** A user who chose both files of the game at an earlier start, and nothing else. */
+    /**
+     * A user who chose both files of the game at an earlier start, and nothing else. No character set but Unicode has
+     * all letters of the name of the folder, which the page, the host and the .NET program hand to each other.
+     */
     public NewUserWithFiles(): UserData {
-        const user = this.NewUser();
+        const user = this.NewUser("Spiele für 游戏");
         user.KeepSettings("Setup.json", user.GamePaths);
         return user;
     }
@@ -166,13 +174,17 @@ export class Stage {
             `the app wrote into its error log: ${entry}`), ...newEnds];
     }
 
-    /** Ends each app of the check, gives what Problems gives then, and has the folder of the check removed. */
+    /**
+     * Ends each app of the check, gives what Problems gives then with each app that nobody could end, and has the
+     * folder of the check removed.
+     */
     public async Close(loggedErrors: readonly string[] = []): Promise<readonly string[]> {
         this._apps.forEach(app => {
             app.Kill();
         });
-        await Promise.all(this._apps.map(app => app.Ended));
-        const problems = this.Problems(loggedErrors);
+        const stuck = await Promise.all(this._apps.map(app =>
+            Within(Limits.Load, "the end of an app that the driver ends", app.Ended).then(() => null, InWords)));
+        const problems = [...this.Problems(loggedErrors), ...stuck.filter(problem => problem !== null)];
 
         // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
         rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {

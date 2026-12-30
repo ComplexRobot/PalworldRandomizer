@@ -2,6 +2,7 @@
 // Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import Path from "node:path";
+import { ArchiveChecks } from "./checks/ArchiveChecks.ts";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { PageChecks } from "./checks/PageChecks.ts";
@@ -16,7 +17,7 @@ import { WindowsMachine } from "./windows/WindowsMachine.ts";
 
 /** The checks of each part, which take about the same time. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
-    ["window", [...StartChecks, ...WindowChecks]],
+    ["window", [...ArchiveChecks, ...StartChecks, ...WindowChecks]],
     ["system", WindowsChecks],
     ["files", [...RecoveryChecks, ...PageChecks, ...FileChecks]],
     ["dotnet", [...DotNetChecks, ...SettingsChecks]],
@@ -30,8 +31,9 @@ async function RunWindows(folder = "", tools = "", part = ""): Promise<void> {
         throw new Error(`No part of the checks is called "${part}".`);
     }
 
-    const machine = new WindowsMachine(Path.resolve(folder, "PalworldRandomizer.exe"), Path.resolve(tools));
-    await RunPart(`Real app on Windows, ${part}`, machine, tools, checks);
+    const program = Path.resolve(folder, "PalworldRandomizer.exe");
+    await RunPart(`Real app on Windows, ${part}`, () =>
+        Promise.resolve(new WindowsMachine(program, Path.resolve(tools))), tools, checks);
 }
 
 await RunWindows(...process.argv.slice(2));

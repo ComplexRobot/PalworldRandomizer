@@ -28,6 +28,9 @@ export class LinuxMachine implements IMachine {
     /** IMachine. */
     public readonly HidesApps = true;
 
+    /** IMachine. */
+    public readonly Notes: readonly string[] = [];
+
     /** The screen of the app with the input. */
     private _screen: LinuxScreen;
 
@@ -57,11 +60,16 @@ export class LinuxMachine implements IMachine {
         this.Source = this.OpenSource();
     }
 
-    /** Opens the screens. */
+    /** Opens the screens, or none of them when one does not open. */
     public static async Open(paths: ILinuxPaths, manager: "xfwm4" | "Mutter"): Promise<LinuxMachine> {
-        const [screen, apart] = await Promise.all([LinuxScreen.Open(manager, paths.Sessions),
-            LinuxScreen.Open("None", paths.Sessions)]);
-        return new LinuxMachine(paths, screen, apart, manager);
+        const apart = await LinuxScreen.Open("None", paths.Sessions);
+
+        try {
+            return new LinuxMachine(paths, await LinuxScreen.Open(manager, paths.Sessions), apart, manager);
+        } catch (error: unknown) {
+            apart.Close();
+            throw error;
+        }
     }
 
     /** IMachine. */
