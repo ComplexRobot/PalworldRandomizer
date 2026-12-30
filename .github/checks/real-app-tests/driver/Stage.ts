@@ -151,7 +151,8 @@ export class Stage {
     public Problems(loggedErrors: readonly string[] = []): readonly string[] {
         const entries = this._users.flatMap(user => user.LoggedErrors);
         const ends = this._apps.map(app => app.EndProblem).filter(problem => problem !== null);
-        const [newEntries = [], newEnds = []] = [entries, ends].map(texts => texts.filter(text => !this._seen.has(text)));
+        const [newEntries = [], newEnds = []] = [entries, ends].map(texts =>
+            texts.filter(text => !this._seen.has(text)));
         [...newEntries, ...newEnds].forEach(text => this._seen.add(text));
         return [...newEntries.filter(entry => !loggedErrors.some(text => entry.includes(text))).map(entry =>
             `the app wrote into its error log: ${entry}`), ...newEnds];

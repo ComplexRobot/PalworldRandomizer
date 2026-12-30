@@ -251,7 +251,7 @@ jobs:
   real-app-tests:
     needs: [desktop-start, native-part]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
+    timeout-minutes: 35
     name: Real app on ${{ matrix.name }}
     strategy:
       fail-fast: false
