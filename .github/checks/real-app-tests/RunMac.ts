@@ -19,13 +19,13 @@ import { MacMachine } from "./mac/MacMachine.ts";
  */
 const _names = {
     OnSharedApp: [
+        "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
         "A drag docks a tab and brings it back, also with the release right after the last move",
         "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
         "Cut, copied and pasted text goes through the clipboard of the system",
         "The keys with which a browser reloads, prints and searches a page do nothing",
     ],
     OnOwnApp: [
-        "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
         "The next start has the settings of the user, also after the app was killed",
     ],
     Alone: ["The app installs .NET when the computer has none, and answers the user meanwhile"],

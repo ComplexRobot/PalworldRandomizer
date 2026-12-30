@@ -33,7 +33,7 @@ export const StartChecks: readonly ICheck[] = [
 
         /** Compares the window with its page and with the screen. */
         async Run(stage) {
-            const app = await stage.Start(stage.NewUserWithFiles());
+            const app = await stage.NewPage();
             const { Title: title, Left: left, Top: top, Width: width, Height: height, ...state } = app.System.State;
             Assert.deepEqual([title, state.IsMaximized, state.IsMinimized, state.Dialogs],
                 ["Palworld Randomizer", false, false, []], "the window");

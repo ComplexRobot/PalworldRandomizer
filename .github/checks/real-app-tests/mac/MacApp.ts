@@ -9,7 +9,7 @@ import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
 import { LookFor, Within } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
-import { CountScript, OpenScript } from "./PageRequests.ts";
+import { CountScript, LeaveScript } from "./PageRequests.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -82,7 +82,7 @@ export class MacApp extends ConnectedApp {
     /** RunningApp. The app ends when it answers a request of a page that is gone (#860). */
     public override async EndRequests(): Promise<void> {
         await LookFor("the answer to each request of the page",
-            async () => await this.EvaluateInApp(OpenScript) === "0");
+            async () => await this.EvaluateInApp(LeaveScript) === "true");
     }
 
     /** Brings the app to the front. */

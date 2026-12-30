@@ -1,6 +1,6 @@
 /**
- * Counts the open requests of the page from now on, in an attribute of its root. Runs among the scripts of the app,
- * which send each request with fetch.
+ * Counts the open requests of the page from now on, in an attribute of its root, until LeaveScript puts a word there.
+ * Then no request goes out any more. Runs among the scripts of the app, which send each request with fetch.
  */
 function CountRequests(): void {
     const { fetch: send } = globalThis;
@@ -15,6 +15,10 @@ function CountRequests(): void {
 
     /** Sends the request, and counts it until its whole answer is there or it failed. */
     function Send(...request: Parameters<typeof fetch>): Promise<Response> {
+        if (dataset.openRequests !== String(count)) {
+            return new Promise(() => null);
+        }
+
         /** Counts the request as answered. */
         function End(): void {
             Add(-1);
@@ -33,5 +37,8 @@ function CountRequests(): void {
 /** The script that counts the open requests of the page from now on, for the world of the app. */
 export const CountScript = `(${CountRequests.toString()})(); return "";`;
 
-/** The script that gives the number of the open requests. */
-export const OpenScript = "return document.documentElement.dataset.openRequests;";
+/** The script that lets no request out from now on and gives "true", or "false" while one is open. */
+export const LeaveScript = `const { dataset } = document.documentElement;
+    const isQuiet = dataset.openRequests === "0";
+    dataset.openRequests = isQuiet ? "leaving" : dataset.openRequests;
+    return String(isQuiet);`;

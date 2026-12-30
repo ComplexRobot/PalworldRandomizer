@@ -342,6 +342,10 @@ jobs:
       - name: "Prepare: get the machine ready for the tests"
         timeout-minutes: 5
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
+      - name: "Prepare: start the app for macOS once"
+        timeout-minutes: 3
+        if: runner.os == 'macOS'
+        run: bash .github/checks/real-app-tests/mac_first_start.sh .build/app
       - name: Tests of the real app
         timeout-minutes: 10
         shell: pwsh
