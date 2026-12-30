@@ -78,10 +78,14 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
         .some(id => system.IsRunning(id)), () => JSON.stringify(programs));
 }
 
-/** Chooses the file in the open dialog. Enter closes it only from the moment on that the dialog takes the key. */
-async function ChooseFile(stage: Stage, app: App, path: string): Promise<void> {
+/**
+ * Chooses the file by its path in the open dialog, or the one beside it that the arrow key then reaches. Enter closes
+ * the dialog only from the moment on that it takes the key.
+ */
+async function ChooseFile(stage: Stage, app: App, path: string, ...arrows: readonly string[]): Promise<void> {
     const system = MacAppOf(app);
     await system.Select(path);
+    await app.Keys(...arrows);
     await RepeatInput(app, { What: "the closed dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
         HasWorked: () => system.State.Dialogs.length === 0 }, problem => {
         stage.CountRepeat(problem);
@@ -160,10 +164,13 @@ export const MacChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "A new user chooses both files in the dialog of macOS, which opens again where the user last was",
+        Name: "A new user chooses both files in the dialog of macOS, which shows others only after a switch on Setup",
         Kind: "Input",
 
-        /** Chooses each file by its path. */
+        /**
+         * Chooses each file, and tries to reach the mapping file in the dialog for the archive. macOS takes every file
+         * from the box for a path, so only the arrow key shows which files the dialog refuses.
+         */
         async Run(stage) {
             const user = stage.NewUser();
             const { Archive: archive, Mappings: mappings } = user.GamePaths;
@@ -171,7 +178,7 @@ export const MacChecks: readonly ICheck[] = [
             await app.Until("the messages of a new user", () => probe.Toasts().length === 2);
             await CloseToasts(app);
             await OpenDialog(app, GameFileNames.Archive);
-            await ChooseFile(stage, app, archive);
+            await ChooseFile(stage, app, archive, "Up");
             await WaitForFiles(app, archive, "");
             await OpenDialog(app, GameFileNames.Mappings);
             await app.Window("the folder of the archive in the dialog", state =>
@@ -179,6 +186,11 @@ export const MacChecks: readonly ICheck[] = [
             await ChooseFile(stage, app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
+            await CloseToasts(app);
+            await app.Click(".all-files-switch input");
+            await OpenDialog(app, GameFileNames.Archive);
+            await ChooseFile(stage, app, archive, "Up");
+            await WaitForFiles(app, mappings, mappings);
         },
     },
     {

@@ -114,13 +114,14 @@ export class SafariStage {
         const { promise: loaded, resolve } = Promise.withResolvers<null>();
 
         /** Looks at the link. */
-        const look = (): void => {
+        function Look(): void {
             if (test()) {
                 resolve(null);
             }
-        };
-        const stop = link.Follow(look);
-        look();
+        }
+
+        const stop = link.Follow(Look);
+        Look();
 
         try {
             await Within(Limits.Load, "a new page", loaded);
