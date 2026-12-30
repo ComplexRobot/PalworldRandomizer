@@ -12,6 +12,13 @@ use windows::core::Result;
 /// What stands before the kind of a process of WebView2 in its command line.
 const _kindStart: &str = "--type=";
 
+/// The program of WebView2.
+const _webViewProgram: &str = "msedgewebview2.exe";
+
+/// What stands before the number of its app in the command line of the browser of WebView2, and after it.
+const _appStart: &str = "--mojo-named-platform-channel-pipe=";
+const _appEnd: &str = ".";
+
 /// A process of the app.
 pub(super) struct Relative {
     /// Its number.
@@ -23,6 +30,28 @@ pub(super) struct Relative {
 }
 
 impl Relative {
+    /// The process of the entry, or none when it ended meanwhile or belongs to the system.
+    fn Of(entry: &PROCESSENTRY32W) -> Option<Self> {
+        let start = Process::Open(entry.th32ProcessID)
+            .and_then(|process| process.StartTime())
+            .ok()?;
+        let length = entry.szExeFile.iter().position(|&letter| letter == 0)?;
+        Some(Self {
+            Number: entry.th32ProcessID,
+            Name: TextIn(&entry.szExeFile, length),
+            StartTime: start,
+        })
+    }
+
+    /// Whether the process is the browser of the app with the number. Windows at times has its Explorer start that one
+    /// in place of an app with the rights of an administrator.
+    fn IsBrowserOf(&self, app: u32) -> bool {
+        self.Name == _webViewProgram
+            && Process::Open(self.Number)
+                .and_then(|process| process.CommandLine())
+                .is_ok_and(|line| line.contains(&format!("{_appStart}{app}{_appEnd}")))
+    }
+
     /// The process as the driver reads it: its number, its name, and what it does for WebView2, such as "renderer". The
     /// one of WebView2 without that is the browser itself.
     pub(super) fn Describe(&self) -> String {
@@ -35,7 +64,7 @@ impl Relative {
     }
 }
 
-/// The app, which comes first, and the processes that descend from it.
+/// The app, which comes first, its browser and the processes that descend from them.
 pub(super) fn FamilyOf(number: u32, app: &Process) -> Result<Vec<Relative>> {
     let entries = AllProcesses()?;
     let mut family = vec![Relative {
@@ -43,23 +72,15 @@ pub(super) fn FamilyOf(number: u32, app: &Process) -> Result<Vec<Relative>> {
         Name: String::new(),
         StartTime: app.StartTime()?,
     }];
+    family.extend(entries.iter().filter_map(Relative::Of).filter(|relative| relative.IsBrowserOf(number)));
     let mut parent = 0;
 
     while let Some(own) = family.get(parent) {
         let (number, startTime) = (own.Number, own.StartTime);
         // Windows soon gives the number of an ended parent to another process, which then starts after the child.
         let children = entries.iter().filter(|entry| entry.th32ParentProcessID == number);
-        let children = children.filter_map(|entry| {
-            let start = Process::Open(entry.th32ProcessID)
-                .and_then(|process| process.StartTime())
-                .ok()?;
-            let length = entry.szExeFile.iter().position(|&letter| letter == 0)?;
-            (start >= startTime).then(|| Relative {
-                Number: entry.th32ProcessID,
-                Name: TextIn(&entry.szExeFile, length),
-                StartTime: start,
-            })
-        });
+        let children = children.filter_map(Relative::Of);
+        let children = children.filter(|child| child.StartTime >= startTime);
         let known: Vec<_> = family.iter().map(|relative| relative.Number).collect();
         family.extend(children.filter(|child| !known.contains(&child.Number)));
         parent += 1;
