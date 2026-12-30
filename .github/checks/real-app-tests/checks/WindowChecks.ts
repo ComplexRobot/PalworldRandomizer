@@ -336,18 +336,23 @@ export const WindowChecks: readonly ICheck[] = [
         Kind: "Window",
         IsForMac: true,
 
-        /** Releases a dragged tab beside the window, and moves the pointer over the tabs again. */
+        /**
+         * Releases a dragged tab beside the window, and moves the pointer over the tabs again. A tab that is dragged
+         * has a style, which draws it at the pointer.
+         */
         async Run(stage) {
             const app = await stage.NewPage();
             await OpenTab(app);
+            const before = await app.Page(() => probe.All("[role=tab]").map(tab => tab.id).join());
             const { Left: left, Top: top } = await app.Settled();
             const [fromLeft, fromTop] = await app.SpotAt("[role=tab]", 1);
             await app.Press([fromLeft, fromTop]);
             await app.Input({ Pause: 2 }, { Move: [fromLeft - 30, fromTop] }, { Pause: 2 },
                 { Move: [left - 8, top - 8] }, { Up: 1 });
-            const order = await app.Until("the end of the drag", () => probe.Heard.some(event =>
-                event.Type === "mouseup") && document.querySelector(".tab-drop-layer") === null
-                ? probe.All("[role=tab]").map(tab => tab.id).join() : null);
+            const order = await app.Until("the end of the drag, with the tab in its new place", (old: string) => {
+                const now = probe.All("[role=tab]").map(tab => tab.id).join();
+                return now !== old && document.querySelector(".strip-entry[style]") === null ? now : null;
+            }, before);
             const [first, last] = [await app.SpotAt("[role=tab]", 0), await app.SpotAt("[role=tab]", 1)];
             await app.Input({ Move: last }, { Pause: 2 }, { Move: first }, { Pause: 2 }, { Move: last });
             await app.Settled();
