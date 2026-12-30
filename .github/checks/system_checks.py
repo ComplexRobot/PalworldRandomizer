@@ -109,9 +109,16 @@ def rust_steps(packages: dict[str, str]) -> list[Step]:
     ]
 
 
+# The step with the name that releases what a test left pressed on a Mac and empties the clipboard. It runs whatever
+# became of the other steps. clean_mac.py does neither, and a test that was killed cannot.
+def release_step(name: str) -> Step:
+    return Step(name, [BASH, f"{REAL_APP_TESTS}/mac_release.sh"], systems=(MACOS,))
+
+
 # The steps that get a Mac ready for the steps that start the app in the folder.
 def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
     return [
+        release_step("Release each key and mouse button and empty the clipboard"),
         Step(NATIVE_PART, [BASH, f"{REAL_APP_TESTS}/native_part.sh", native_part], systems=(MACOS,), needs=PUBLISH),
         Step(READY_MAC, [BASH, f"{REAL_APP_TESTS}/tools.sh", native_part], systems=(MACOS,), needs=NATIVE_PART),
         Step("First start of the app on the Mac", [BASH, f"{REAL_APP_TESTS}/mac_first_start.sh", app_folder],
@@ -119,14 +126,12 @@ def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
     ]
 
 
-# The steps that test the app in the folder on a Mac, with the variable of the folder of .NET. The last one runs in any
-# case, so that a failed test leaves nothing to the next pull request.
+# The steps that test the app in the folder on a Mac, with the variable of the folder of .NET.
 def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) -> list[Step]:
     return [
         Step("Tests of the real app", ["node", f"{REAL_APP_TESTS}/RunMac.ts", app_folder, native_part],
             systems=(MACOS,), needs=READY_MAC, environment=runtime),
-        Step("Release the keys and mouse buttons and empty the clipboard",
-            [BASH, f"{REAL_APP_TESTS}/mac_release.sh"], systems=(MACOS,)),
+        release_step("Release what the tests left pressed and empty the clipboard"),
     ]
 
 
