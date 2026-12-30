@@ -2,11 +2,11 @@
 # generated-files>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
 # app, asks its host the questions of host-questions and compares its start with that of an app of the base branch, and
-# platform runs the driver contract tests and the shared case tests, on Windows and Linux. built starts the desktop app from the folder of a build in Debug, as Visual
-# Studio does, in the job build of tests.yml. generated-files runs the C# tests of the generated files on Windows, in a
-# job of its own. They belong to desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that
-# needs the ones before it runs only while none failed, and every other step runs in any case. Prints each step's output
-# in a group of its own and exits 1 when a step failed.
+# platform runs the driver contract tests and the shared case tests, on Windows and Linux. built starts the desktop app
+# from the folder of a build in Debug, as Visual Studio does, in the job build of tests.yml. generated-files runs the C#
+# tests of the generated files on Windows, in a job of its own. They belong to desktop on macOS, and the job
+# csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs only while none failed, and
+# every other step runs in any case. Prints each step's output in a group of its own and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
