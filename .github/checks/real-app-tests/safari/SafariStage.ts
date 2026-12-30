@@ -1,0 +1,167 @@
+import { copyFileSync, mkdtempSync, rmSync } from "node:fs";
+import { homedir } from "node:os";
+import Path from "node:path";
+import { App } from "../driver/App.ts";
+import type { IDragSource } from "../driver/IDragSource.ts";
+import type { IJsonReader } from "../driver/IJsonReader.ts";
+import type { IPageProbe } from "../driver/IPageProbe.ts";
+import { Limits } from "../driver/Limits.ts";
+import { RepeatInput } from "../driver/RepeatInput.ts";
+import { GameFileNames } from "../driver/UserData.ts";
+import { Within } from "../driver/Waits.ts";
+import type { AppServer } from "./AppServer.ts";
+import { PageGone, type PageLink } from "./PageLink.ts";
+import type { SafariBrowser } from "./SafariBrowser.ts";
+
+/** The probe, for the functions that run in the page. */
+declare const probe: IPageProbe;
+
+/** What each stage uses of the machine. */
+interface ISafariMachine {
+    /** Safari. */
+    readonly Browser: SafariBrowser;
+
+    /** The link to its page. */
+    readonly Link: PageLink;
+
+    /** What serves the app. */
+    readonly Server: AppServer;
+
+    /** The window of another program. */
+    readonly Source: IDragSource;
+
+    /** The folder with the made-up files of the game. */
+    readonly MadeUpFiles: string;
+}
+
+/** Ignores that a page went away, which a script that leaves the page can hear before its answer. */
+function IgnoreEndOfPage(error: unknown): void {
+    if (!(error instanceof Error) || error.message !== PageGone) {
+        throw error;
+    }
+}
+
+/** What a check in Safari gets: a page without any data from before, and the two files of the game. */
+export class SafariStage {
+    /** Safari, with its dialog. */
+    public readonly Browser: SafariBrowser;
+
+    /** The app in the page. */
+    public readonly App: App;
+
+    /** The window of another program. */
+    public readonly Source: IDragSource;
+
+    /** The machine. */
+    private readonly _machine: ISafariMachine;
+
+    /** The folder of the check. The dialog takes no path in a folder that hides, so it lies in that of the user. */
+    private readonly _folder = mkdtempSync(Path.join(homedir(), "safari-"));
+
+    /** The number of pages that the check opened. */
+    private _pageCount = 0;
+
+    /** How often the check repeated input to a dialog. */
+    private _repeatCount = 0;
+
+    /** Opens the stage of one try of a check. */
+    public constructor(machine: ISafariMachine) {
+        this._machine = machine;
+        this.Browser = machine.Browser;
+        this.App = new App(machine.Browser);
+        this.Source = machine.Source;
+        copyFileSync(Path.join(machine.MadeUpFiles, "archive.pak"), this.GameFile("Archive"));
+        copyFileSync(Path.join(machine.MadeUpFiles, "mappings.usmap"), this.GameFile("Mappings"));
+    }
+
+    /** How often the check loaded the app. */
+    public get PageCount(): number {
+        return this._pageCount;
+    }
+
+    /** How often the check repeated input to a dialog. */
+    public get RepeatCount(): number {
+        return this._repeatCount;
+    }
+
+    /** The path of the file of the game. */
+    public GameFile(name: keyof typeof GameFileNames): string {
+        return Path.join(this._folder, GameFileNames[name]);
+    }
+
+    /** Opens the app under an address of its own, where a user is new, and gives the page the keys. */
+    public async Open(): Promise<void> {
+        const address = await this._machine.Server.Serve();
+        await this.Load(() => this.App.Page(place => {
+            setTimeout(() => {
+                location.href = place;
+            });
+        }, address));
+        await this.FindPage();
+    }
+
+    /** Does what loads the page again, and returns once the new page shows the app. */
+    public async Load(act: () => Promise<unknown>): Promise<void> {
+        const { Link: link } = this._machine;
+        const before = link.PageCount;
+        const { promise: loaded, resolve } = Promise.withResolvers<null>();
+        const stop = link.Follow(() => {
+            if (link.PageCount > before) {
+                resolve(null);
+            }
+        });
+        this._pageCount++;
+
+        try {
+            await act().catch(IgnoreEndOfPage);
+            await Within(Limits.Load, "a new page", loaded);
+        } finally {
+            stop();
+        }
+
+        await this.WaitForApp();
+    }
+
+    /** Sends the input to the dialog until the test tells that it had its effect. */
+    public async Repeat(what: string, send: () => Promise<void>, test: () => boolean): Promise<void> {
+        this._repeatCount += await RepeatInput(this.App, what, send, test);
+    }
+
+    /** Removes the folder. */
+    public Close(): void {
+        rmSync(this._folder, { recursive: true });
+    }
+
+    /**
+     * Waits until the page is isolated and shows the app. The first page of an address loads itself once more, when its
+     * service worker is there.
+     */
+    private async WaitForApp(): Promise<void> {
+        let isThere = false;
+
+        while (!isThere) {
+            isThere = await this.App.UntilFor(Limits.Load, "the isolated app", () => crossOriginIsolated
+                && document.querySelector(".splash-close") !== null && probe.All("[role=tab]").length > 0)
+                .catch((error: unknown) => {
+                    IgnoreEndOfPage(error);
+                    return false;
+                });
+        }
+    }
+
+    /** Learns from a move of the pointer where the page lies on the screen, which depends on the bars of Safari. */
+    private async FindPage(): Promise<void> {
+        const [middle, bottom, width, height] = await this.App.Page(() => {
+            addEventListener("mousemove", event => {
+                const place = [event.screenX - event.clientX, event.screenY - event.clientY];
+                document.documentElement.dataset.place = JSON.stringify(place);
+            }, { once: true });
+            return [screenX + innerWidth / 2, screenY + outerHeight, innerWidth, innerHeight];
+        });
+        const point = [Math.round(middle), Math.round(bottom - height / 2)] as const;
+        await this.App.Input({ Move: point }, { Move: [point[0] + 1, point[1]] });
+        const place = await this.App.Until("the place of the page", () => document.documentElement.dataset.place);
+        const reader: IJsonReader<readonly [number, number]> = JSON;
+        this.Browser.PlacePage(...reader.parse(place), width, height);
+    }
+}

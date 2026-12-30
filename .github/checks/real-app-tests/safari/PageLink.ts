@@ -1,0 +1,138 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { text } from "node:stream/consumers";
+import type { IJsonReader } from "../driver/IJsonReader.ts";
+import type { IPageMessage } from "./IPageMessage.ts";
+import type { IPageScript } from "./IPageScript.ts";
+import { ServerAddress } from "./ServerAddress.ts";
+
+/** How a script ends whose page went away before the answer. */
+export const PageGone = "The page went away.";
+
+/** The driver's end of the link to the page in front, over which it runs scripts there. See PageLinkScript.ts. */
+export class PageLink {
+    /** The server to which the pages connect. */
+    private readonly _server: Server;
+
+    /** What to call after each new page and each fault. */
+    private readonly _listeners = new Set<() => void>();
+
+    /** The scripts without an answer, by their numbers. */
+    private readonly _open = new Map<number, PromiseWithResolvers<string>>();
+
+    /** The faults that the pages told so far. */
+    private readonly _faults: string[] = [];
+
+    /** The stream to the page that connected last. */
+    private _page: ServerResponse | null = null;
+
+    /** The number of pages so far. */
+    private _pageCount = 0;
+
+    /** The number of the last script. */
+    private _number = 0;
+
+    /** Takes pages from now on. */
+    public constructor() {
+        this._server = createServer((request, response) => {
+            this.Serve(request, response).catch(console.error);
+        });
+    }
+
+    /** The address to which the pages connect. */
+    public get Address(): string {
+        return ServerAddress(this._server);
+    }
+
+    /** How many pages connected so far. */
+    public get PageCount(): number {
+        return this._pageCount;
+    }
+
+    /** The faults that the pages told so far. */
+    public get Faults(): readonly string[] {
+        return this._faults;
+    }
+
+    /** Opens the port. */
+    public async Open(): Promise<void> {
+        await new Promise<void>(resolve => {
+            this._server.listen(0, "127.0.0.1", resolve);
+        });
+    }
+
+    /** Runs the body of an async function in the page and gives its answer. */
+    public Evaluate(body: string): Promise<string> {
+        const script: IPageScript = { Id: ++this._number, Body: body };
+        const answer = Promise.withResolvers<string>();
+        this._open.set(script.Id, answer);
+        this._page?.write(`data: ${JSON.stringify(script)}\n\n`);
+        return answer.promise;
+    }
+
+    /** Calls the listener after each new page and each fault until the returned call. */
+    public Follow(listener: () => void): () => void {
+        this._listeners.add(listener);
+        return () => {
+            this._listeners.delete(listener);
+        };
+    }
+
+    /** Closes the port and leaves the page. */
+    public Close(): void {
+        this._server.close();
+        this._server.closeAllConnections();
+    }
+
+    /** Takes a new page or a message of one. */
+    private async Serve(request: IncomingMessage, response: ServerResponse): Promise<void> {
+        response.setHeader("Access-Control-Allow-Origin", "*");
+
+        if (request.method === "GET") {
+            this.Welcome(response);
+            return;
+        }
+
+        const reader: IJsonReader<IPageMessage> = JSON;
+        const message = reader.parse(await text(request));
+        response.end();
+        this.Take(message);
+    }
+
+    /** Sends the scripts to the new page from now on. The page before took its open scripts along. */
+    private Welcome(response: ServerResponse): void {
+        response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
+        response.flushHeaders();
+        this._page = response;
+        this._pageCount++;
+        this._open.forEach(answer => {
+            answer.reject(new Error(PageGone));
+        });
+        this._open.clear();
+        this.Tell();
+    }
+
+    /** Takes the message of a page. */
+    private Take({ Id: id, Value: value, Error: error, Fault: fault }: IPageMessage): void {
+        if (id === undefined) {
+            this._faults.push(fault ?? "");
+            this.Tell();
+            return;
+        }
+
+        const answer = this._open.get(id);
+        this._open.delete(id);
+
+        if (error === undefined) {
+            answer?.resolve(value ?? "null");
+        } else {
+            answer?.reject(new Error(error));
+        }
+    }
+
+    /** Calls the listeners. */
+    private Tell(): void {
+        this._listeners.forEach(listener => {
+            listener();
+        });
+    }
+}
