@@ -33,6 +33,9 @@ const _buttonRadius = 6;
 /** The heights of the moves to the top of the screen that bring the title bar back in full screen. */
 const _heightsToTop = [80, 60, 40, 20, 10, 5, 0] as const;
 
+/** The milliseconds after which the key that closes a dialog counts as lost. */
+const _closeLimit = 400;
+
 /** The most milliseconds until the title bar shows after these moves. */
 const _titleBarLimit = 1000;
 
@@ -79,10 +82,10 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
 async function ChooseFile(stage: Stage, app: App, path: string): Promise<void> {
     const system = MacAppOf(app);
     await system.Select(path);
-    await RepeatInput(app, "the closed dialog", () => app.Keys("Enter"), () => system.State.Dialogs.length === 0,
-        problem => {
-            stage.CountRepeat(problem);
-        });
+    await RepeatInput(app, { What: "the closed dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
+        HasWorked: () => system.State.Dialogs.length === 0 }, problem => {
+        stage.CountRepeat(problem);
+    });
     // The closed dialog fades over the window and takes the clicks until then.
     await app.Window("the window on top with the keys", state => state.IsActive && system.State.IsOnTop);
 }

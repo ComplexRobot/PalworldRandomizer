@@ -9,6 +9,12 @@ import type { ISafariCheck } from "./ISafariCheck.ts";
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
+/** The milliseconds after which a key of the box for a path counts as lost. A new dialog can take it late. */
+const _boxLimit = 3000;
+
+/** The milliseconds after which the key that closes the dialog counts as lost. */
+const _closeLimit = 600;
+
 /** The checks of the files of the game in Safari: the drop, the dialog and .NET. */
 export const SafariFileChecks: readonly ISafariCheck[] = [
     {
@@ -44,16 +50,19 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             await browser.WatchDialog(true);
             await app.Click("[data-game-file=Archive] button");
             await app.Window("the dialog", () => browser.Dialog !== null);
-            await stage.Repeat("the box for a path", () => app.Input(...ChordSteps(["Command", "Shift"], "g")),
-                () => browser.Dialog?.HasPathBox === true);
+            await stage.Repeat({ What: "the box for a path", Limit: _boxLimit,
+                Send: () => app.Input(...ChordSteps(["Command", "Shift"], "g")),
+                HasWorked: () => browser.Dialog?.HasPathBox === true });
             await app.Type(stage.GameFile("Archive"));
-            await app.Keys("Enter");
+            await stage.Repeat({ What: "the closed box for a path", Limit: _boxLimit, Send: () => app.Keys("Enter"),
+                HasWorked: () => browser.Dialog?.HasPathBox === false });
             await app.Window("the archive in the dialog", () => browser.Dialog?.File === GameFileNames.Archive
                 && browser.Dialog.IsReady);
             // The mapping file stands above the archive. A path in the box is no test, because macOS takes every file
             // from there.
             await app.Keys("Up");
-            await stage.Repeat("no dialog", () => app.Keys("Enter"), () => browser.Dialog === null);
+            await stage.Repeat({ What: "no dialog", Limit: _closeLimit, Send: () => app.Keys("Enter"),
+                HasWorked: () => browser.Dialog === null });
             await browser.WatchDialog(false);
             await WaitForFiles(app, GameFileNames.Archive, "");
             await stage.Load(() => app.Shortcut("r"));

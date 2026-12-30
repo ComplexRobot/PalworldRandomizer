@@ -5,6 +5,7 @@ import { App } from "../driver/App.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
+import type { IRepeatedInput } from "../driver/IRepeatedInput.ts";
 import { Limits } from "../driver/Limits.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
 import { GameFileNames } from "../driver/UserData.ts";
@@ -104,9 +105,9 @@ export class SafariStage {
         await this.WaitForApp();
     }
 
-    /** Sends the input to the dialog until the test tells that it had its effect. */
-    public async Repeat(what: string, send: () => Promise<void>, test: () => boolean): Promise<void> {
-        await RepeatInput(this.App, what, send, test, problem => {
+    /** Sends the input to the dialog until it had its effect. */
+    public async Repeat(input: IRepeatedInput): Promise<void> {
+        await RepeatInput(this.App, input, problem => {
             this._repeatCount++;
             console.log(`Repeats an input: ${String(problem)}`);
         });
