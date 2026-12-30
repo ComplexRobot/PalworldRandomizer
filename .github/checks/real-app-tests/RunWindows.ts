@@ -1,4 +1,4 @@
-// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, files or dotnet>
+// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, system, files or dotnet>
 // Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import Path from "node:path";
@@ -15,9 +15,10 @@ import { WindowsMachine } from "./windows/WindowsMachine.ts";
 
 /** The checks of each part, which take about the same time. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
-    ["window", [...StartChecks, ...WindowChecks, ...WindowsChecks.filter(check => check.Kind !== "Apart")]],
-    ["files", [...RecoveryChecks, ...FileChecks, ...SettingsChecks]],
-    ["dotnet", [...DotNetChecks, ...WindowsChecks.filter(check => check.Kind === "Apart")]],
+    ["window", [...StartChecks, ...WindowChecks]],
+    ["system", WindowsChecks],
+    ["files", [...RecoveryChecks, ...FileChecks]],
+    ["dotnet", [...DotNetChecks, ...SettingsChecks]],
 ]);
 
 /** Runs the checks of the part with the native tools. */

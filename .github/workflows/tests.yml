@@ -260,6 +260,9 @@ jobs:
           - name: Windows, window
             os: windows-latest
             part: window
+          - name: Windows, system
+            os: windows-latest
+            part: system
           - name: Windows, files
             os: windows-latest
             part: files
