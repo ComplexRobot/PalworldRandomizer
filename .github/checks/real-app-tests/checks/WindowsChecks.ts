@@ -1,5 +1,5 @@
 import Assert from "node:assert/strict";
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
@@ -11,13 +11,15 @@ import { LookFor } from "../driver/Waits.ts";
 import { RunScript } from "../windows/RunScript.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { OpenSetup, WaitForFiles } from "./PageSteps.ts";
+import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
+import { WindowMoves } from "./WindowMoves.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
-/** The number by which a window tells Windows that the pointer is on its maximize button. */
+/** The numbers by which a window tells Windows that the pointer is on its maximize button and on its top edge. */
 const _maximizeButton = 9;
+const _topEdge = 12;
 
 /** The class of the window that holds the snap layouts, and how far below the button the test looks for it. */
 const _snapLayouts = { Class: "Xaml_WindowedPopupClass", Distance: 100 } as const;
@@ -30,6 +32,9 @@ const _largeDisplay = { Step: 1, Scale: 1.25 } as const;
 
 /** The text size that a test chooses, as a factor. */
 const _largeText = 1.5;
+
+/** A file on a server that does not answer. Windows looks for such a server for about 21 seconds. */
+const _unansweredFile = "\\\\192.0.2.1\\share\\Pal-Windows.pak";
 
 /** The file of the .NET program that the app writes at its first start. */
 const _programFile = "PalworldRandomizer.AppProcess.exe";
@@ -162,6 +167,40 @@ export const WindowsChecks: readonly ICheck[] = [
         },
     },
     {
+        Name: "The page follows a contrast theme of Windows",
+        Kind: "Window",
+
+        /** Turns the theme on and off. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+
+            try {
+                await OnWindows(app).SetContrast(true);
+                await app.Until("a page in the colors of the theme", () =>
+                    matchMedia("(forced-colors: active)").matches);
+            } finally {
+                await OnWindows(app).SetContrast(false);
+            }
+
+            await app.Until("a page in its own colors", () => !matchMedia("(forced-colors: active)").matches);
+        },
+    },
+    {
+        Name: "The dialog opens at once although the server of the chosen file does not answer",
+        Kind: "Input",
+
+        /** Starts with the path of a file on such a server. */
+        async Run(stage) {
+            const user = stage.NewUser();
+            user.KeepSettings("Setup.json", { ...user.GamePaths, Archive: _unansweredFile });
+            const app = await stage.Start(user);
+            await OpenSetup(app);
+            await OpenDialog(app, "Pal-Windows.pak");
+            await app.Keys("Escape");
+            await WaitForNoDialog(app);
+        },
+    },
+    {
         Name: "A shortcut that asks for a minimized window opens the app all the same",
         Kind: "Apart",
 
@@ -174,13 +213,13 @@ export const WindowsChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "Each click of a fast series on the maximize button counts",
+        Name: "Each click of a fast series on the maximize button counts, and the edge above it resizes the window",
         Kind: "Window",
 
         /** Clicks the part of the button that stays under the pointer, three times and then once. */
         async Run(stage) {
             const app = await stage.NewPage();
-            const { Left: left, Top: top, Width: width } = app.System.State;
+            const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
             const [middle] = await app.Spot(".window-button", "Maximize");
             const wide = await app.Page(() => screen.availWidth);
             // The maximized window has the button as far from the right side of the screen.
@@ -195,10 +234,18 @@ export const WindowsChecks: readonly ICheck[] = [
             await RequireMaximizePlace(app);
             await app.Input({ Down: 1 }, { Up: 1 });
             await app.Window("the window after the fourth click", state => !state.IsMaximized && state.IsPageInPlace);
+            await RequireMaximizePlace(app);
+            const edge = [middle, top + 2] as const;
+            await LookFor("the edge above the maximize button", async () =>
+                (await OnWindows(app).PartsAt([edge]))[0]?.Part === _topEdge);
+            const moves = new WindowMoves(app, stage);
+            await moves.DragEdge("the edge above the maximize button", edge, [0, 10],
+                [left, top + 10, width, height - 10]);
+            await app.Input({ Up: 1 });
         },
     },
     {
-        Name: "The app starts while the browser of a killed app hangs",
+        Name: "A start takes another folder for its web view while the browser of a killed app hangs",
         Kind: "Apart",
 
         /** Stops the browser and ends the app alone. */
@@ -213,10 +260,11 @@ export const WindowsChecks: readonly ICheck[] = [
             await running.End();
             const next = await stage.Launch(user);
             await next.Phase("UIShown");
+            Assert.deepEqual(readdirSync(WebViews(user)).toSorted(), ["1", "2"], "the folders of the web views");
         },
     },
     {
-        Name: "The app starts after a power cut left the lock of a browser, also when it cannot remove the lock",
+        Name: "A start removes the lock of a browser after a power cut, and passes over one that it cannot remove",
         Kind: "Apart",
         LoggedErrors: [_notRemoved],
 
@@ -228,12 +276,16 @@ export const WindowsChecks: readonly ICheck[] = [
             writeFileSync(lock, "");
             const running = await stage.Launch(user);
             await running.Phase("UIShown");
+            Assert.deepEqual(readdirSync(WebViews(user)), ["1"], "the folders after the power cut");
             running.Kill();
             await running.End();
             await RemoveOnceFree(WebViews(user));
             mkdirSync(lock, { recursive: true });
             const next = await stage.Launch(user);
             await next.Phase("UIShown");
+            Assert.ok(existsSync(Path.join(WebViews(user), "2", "EBWebView")), "the second folder");
+            Assert.ok(user.LoggedErrors.some(entry => entry.includes(_notRemoved) && entry.includes("lockfile")),
+                user.ErrorLog);
         },
     },
     {

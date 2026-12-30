@@ -17,6 +17,9 @@ declare const probe: IPageProbe;
 /** The most milliseconds for a download of .NET and all that follows until its program runs. */
 const _installLimit = 80_000;
 
+/** The most milliseconds in which the page may answer nothing while the app installs .NET. */
+const _turnLimit = 1000;
+
 /** Variables with which each request for the internet fails at once, because nothing listens on the port. */
 const _offline: Readonly<Record<string, string>> = { HTTPS_PROXY: "http://127.0.0.1:9" };
 
@@ -40,6 +43,13 @@ function WithoutComputerDotNet(user: UserData): Readonly<Record<string, string>>
     return { DOTNET_ROOT: folder };
 }
 
+/** Waits until the .NET that the test accepts is the only one that the app installed. */
+async function WaitForOnly(user: UserData, what: string, test: (name: string) => boolean): Promise<void> {
+    await LookFor(what, () => InstalledDotNets(user).length === 1 && InstalledDotNets(user).every(test),
+        () => `The user has ${InstalledDotNets(user).join(", ")}, and the error log holds ${user.ErrorLog}`,
+        Limits.Load);
+}
+
 /** Waits until the program runs on the .NET that the app installs, and fails at once when the download fails. */
 async function WaitForInstallation(running: RunningApp, user: UserData): Promise<void> {
     await LookFor("the program on the installed .NET", () => {
@@ -49,6 +59,21 @@ async function WaitForInstallation(running: RunningApp, user: UserData): Promise
 
         return running.PhaseCount("AppAnswered") > 0;
     }, () => running.Output, _installLimit);
+}
+
+/** Has the page measure from now on how long it answers nothing at most, and gives what tells the result. */
+async function MeasureTurns(app: App): Promise<() => Promise<number>> {
+    await app.Page(() => {
+        let last = performance.now();
+        document.documentElement.dataset.longestTurn = "0";
+        setInterval(() => {
+            const now = performance.now();
+            const { dataset } = document.documentElement;
+            dataset.longestTurn = String(Math.max(Number(dataset.longestTurn), now - last));
+            last = now;
+        }, 4);
+    });
+    return () => app.Page(() => Number(document.documentElement.dataset.longestTurn));
 }
 
 /** The checks of the .NET that the app installs, uses, updates and repairs. */
@@ -62,15 +87,18 @@ export const DotNetChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
+            const longestTurn = await MeasureTurns(app);
             const told = WaitForToast(app, ".NET is installed");
-            await PressInPage(app, ".strip-button[data-next]");
-            await app.Until("a second tab", () => probe.All("[role=tab]").length === 2);
             await WaitForInstallation(running, user);
             await told;
+            const turn = await longestTurn();
+            Assert.ok(turn < _turnLimit, `the page answered nothing for ${String(Math.round(turn))} ms`);
+            await WaitForOnly(user, "the installed .NET", () => true);
+            Assert.equal(user.ErrorLog, "", "the error log");
         },
     },
     {
-        Name: "An installed .NET serves a start without the internet",
+        Name: "An installed .NET serves a start without the internet, and the error log says that no update came",
         Kind: "Apart",
         LoggedErrors: [_notInstalled],
 
@@ -80,10 +108,12 @@ export const DotNetChecks: readonly ICheck[] = [
             InstallDotNet(user, "kept");
             const running = await stage.Launch(user, { ...WithoutComputerDotNet(user), ..._offline });
             await running.Phase("AppAnswered");
+            await LookFor("the error in the error log", () => user.ErrorLog.includes(_notInstalled));
+            Assert.deepEqual(InstalledDotNets(user), ["kept"], "the installed .NET");
         },
     },
     {
-        Name: "A start puts the newest patch of .NET beside an older one, and the next start works",
+        Name: "A start puts the newest patch of .NET beside an older one, and the next start removes the older one",
         Kind: "Apart",
         LoggedErrors: [_notInstalled],
 
@@ -101,10 +131,11 @@ export const DotNetChecks: readonly ICheck[] = [
             await running.End();
             const next = await stage.Launch(user, { ...variables, ..._offline });
             await next.Phase("AppAnswered");
+            await WaitForOnly(user, "the newest .NET alone", name => name !== "older");
         },
     },
     {
-        Name: "A start with a missing library of .NET installs a new .NET and works with it",
+        Name: "A start with a missing library of .NET installs a new .NET, works with it and removes the damaged one",
         Kind: "Apart",
         LoggedErrors: [_damaged, _programEnded],
 
@@ -114,6 +145,8 @@ export const DotNetChecks: readonly ICheck[] = [
             rmSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Private.CoreLib.dll"));
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             await WaitForInstallation(running, user);
+            await WaitForOnly(user, "the new .NET alone", name => name !== "damaged");
+            Assert.ok(user.ErrorLog.includes(_damaged), user.ErrorLog);
         },
     },
     {
