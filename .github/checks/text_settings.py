@@ -7,7 +7,7 @@
 # values of the files that a tool or a foundation wrote. Fails also when files.txt leaves out one of these, so that no
 # exception outlives its file.
 from editorconfig_settings import CONFIG, COUNT, Supported, choice, file_settings
-from file_kinds import CSHARP, DESKTOP_HOST, LICENSE, NPM_LOCKFILE, has_extension
+from file_kinds import CSHARP, DESKTOP_HOST, LICENSE, NATIVE_PART, NPM_LOCKFILE, has_extension
 from report import exit_if_any, report_any
 from text_files import LIST, text_files
 
@@ -34,6 +34,7 @@ ANY_INDENTATION = {"indent_style": choice("unset"), "indent_size": choice("unset
 EXCEPTIONS = {
     NPM_LOCKFILE: {"max_line_length": choice("off")},
     f"{DESKTOP_HOST}/Cargo.lock": ANY_INDENTATION,
+    f"{NATIVE_PART}/Cargo.lock": ANY_INDENTATION,
     LICENSE: ANY_INDENTATION,
 }
 

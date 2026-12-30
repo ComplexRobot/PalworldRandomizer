@@ -47,8 +47,8 @@ pub(super) struct Probe {
     _view: Retained<WKWebView>,
     /// The number of open menus.
     _menuCount: Cell<usize>,
-    /// Whether the window is in full screen. It has the size of the screen before the animation ends, and takes no order
-    /// about the full screen then.
+    /// Whether the window is in full screen. It has the size of the screen before the animation ends, and takes no
+    /// order about the full screen then.
     _isFullScreen: Cell<bool>,
     /// The state that the driver knows.
     _told: RefCell<LastTold<MacWindowState>>,
@@ -160,8 +160,8 @@ impl Probe {
         }
     }
 
-    /// Runs the script of the order as the body of an async function in the world of the page, and answers with the text
-    /// that it gives.
+    /// Runs the script of the order as the body of an async function in the world of the page, and answers with the
+    /// text that it gives.
     fn Evaluate(&self, order: &Order, world: &WKContentWorld) {
         let (driver, number) = (Arc::clone(&self._driver), order.Number);
         let done = RcBlock::new(move |value: *mut AnyObject, failure: *mut NSError| {

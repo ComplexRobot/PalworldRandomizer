@@ -21,8 +21,8 @@ impl Control {
         }
     }
 
-    /// The control at the point of the screen. It asks the main thread of the program, so another thread has to ask when
-    /// that is this program.
+    /// The control at the point of the screen. It asks the main thread of the program, so another thread has to ask
+    /// when that is this program.
     pub(super) fn At(left: f32, top: f32) -> Option<Self> {
         let mut found: *const AXUIElement = null();
 

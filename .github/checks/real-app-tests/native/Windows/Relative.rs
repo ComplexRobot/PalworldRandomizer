@@ -15,8 +15,10 @@ const _kindStart: &str = "--type=";
 /// The program of WebView2.
 const _webViewProgram: &str = "msedgewebview2.exe";
 
-/// What stands before the number of its app in the command line of the browser of WebView2, and after it.
+/// What stands before the number of its app in the command line of the browser of WebView2.
 const _appStart: &str = "--mojo-named-platform-channel-pipe=";
+
+/// What stands after that number.
 const _appEnd: &str = ".";
 
 /// A process of the app.
@@ -72,7 +74,12 @@ pub(super) fn FamilyOf(number: u32, app: &Process) -> Result<Vec<Relative>> {
         Name: String::new(),
         StartTime: app.StartTime()?,
     }];
-    family.extend(entries.iter().filter_map(Relative::Of).filter(|relative| relative.IsBrowserOf(number)));
+    family.extend(
+        entries
+            .iter()
+            .filter_map(Relative::Of)
+            .filter(|relative| relative.IsBrowserOf(number)),
+    );
     let mut parent = 0;
 
     while let Some(own) = family.get(parent) {

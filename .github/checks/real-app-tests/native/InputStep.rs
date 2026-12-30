@@ -6,7 +6,8 @@ use std::time::Duration;
 /// A step of input, with the numbers that the system gives its keys.
 #[derive(Clone, Copy)]
 pub(crate) enum InputStep {
-    /// Moves the pointer to the point of the screen, from its left and its top. The systems other than macOS take whole pixels.
+    /// Moves the pointer to the point of the screen, from its left and its top. The systems other than macOS take whole
+    /// pixels.
     Move(f64, f64),
     /// Presses the button, or releases it: 1 for the left, 2 for the middle and 3 for the right one.
     Button(u8, bool),
@@ -26,8 +27,8 @@ impl InputStep {
             .collect()
     }
 
-    /// Reads a step: m and a place, d and u with a button that goes down and up, k and K with a key that does, or p with
-    /// microseconds. Gives none for any other text.
+    /// Reads a step: m and a place, d and u with a button that goes down and up, k and K with a key that does, or p
+    /// with microseconds. Gives none for any other text.
     fn Read(text: &str) -> Option<Self> {
         let (letter, rest) = text.split_at_checked(1)?;
 

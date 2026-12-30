@@ -537,9 +537,7 @@ jobs:
           - name: macOS
             os: macos-26-intel
     steps:
-      - name: "Prepare: check out the change"
-        timeout-minutes: 5
-        uses: actions/checkout@v7
+      - *checkout
       - name: "Prepare: install the build tools of WebKitGTK"
         timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
@@ -564,9 +562,7 @@ jobs:
     env:
       PYTHONPATH: ${{ github.workspace }}/.build/python-packages
     steps:
-      - name: "Prepare: check out the change"
-        timeout-minutes: 5
-        uses: actions/checkout@v7
+      - *checkout
       - name: "Prepare: install the build tools of WebKitGTK"
         timeout-minutes: *linux-packages-minutes
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
