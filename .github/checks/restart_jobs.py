@@ -4,8 +4,12 @@
 # that lost it, also in the middle of its tests, and one that failed or hung before its first test. A job tells by its
 # steps whether its tests had begun: a step whose name starts with PREPARATION comes before them, and so does GitHub's
 # own FIRST_STEP. Any other step is a test, also one that compiles, because a change can break it.
-# A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. Of
-# a machine that died GitHub lists no step, so such a job starts again whatever its tests had shown.
+# A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. In
+# three rare cases a job starts again although a test of it failed:
+# - The machine died later. GitHub then lists no step of the job.
+# - The machine shut down during the step in which the test failed, because that step goes on after a failed test. GitHub
+#   then shows the step as canceled.
+# - The job depends on a job that starts again. GitHub then restarts both.
 # A job that got no machine starts again until GitHub refuses, which it does after 50 restarts of a run. For any other
 # reason a job starts again up to MOST_RESTARTS times, because a change can cause these too, for example when it fills
 # the memory of the machine.
