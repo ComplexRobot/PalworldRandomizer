@@ -1,5 +1,5 @@
 // The app downloads .NET from Microsoft, writes it to the disk and starts its program on it. A test of the logic makes
-// up all three, so it cannot show that the files of Microsoft and those on the disk really run.
+// up all three, so it cannot show that the files of Microsoft and those on the disk run.
 import Assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import Path from "node:path";
