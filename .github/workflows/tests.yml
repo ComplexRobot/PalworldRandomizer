@@ -515,6 +515,38 @@ jobs:
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests in Safari
         run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app
+  browser-questions:
+    needs: browser-start
+    if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Host questions in the browsers
+    steps:
+      - *checkout
+      - name: "Prepare: download the browser publication"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: browser-publication
+          path: .publish/Browser
+      - name: "Prepare: install the npm packages"
+        timeout-minutes: 5
+        working-directory: PalworldRandomizer.DomRenderer
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      # The small Chromium without a window gives a page each permission, so the whole one runs here.
+      - name: "Prepare: install the browsers of Playwright"
+        timeout-minutes: 8
+        run: node "$PLAYWRIGHT" install --with-deps --no-shell chromium firefox webkit
+        env:
+          PLAYWRIGHT: PalworldRandomizer.DomRenderer/node_modules/playwright-core/cli.js
+      - name: Chromium
+        run: node .github/checks/host-questions/RunQuestions.ts chromium python3
+      - name: Firefox
+        if: ${{ !cancelled() }}
+        run: node .github/checks/host-questions/RunQuestions.ts firefox python3
+      - name: WebKit
+        if: ${{ !cancelled() }}
+        run: node .github/checks/host-questions/RunQuestions.ts webkit python3
   csharp-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20

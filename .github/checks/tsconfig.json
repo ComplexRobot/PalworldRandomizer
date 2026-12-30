@@ -1,10 +1,17 @@
 {
     "extends": "../../PalworldRandomizer.DomRenderer/tsconfig.json",
     "compilerOptions": {
-        "rootDir": ".",
+        "rootDir": "../..",
         "noEmit": true,
         "erasableSyntaxOnly": true,
-        "typeRoots": ["../../PalworldRandomizer.DomRenderer/node_modules/@types"]
+        "typeRoots": ["../../PalworldRandomizer.DomRenderer/node_modules/@types"],
+        "paths": {
+            "@tauri-apps/api/*": ["../../PalworldRandomizer.DomRenderer/node_modules/@tauri-apps/api/*.d.ts"],
+            "@tauri-apps/plugin-*":
+                ["../../PalworldRandomizer.DomRenderer/node_modules/@tauri-apps/plugin-*/dist-js/index.d.ts"],
+            "playwright-core": ["../../PalworldRandomizer.DomRenderer/node_modules/playwright-core/index.d.ts"]
+        }
     },
-    "include": ["**/*.ts"]
+    "include": ["**/*.ts", "../../PalworldRandomizer.DomRenderer/UI/Texts/LanguageFile.d.ts"],
+    "exclude": ["**/node_modules"]
 }

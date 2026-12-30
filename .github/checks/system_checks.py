@@ -1,8 +1,8 @@
 # Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform, built or
 # generated-files>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
-# app and compares its start with that of an app of the base branch, and platform runs the driver contract tests and the
-# shared case tests, on Windows and Linux. built starts the desktop app from the folder of a build in Debug, as Visual
+# app, asks its host the questions of host-questions and compares its start with that of an app of the base branch, and
+# platform runs the driver contract tests and the shared case tests, on Windows and Linux. built starts the desktop app from the folder of a build in Debug, as Visual
 # Studio does, in the job build of tests.yml. generated-files runs the C# tests of the generated files on Windows, in a
 # job of its own. They belong to desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that
 # needs the ones before it runs only while none failed, and every other step runs in any case. Prints each step's output
@@ -35,6 +35,7 @@ BUILD = Path(".build").resolve().as_posix()
 BASE_APP = ".build/base-app"
 RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
 PUBLISH = "Publish"
+ASKING_APP = "Build the app that asks its host"
 PROVIDE_BASE = "Provide the app to compare the start with"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
@@ -91,6 +92,17 @@ def rust_steps(packages: dict[str, str]) -> list[Step]:
             environment=packages),
         Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
             systems=(LINUX,), environment=packages),
+    ]
+
+
+# The steps that ask the host of the app and the made-up host of the interface tests the same questions, with the
+# variable of the folder of .NET.
+def question_steps(runtime: dict[str, str]) -> list[Step]:
+    questions = f"{CHECKS}/host-questions"
+    return [
+        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=PUBLISH),
+        Step("Host questions", ["node", f"{questions}/RunQuestions.ts", DESKTOP, PYTHON], needs=ASKING_APP,
+            session=XFWM4, environment=runtime),
     ]
 
 
@@ -155,6 +167,7 @@ def steps(system: str) -> list[Step]:
         *rust_steps(packages),
         Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
             needs_all=True, environment=NO_LINT),
+        *question_steps(runtime),
         *speed_steps(app, packages, runtime),
         *built_steps(packages),
         *generated_file_steps(),
