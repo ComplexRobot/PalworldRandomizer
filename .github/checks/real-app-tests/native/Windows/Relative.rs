@@ -15,8 +15,10 @@ const _kindStart: &str = "--type=";
 /// The program of WebView2.
 const _webViewProgram: &str = "msedgewebview2.exe";
 
-/// What stands before the number of its app in the command line of the browser of WebView2, and after it.
+/// What stands before the number of its app in the command line of the browser of WebView2.
 const _appStart: &str = "--mojo-named-platform-channel-pipe=";
+
+/// What stands after that number.
 const _appEnd: &str = ".";
 
 /// A process of the app.
