@@ -45,6 +45,9 @@ export class SharedApp implements ISharedApp {
     /** Opens a stage for an app. */
     private readonly _openStage: () => Stage;
 
+    /** Takes what went wrong in the app between two checks. */
+    private readonly _takeProblem: (problem: string) => void;
+
     /** The app, or null while none runs. */
     private _app: IOpenApp | null = null;
 
@@ -52,8 +55,9 @@ export class SharedApp implements ISharedApp {
     private _startCount = 0;
 
     /** Starts no app yet. */
-    public constructor(openStage: () => Stage) {
+    public constructor(openStage: () => Stage, takeProblem: (problem: string) => void) {
         this._openStage = openStage;
+        this._takeProblem = takeProblem;
     }
 
     /** How often the app started. */
@@ -69,6 +73,7 @@ export class SharedApp implements ISharedApp {
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
+        this.Problems().forEach(this._takeProblem);
 
         if (open === null || !await IsAsAtStart(open)) {
             await this.Close();
@@ -78,18 +83,24 @@ export class SharedApp implements ISharedApp {
         // A page that starts with other files than those of the user opens Setup.
         open.User.KeepSettings("Setup.json", open.User.GamePaths);
         const count = open.Running.PhaseCount("UIShown");
+        const answers = open.Running.PhaseCount("AppAnswered");
         await open.Running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
         await open.Running.Phase("UIShown", count + 1);
         const app = new App(open.Running);
-        await WaitForUse(app);
+        await WaitForUse(app, open.Running, answers + 1);
         return app;
+    }
+
+    /** What went wrong in the app since the last look, as Stage.Problems tells it. */
+    public Problems(loggedErrors?: readonly string[]): readonly string[] {
+        return this._app?.Stage.Problems(loggedErrors) ?? [];
     }
 
     /** ISharedApp. */
     public async Close(): Promise<void> {
         const stage = this._app?.Stage;
         this._app = null;
-        await stage?.Close();
+        (await stage?.Close())?.forEach(this._takeProblem);
     }
 
     /** Starts the app. */
@@ -102,12 +113,13 @@ export class SharedApp implements ISharedApp {
             const running = await stage.Launch(user);
             await running.Phase("UIShown");
             const app = new App(running);
-            await WaitForUse(app);
+            await WaitForUse(app, running);
             this._app = { Running: running, User: user, Stage: stage, Start: RestingState(running.State) };
             return app;
         } catch (error: unknown) {
+            const history = stage.History;
             await stage.Close();
-            throw error;
+            throw new Error(`the start of the app that the checks share: ${history}`, { cause: error });
         }
     }
 }

@@ -39,6 +39,9 @@ const _unansweredFile = "\\\\192.0.2.1\\share\\Pal-Windows.pak";
 /** The file of the .NET program that the app writes at its first start. */
 const _programFile = "PalworldRandomizer.AppProcess.exe";
 
+/** What the error log says about a file that the app cannot remove. */
+const _notRemoved = "The app cannot remove";
+
 /** The app with what only Windows offers. */
 function OnWindows(app: App): WindowsApp {
     if (!(app.System instanceof WindowsApp)) {
@@ -256,6 +259,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "A start removes the lock of a browser after a power cut, and passes over one that it cannot remove",
         Kind: "Apart",
+        LoggedErrors: [_notRemoved],
 
         /** Leaves a file and a folder in the place of the lock. */
         async Run(stage) {
@@ -273,7 +277,8 @@ export const WindowsChecks: readonly ICheck[] = [
             const next = await stage.Launch(user);
             await next.Phase("UIShown");
             Assert.ok(existsSync(Path.join(WebViews(user), "2", "EBWebView")), "the second folder");
-            Assert.match(user.ErrorLog, /The app cannot remove[^]*lockfile/u);
+            Assert.ok(user.LoggedErrors.some(entry => entry.includes(_notRemoved) && entry.includes("lockfile")),
+                user.ErrorLog);
         },
     },
     {

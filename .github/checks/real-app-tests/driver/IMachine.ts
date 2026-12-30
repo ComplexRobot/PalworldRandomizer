@@ -18,4 +18,7 @@ export interface IMachine {
 
     /** Starts an app that gets no input, and returns once its probe answers. */
     StartApart(start: IAppStart): Promise<RunningApp>;
+
+    /** Ends the programs of the driver. */
+    Close(): void;
 }

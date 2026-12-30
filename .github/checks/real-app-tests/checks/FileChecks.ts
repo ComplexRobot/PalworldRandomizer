@@ -21,6 +21,9 @@ const _smallScale = 0.75;
 /** The name that the dialog gives the files of the archive's type. */
 const _archiveType = "Archives";
 
+/** What the error log says about a valid archive with a damaged mapping file. */
+const _refusal = "The archive is Passed and the mapping file is Unreadable.";
+
 /** Presses the button that tests the files again. */
 async function TestAgain(app: App): Promise<void> {
     await CloseToasts(app);
@@ -70,6 +73,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The app follows each change of the game files, says what is wrong and writes it into the error log",
         Kind: "Apart",
+        LoggedErrors: [_refusal],
 
         /** Replaces the files as an update of the game does. */
         async Run(stage) {
@@ -86,7 +90,7 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${GameFileNames.Mappings} is damaged or no mapping file.`);
             await WaitForToast(app, "The game files did not pass the test");
             await LookFor("the refusal in the error log", () =>
-                user.ErrorLog.includes("The archive is Passed and the mapping file is Unreadable."));
+                user.ErrorLog.includes(_refusal));
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_old.usmap"));
             await TestAgain(app);
             await WaitForToast(app, `${GameFileNames.Mappings} looks out of date`);

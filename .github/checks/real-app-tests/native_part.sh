@@ -3,10 +3,11 @@
 # folder under the names by which the tests start them. On Linux it needs the headers of WebKitGTK.
 set -euo pipefail
 folder=$1
-crate=$(dirname "$0")/native
+compiled=$PWD/.build/native-part-crates
 mkdir -p "$folder"
-(cd "$crate" && cargo build --release --locked)
-built=$crate/target/release
+# Cargo reads the settings of the crate only in its folder.
+(cd "$(dirname "$0")/native" && cargo build --release --locked --target-dir "$compiled")
+built=$compiled/release
 
 case $(uname -s) in
     Linux)

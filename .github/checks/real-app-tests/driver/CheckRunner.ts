@@ -2,6 +2,9 @@ import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
 import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
+import { InWords } from "./InWords.ts";
+import type { LateFailures } from "./LateFailures.ts";
+import { Limits } from "./Limits.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
 import { Within } from "./Waits.ts";
@@ -12,12 +15,6 @@ const _checkLimit = 90_000;
 /** How many checks without input run at once. */
 const _togetherCount = 4;
 
-/** The error with its causes in words. */
-function InWords(error: unknown): string {
-    const cause = error instanceof Error && error.cause !== undefined ? `\nbecause ${InWords(error.cause)}` : "";
-    return `${error instanceof Error ? error.message : String(error)}${cause}`;
-}
-
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
 export class CheckRunner {
     /** The machine. */
@@ -26,8 +23,14 @@ export class CheckRunner {
     /** The folder with the made-up files of the game. */
     private readonly _madeUpFiles: string;
 
+    /** Takes what fails after a check or beside it. */
+    private readonly _late: LateFailures;
+
     /** The tries of each check so far. */
     private readonly _tries = new Map<ICheck, (string | null)[]>();
+
+    /** The last check that shared an app, or undefined after one that failed. */
+    private _lastSharing: string | undefined;
 
     /** The number of starts of the app for the first tries. */
     private _startCount = 0;
@@ -36,9 +39,10 @@ export class CheckRunner {
     private _repeatedInputs = 0;
 
     /** Runs on the machine with the files in the folder. */
-    public constructor(machine: IMachine, madeUpFiles: string) {
+    public constructor(machine: IMachine, madeUpFiles: string, late: LateFailures) {
         this._machine = machine;
         this._madeUpFiles = madeUpFiles;
+        this._late = late;
     }
 
     /** How often the app started for the first tries. A start in place of one that a failure spoiled counts too. */
@@ -82,7 +86,7 @@ export class CheckRunner {
         await Promise.all(Array.from({ length: _togetherCount }, async () => {
             for (const check of left) {
                 const stage = new Stage(this._machine, this._madeUpFiles, true);
-                await this.Try(check, stage, () => stage.History);
+                await this.Try(check, stage);
                 this._startCount += stage.StartCount;
             }
         }));
@@ -90,16 +94,15 @@ export class CheckRunner {
 
     /** Runs the checks with input one after another. Those that only need a new page share an app. */
     private async RunInTurn(checks: readonly ICheck[]): Promise<void> {
-        const shared = new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false));
+        const shared = this.NewShared();
 
         for (const check of checks) {
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
-            await this.Try(check, stage, () => `${shared.History}${stage.History}`);
+            await this.Try(check, stage, shared);
             this._startCount += stage.StartCount;
 
             if (this._tries.get(check)?.at(-1) !== null) {
-                await shared.Close();
-                await this._machine.Renew();
+                await this.StartAnew(check, shared);
             }
         }
 
@@ -109,28 +112,65 @@ export class CheckRunner {
 
     /** Runs the check while no other one runs. */
     private async RunAlone(check: ICheck): Promise<void> {
-        const shared = new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false));
+        const shared = this.NewShared();
         const stage = check.Kind === "Apart" ? new Stage(this._machine, this._madeUpFiles, true)
             : new Stage(this._machine, this._madeUpFiles, false, shared);
-        await this.Try(check, stage, () => `${shared.History}${stage.History}`);
-        await shared.Close();
-        await this._machine.Renew();
+        await this.Try(check, stage, shared);
+        await this.StartAnew(check, shared);
     }
 
-    /** Runs the check once on the stage, notes what became of it, and ends its apps. */
-    private async Try(check: ICheck, stage: Stage, history: () => string): Promise<void> {
+    /** An app for checks that share one. An error that it logs between two checks belongs to the first of them. */
+    private NewShared(): SharedApp {
+        this._lastSharing = undefined;
+        return new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false), problem => {
+            if (this._lastSharing === undefined) {
+                console.log(`After a check that failed, ${problem}`);
+            } else {
+                this._late.Add(this._lastSharing, problem);
+            }
+        });
+    }
+
+    /** Closes the app that the check shared and makes the screen as new. */
+    private async StartAnew(check: ICheck, shared: SharedApp): Promise<void> {
+        try {
+            await shared.Close();
+            await this._machine.Renew();
+        } catch (error: unknown) {
+            this._late.Add(check.Name, `no new screen after it: ${InWords(error)}`);
+        }
+    }
+
+    /**
+     * Runs the check once on the stage, ends its apps, and notes what became of it. What the apps did wrong without a
+     * failure of the check is a late failure, for which the check does not run again.
+     */
+    private async Try(check: ICheck, stage: Stage, shared?: SharedApp): Promise<void> {
         const start = performance.now();
-        const failure = await Within(_checkLimit, "the whole check", check.Run(stage)).then(() => null,
-            (error: unknown) => `${InWords(error)}\nThe last states and inputs:\n${history()}`);
-        const time = Math.round(performance.now() - start);
-        this._tries.get(check)?.push(failure);
-        this._repeatedInputs += stage.RepeatedInputs;
-        console.log(`${failure === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
+        let failure = await Within(_checkLimit, "the whole check", this._late.Follow(check.Name, () =>
+            check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
 
         if (failure !== null) {
-            console.log(failure);
+            failure += `\nThe last states and inputs:\n${shared?.History ?? ""}${stage.History}`;
         }
 
-        await stage.Close();
+        const time = Math.round(performance.now() - start);
+        const problems = [
+            ...await Within(Limits.Load, "the end of the apps", stage.Close(check.LoggedErrors)).catch(
+                (error: unknown) => [InWords(error)]),
+            ...shared?.Problems(check.LoggedErrors) ?? [],
+        ];
+        this._tries.get(check)?.push(failure);
+        this._repeatedInputs += stage.RepeatedInputs;
+        this._lastSharing = failure === null ? check.Name : undefined;
+        console.log(`${failure === null ? "passed" : "FAILED"} in ${String(time)} ms: ${check.Name}`);
+
+        if (failure === null) {
+            problems.forEach(problem => {
+                this._late.Add(check.Name, problem);
+            });
+        } else {
+            console.log([failure, ...problems].join("\n"));
+        }
     }
 }

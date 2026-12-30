@@ -30,8 +30,11 @@ export class Stage {
     /** The apps that the check started. */
     private readonly _apps: RunningApp[] = [];
 
-    /** The number of users so far. */
-    private _users = 0;
+    /** The users. */
+    private readonly _users: UserData[] = [];
+
+    /** What of the apps Problems looked at. */
+    private readonly _seen = new Set<string>();
 
     /** How often the check sent input again that a window drag or a dialog of the system lost. */
     private _repeatedInputs = 0;
@@ -84,9 +87,10 @@ export class Stage {
 
     /** A new user, whose folder with the files of the game holds a valid archive and a valid mapping file. */
     public NewUser(): UserData {
-        const home = Path.join(this._folder, `User ${String(++this._users)}`);
+        const home = Path.join(this._folder, `User ${String(this._users.length + 1)}`);
         mkdirSync(home);
         const user = new UserData(home);
+        this._users.push(user);
         user.PutGameFile("Archive", this.MadeUpFile("archive.pak"));
         user.PutGameFile("Mappings", this.MadeUpFile("mappings.usmap"));
         return user;
@@ -123,7 +127,7 @@ export class Stage {
         const app = new App(running);
 
         if (!this._isApart) {
-            await WaitForUse(app);
+            await WaitForUse(app, running);
         }
 
         return app;
@@ -140,16 +144,31 @@ export class Stage {
         return this._shared.NewPage();
     }
 
-    /** Ends each app of the check, and has its folder removed. */
-    public async Close(): Promise<void> {
+    /**
+     * What went wrong in the apps since the last call: each entry of an error log that holds none of the texts, and
+     * each app that ended by itself.
+     */
+    public Problems(loggedErrors: readonly string[] = []): readonly string[] {
+        const entries = this._users.flatMap(user => user.LoggedErrors);
+        const ends = this._apps.map(app => app.EndProblem).filter(problem => problem !== null);
+        const [newEntries = [], newEnds = []] = [entries, ends].map(texts => texts.filter(text => !this._seen.has(text)));
+        [...newEntries, ...newEnds].forEach(text => this._seen.add(text));
+        return [...newEntries.filter(entry => !loggedErrors.some(text => entry.includes(text))).map(entry =>
+            `the app wrote into its error log: ${entry}`), ...newEnds];
+    }
+
+    /** Ends each app of the check, gives what Problems gives then, and has the folder of the check removed. */
+    public async Close(loggedErrors: readonly string[] = []): Promise<readonly string[]> {
         this._apps.forEach(app => {
             app.Kill();
         });
         await Promise.all(this._apps.map(app => app.Ended));
+        const problems = this.Problems(loggedErrors);
 
         // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
         rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {
             console.log(`The folder ${this._folder} stays: ${String(error)}`);
         });
+        return problems;
     }
 }

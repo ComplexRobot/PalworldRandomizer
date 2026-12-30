@@ -25,15 +25,16 @@ const _pageProcess = /WebKitWebProcess|renderer$/u;
 /** The process of the .NET program. */
 const _program = /PalworldRandomizer\.AppProcess/u;
 
-/** The time in the first line of an entry of the error log. */
-const _entryStart = /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ$/u;
-
 /** What the error log says when the .NET program ended by itself. */
 const _programEnded = process.platform === "win32" ? "The .NET program of the app ended with the exit code"
     : "The .NET program of the app was ended by the signal";
 
 /** What it says when nothing takes the output of the app. */
 const _noReader = "The standard output of the app takes no more lines";
+
+/** What it says when the app cannot read the folder with its .NET, and about each other error of the system. */
+const _noFolder = "failed to read directory";
+const _systemError = "os error";
 
 /** The numbers of the processes of the app whose names match, once it has any. */
 function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> {
@@ -59,11 +60,6 @@ async function Message(app: RunningApp): Promise<IDialog> {
     return message;
 }
 
-/** The number of entries in the text of the error log. */
-function EntryCount(log: string): number {
-    return log.split(/\r?\n/u).filter(line => _entryStart.test(line)).length;
-}
-
 /** Counts how often the text holds the part. */
 function CountOf(text: string, part: string): number {
     return text.split(part).length - 1;
@@ -83,6 +79,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "An app whose page crashed offers a restart, which brings a working page",
         Kind: "Apart",
+        LoggedErrors: [_noAnswer],
 
         /** Ends the process of the page. */
         async Run(stage) {
@@ -101,6 +98,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "An app whose page hangs goes on when the user waits",
         Kind: "Apart",
+        LoggedErrors: [_noAnswer],
 
         /** Stops the process of the page and lets it go on. */
         async Run(stage) {
@@ -120,6 +118,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "The end of the .NET program shows a message, leaves the tabs and is in the error log",
         Kind: "Apart",
+        LoggedErrors: [_programEnded],
 
         /** Ends the program. */
         async Run(stage) {
@@ -131,12 +130,13 @@ export const RecoveryChecks: readonly ICheck[] = [
             await WaitForToast(app, "The app cannot work on the game files");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 1, "the tabs");
             await LookFor("the end in the error log", () => user.ErrorLog.includes(_programEnded));
-            Assert.equal(EntryCount(user.ErrorLog), 1, `the entries of ${user.ErrorLog}`);
+            Assert.equal(user.LoggedErrors.length, 1, `the entries of ${user.ErrorLog}`);
         },
     },
     {
         Name: "The error log holds the whole crash of the .NET program as one entry",
         Kind: "Apart",
+        LoggedErrors: [_programEnded],
 
         /** Has .NET load a file that is missing before the program. */
         async Run(stage) {
@@ -145,12 +145,13 @@ export const RecoveryChecks: readonly ICheck[] = [
             await LookFor("the crash in the error log", () =>
                 [_programEnded, "Unhandled exception", "MissingHook.dll", "   at "].every(part =>
                     user.ErrorLog.includes(part)), () => user.ErrorLog, Limits.Load);
-            Assert.equal(EntryCount(user.ErrorLog), 1, `the entries of ${user.ErrorLog}`);
+            Assert.equal(user.LoggedErrors.length, 1, `the entries of ${user.ErrorLog}`);
         },
     },
     {
         Name: "A start removes the program of an older version and one that is damaged",
         Kind: "Apart",
+        LoggedErrors: [_systemError],
 
         /** Leaves a file of an older version, and empties the program after the first start. */
         async Run(stage) {
@@ -183,7 +184,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await stage.Launch(user);
             await LookFor("the end of the damaged program", () => readdirSync(folder).length === 0,
                 () => user.ErrorLog, Limits.Load);
-            await LookFor("the error in the error log", () => user.ErrorLog.includes("os error"));
+            await LookFor("the error in the error log", () => user.ErrorLog.includes(_systemError));
         },
     },
     {
@@ -207,6 +208,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "The app goes on when an error keeps its own .NET from it, and when nobody reads its output",
         Kind: "Apart",
+        LoggedErrors: [_noReader, _noFolder],
 
         /** Puts a file in the place of the folder with .NET, and closes the output after the splash. */
         async Run(stage) {
@@ -221,7 +223,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await app.Window("the page over the splash", state => state.IsPageInPlace, Limits.Load);
             await app.Until("a tab", () => probe.All("[role=tab]").length === 1);
             await LookFor("both errors in the error log", () =>
-                [_noReader, "failed to read directory"].every(part => user.ErrorLog.includes(part)),
+                [_noReader, _noFolder].every(part => user.ErrorLog.includes(part)),
             () => user.ErrorLog);
             Assert.equal(CountOf(user.ErrorLog, _noReader), 1, "entries about the output");
         },
@@ -237,6 +239,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await ProcessesOf(running, _program);
             const family = await running.Family();
             running.Process.kill("SIGKILL");
+            await running.End();
             await LookFor("the end of all processes", () => family.every(({ Id: id }) => !running.IsRunning(id)),
                 () => family.filter(({ Id: id }) => running.IsRunning(id)).map(({ Name: name }) => name).join(", "),
                 Limits.Load);

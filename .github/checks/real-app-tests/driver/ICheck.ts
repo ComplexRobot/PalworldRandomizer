@@ -14,6 +14,12 @@ export interface ICheck {
     /** What the check needs. */
     readonly Kind: CheckKind;
 
+    /**
+     * What the app writes into its error log because of the check. Each entry has to hold one of these texts. Without
+     * them, each entry fails the part.
+     */
+    readonly LoggedErrors?: readonly string[];
+
     /** Runs the check, and fails with the step that did and what the app showed. */
     Run(stage: Stage): Promise<void>;
 }

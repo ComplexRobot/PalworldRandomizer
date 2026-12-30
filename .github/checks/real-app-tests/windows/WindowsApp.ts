@@ -142,7 +142,7 @@ export class WindowsApp extends RunningApp {
     }
 
     /** RunningApp. */
-    public Kill(): void {
+    protected EndAll(): void {
         this._page?.then(page => {
             page.Close();
         }, () => null);

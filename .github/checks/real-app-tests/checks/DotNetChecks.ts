@@ -95,6 +95,7 @@ export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "An installed .NET serves a start without the internet, and the error log says that no update came",
         Kind: "Apart",
+        LoggedErrors: [_notInstalled],
 
         /** Starts with a .NET of the app alone. */
         async Run(stage) {
@@ -109,6 +110,7 @@ export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "A start puts the newest patch of .NET beside an older one, and the next start removes the older one",
         Kind: "Apart",
+        LoggedErrors: [_notInstalled],
 
         /** Starts twice with a .NET that has the name of an old patch. */
         async Run(stage) {
@@ -130,6 +132,7 @@ export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "A start with a missing library of .NET installs a new .NET, works with it and removes the damaged one",
         Kind: "Apart",
+        LoggedErrors: [_damaged],
 
         /** Follows the installation to its end. */
         async Run(stage) {
@@ -144,6 +147,7 @@ export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "A start with an empty library of .NET finds the damage and installs a new .NET",
         Kind: "Apart",
+        LoggedErrors: [_damaged],
 
         /** Ends the app at the start of the installation, whose rest is the same as with a missing library. */
         async Run(stage) {
@@ -159,6 +163,7 @@ export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "Without .NET and the internet, the app offers another try, which takes a .NET that the user installed",
         Kind: "Apart",
+        LoggedErrors: [_notInstalled],
 
         /** Installs .NET by hand while the app runs. */
         async Run(stage) {

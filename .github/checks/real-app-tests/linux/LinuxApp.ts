@@ -146,7 +146,7 @@ export class LinuxApp extends RunningApp {
     }
 
     /** RunningApp. */
-    public Kill(): void {
+    protected EndAll(): void {
         // The app leads a group of its own, in which its processes stay when it ends before them.
         ReadProcess(() => this.Process.pid !== undefined && process.kill(-this.Process.pid, "SIGKILL"), false);
     }

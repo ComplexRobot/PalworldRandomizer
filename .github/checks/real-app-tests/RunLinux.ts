@@ -3,7 +3,6 @@
 import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
-import { ReportPart } from "../test-report/ReportPart.ts";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { LinuxChecks } from "./checks/LinuxChecks.ts";
@@ -11,8 +10,8 @@ import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
-import { CheckRunner } from "./driver/CheckRunner.ts";
 import type { ICheck } from "./driver/ICheck.ts";
+import { RunPart } from "./driver/RunPart.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
 
 /** Every check but those of .NET. */
@@ -38,15 +37,7 @@ async function RunLinux(folder = "", tools = "", manager = ""): Promise<void> {
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
     const machine = await LinuxMachine.Open({ Program: program, Tools: Path.resolve(tools),
         Sessions: sessions }, manager);
-
-    try {
-        const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run(_parts.get(manager) ?? []);
-        ReportPart({ Part: `Real app on Linux under ${manager}`, Checks: results, Starts: runner.StartCount,
-            StartLimit: 40, RepeatedInputs: runner.RepeatedInputs });
-    } finally {
-        machine.Close();
-    }
+    await RunPart(`Real app on Linux under ${manager}`, machine, tools, _parts.get(manager) ?? []);
 }
 
 await RunLinux(...process.argv.slice(2));

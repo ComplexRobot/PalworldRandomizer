@@ -200,7 +200,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
       - name: Publish and lint the desktop app and compare its start
-        run: python3 -B .github/checks/system_checks.py "$RUNNER_OS" desktop
+        shell: pwsh
+        run: python3 -B .github/checks/system_checks.py $env:RUNNER_OS desktop
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
@@ -246,34 +247,6 @@ jobs:
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
-  native-part:
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    name: Native part of the real app tests on ${{ matrix.name }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - name: Windows
-            os: windows-latest
-          - name: Linux
-            os: ubuntu-latest
-    steps:
-      - *checkout
-      - name: "Prepare: install the build tools of WebKitGTK"
-        timeout-minutes: 5
-        if: runner.os == 'Linux'
-        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
-      - name: Compile the native part
-        run: bash .github/checks/real-app-tests/native_part.sh .build/real-app
-      - name: Upload the native part for the tests
-        uses: actions/upload-artifact@v7
-        with:
-          name: native-part-${{ runner.os }}
-          path: .build/real-app
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
   # The tests of a job take under a minute on a new machine, so that a part that grows gets a job of its own.
   real-app-tests:
     needs: [desktop-start, native-part]
@@ -314,7 +287,7 @@ jobs:
           name: native-part-${{ runner.os }}
           path: .build/real-app
       - name: "Prepare: install the window managers and WebKitGTK"
-        timeout-minutes: 5
+        timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt mutter xwayland libwebkit2gtk-4.1-0
       - name: "Prepare: get the machine ready for the tests"
@@ -322,7 +295,8 @@ jobs:
         run: bash .github/checks/real-app-tests/tools.sh .build/real-app
       - name: Tests of the real app
         timeout-minutes: 10
-        run: node ".github/checks/real-app-tests/Run$RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
+        shell: pwsh
+        run: node ".github/checks/real-app-tests/Run$env:RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -531,9 +505,81 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: PalworldRandomizer.Desktop
         run: bash ../.github/checks/crate_faults.sh
+      - name: Unused crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: &native-part .github/checks/real-app-tests/native
+        run: cargo shear --locked --deny-warnings
+      - name: Licenses of the crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: *native-part
+        run: cargo deny --locked --config ../../../../PalworldRandomizer.Desktop/deny.toml check licenses
+      - name: Known faults of the crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: *native-part
+        run: bash ../../crate_faults.sh
       - name: Rust crates passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/crates_cases.sh
+  native-part:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    name: Native part of the real-app tests on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-latest
+          # An Intel Mac, which tests Safari. The Mac with an Apple chip compiles its own in mac-tests.yml, because one
+          # workflow cannot wait for a job of another one.
+          - name: macOS
+            os: macos-26-intel
+    steps:
+      - name: "Prepare: check out the change"
+        timeout-minutes: 5
+        uses: actions/checkout@v7
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - name: "Prepare: download the crates of the native part"
+        timeout-minutes: 5
+        working-directory: *native-part
+        run: cargo fetch --locked
+      - name: Compile the native part
+        run: bash .github/checks/real-app-tests/native_part.sh .build/native-part
+      - name: Upload the native part for the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-part-${{ runner.os }}
+          path: .build/native-part
+          if-no-files-found: error
+          retention-days: 7
+  native-part-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Rust lint of the native part
+    env:
+      PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+    steps:
+      - name: "Prepare: check out the change"
+        timeout-minutes: 5
+        uses: actions/checkout@v7
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - name: "Prepare: install the Python packages from PyPI"
+        timeout-minutes: 5
+        run: python3 -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        env:
+          PACKAGES: tree-sitter tree-sitter-rust
+      - name: "Prepare: install the Rust targets of the other systems"
+        timeout-minutes: 5
+        run: rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
+      - name: Lint the native part for each system
+        run: bash .github/checks/native_part_lint.sh
   text-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
