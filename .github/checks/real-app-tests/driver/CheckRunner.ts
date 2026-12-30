@@ -143,9 +143,11 @@ export class CheckRunner {
 
     /**
      * Runs the check once on the stage, ends its apps, and notes what became of it. What the apps did wrong without a
-     * failure of the check is a late failure, for which the check does not run again.
+     * failure of the check is a late failure, for which the check does not run again. After a check that failed on a
+     * shared app, it is one too, because it can come from the check before.
      */
     private async Try(check: ICheck, stage: Stage, shared?: SharedApp): Promise<void> {
+        const before = this._lastSharing;
         const start = performance.now();
         let failure = await Within(_checkLimit, "the whole check", this._late.Follow(check.Name, () =>
             check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
@@ -155,10 +157,11 @@ export class CheckRunner {
         }
 
         const time = Math.round(performance.now() - start);
+        const ofShared = shared?.Problems(check.LoggedErrors) ?? [];
         const problems = [
             ...await Within(Limits.Load, "the end of the apps", stage.Close(check.LoggedErrors)).catch(
                 (error: unknown) => [InWords(error)]),
-            ...shared?.Problems(check.LoggedErrors) ?? [],
+            ...ofShared,
         ];
         this._tries.get(check)?.push(failure);
         this._repeatedInputs += stage.RepeatedInputs;
@@ -171,6 +174,12 @@ export class CheckRunner {
             });
         } else {
             console.log([failure, ...problems].join("\n"));
+
+            if (before !== undefined) {
+                ofShared.forEach(problem => {
+                    this._late.Add(`${before}, or of ${check.Name}`, problem);
+                });
+            }
         }
     }
 }

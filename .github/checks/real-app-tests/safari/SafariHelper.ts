@@ -13,6 +13,9 @@ interface IHelperLine {
 
     /** The number of the order. */
     readonly Id?: number;
+
+    /** Why the order failed. */
+    readonly Error?: string;
 }
 
 /** The program of native/Mac/SafariHelper.rs. */
@@ -24,7 +27,10 @@ export class SafariHelper {
     private readonly _onDialog: (dialog: ISafariDialog | null) => void;
 
     /** The orders that are not done, by their numbers. */
-    private readonly _open = new Map<number, () => void>();
+    private readonly _open = new Map<number, PromiseWithResolvers<undefined>>();
+
+    /** How the program ended, or null while it runs. */
+    private _end: string | null = null;
 
     /** The number of the last order. */
     private _number = 0;
@@ -39,6 +45,16 @@ export class SafariHelper {
                 this.Take(line);
             });
         }
+
+        // A program that ends breaks the last order off, which learns that from the end itself.
+        this._process.stdin?.on("error", () => null);
+        this._process.once("exit", (code, signal) => {
+            this._end = `The program beside Safari ended with ${String(code ?? signal)}.`;
+            this._open.forEach(order => {
+                order.reject(new Error(this._end ?? ""));
+            });
+            this._open.clear();
+        });
     }
 
     /** Sends the steps as input. */
@@ -61,13 +77,17 @@ export class SafariHelper {
         this._process.kill();
     }
 
-    /** Sends the order of the letter, and returns once it is done. */
+    /** Sends the order of the letter, and returns once it is done. Fails when the program cannot do it or ends. */
     private Order(kind: string, rest: string): Promise<void> {
+        if (this._end !== null) {
+            return Promise.reject(new Error(this._end));
+        }
+
         const number = ++this._number;
-        return new Promise(resolve => {
-            this._open.set(number, resolve);
-            this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
-        });
+        const order = Promise.withResolvers<undefined>();
+        this._open.set(number, order);
+        this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
+        return order.promise;
     }
 
     /** Takes a line of the program. */
@@ -80,7 +100,13 @@ export class SafariHelper {
             return;
         }
 
-        this._open.get(line.Id)?.();
+        const order = this._open.get(line.Id);
         this._open.delete(line.Id);
+
+        if (line.Error === undefined) {
+            order?.resolve(undefined);
+        } else {
+            order?.reject(new Error(`The program beside Safari failed: ${line.Error}`));
+        }
     }
 }

@@ -1,5 +1,4 @@
 import Path from "node:path";
-import type { IDragSource } from "../driver/IDragSource.ts";
 import { MacDragSource } from "../mac/MacDragSource.ts";
 import { AppServer } from "./AppServer.ts";
 import { PageLink } from "./PageLink.ts";
@@ -26,10 +25,7 @@ export class SafariMachine {
     public readonly Server: AppServer;
 
     /** The window of another program. */
-    public readonly Source: IDragSource;
-
-    /** Ends the program with that window. */
-    private readonly _closeSource: () => void;
+    public readonly Source: MacDragSource;
 
     /** The program that sends the input. */
     private readonly _helper: string;
@@ -39,13 +35,9 @@ export class SafariMachine {
 
     /** Serves the publication, whose pages use the link. */
     private constructor(paths: ISafariPaths, link: PageLink) {
-        const source = new MacDragSource(Path.join(paths.Tools, "DragSource"), _sourcePlace);
         this.Link = link;
         this.Server = new AppServer(paths.Publication, link.Address);
-        this.Source = source;
-        this._closeSource = () => {
-            source.Close();
-        };
+        this.Source = new MacDragSource(Path.join(paths.Tools, "DragSource"), _sourcePlace);
         this._helper = Path.join(paths.Tools, "SafariHelper");
     }
 
@@ -54,7 +46,7 @@ export class SafariMachine {
         const link = new PageLink();
         await link.Open();
         const machine = new SafariMachine(paths, link);
-        await machine.Renew();
+        await machine.OpenSafari();
         return machine;
     }
 
@@ -67,16 +59,25 @@ export class SafariMachine {
         return this._browser;
     }
 
-    /** Starts Safari anew. A check that failed can leave a dialog, another tab or a pressed button behind. */
+    /**
+     * Starts Safari and the window of the drags anew. A check that failed can leave a dialog, another tab, a pressed
+     * button or a drag behind.
+     */
     public async Renew(): Promise<void> {
         await this._browser?.Quit();
+        this.Source.Renew();
+        await this.OpenSafari();
+    }
+
+    /** Opens Safari with a page without the app. */
+    private async OpenSafari(): Promise<void> {
         this._browser = await SafariBrowser.Open(this.Link, this._helper, await this.Server.ServeEmptyPage());
     }
 
     /** Ends everything but Safari. */
     public Close(): void {
         this._browser?.Close();
-        this._closeSource();
+        this.Source.Close();
         this.Server.Close();
         this.Link.Close();
     }

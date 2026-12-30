@@ -71,6 +71,7 @@ export class MacMachine implements IMachine {
     /** IMachine. A failed check can leave the mouse pressed, and only an app can release it. */
     public Renew(): Promise<void> {
         this._mustRelease = true;
+        this.Source.Renew();
         return Promise.resolve();
     }
 

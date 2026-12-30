@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import type { InputStep } from "../driver/InputStep.ts";
+import { InWords } from "../driver/InWords.ts";
 import type { ISystem } from "../driver/ISystem.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
 import { LookFor, Within } from "../driver/Waits.ts";
@@ -98,6 +99,8 @@ export class SafariBrowser implements ISystem {
         }
 
         const browser = new SafariBrowser(link, program);
+        // The Safari before can have ended without the program that pressed the button.
+        await browser._helper.Input([{ Up: 1 }]);
         await browser._helper.Place(_windowPlace);
         return browser;
     }
@@ -183,7 +186,9 @@ export class SafariBrowser implements ISystem {
 
     /** Releases the mouse, ends Safari and the helper, and returns once Safari is gone. */
     public async Quit(): Promise<void> {
-        await this._helper.Input([{ Up: 1 }]);
+        await this._helper.Input([{ Up: 1 }]).catch((error: unknown) => {
+            console.log(`The mouse stays pressed until the next start of Safari. ${InWords(error)}`);
+        });
         this.Close();
         process.kill(this._process, "SIGKILL");
         this._link.Leave();
