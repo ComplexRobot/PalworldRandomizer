@@ -19,6 +19,9 @@ const _arrowLimit = 1500;
 /** The version of the game in the made-up archive. */
 export const GameVersion = "1.2.3.4";
 
+/** The version of the game in the later made-up archive. */
+export const LaterVersion = "1.2.4.5";
+
 /** Shows Setup, which has the files and the form of dates. */
 export async function OpenSetup(app: App): Promise<void> {
     if (await app.Page(() => probe.All("[data-game-file]").length) === 0) {

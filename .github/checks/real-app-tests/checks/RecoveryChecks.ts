@@ -9,6 +9,7 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -23,9 +24,6 @@ const _notStarted = "Palworld Randomizer could not start. The app cannot write t
 /** The processes that run a page, by the ends of their names. */
 const _pageProcess = /WebKitWebProcess|renderer$/u;
 
-/** The process of the .NET program. */
-const _program = /PalworldRandomizer\.AppProcess/u;
-
 /** What the error log says when the .NET program ended by itself. */
 const _programEnded = process.platform === "win32" ? "The .NET program of the app ended with the exit code"
     : "The .NET program of the app was ended by the signal";
@@ -36,17 +34,6 @@ const _noReader = "The standard output of the app takes no more lines";
 /** What it says when the app cannot read the folder with its .NET, and about each other error of the system. */
 const _noFolder = "failed to read directory";
 const _systemError = "os error";
-
-/** The numbers of the processes of the app whose names match, once it has any. */
-function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> {
-    let names = "";
-    return LookFor(`a process ${String(name)}`, async () => {
-        const family = await app.Family();
-        names = family.map(process => process.Name).join(", ");
-        const found = family.filter(process => name.test(process.Name)).map(process => process.Id);
-        return found.length > 0 && found;
-    }, () => `It has ${names}.`);
-}
 
 /** The one message that the app shows outside of its page. */
 async function Message(app: RunningApp): Promise<IDialog> {
@@ -97,11 +84,11 @@ export const RecoveryChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "An app whose page hangs goes on when the user waits",
+        Name: "An app whose page hangs goes on when the user waits, and restarts when it hangs again",
         Kind: "Apart",
         LoggedErrors: [_noAnswer],
 
-        /** Stops the process of the page and lets it go on. */
+        /** Stops the process of the page twice, and lets it go on after the first time. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user);
@@ -114,6 +101,9 @@ export const RecoveryChecks: readonly ICheck[] = [
             await app.Window("no message", state => state.Dialogs.length === 0);
             await app.Until("the page", () => probe.All("[role=tab]").length === 1);
             Assert.equal(CountOf(user.ErrorLog, _noAnswer), 1, "entries of the error log");
+            await Promise.all(pages.map(id => running.Hold(id, true)));
+            await Message(running);
+            await Restart(running);
         },
     },
     {
@@ -127,7 +117,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
             await running.Phase("AppAnswered");
-            (await ProcessesOf(running, _program)).forEach(id => process.kill(id, "SIGKILL"));
+            (await ProcessesOf(running, DotNetProgram)).forEach(id => process.kill(id, "SIGKILL"));
             await WaitForToast(app, "The app cannot work on the game files");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 1, "the tabs");
             await LookFor("the end in the error log", () => user.ErrorLog.includes(_programEnded));
@@ -238,7 +228,7 @@ export const RecoveryChecks: readonly ICheck[] = [
         async Run(stage) {
             const running = await stage.Launch(stage.NewUserWithFiles());
             await running.Phase("AppAnswered");
-            await ProcessesOf(running, _program);
+            await ProcessesOf(running, DotNetProgram);
             const family = await running.Family();
             running.Process.kill("SIGKILL");
             await running.End();

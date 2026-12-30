@@ -1,11 +1,13 @@
-// Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4 or Mutter>
-// Runs the checks of the real app on Linux under the window manager, and fails when one of them fails each time.
+// Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4, Mutter or dotnet>
+// Runs a part of the checks of the real app on Linux, and fails when one of them fails each time. All parts together
+// would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
 import { LinuxChecks } from "./checks/LinuxChecks.ts";
+import { PageChecks } from "./checks/PageChecks.ts";
 import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
@@ -14,28 +16,38 @@ import type { ICheck } from "./driver/ICheck.ts";
 import { RunPart } from "./driver/RunPart.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
 
-/** Every check but those of .NET. */
-const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...FileChecks,
-    ...SettingsChecks, ...LinuxChecks];
+/** The checks beside those of .NET and the settings. */
+const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...PageChecks, ...FileChecks,
+    ...LinuxChecks];
+
+/** Whether the check gets input, which a window manager can change. */
+function HasInput(check: ICheck): boolean {
+    return check.Kind !== "Apart";
+}
 
 /**
- * The checks under each window manager. Both run every check that gets input. No window manager changes the others, so
- * each of those runs once, the long ones of .NET where fewer others run.
+ * The checks of each part, with its window manager. Both window managers run every check that gets input. The others
+ * run once.
  */
-const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([["xfwm4", _checks],
-    ["Mutter", [...DotNetChecks, ..._checks.filter(check => check.Kind !== "Apart")]]]);
+const _parts: ReadonlyMap<string, Readonly<{ Manager: "Mutter" | "xfwm4"; Checks: readonly ICheck[] }>> = new Map([
+    ["xfwm4", { Manager: "xfwm4", Checks: [..._checks, ...SettingsChecks.filter(HasInput)] }],
+    ["Mutter", { Manager: "Mutter", Checks: [..._checks, ...SettingsChecks].filter(HasInput) }],
+    ["dotnet", { Manager: "xfwm4", Checks: [...DotNetChecks, ...SettingsChecks.filter(check => !HasInput(check))] }],
+]);
 
-/** Runs the checks of the app with the native tools under the window manager. */
-async function RunLinux(folder = "", tools = "", manager = ""): Promise<void> {
-    if (manager !== "xfwm4" && manager !== "Mutter") {
-        throw new Error(`No window manager is called "${manager}".`);
+/** Runs the checks of the part with the native tools. */
+async function RunLinux(folder = "", tools = "", part = ""): Promise<void> {
+    const chosen = _parts.get(part);
+
+    if (chosen === undefined) {
+        throw new Error(`No part of the checks is called "${part}".`);
     }
 
     const program = Path.resolve(folder, "PalworldRandomizer");
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
     const machine = await LinuxMachine.Open({ Program: program, Tools: Path.resolve(tools),
-        Sessions: sessions }, manager);
-    await RunPart(`Real app on Linux under ${manager}`, machine, tools, _parts.get(manager) ?? []);
+        Sessions: sessions }, chosen.Manager);
+    await RunPart(`Real app on Linux, ${part}`, machine, tools, chosen.Checks);
 }
 
 await RunLinux(...process.argv.slice(2));

@@ -186,7 +186,9 @@ export const DotNetChecks: readonly ICheck[] = [
             await LookFor("the damage in the error log", () => user.ErrorLog.includes(_damaged), () => user.ErrorLog,
                 Limits.Load);
             await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(Limits.Load, "the installation on Setup", () => probe.All(".dotnet-title").length > 0);
+            await app.UntilFor(Limits.Load, "the installation with the share of its download on Setup", () =>
+                probe.All(".dotnet-title").length > 0
+                && probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
         },
     },
     {

@@ -1,9 +1,10 @@
-import type { ChildProcess } from "node:child_process";
+import { type ChildProcess, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { LookFor } from "../driver/Waits.ts";
 import { WindowControls } from "../driver/WindowControls.ts";
 
 /** What a start of the app on Linux takes. */
@@ -67,12 +68,16 @@ export class LinuxApp extends ConnectedApp {
     /** IDesktopSystem. */
     public readonly MoveError: number;
 
+    /** The variables with the screen of the app. */
+    private readonly _environment: Readonly<NodeJS.ProcessEnv>;
+
     /**
      * Drives the app. Mutter multiplies the width of a moved window by the part of it left of the press, and drops the
      * fraction of the result.
      */
-    private constructor(app: ChildProcess, isUnderMutter: boolean) {
+    private constructor(app: ChildProcess, { Environment: environment, IsUnderMutter: isUnderMutter }: ILinuxStart) {
         super(app);
+        this._environment = environment;
         this.MoveError = isUnderMutter ? 1 : 0;
     }
 
@@ -80,12 +85,26 @@ export class LinuxApp extends ConnectedApp {
     public static Start(start: ILinuxStart): Promise<LinuxApp> {
         return this.Connect({ ...start, Environment: { ...start.Environment, LD_PRELOAD: start.Probe,
             PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest" } }, app =>
-            new LinuxApp(app, start.IsUnderMutter));
+            new LinuxApp(app, start));
     }
 
     /** RunningApp. */
     public Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
+    }
+
+    /**
+     * Has the window manager keep as many rows at the bottom of the screen free as a panel of the desktop does, as long
+     * as this app runs, which has to have the only window. Gives the height that is left.
+     */
+    public async KeepBottomFree(rows: number): Promise<number> {
+        const [window = ""] = /0x[\da-f]+/u.exec(this.ReadProperty("-root", "_NET_CLIENT_LIST")) ?? [];
+        const before = this.FreeHeight;
+        this.ReadProperty("-id", window, "-format", "_NET_WM_STRUT", "32c", "-set", "_NET_WM_STRUT",
+            `0, 0, 0, ${String(rows)}`);
+        await LookFor("a smaller free area", () => this.FreeHeight === before - rows,
+            () => this.ReadProperty("-root", "_NET_WORKAREA"));
+        return before - rows;
     }
 
     /** RunningApp. The checks start each window on their own screens, and no other program opens one there. */
@@ -101,5 +120,16 @@ export class LinuxApp extends ConnectedApp {
     /** RunningApp. */
     protected OrderOf(step: InputStep): string {
         return OrderOfStep(step, key => _keysyms.get(key) ?? key.charCodeAt(0));
+    }
+
+    /** The height of the screen that the panels leave free. */
+    private get FreeHeight(): number {
+        return Number(/_NET_WORKAREA\(CARDINAL\) = \d+, \d+, \d+, (\d+)/u.exec(
+            this.ReadProperty("-root", "_NET_WORKAREA"))?.[1]);
+    }
+
+    /** Runs xprop, which reads or writes a property of a window. */
+    private ReadProperty(...order: readonly string[]): string {
+        return execFileSync("xprop", order, { env: this._environment, encoding: "utf8" });
     }
 }

@@ -1,14 +1,10 @@
 import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
-import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { LoadedStatus, OpenSetup, OpenTab, WaitForStatus } from "./PageSteps.ts";
-
-/** The probe, for the functions that run in the page. */
-declare const probe: IPageProbe;
+import { OpenTab } from "./PageSteps.ts";
 
 /** Closes the app with the button of its window, and gives the processes that it had. */
 async function CloseWithButton(app: App, running: RunningApp): Promise<Readonly<{ Id: number; Name: string }>[]> {
@@ -41,31 +37,6 @@ export const StartChecks: readonly ICheck[] = [
             await LookFor("the end of all processes", () => processes.every(({ Id: id }) => !second.IsRunning(id)),
                 () => processes.filter(({ Id: id }) => second.IsRunning(id)).map(({ Name: name }) => name).join(", "),
                 Limits.Load);
-        },
-    },
-    {
-        Name: "The page shows each category of its settings, and its content policy blocks a foreign picture alone",
-        Kind: "Input",
-
-        /** Opens all that shows a picture, a font or a text from a file. Only the real app has this policy. */
-        async Run(stage) {
-            const app = await stage.NewPage();
-            await OpenSetup(app);
-            await WaitForStatus(app, LoadedStatus);
-            const count = await app.Page(() => probe.All(".category").length);
-
-            for (const place of Array(count).keys()) {
-                await app.ClickAt(await app.SpotAt(".category", place));
-                await app.Until("the category", (wanted: number) =>
-                    probe.All(".category")[wanted]?.getAttribute("aria-current") === "true", place);
-            }
-
-            await app.Click("details.licenses summary");
-            await app.Until("the licenses", () => probe.All("textarea.licenses-text, .licenses-text").length > 0);
-            Assert.deepEqual(await app.Page(() => probe.Blocked), [], "what the policy blocked of the app");
-            await app.System.EvaluateInApp(
-                "new Image().src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; return '';");
-            await app.Until("the blocked picture", () => probe.Blocked.join() === "img-src data");
         },
     },
     {

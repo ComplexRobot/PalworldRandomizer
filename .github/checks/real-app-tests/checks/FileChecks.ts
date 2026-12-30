@@ -7,15 +7,13 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
-import { ChooseFile, CloseToasts, GameVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage, WaitForFiles,
-    WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
+import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab, PressInPage,
+    WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
-
-/** The version of the game in the later made-up archive. */
-const _laterVersion = "1.2.4.5";
 
 /** The scale of the page after three presses of the key that shrinks it. */
 const _smallScale = 0.75;
@@ -26,6 +24,9 @@ const _archiveType = "Archives";
 /** What the error log says about a valid archive with a damaged mapping file, and with one that is out of date. */
 const _refusal = "The archive is Passed and the mapping file is Unreadable.";
 const _oldMappings = "The archive is Passed and the mapping file is OutOfDate.";
+
+/** What Setup says while the app loads the files. */
+const _loading = "Loading the game data.";
 
 /** The table that is missing in an archive, as the error log names it. */
 const _missingTable = "DT_CapturedCagePal";
@@ -90,8 +91,8 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
             await TestAgain(app);
-            await WaitForToast(app, `The game now has the version ${_laterVersion}.`);
-            await WaitForStatus(app, `${LoadedStatus}${_laterVersion}.`);
+            await WaitForToast(app, `The game now has the version ${LaterVersion}.`);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_damaged.usmap"));
             await TestAgain(app);
             await WaitForStatus(app, `${GameFileNames.Mappings} is damaged or no mapping file.`);
@@ -107,7 +108,33 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForToast(app, "The game data could not be loaded");
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
             await TestAgain(app);
-            await WaitForStatus(app, `${LoadedStatus}${_laterVersion}.`);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
+        },
+    },
+    {
+        Name: "Another program can replace the archive while the app loads it",
+        Kind: "Apart",
+
+        /** Stops the .NET program during the loading, and replaces the archive as an update of the game does. */
+        async Run(stage) {
+            const user = stage.NewUserWithFiles();
+            user.PutGameFile("Archive", stage.MadeUpFile("archive_many_pals.pak"));
+            const running = await stage.Launch(user);
+            const app = await stage.Use(running);
+            await PressInPage(app, ".strip-end button:last-child");
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
+            const programs = await ProcessesOf(running, DotNetProgram);
+            await TestAgain(app);
+            await WaitForStatus(app, _loading);
+            await Promise.all(programs.map(id => running.Hold(id, true)));
+            await app.Settled();
+            await WaitForStatus(app, _loading);
+            rmSync(user.GamePaths.Archive);
+            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            await Promise.all(programs.map(id => running.Hold(id, false)));
+            await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
+            await TestAgain(app);
+            await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },
     },
     {

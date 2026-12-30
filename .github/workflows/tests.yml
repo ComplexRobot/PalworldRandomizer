@@ -315,6 +315,9 @@ jobs:
           - name: Linux under Mutter
             os: ubuntu-latest
             part: Mutter
+          - name: Linux, .NET
+            os: ubuntu-latest
+            part: dotnet
     steps:
       - *checkout
       - name: "Prepare: download the desktop app"

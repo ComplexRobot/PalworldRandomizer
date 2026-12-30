@@ -51,6 +51,7 @@ export class LinuxDragSource implements IDragSource {
     public async End(): Promise<void> {
         await this.Hear("ended");
         this._process.stdin?.write("hide\n");
+        await this.Hear("hidden");
     }
 
     /** Ends the program. */
