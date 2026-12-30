@@ -43,7 +43,7 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     let listening = Arc::clone(&source);
     thread::spawn(move || {
         if let Err(failure) = Listen(&listening) {
-            eprintln!("The window of the drags takes no more orders: {failure}");
+            SourceWord::Report(&failure);
         }
 
         idle_add_once(move || {
@@ -117,7 +117,7 @@ impl Source {
     fn Obey(&self, line: &str) {
         let offer = match DragOffer::ReadOrder(line) {
             Ok(offer) => offer,
-            Err(failure) => return eprintln!("{failure}"),
+            Err(failure) => return SourceWord::Report(&failure),
         };
         self._offer.replace(offer);
 

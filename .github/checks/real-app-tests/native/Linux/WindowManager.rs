@@ -5,19 +5,14 @@ use crate::Probing;
 use std::error::Error;
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use x11rb::NONE;
-use x11rb::connection::Connection as _;
 use x11rb::protocol::Event;
-use x11rb::protocol::xproto::{ClientMessageEvent, ConnectionExt as _, CreateWindowAux, EventMask};
+use x11rb::protocol::xproto::{CreateWindowAux, EventMask};
 
 /// The longest wait for the answer of the window manager.
 const _answerLimit: Duration = Duration::from_secs(5);
 
 /// The time between two looks for its answer.
 const _lookPause: Duration = Duration::from_micros(50);
-
-/// The size of a value in a message.
-const _valueBits: u8 = 32;
 
 /// Asks the window manager. It answers each request for the size of a frame, also for a window that never shows.
 pub(super) struct WindowManager {
@@ -52,19 +47,16 @@ impl WindowManager {
     /// Returns once the window manager handled every event before this call, and at once on a screen without one.
     /// Gives an error when it does not answer in time. The answer of an earlier request counts for that one alone.
     pub(super) fn Meet(&mut self, server: &XServer) -> Result<(), Box<dyn Error>> {
-        if server.Connection.get_selection_owner(self._ownership)?.reply()?.owner == NONE {
+        if !server.IsOwned(self._ownership)? {
             return Ok(());
         }
 
-        let request = ClientMessageEvent::new(_valueBits, self._asking, self._request, [0; 5]);
-        let mask = EventMask::SUBSTRUCTURE_NOTIFY | EventMask::SUBSTRUCTURE_REDIRECT;
-        server.Connection.send_event(false, server.Root, mask, request)?;
-        server.Connection.flush()?;
+        server.AskManager(self._asking, self._request)?;
         self._openCount += 1;
         let end = Instant::now() + _answerLimit;
 
         while self._openCount > 0 {
-            match server.Connection.poll_for_event()? {
+            match server.NextEvent()? {
                 Some(Event::PropertyNotify(change)) if change.atom == self._answer => self._openCount -= 1,
                 Some(_) => (),
                 None if Instant::now() > end => {
@@ -80,8 +72,8 @@ impl WindowManager {
     /// Returns once the window in front rests. The window that a pointer drags is the one in front.
     pub(super) fn WaitForRest(&self, server: &XServer) -> Result<(), Box<dyn Error>> {
         Probing::WaitForRest(|| {
-            let active = server.Property(server.Root, self._active)?;
-            Ok(active.first().map(|&window| server.PlaceOf(window)).transpose()?)
+            let active = server.WindowInFront(self._active)?;
+            Ok(active.map(|window| server.PlaceOf(window)).transpose()?)
         })
     }
 }

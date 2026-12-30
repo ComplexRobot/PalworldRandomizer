@@ -1,17 +1,7 @@
-//! The probe in the app on macOS. It takes these orders:
-//! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
-//!   app.
-//! - I sends the steps of input.
-//! - S answers once the main thread of the app handled all input before it, and a window that the pointer could have
-//!   moved rests. It fails when that takes too long. The page can still have work to do.
-//!   It fails too while a file dialog has the keyboard, because macOS shows that in a process of its own, which takes
-//!   the keys. The chosen file in the state then tells that a key arrived.
-//! - F brings the app to the front.
-//! - H with a point of the screen gives the kind of the control there.
-//! - W gives the number of the process that runs the page.
+//! The probe in the app on macOS.
 
 use crate::Answer::{Answer, Nothing};
-use crate::Clock::Repeat;
+use crate::Clock::{LookPause, Repeat};
 use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
@@ -20,7 +10,9 @@ use crate::Mac::Input::Input;
 use crate::Mac::MacWindowState::{MacWindowState, PlacesOf};
 use crate::Mac::Marks::Marks;
 use crate::Order::Order;
-use crate::Probing::{self, Listen, LookPause, WaitForRest};
+use crate::Point::ReadPoint;
+use crate::ProbeOrder::ProbeOrder;
+use crate::Probing::{self, Listen, WaitForRest};
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::Retained;
@@ -142,26 +134,27 @@ impl Probe {
     }
 
     /// Does what the order asks for, and answers.
-    fn Obey(&self, order: &Order) {
-        let answer = match order.Letter {
-            'E' => return self.Evaluate(order, &World(self._view.mtm())),
-            'A' => return self.Evaluate(order, &AppWorld(self._view.mtm())),
-            'S' => {
+    fn Obey(&self, order: &Order<ProbeOrder>) {
+        let answer = match order.Kind {
+            ProbeOrder::Evaluate => return self.Evaluate(order, &World(self._view.mtm())),
+            ProbeOrder::EvaluateInApp => return self.Evaluate(order, &AppWorld(self._view.mtm())),
+            ProbeOrder::Settle => {
                 self.Look();
-                Ok(Nothing.to_owned())
+                Nothing.to_owned()
             }
-            'F' => {
+            ProbeOrder::BringToFront => {
                 self.BringToFront();
-                Ok(Nothing.to_owned())
+                Nothing.to_owned()
             }
-            'W' => {
+            ProbeOrder::TellPageProcess => {
                 // SAFETY: WebKit declares the method with this type.
                 let process: i32 = unsafe { msg_send![&*self._view, _webProcessIdentifier] };
-                Ok(process.to_string())
+                process.to_string()
             }
-            _ => Err("The probe does not know this order."),
+            // The thread that reads the orders does these.
+            ProbeOrder::SendInput | ProbeOrder::TellKind => return,
         };
-        self._driver.Answer(order.Number, answer);
+        self._driver.Answer(order.Number, Ok::<_, &str>(answer));
     }
 
     /// Brings the app to the front.
@@ -177,8 +170,8 @@ impl Probe {
     }
 
     /// Runs the script of the order as the body of an async function in the world of the page, and answers with the
-    /// text that it gives.
-    fn Evaluate(&self, order: &Order, world: &WKContentWorld) {
+    /// text that it gives, or null when it gives none.
+    fn Evaluate(&self, order: &Order<ProbeOrder>, world: &WKContentWorld) {
         let (driver, number) = (Arc::clone(&self._driver), order.Number);
         let done = RcBlock::new(move |value: *mut AnyObject, failure: *mut NSError| {
             // SAFETY: WebKit hands over objects that live during the call, or null.
@@ -232,14 +225,14 @@ fn Hear(probe: &Held, name: &NSNotificationName, action: fn(&Probe)) {
 
 /// Does an order that needs no main thread. S goes on to that thread once the app is done with the input. The main
 /// thread answers the accessibility interface, so H asks from here.
-fn ObeyBeside(probe: &Held, (input, marks): &mut (Input, Marks), order: &Order) -> Option<Answer> {
-    let done = match order.Letter {
-        'I' => InputStep::ReadAll(&order.Rest)
-            .map(|steps| input.Send(&steps))
-            .map_err(Into::into),
-        'S' => return Settle(probe, input, marks).err().map(Err),
-        'H' => return Some(KindAt(&order.Rest)),
-        _ => return None,
+fn ObeyBeside(probe: &Held, (input, marks): &mut (Input, Marks), order: &Order<ProbeOrder>) -> Option<Answer> {
+    let done = match order.Kind {
+        ProbeOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),
+        ProbeOrder::Settle => return Settle(probe, input, marks).err().map(Err),
+        ProbeOrder::TellKind => return Some(KindAt(&order.Rest)),
+        ProbeOrder::Evaluate | ProbeOrder::EvaluateInApp | ProbeOrder::BringToFront | ProbeOrder::TellPageProcess => {
+            return None;
+        }
     };
     Some(done.map(|()| Nothing.to_owned()))
 }
@@ -274,12 +267,10 @@ fn Settle(probe: &Held, input: &mut Input, marks: &Marks) -> Result<(), Box<dyn 
     })
 }
 
-/// The kind of the control at the point of the screen, as its left and top with a comma between them. The accessibility
-/// interface alone knows the buttons that macOS shows over a window in full screen. A program can leave it without an
-/// answer for a moment.
+/// The kind of the control at the point of the screen. The accessibility interface alone knows the buttons that macOS
+/// shows over a window in full screen. A program can leave it without an answer for a moment.
 fn KindAt(point: &str) -> Answer {
-    let (left, top) = point.split_once(',').ok_or("The order names no point.")?;
-    let (left, top) = (left.parse()?, top.parse()?);
+    let (left, top) = ReadPoint(point)?;
     let kind = Repeat(_kindLimit, || {
         Control::At(left, top)?.map_or(Ok(None), |control| control.Text("AXSubrole"))
     })?;

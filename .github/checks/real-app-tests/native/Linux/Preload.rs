@@ -2,7 +2,7 @@
 //! library before theirs. They start the probe in the app.
 
 use crate::Linux::Probe::Probe;
-use crate::Probing::{SocketVariable, World};
+use crate::Probing::{Report, SocketVariable, World};
 use gtk::ffi::GtkDialog;
 use gtk::gdk::Display;
 use gtk::glib::thread_guard::ThreadGuard;
@@ -37,6 +37,7 @@ extern "C" fn KeepOutOfChildren() {
 /// Attaches the probe to the view that gets the address.
 #[unsafe(export_name = "webkit_web_view_load_uri")]
 unsafe extern "C" fn LoadAddress(view: *mut WebKitWebView, address: *const c_char) {
+    /// The function of WebKitGTK with this name.
     type Next = unsafe extern "C" fn(*mut WebKitWebView, *const c_char);
 
     // SAFETY: The app hands over a view that lives, and the type is that of the function with the name.
@@ -49,11 +50,10 @@ unsafe extern "C" fn LoadAddress(view: *mut WebKitWebView, address: *const c_cha
 /// Starts the probe for the message of an app that cannot start, which comes before any web view.
 #[unsafe(export_name = "gtk_dialog_run")]
 unsafe extern "C" fn RunDialog(dialog: *mut GtkDialog) -> c_int {
+    /// The function of GTK with this name.
     type Next = unsafe extern "C" fn(*mut GtkDialog) -> c_int;
 
-    if let Err(failure) = Provide() {
-        eprintln!("The probe does not work: {failure}");
-    }
+    Report(Provide().map(drop));
 
     // SAFETY: The type is that of the function with the name, and the app hands over what it takes.
     unsafe { Following::<Next>(c"gtk_dialog_run")(dialog) }
@@ -71,11 +71,7 @@ unsafe fn Following<Function>(name: &CStr) -> Function {
 
 /// Hands the view to the probe.
 fn Attach(view: WebView) {
-    let attached = Provide().and_then(|probe| probe.map_or(Ok(()), |probe| probe.get_ref().Attach(view)));
-
-    if let Err(failure) = attached {
-        eprintln!("The probe does not work: {failure}");
-    }
+    Report(Provide().and_then(|probe| probe.map_or(Ok(()), |probe| probe.get_ref().Attach(view))));
 }
 
 /// The probe, which starts at the first call, or none without a driver.

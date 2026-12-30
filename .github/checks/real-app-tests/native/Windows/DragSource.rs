@@ -156,7 +156,7 @@ fn Follow(window: HWND, offers: &Receiver<DragOffer>, driver: &Driver<Stdout>) {
 fn Tell(driver: &Driver<Stdout>, word: Result<SourceWord>) {
     match word {
         Ok(word) => driver.Tell("Source", &word.Text()),
-        Err(failure) => eprintln!("The window of the drags does not work: {failure}"),
+        Err(failure) => SourceWord::Report(&failure),
     }
 }
 

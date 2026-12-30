@@ -1,5 +1,7 @@
 //! What the window of the drags tells the driver.
 
+use std::fmt::Display;
+
 /// A word of the window. The words of a drag come before the next `Hidden`, and none of them after it.
 #[derive(Clone, Copy)]
 pub(crate) enum SourceWord {
@@ -30,5 +32,10 @@ impl SourceWord {
     #[cfg(unix)]
     pub(crate) fn Say(self) {
         println!("{}", self.Text());
+    }
+
+    /// Writes into the log of the driver why the window did not do what it had to.
+    pub(crate) fn Report(failure: &impl Display) {
+        eprintln!("The window of the drags does not work: {failure}");
     }
 }

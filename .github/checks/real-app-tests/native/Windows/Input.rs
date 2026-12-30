@@ -2,12 +2,13 @@
 
 use crate::Clock;
 use crate::InputStep::InputStep;
+use crate::MouseButton::MouseButton;
 use std::io::{Error, Result};
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBD_EVENT_FLAGS, KEYBDINPUT, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP,
     MAPVK_VK_TO_VSC, MOUSE_EVENT_FLAGS, MOUSEEVENTF_ABSOLUTE, MOUSEEVENTF_LEFTDOWN, MOUSEEVENTF_LEFTUP,
-    MOUSEEVENTF_MIDDLEDOWN, MOUSEEVENTF_MIDDLEUP, MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP,
-    MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MapVirtualKeyW, SendInput, VIRTUAL_KEY, VK_DOWN, VK_PRIOR,
+    MOUSEEVENTF_MOVE, MOUSEEVENTF_RIGHTDOWN, MOUSEEVENTF_RIGHTUP, MOUSEEVENTF_VIRTUALDESK, MOUSEINPUT, MapVirtualKeyW,
+    SendInput, VIRTUAL_KEY, VK_DOWN, VK_PRIOR,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     GetSystemMetrics, SM_CXVIRTUALSCREEN, SM_CYVIRTUALSCREEN, SM_XVIRTUALSCREEN, SM_YVIRTUALSCREEN,
@@ -19,18 +20,23 @@ const _parts: i64 = 65536;
 
 /// Sends the steps. Those without a pause between them go out in one call, so that nothing comes between them.
 pub(super) fn Send(steps: &[InputStep]) -> Result<()> {
-    for group in steps.split_inclusive(|step| matches!(step, InputStep::Pause(_))) {
-        let inputs: Vec<INPUT> = group.iter().filter_map(InputOf).collect();
-        // SAFETY: The size is that of each input in the list.
-        let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
+    steps
+        .split_inclusive(|step| matches!(step, InputStep::Pause(_)))
+        .try_for_each(SendGroup)
+}
 
-        if sent as usize != inputs.len() {
-            return Err(Error::last_os_error());
-        }
+/// Sends the steps in one call, the last of which can be a pause.
+fn SendGroup(group: &[InputStep]) -> Result<()> {
+    let inputs: Vec<INPUT> = group.iter().filter_map(InputOf).collect();
+    // SAFETY: The size is that of each input in the list.
+    let sent = unsafe { SendInput(&inputs, size_of::<INPUT>() as i32) };
 
-        if let Some(&InputStep::Pause(time)) = group.last() {
-            Clock::Wait(time);
-        }
+    if sent as usize != inputs.len() {
+        return Err(Error::last_os_error());
+    }
+
+    if let Some(&InputStep::Pause(time)) = group.last() {
+        Clock::Wait(time);
     }
 
     Ok(())
@@ -48,12 +54,10 @@ fn InputOf(step: &InputStep) -> Option<INPUT> {
             0,
             0,
             match (button, isDown) {
-                (1, true) => MOUSEEVENTF_LEFTDOWN,
-                (1, false) => MOUSEEVENTF_LEFTUP,
-                (2, true) => MOUSEEVENTF_MIDDLEDOWN,
-                (2, false) => MOUSEEVENTF_MIDDLEUP,
-                (_, true) => MOUSEEVENTF_RIGHTDOWN,
-                (_, false) => MOUSEEVENTF_RIGHTUP,
+                (MouseButton::Left, true) => MOUSEEVENTF_LEFTDOWN,
+                (MouseButton::Left, false) => MOUSEEVENTF_LEFTUP,
+                (MouseButton::Right, true) => MOUSEEVENTF_RIGHTDOWN,
+                (MouseButton::Right, false) => MOUSEEVENTF_RIGHTUP,
             },
         )),
         InputStep::Key(key, isDown) => Some(KeyInput(VIRTUAL_KEY(key as u16), isDown)),

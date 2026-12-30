@@ -28,7 +28,11 @@ impl DragOffer {
             Left: left.parse()?,
             Top: top.parse()?,
             Size: size.parse()?,
-            IsText: kind == "text",
+            IsText: match kind {
+                "text" => true,
+                "address" | "file" => false,
+                _ => return Err(format!("Nothing of the kind \"{kind}\" can be dragged.").into()),
+            },
             Value: value.to_owned(),
         })
     }

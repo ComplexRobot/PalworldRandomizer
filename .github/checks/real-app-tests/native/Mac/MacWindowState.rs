@@ -84,8 +84,8 @@ pub(super) fn PlacesOf(window: &NSWindow) -> [Option<(i32, i32)>; 2] {
 fn ServerPlaceOf(window: &NSWindow) -> Option<(i32, i32)> {
     let number = window.windowNumber().try_into().ok()?;
     let list = CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, number)?;
-    // SAFETY: An array of Core Foundation is one of Foundation too, and this one holds a dictionary for each window. The
-    // new owner takes over the count of the old one.
+    // SAFETY: An array of Core Foundation is one of Foundation too, and this one holds a dictionary for each window.
+    // The new owner takes over the count of the old one.
     let list = unsafe {
         let list = CFRetained::into_raw(list).as_ptr();
         Retained::from_raw(list.cast::<NSArray<NSDictionary<NSString, AnyObject>>>())

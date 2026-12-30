@@ -1,6 +1,6 @@
-# What cargo-deny reads from the list of known faults for the crates that the desktop host needs, on any system: the
-# vulnerabilities, the crates that break the rules of memory safety and the crates that nobody maintains.
-# crate_faults.sh has cargo-deny warn of each and fail on none.
+# What cargo-deny reads from the list of known faults for the crates that the desktop host and the native part of the
+# real-app tests need, on any system: the vulnerabilities, the crates that break the rules of memory safety and the
+# crates that nobody maintains. crate_faults.sh has cargo-deny warn of each and fail on none.
 [advisories]
 unmaintained = "all"
 unsound = "all"
@@ -10,10 +10,10 @@ unsound = "all"
 # Free Software Foundation judges it in its list of licenses, https://www.gnu.org/licenses/license-list.html, and in the
 # table of its questions and answers, https://www.gnu.org/licenses/gpl-faq.html#AllCompatibility. An exception after
 # WITH only adds permissions to a license that is on the list by itself. The list also holds the old names that SPDX has
-# replaced, such as GPL-3.0 for GPL-3.0-only, and licenses that no crate of the desktop host has.
+# replaced, such as GPL-3.0 for GPL-3.0-only, and licenses that no crate of these packages has.
 #
 # A crate that offers a choice of licenses needs one of them, and a crate under several at once needs all of them. The
-# package of the desktop host, which Cargo.toml marks as not published, is not judged.
+# two packages themselves, which Cargo.toml marks as not published, are not judged.
 [licenses]
 unused-allowed-license = "allow"
 allow = [

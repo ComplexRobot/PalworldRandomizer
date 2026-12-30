@@ -20,7 +20,7 @@ const _limit: Duration = Duration::from_secs(10);
 const _lookPause: Duration = Duration::from_millis(100);
 
 /// Presses Don't Allow on each such alert of the process that shows the alerts of macOS, until none is left. Passes
-/// without an alert, and fails when macOS does not tell in time whether there is one.
+/// without an alert, and fails when macOS does not tell in time whether one shows.
 pub fn Refuse(process: i32) -> Result<(), Box<dyn Error>> {
     let program = Control::OfProcess(process);
     let start = Instant::now();
@@ -52,7 +52,7 @@ fn RefuseOne(program: &Control) -> Result<bool, Box<dyn Error>> {
     let Some(alert) = alert else {
         return Ok(false);
     };
-    let button = alert.FindIn("AXChildren", |part| {
+    let button = alert.FindPart(|part| {
         let isRefusal = part.IsOfRole("AXButton")? && part.Text("AXTitle")?.as_deref() == Some(_refusal);
         Ok(isRefusal.then_some(part))
     })?;
@@ -65,8 +65,6 @@ fn RefuseOne(program: &Control) -> Result<bool, Box<dyn Error>> {
 
 /// Whether the window holds the text of the alert.
 fn IsAlert(window: &Control) -> Result<bool, Box<dyn Error>> {
-    let text = window.FindIn("AXChildren", |part| {
-        Ok(part.Text("AXValue")?.filter(|text| text.contains(_alertText)))
-    })?;
+    let text = window.FindPart(|part| Ok(part.Text("AXValue")?.filter(|text| text.contains(_alertText))))?;
     Ok(text.is_some())
 }
