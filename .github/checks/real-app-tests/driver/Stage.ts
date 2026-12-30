@@ -117,6 +117,12 @@ export class Stage {
             app.Kill();
         });
         await Promise.all(this._apps.map(app => app.Ended));
-        rmSync(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+
+        try {
+            rmSync(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 });
+        } catch (error: unknown) {
+            // Windows can hold a file of an ended web view for longer. No other check uses the folder.
+            console.log(`The folder ${this._folder} stays: ${String(error)}`);
+        }
     }
 }

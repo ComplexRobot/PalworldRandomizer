@@ -12,8 +12,8 @@ type WindowManager = "xfwm4" | "Mutter" | "None";
 const _size = "1280x800";
 
 /**
- * The settings of xfwm4 that keep a window that is dragged to an edge of the screen on its workspace. Only then it fills
- * that half of the screen.
+ * The settings of xfwm4 that keep a window that is dragged to an edge of the screen on its workspace. Only then it
+ * fills that half of the screen.
  */
 const _xfwm4Settings = `<?xml version="1.0" encoding="UTF-8"?>
 <channel name="xfwm4" version="1.0">

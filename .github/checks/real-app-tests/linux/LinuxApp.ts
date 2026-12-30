@@ -4,6 +4,7 @@ import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
+import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { RunningApp } from "../driver/RunningApp.ts";
 import { Within } from "../driver/Waits.ts";
 
@@ -32,9 +33,6 @@ interface ILinuxStart {
 const _keysyms: ReadonlyMap<string, number> = new Map([["Control", 0xFFE3], ["Shift", 0xFFE1], ["Alt", 0xFFE9],
     ["Tab", 0xFF09], ["Enter", 0xFF0D], ["Escape", 0xFF1B], ["Home", 0xFF50], ["Left", 0xFF51], ["Up", 0xFF52],
     ["Right", 0xFF53], ["Down", 0xFF54], ["End", 0xFF57], ["Backspace", 0xFF08], ["F5", 0xFFC2]]);
-
-/** The microseconds of a millisecond. */
-const _microseconds = 1000;
 
 /** The state of a process that ended and that nobody waited for yet. */
 const _ended = ") Z ";
@@ -82,7 +80,7 @@ export class LinuxApp extends RunningApp {
         await new Promise<void>(listening => {
             server.listen(start.Socket, listening);
         });
-        const app = new LinuxApp(spawn(start.Program, [], { stdio: ["ignore", "pipe", "pipe"], env: {
+        const app = new LinuxApp(spawn(start.Program, [], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: {
             ...start.Environment,
             LD_PRELOAD: start.Probe,
             PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest",
@@ -91,7 +89,8 @@ export class LinuxApp extends RunningApp {
         } }));
 
         try {
-            app.Attach(await Within(Limits.Load, "the probe in the app", Promise.race([connected, app.EndBefore()])));
+            app.Attach(await Within(Limits.Load, "the page or a message of the app",
+                Promise.race([connected, app.EndBefore()])));
         } catch (error: unknown) {
             app.Kill();
             throw error;
@@ -108,9 +107,9 @@ export class LinuxApp extends RunningApp {
         return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
-    /** Clicks the button of the label in the open message of the app, which the page has no part in. */
-    public async ClickMessageButton(label: string): Promise<void> {
-        await this.Order("B", `${label}\n`);
+    /** ISystem. */
+    public EvaluateInApp(script: string): Promise<string> {
+        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
     /** RunningApp. */
@@ -124,30 +123,20 @@ export class LinuxApp extends RunningApp {
     }
 
     /** RunningApp. */
+    public Hold(id: number, isHeld: boolean): Promise<void> {
+        process.kill(id, isHeld ? "SIGSTOP" : "SIGCONT");
+        return Promise.resolve();
+    }
+
+    /** RunningApp. */
     public Kill(): void {
-        this.Process.kill("SIGKILL");
+        // The app leads a group of its own, in which its processes stay when it ends before them.
+        ReadProcess(() => this.Process.pid !== undefined && process.kill(-this.Process.pid, "SIGKILL"), false);
     }
 
     /** RunningApp. */
     protected OrderOf(step: InputStep): string {
-        if ("Move" in step) {
-            return `m${step.Move.join(",")}`;
-        }
-
-        if ("Down" in step) {
-            return `d${String(step.Down)}`;
-        }
-
-        if ("Up" in step) {
-            return `u${String(step.Up)}`;
-        }
-
-        if ("Pause" in step) {
-            return `p${String(Math.round(step.Pause * _microseconds))}`;
-        }
-
-        const [letter, key] = "Press" in step ? ["k", step.Press] : ["K", step.Release];
-        return `${letter}${String(_keysyms.get(key) ?? key.charCodeAt(0))}`;
+        return OrderOfStep(step, key => _keysyms.get(key) ?? key.charCodeAt(0));
     }
 
     /** RunningApp. */

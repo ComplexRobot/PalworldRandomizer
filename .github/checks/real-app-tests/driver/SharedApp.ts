@@ -34,8 +34,8 @@ async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
 }
 
 /**
- * An app that several checks use one after another, because a start takes longer than a new page. A check gets a new app
- * instead when the one before left another window.
+ * An app that several checks use one after another, because a start takes longer than a new page. A check gets a new
+ * app instead when the one before left another window.
  */
 export class SharedApp implements ISharedApp {
     /** Opens a stage for an app. */

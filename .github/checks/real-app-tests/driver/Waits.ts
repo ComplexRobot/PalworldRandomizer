@@ -18,8 +18,8 @@ export async function Within<Result>(limit: number, what: string, promise: Promi
 }
 
 /**
- * Looks again and again until the look gives a value, and gives that. Serves for what tells no change, such as a file or
- * a process. The text of the failure holds what describe gives.
+ * Looks again and again until the look gives a value, and gives that. Serves for what tells no change, such as a file
+ * or a process. The text of the failure holds what describe gives.
  */
 export async function LookFor<Result>(what: string,
     look: () => Result | null | undefined | false | Promise<Result | null | undefined | false>,

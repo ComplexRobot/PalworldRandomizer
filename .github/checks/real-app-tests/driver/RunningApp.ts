@@ -106,13 +106,19 @@ export abstract class RunningApp implements ISystem {
     /** ISystem. */
     public abstract Evaluate(script: string): Promise<string>;
 
+    /** ISystem. */
+    public abstract EvaluateInApp(script: string): Promise<string>;
+
     /** The processes that the app and its own processes started, with their names. */
     public abstract Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]>;
 
     /** Whether the process of the number runs. */
     public abstract IsRunning(id: number): boolean;
 
-    /** Ends the app at once, without a chance to do anything else. */
+    /** Stops the process of the number, as an endless loop does, or lets it go on. */
+    public abstract Hold(id: number, isHeld: boolean): Promise<void>;
+
+    /** Ends the app at once with all that it started, also an app that it started in its place. */
     public abstract Kill(): void;
 
     /** The text that orders the step of input from the probe. */
@@ -136,6 +142,26 @@ export abstract class RunningApp implements ISystem {
     /** ISystem. */
     public async Select(path: string): Promise<void> {
         await this.Order("C", `${path}\n`);
+    }
+
+    /** ISystem. */
+    public async ChooseType(name: string): Promise<void> {
+        await this.Order("T", `${name}\n`);
+    }
+
+    /** ISystem. */
+    public async ClickMessageButton(label: string): Promise<void> {
+        await this.Order("B", `${label}\n`);
+    }
+
+    /** ISystem. */
+    public async Minimize(): Promise<void> {
+        await this.Order("M", "\n");
+    }
+
+    /** ISystem. */
+    public async Restore(): Promise<void> {
+        await this.Order("R", "\n");
     }
 
     /** ISystem. */

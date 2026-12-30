@@ -9,14 +9,18 @@
 // script, and PROBE_POINTER, xtest or mutter.
 //
 // The driver sends orders, each with a letter, a number and what it needs, and gets a line of JSON with the number:
-//   E <number> <length> and a line break, then a script of that length: runs it in the page
+//   E <number> <length> and a line break, then a script of that length: runs it in the script world of the probe
+//   A <number> <length> and the same: runs it in the script world of the app
 //   I <number> <steps>: sends the steps of input
 //   S <number>: answers once the window manager and the app came to rest
 //   C <number> <path>: selects the file in the open dialog
+//   T <number> <name>: has the open dialog show the files of the type
 //   B <number> <label>: clicks the button of the open message
+//   M <number> and R <number>: minimizes the window, and brings it back
 #define _GNU_SOURCE
 #include <X11/Xatom.h>
 #include <X11/Xlib.h>
+#include <X11/Xutil.h>
 #include <X11/extensions/XTest.h>
 #include <dlfcn.h>
 #include <pthread.h>
@@ -74,6 +78,14 @@ extern size_t gtk_file_chooser_get_type(void);
 extern char *gtk_file_chooser_get_current_folder(Object dialog);
 extern char *gtk_file_chooser_get_filename(Object dialog);
 extern int gtk_file_chooser_set_filename(Object dialog, const char *path);
+extern List *gtk_file_chooser_list_filters(Object dialog);
+extern Object gtk_file_chooser_get_filter(Object dialog);
+extern void gtk_file_chooser_set_filter(Object dialog, Object filter);
+extern const char *gtk_file_filter_get_name(Object filter);
+extern void g_slist_free(List *list);
+extern void gtk_window_iconify(Object window);
+extern void gtk_window_deiconify(Object window);
+extern void gtk_window_present(Object window);
 extern size_t gtk_message_dialog_get_type(void);
 extern Object gtk_dialog_get_widget_for_response(Object dialog, int response);
 extern size_t gtk_button_get_type(void);
@@ -149,7 +161,9 @@ static void AddString(Text *text, const char *string) {
 }
 
 // Adds a truth value of JSON after its name.
-static void AddFlag(Text *text, const char *name, int value) { Add(text, ",\"%s\":%s", name, value ? "true" : "false"); }
+static void AddFlag(Text *text, const char *name, int value) {
+    Add(text, ",\"%s\":%s", name, value ? "true" : "false");
+}
 
 // Sends the line to the driver and gives its memory back.
 static void Send(Text *line) {
@@ -183,15 +197,20 @@ static void Answer(long number, const char *error) {
 typedef struct Order {
     long number;
     char *body;
+    const char *world;
 } Order;
 
-// Hands the order to the main thread, on which alone GTK and WebKitGTK run.
-static void RunOnMain(int (*call)(void *), long number, char *body) {
+// Hands the order for a script in the world to the main thread, on which alone GTK and WebKitGTK run.
+static void RunInWorld(int (*call)(void *), long number, char *body, const char *world) {
     Order *order = malloc(sizeof(Order));
     order->number = number;
     order->body = body;
+    order->world = world;
     g_idle_add(call, order);
 }
+
+// Hands the order to the main thread.
+static void RunOnMain(int (*call)(void *), long number, char *body) { RunInWorld(call, number, body, World); }
 
 // Gives back the memory of the order.
 static void EndOrder(Order *order) {
@@ -227,8 +246,15 @@ static void TakePageAnswer(Object view, Object result, void *data) {
 // Runs the script of the order in the page.
 static int RunScript(void *data) {
     Order *order = data;
-    webkit_web_view_call_async_javascript_function(View, order->body, -1, NULL, World, NULL, NULL, TakePageAnswer,
-        (void *)order->number);
+
+    if (!View) {
+        Answer(order->number, "The app opened no page.");
+        EndOrder(order);
+        return 0;
+    }
+
+    webkit_web_view_call_async_javascript_function(View, order->body, -1, NULL, order->world, NULL, NULL,
+        TakePageAnswer, (void *)order->number);
     EndOrder(order);
     return 0;
 }
@@ -280,6 +306,37 @@ static int IsPageInPlace(Object top) {
 // Whether the object is of the type of GTK.
 static int Is(Object object, size_t type) { return g_type_check_instance_is_a(object, type); }
 
+// Adds the label of the widget when it is a button that shows, and else walks through what it holds.
+static void AddButton(Object widget, void *data) {
+    Text *buttons = data;
+
+    if (Is(widget, gtk_button_get_type())) {
+        if (!gtk_widget_get_mapped(widget) || !gtk_button_get_label(widget)) return;
+
+        Add(buttons, buttons->length ? "," : "");
+        AddString(buttons, gtk_button_get_label(widget));
+    } else if (Is(widget, gtk_container_get_type())) {
+        gtk_container_forall(widget, AddButton, data);
+    }
+}
+
+// Adds the names of the types of files that the dialog offers, the chosen one first.
+static void AddTypes(Text *text, Object dialog) {
+    Object chosen = gtk_file_chooser_get_filter(dialog);
+    List *all = gtk_file_chooser_list_filters(dialog);
+
+    if (chosen) AddString(text, gtk_file_filter_get_name(chosen));
+
+    for (List *at = all; at; at = at->next) {
+        if (at->data == chosen) continue;
+
+        Add(text, chosen || at != all ? "," : "");
+        AddString(text, gtk_file_filter_get_name(at->data));
+    }
+
+    g_slist_free(all);
+}
+
 // Adds the dialog or the message.
 static void DescribeDialog(Text *text, Object dialog) {
     int isChooser = Is(dialog, gtk_file_chooser_get_type());
@@ -288,6 +345,10 @@ static void DescribeDialog(Text *text, Object dialog) {
     Object accept = isChooser ? gtk_dialog_get_widget_for_response(dialog, AcceptResponse) : NULL;
     char *said = NULL;
 
+    Text buttons = {0};
+
+    if (!isChooser) gtk_container_forall(dialog, AddButton, &buttons);
+
     if (Is(dialog, gtk_message_dialog_get_type())) g_object_get(dialog, "text", &said, NULL);
 
     Add(text, "{\"Title\":");
@@ -295,11 +356,16 @@ static void DescribeDialog(Text *text, Object dialog) {
     Add(text, ",\"Text\":");
     AddString(text, said ? said : "");
     AddFlag(text, "HasKeys", gtk_window_is_active(dialog));
-    Add(text, ",\"Folder\":");
+    Add(text, ",\"Buttons\":[%s],\"Types\":[", buttons.data ? buttons.data : "");
+
+    if (isChooser) AddTypes(text, dialog);
+
+    Add(text, "],\"Folder\":");
     AddString(text, folder);
     Add(text, ",\"File\":");
     AddString(text, accept && gtk_widget_is_sensitive(accept) ? file : NULL);
     Add(text, "}");
+    free(buttons.data);
     g_free(said);
     g_free(file);
     g_free(folder);
@@ -331,8 +397,27 @@ static void DescribeOthers(Text *text, Object top) {
     free(dialogs.data);
 }
 
-// Adds what the X server and GTK say of the windows of the app now.
+// Adds the least width and height of the window, which every window manager reads from this property.
+static void AddLeastSize(Text *text, Window window) {
+    XSizeHints hints = {0};
+    long given;
+
+    if (XGetWMNormalHints(Looker, window, &hints, &given) && hints.flags & PMinSize) {
+        Add(text, ",\"LeastSize\":[%d,%d]", hints.min_width, hints.min_height);
+    }
+}
+
+// Adds what the X server and GTK say of the windows of the app now. An app that could not start has only a message.
 static void Describe(Text *text) {
+    if (!View) {
+        Add(text, "{\"Left\":0,\"Top\":0,\"Width\":0,\"Height\":0,\"Title\":\"\",\"IsVisible\":false,"
+            "\"IsActive\":false,\"IsMaximized\":false,\"IsMinimized\":false,\"IsMouseHeld\":false,"
+            "\"IsPageInPlace\":false,\"IsDragged\":null");
+        DescribeOthers(text, NULL);
+        Add(text, "}");
+        return;
+    }
+
     Object top = gtk_widget_get_toplevel(View);
     Window window = gdk_x11_window_get_xid(gtk_widget_get_window(top)), child, root = DefaultRootWindow(Looker);
     XWindowAttributes size = {0};
@@ -354,6 +439,7 @@ static void Describe(Text *text) {
     AddFlag(text, "IsMouseHeld", IsMouseHeld());
     AddFlag(text, "IsPageInPlace", IsPageInPlace(top));
     Add(text, ",\"IsDragged\":null");
+    AddLeastSize(text, window);
     DescribeOthers(text, top);
     Add(text, "}");
 }
@@ -412,6 +498,46 @@ static int SelectFile(void *data) {
     return 0;
 }
 
+// Has the open dialog show the files of the type with the name.
+static int ChooseType(void *data) {
+    Order *order = data;
+    Object dialog = OpenWindow(gtk_file_chooser_get_type());
+    List *all = dialog ? gtk_file_chooser_list_filters(dialog) : NULL;
+    Object type = NULL;
+
+    for (List *at = all; at; at = at->next) {
+        if (!strcmp(gtk_file_filter_get_name(at->data), order->body)) type = at->data;
+    }
+
+    g_slist_free(all);
+
+    if (type) gtk_file_chooser_set_filter(dialog, type);
+
+    Answer(order->number, type ? NULL : "No open dialog offers this type of files.");
+    EndOrder(order);
+    return 0;
+}
+
+// Minimizes the window of the app.
+static int Minimize(void *data) {
+    Order *order = data;
+    gtk_window_iconify(gtk_widget_get_toplevel(View));
+    Answer(order->number, NULL);
+    EndOrder(order);
+    return 0;
+}
+
+// Brings the minimized window back, as a click in a list of windows does.
+static int Restore(void *data) {
+    Order *order = data;
+    Object top = gtk_widget_get_toplevel(View);
+    gtk_window_deiconify(top);
+    gtk_window_present(top);
+    Answer(order->number, NULL);
+    EndOrder(order);
+    return 0;
+}
+
 // The button with a label, which a walk through the widgets of a window looks for.
 typedef struct Search {
     const char *label;
@@ -453,8 +579,8 @@ static void Pause(long microseconds) {
     nanosleep(&time, NULL);
 }
 
-// Returns once the window manager handled every event before this call. It answers each request for the size of a frame,
-// also for a window that never shows. A press that comes while xfwm4 still handles the last one gets lost.
+// Returns once the window manager handled every event before this call. It answers each request for the size of a
+// frame, also for a window that never shows. A press that comes while xfwm4 still handles the last one gets lost.
 static void MeetManager(Display *display) {
     static Window asking;
     static int isAnswering = 1;
@@ -472,7 +598,8 @@ static void MeetManager(Display *display) {
     event.xclient.window = asking;
     event.xclient.message_type = XInternAtom(display, "_NET_REQUEST_FRAME_EXTENTS", False);
     event.xclient.format = 32;
-    XSendEvent(display, DefaultRootWindow(display), False, SubstructureNotifyMask | SubstructureRedirectMask, &event);
+    XSendEvent(display, DefaultRootWindow(display), False, SubstructureNotifyMask | SubstructureRedirectMask,
+        &event);
     XFlush(display);
 
     for (int look = 0; look < ManagerLooks; look++) {
@@ -656,20 +783,24 @@ static int ReadLine(Orders *orders, char **line, size_t *room) {
 
 // Takes the order with the letter and the number. Returns 0 when the driver ended.
 static int TakeOrder(Display *display, MutterPointer *mutter, Orders *orders, char letter, long number, char *rest) {
-    if (letter == 'E') {
+    if (letter == 'E' || letter == 'A') {
         size_t length = strtoul(rest, NULL, 10);
         char *script = calloc(1, length + 1);
 
         if (!ReadBytes(orders, script, length)) return 0;
 
-        RunOnMain(RunScript, number, script);
+        RunInWorld(RunScript, number, script, letter == 'E' ? World : NULL);
     } else if (letter == 'S') {
         MeetManager(display);
         RunOnMain(Settle, number, NULL);
     } else if (letter == 'C') {
         RunOnMain(SelectFile, number, strdup(rest));
+    } else if (letter == 'T') {
+        RunOnMain(ChooseType, number, strdup(rest));
     } else if (letter == 'B') {
         RunOnMain(ClickButton, number, strdup(rest));
+    } else if (letter == 'M' || letter == 'R') {
+        RunOnMain(letter == 'M' ? Minimize : Restore, number, NULL);
     } else {
         Input(display, mutter, rest);
         Answer(number, NULL);
@@ -721,31 +852,41 @@ static char *ReadFile(const char *path) {
 // A window can end between a look at it and the next one, which ends no program.
 static int PassError(Display *display, XErrorEvent *event) { return 0; }
 
-// Connects to the driver when the web view gets its first address, and adds the script to it.
-static void Attach(Object view) {
+// Connects to the driver, once, and looks at the windows from then on. Returns 0 when there is no driver.
+static int Connect(void) {
     const char *address = getenv("PROBE_SOCKET");
 
-    if (View || !address) return;
+    if (Driver >= 0 || !address) return Driver >= 0;
 
-    View = view;
     struct sockaddr_un place = {.sun_family = AF_UNIX};
     strncpy(place.sun_path, address, sizeof(place.sun_path) - 1);
     Driver = socket(AF_UNIX, SOCK_STREAM | SOCK_CLOEXEC, 0);
 
     if (connect(Driver, (struct sockaddr *)&place, sizeof(place))) {
         perror("probe");
-        return;
+        return 0;
     }
 
-    char *source = ReadFile(getenv("PROBE_SCRIPT"));
-    webkit_user_content_manager_add_script(webkit_web_view_get_user_content_manager(view),
-        webkit_user_script_new_for_world(source, 1, 0, World, NULL, NULL));
-    free(source);
     Looker = XOpenDisplay(NULL);
     XSetErrorHandler(PassError);
     pthread_t thread;
     pthread_create(&thread, NULL, Listen, NULL);
     g_timeout_add(LookMilliseconds, Look, NULL);
+    return 1;
+}
+
+// Adds the script of the driver to the web view when that gets its first address.
+static void Attach(Object view) {
+    if (View || !getenv("PROBE_SOCKET")) return;
+
+    View = view;
+
+    if (!Connect()) return;
+
+    char *source = ReadFile(getenv("PROBE_SCRIPT"));
+    webkit_user_content_manager_add_script(webkit_web_view_get_user_content_manager(view),
+        webkit_user_script_new_for_world(source, 1, 0, World, NULL, NULL));
+    free(source);
 }
 
 // The two functions through which the app gives a web view its address, each before that of WebKitGTK.
@@ -757,4 +898,10 @@ void webkit_web_view_load_uri(Object view, const char *address) {
 void webkit_web_view_load_request(Object view, Object request) {
     Attach(view);
     ((void (*)(Object, Object))dlsym(RTLD_NEXT, "webkit_web_view_load_request"))(view, request);
+}
+
+// The function through which an app that cannot start shows its message, before it has a web view.
+int gtk_dialog_run(Object dialog) {
+    Connect();
+    return ((int (*)(Object))dlsym(RTLD_NEXT, "gtk_dialog_run"))(dialog);
 }

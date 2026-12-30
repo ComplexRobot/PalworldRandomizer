@@ -32,8 +32,11 @@ export interface IWindowState {
     /** Whether a program holds the mouse, so that a press reaches that program alone. */
     readonly IsMouseHeld: boolean;
 
-    /** Whether the system moves or sizes the window with the pointer. Only Windows tells it, and the others say null. */
+    /** Whether the system moves or sizes the window with the pointer, or null where the system does not tell that. */
     readonly IsDragged: boolean | null;
+
+    /** The least width and height of the window, where the system tells other programs of it. */
+    readonly LeastSize?: readonly [number, number];
 
     /** Whether the page fills the window. At the start it lies beside the splash. */
     readonly IsPageInPlace: boolean;
