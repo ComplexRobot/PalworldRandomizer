@@ -1,0 +1,26 @@
+import type { InputStep } from "./InputStep.ts";
+import type { IWindowState } from "./IWindowState.ts";
+
+/** What each system offers to drive an app and to see what it shows. */
+export interface ISystem {
+    /** The key that the shortcuts of the app take. */
+    readonly Modifier: string;
+
+    /** The state of the windows that the system told last. */
+    readonly State: IWindowState;
+
+    /** Runs the body of an async function in the page and gives its answer. */
+    Evaluate(script: string): Promise<string>;
+
+    /** Sends the steps as input of the system, one right after the other. */
+    Input(steps: readonly InputStep[]): Promise<void>;
+
+    /** Puts the file into the open dialog as its choice, without the button that closes it. */
+    Select(path: string): Promise<void>;
+
+    /** Calls the listener after each change of the state until the returned call. */
+    Follow(listener: () => void): () => void;
+
+    /** Returns once the app and the window manager handled everything that came before. */
+    Settle(): Promise<void>;
+}
