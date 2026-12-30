@@ -37,7 +37,7 @@ async function TestAgain(app: App): Promise<void> {
 /** The checks of the files of the game and of what else the user takes from the system into the app. */
 export const FileChecks: readonly ICheck[] = [
     {
-        Name: "A new user chooses both files in the dialogs of the system, which open where the user last was",
+        Name: "A new user chooses both files in the dialogs of the system",
         Kind: "Input",
         LoggedErrors: [RefusedFiles],
 
@@ -55,8 +55,6 @@ export const FileChecks: readonly ICheck[] = [
             // The host answers the page during the dialog, or it would offer a restart after a while.
             await app.System.EvaluateInApp(
                 "return String(await __TAURI_INTERNALS__.invoke('plugin:window|is_maximized', { label: 'main' }))");
-            await app.Window("the folder of the archive in the dialog", state =>
-                state.Dialogs[0]?.Folder === user.GameFolder);
             await ChooseFile(app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);

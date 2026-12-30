@@ -49,7 +49,6 @@ export class WindowsMachine implements IMachine {
         await this.Source.Order("I", _release);
         await this.Rest();
         await this.Source.Order("G", "0");
-        await this.Source.Order("V", "0");
         this.Source.Close();
         this.Source = new WindowsHelper(this._helper);
     }

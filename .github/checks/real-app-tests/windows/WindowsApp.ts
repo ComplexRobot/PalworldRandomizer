@@ -107,11 +107,6 @@ export class WindowsApp extends RunningApp {
         await this.Order("G", `${String(step)}\n`);
     }
 
-    /** Turns the contrast theme of Windows on or off. */
-    public async SetContrast(isOn: boolean): Promise<void> {
-        await this.Order("V", `${String(Number(isOn))}\n`);
-    }
-
     /** Opens the file that the pattern finds as soon as it exists, so that no program can rename or remove it. */
     public async HoldFile(pattern: string): Promise<void> {
         await this.Order("O", `${pattern}\n`);
