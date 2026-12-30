@@ -70,7 +70,7 @@ export class AppServer {
         return server;
     }
 
-    /** Sends the file of the request, or tells that there is none. */
+    /** Sends the file of the request, or answers that no such file exists. */
     private readonly Answer: RequestListener = (request, response) => {
         const path = decodeURIComponent(new URL(request.url ?? "", "http://localhost").pathname);
         const name = path.slice(_root.length + 1) || _pageFile;
