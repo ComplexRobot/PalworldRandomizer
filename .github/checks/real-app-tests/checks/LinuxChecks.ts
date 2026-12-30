@@ -6,8 +6,15 @@ import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { LinuxApp } from "../linux/LinuxApp.ts";
 import { DropOn } from "./DroppedFile.ts";
 import { OpenTab, WaitForText } from "./PageSteps.ts";
+
+/** The size of the window at a start, where the screen has the room. */
+const _usualSize = [1000, 700] as const;
+
+/** The rows that a panel at the bottom takes, which leave less than the usual height. */
+const _panelRows = 160;
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -92,6 +99,28 @@ export const LinuxChecks: readonly ICheck[] = [
             await running.Phase("UIShown");
             await new App(running).Until("a page that fits the screen", () =>
                 innerWidth <= screen.availWidth && innerHeight <= screen.availHeight);
+        },
+    },
+    {
+        Name: "The app opens between the panels of the desktop, also when they leave less room than its usual size",
+        Kind: "Window",
+
+        /** Has the window of a first app keep a part of the screen free, as a panel does. */
+        async Run(stage) {
+            const panel = await stage.Launch(stage.NewUserWithFiles());
+            await stage.Use(panel);
+
+            if (!(panel instanceof LinuxApp)) {
+                throw new TypeError("This check needs Linux.");
+            }
+
+            const free = await panel.KeepBottomFree(_panelRows);
+            const app = await stage.Start(stage.NewUserWithFiles());
+            const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
+            const wide = await app.Page(() => screen.width);
+            Assert.ok(free < _usualSize[1], `a free height of ${String(free)}`);
+            Assert.deepEqual([left, top, width, height], [(wide - _usualSize[0]) / 2, 0, _usualSize[0], free],
+                "the window");
         },
     },
 ];

@@ -1,4 +1,4 @@
-/** One try of a check. A failure can come after the check ended, also during a later try, and still belongs to this one. */
+/** One try of a check. A failure can come after its end, also during a later try, and still belongs to this one. */
 export class CheckTry {
     /** The name of the check. */
     public readonly Name: string;

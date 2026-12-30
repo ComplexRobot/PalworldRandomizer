@@ -23,8 +23,8 @@ export const StartChecks: readonly ICheck[] = [
         Kind: "Input",
 
         /**
-         * Closes the window with its button, and that of a second app too. While the second one runs, it can use the web
-         * view of the first, and Windows can give it the number of an ended process.
+         * Closes the window with its button, and that of a second app too. While the second one runs, it can use the
+         * web view of the first, and Windows can give it the number of an ended process.
          */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
