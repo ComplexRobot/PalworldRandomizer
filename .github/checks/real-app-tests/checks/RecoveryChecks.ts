@@ -232,6 +232,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "A killed app leaves no process behind",
         Kind: "Apart",
+        IsForMac: true,
 
         /** Ends the process of the app alone. */
         async Run(stage) {

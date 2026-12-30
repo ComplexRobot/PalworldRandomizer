@@ -329,6 +329,7 @@ export const WindowChecks: readonly ICheck[] = [
     {
         Name: "A release outside the window ends the drag of a tab",
         Kind: "Window",
+        IsForMac: true,
 
         /** Releases a dragged tab beside the window, and moves the pointer over the tabs again. */
         async Run(stage) {

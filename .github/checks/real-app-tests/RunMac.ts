@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
+import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
@@ -15,7 +16,8 @@ import { MacMachine } from "./mac/MacMachine.ts";
 
 /** The checks of what macOS or its web view can fail alone. The other ones run on Windows and Linux. */
 const _checks: readonly ICheck[] = [...[...StartChecks, ...WindowChecks, ...FileChecks].filter(check =>
-    check.IsForMac), ...MacChecks, ...[...SettingsChecks, ...DotNetChecks].filter(check => check.IsForMac)];
+    check.IsForMac), ...MacChecks, ...[...SettingsChecks, ...RecoveryChecks, ...DotNetChecks].filter(
+    check => check.IsForMac)];
 
 /** Runs the checks of the app with the native tools. */
 async function RunMac(folder = "", tools = ""): Promise<void> {
