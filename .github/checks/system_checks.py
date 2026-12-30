@@ -1,9 +1,8 @@
 # Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform, built or
 # generated-files>
 # Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
-# app, drives it, on Linux under both window managers, and compares its start with that of an app of the base branch,
-# and platform runs the driver contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux,
-# and mac-tests.yml on macOS.
+# app, drives it on macOS and compares its start with that of an app of the base branch, and platform runs the driver
+# contract tests and the shared case tests. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
 # built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
 # tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
 # desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
@@ -42,13 +41,8 @@ PROVIDE_BASE = "Provide the app to compare the start with"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
 
-# The window managers of linux_session.sh.
+# The window manager of linux_session.sh under which the start of the app is compared.
 XFWM4 = "xfwm4"
-MUTTER = "mutter"
-
-# The files of live_desktop.py that run under xfwm4 alone, because no window manager changes what they test.
-SAME_UNDER_MUTTER = ("live_dotnet", "live_game_data", "live_member_lists", "live_program", "live_settings",
-    "live_setup")
 
 # Turns the lint of the TypeScript files off, because the job build of tests.yml lints them.
 NO_LINT = {"LintScripts": "false"}
@@ -118,17 +112,17 @@ def mac_desktop_steps() -> list[Step]:
     ]
 
 
-# The steps that drive the published app, on Linux under the first window manager, with the variables of the driver, of
-# the Python packages and of the folder of .NET.
+# The steps that drive the published app on macOS, with the variables of the driver, of the Python packages and of the
+# folder of .NET. real-app-tests/ drives it on Windows and Linux.
 def live_steps(driver: dict[str, str], packages: dict[str, str], runtime: dict[str, str]) -> list[Step]:
     return [
-        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], session=XFWM4,
+        Step("Desktop driver steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py"], systems=(MACOS,),
             environment={**driver, **runtime}),
         Step("Desktop page policy", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_page_policy.py"], needs=PUBLISH,
-            session=XFWM4, environment={**packages, **runtime}),
-        Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], session=XFWM4,
+            systems=(MACOS,), environment={**packages, **runtime}),
+        Step("Desktop error steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"], systems=(MACOS,),
             environment={**driver, **runtime}),
-        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], session=XFWM4,
+        Step("Desktop recovery steps", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_recovery.py"], systems=(MACOS,),
             environment={**driver, **runtime}),
     ]
 
@@ -145,17 +139,6 @@ def speed_steps(app: str, packages: dict[str, str], runtime: dict[str, str]) -> 
         Step("Desktop start speed against the base branch",
             [PYTHON, "-B", f"{CHECKS}/desktop_speed.py", "${BASE_APP}", "${BASE_COMMIT}", app], needs=PROVIDE_BASE,
             session=XFWM4, environment={**speed, **runtime}),
-    ]
-
-
-# The steps that drive the app on Linux under the second window manager, with the variables of the driver.
-def mutter_steps(driver: dict[str, str]) -> list[Step]:
-    return [
-        Step("Desktop driver steps under Mutter",
-            [PYTHON, "-B", f"{PLATFORM_TESTS}/live_desktop.py", *SAME_UNDER_MUTTER], systems=(LINUX,), session=MUTTER,
-            environment=driver),
-        Step("Desktop error steps under Mutter", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_errors.py"],
-            systems=(LINUX,), session=MUTTER, environment=driver),
     ]
 
 
@@ -209,7 +192,6 @@ def steps(system: str) -> list[Step]:
         *mac_desktop_steps(),
         *live_steps(driver, packages, runtime),
         *speed_steps(app, packages, runtime),
-        *mutter_steps(driver),
         *built_steps(packages),
         *generated_file_steps(),
         *platform_steps(packages),

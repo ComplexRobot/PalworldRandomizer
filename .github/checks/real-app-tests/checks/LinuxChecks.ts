@@ -2,6 +2,7 @@ import Assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { closeSync, constants, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { LookFor } from "../driver/Waits.ts";
@@ -68,7 +69,7 @@ export const LinuxChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "A page that shows late also shows on a display with a scale of 2",
+        Name: "A page that shows late also shows on a display with a scale of 2, in a window that fits the screen",
         Kind: "Apart",
 
         /** Holds the settings back, which the page needs to show anything, until WebKitGTK draws it no more. */
@@ -89,6 +90,8 @@ export const LinuxChecks: readonly ICheck[] = [
             }
 
             await running.Phase("UIShown");
+            await new App(running).Until("a page that fits the screen", () =>
+                innerWidth <= screen.availWidth && innerHeight <= screen.availHeight);
         },
     },
 ];

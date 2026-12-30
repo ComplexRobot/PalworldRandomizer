@@ -1,10 +1,6 @@
 # Live tests of the docked tabs of the published desktop app: their pages, the borders between these and the least
 # window. live_desktop.py runs them.
-import sys
-import unittest
-
 from cases.case_context import FIRST_TAB, CaseContext
-from cases.category_cases import back_shortcut_acts_on_the_docked_page_in_use
 from cases.docking_cases import menu_docks_a_tab_and_brings_it_back
 from cases.drag_cases import dragging_a_tab_docks_it_and_brings_it_back
 from cases.geometry import lies_in
@@ -19,7 +15,6 @@ from desktop.window_steps import controls
 from desktop.window_test_case import SHRINK_WINDOW, WindowTestCase
 from driver.control import Control
 from driver.role import Role
-from driver.systems import MAC
 
 
 # The docked tabs and their pages.
@@ -69,10 +64,3 @@ class DockingTests(WindowTestCase):
         window = steps.window().bounds
         return steps.wait(step, f"one button {name!r} inside {window}", lambda: steps.locators().buttons(name),
             lambda buttons: len(buttons) == 1 and lies_in(buttons[0].bounds, window, TOLERANCE))[0]
-
-    # The user docks a page with a history, clicks into it and goes back there by the shortcut for that, which leaves
-    # the docked page alone while another one is in use.
-    @unittest.skipIf(sys.platform == MAC, "macOS lists no page once the button Back is dimmed, see #644.")
-    def test_the_shortcut_for_back_acts_on_the_docked_page_in_use(self) -> None:
-        with self.session() as session:
-            back_shortcut_acts_on_the_docked_page_in_use(self.shared_steps(session))

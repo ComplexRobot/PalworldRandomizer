@@ -1,16 +1,11 @@
 # Usage: python3 -B .github/checks/platform-tests/live_errors.py
 # Live tests of what the published desktop app writes to its error log and shows when it cannot start. Each starts the
 # app that DESKTOP_APP names with a fault in its surroundings. An error has to stand in the error log once, with its
-# time. They run on each system, on Linux in the session that linux_session.sh starts and on macOS with the
-# Accessibility permission, and need psutil from PyPI.
-import os
+# time. They run on macOS with the Accessibility permission, and need psutil from PyPI.
 import shutil
 import subprocess
-import sys
-import tempfile
 import unittest
 from pathlib import Path
-from unittest import mock
 
 import psutil
 
@@ -29,13 +24,12 @@ from driver.error_log import marked_error_log
 from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, SPLASH_SHOWN
 from driver.synchronizer import wait_until
-from driver.systems import MAC, WINDOWS
 
 # What the error log says when the page cannot read the folder with its .NET.
 NOT_READ = "failed to read directory"
 
 # What the error log says when a test ended the .NET program or that program crashed.
-KILLED = PROGRAM_ENDED + ("ended with the exit code" if sys.platform == WINDOWS else "was ended by the signal")
+KILLED = f"{PROGRAM_ENDED}was ended by the signal"
 
 # What the error log says when the app cannot remove the file that a web view holds open, and the folder of that file in
 # the numbered folder of a web view.
@@ -44,10 +38,6 @@ BROWSER_FOLDER = "EBWebView"
 
 # What the error log says when nothing takes the output of the app any more.
 NO_READER = "The standard output of the app takes no more lines"
-
-# The environment variable that names a file with code that .NET runs before the program. .NET crashes without the file.
-HOOKS = "DOTNET_STARTUP_HOOKS"
-MISSING_HOOK = "MissingHook.dll"
 
 # What the message says when the start fails, and the exit code of the app after it.
 NOT_STARTED = "Palworld Randomizer could not start."
@@ -126,21 +116,9 @@ class LoggedErrorTests(DesktopTestCase):
         self.check_logged("start with a folder in the place of a file", NOT_REMOVED, BROWSER_LOCK,
             has_answer=True)
 
-        # Only WebView2 is sure to write into the folder that the app gives its web view.
-        if sys.platform == WINDOWS:
-            self.assertTrue((folders / "2" / BROWSER_FOLDER).is_dir())
-
     # The error log says that the .NET program ended while the app runs. The page writes this after that end.
     def test_the_end_of_the_program_is_logged(self) -> None:
         self.check_logged("end the .NET program", KILLED, has_answer=True, end_program=True)
-
-    # The error log holds the whole crash of the .NET program in the entry about its end.
-    @unittest.skipIf(sys.platform == MAC, "macOS shows a message about a crash, which would cover the later tests.")
-    def test_a_crash_of_the_program_is_logged_as_one_entry(self) -> None:
-        with (tempfile.TemporaryDirectory() as empty,
-            mock.patch.dict(os.environ, {HOOKS: str(Path(empty, MISSING_HOOK))})):
-            self.check_logged("start with a .NET program that crashes", KILLED, "Unhandled exception",
-                MISSING_HOOK, "   at ")
 
 
 # An app that cannot write to its data folder.
@@ -177,7 +155,7 @@ class FailedStartTests(unittest.TestCase):
         app = LaunchedProcess(desktop_executable())
         app.start()
         self.addCleanup(app.stop)
-        messages = app_messages(app.process_id, self.clock, self.addCleanup)
+        messages = app_messages(self.clock)
 
         try:
             text, buttons = messages.wait_for_message(START_SECONDS)
@@ -194,16 +172,6 @@ class FailedStartTests(unittest.TestCase):
     def test_a_start_without_a_data_folder_says_why_it_fails(self) -> None:
         self.block(app_data_folder())
         self.check_failed_start()
-
-    # An app that cannot start but can write its error log says there too why.
-    @unittest.skipUnless(sys.platform == WINDOWS, "On Linux and macOS the app itself writes nothing else.")
-    def test_a_failed_start_is_logged(self) -> None:
-        self.block(web_views_folder())
-        log = marked_error_log()
-        self.check_failed_start()
-        entry, = log.new_entries()
-        self.assertRegex(entry, TIME)
-        self.assertEqual(1, entry.count(f"{NOT_STARTED} {NOT_WRITTEN}"))
 
 
 # An app whose output nothing reads any more.

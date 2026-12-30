@@ -122,13 +122,6 @@ class XServer:
 
         return found.id if isinstance(found, Window) else None
 
-    # Where the pointer is on the screen.
-    def pointer_position(self) -> tuple[int, int]:
-        with x_call("read the place of the pointer"):
-            pointer = self._root.query_pointer()
-
-        return pointer.root_x, pointer.root_y
-
     # Whether a program holds the mouse, so that each press goes to that program alone. Asks for the mouse with a window
     # that does not show. The X server never gives it to such a window, and says so only while no program holds it.
     def is_mouse_held(self) -> bool:

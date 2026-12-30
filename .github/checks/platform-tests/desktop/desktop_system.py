@@ -7,7 +7,6 @@ from stat import S_IMODE
 from cases.other_window import OtherWindow
 from desktop.drawn_frame import DrawnFrame
 from desktop.file_dialog import FileDialog
-from desktop.limits import WAIT_SECONDS
 from desktop.system_traits import SystemTraits
 from desktop.window_frame import WindowFrame
 from driver.clock import Clock
@@ -15,10 +14,6 @@ from driver.desktop_app import DesktopApp
 from driver.desktop_target import DesktopTarget
 from driver.input_device import InputDevice
 from driver.rectangle import Rectangle
-from driver.synchronizer import wait_until
-
-# The seconds for which the desktop comes to rest after its free area changed.
-DESKTOP_REST_SECONDS = 1.5
 
 
 # What the live tests of the desktop app need from the system that they run on, one class per system. App is the type of
@@ -93,9 +88,3 @@ class DesktopSystem[App: DesktopApp](ABC):
     @abstractmethod
     def shrink_free_area(self, defer: Callable[..., object]) -> float:
         pass
-
-    # Waits until the free area is another one than before and the desktop came to rest.
-    def _wait_for_other_area(self, before: Rectangle) -> None:
-        wait_until(self._clock, "shrink the free area", f"another area than {before}", self.free_area,
-            lambda area: area != before, WAIT_SECONDS)
-        self._clock.sleep(DESKTOP_REST_SECONDS)

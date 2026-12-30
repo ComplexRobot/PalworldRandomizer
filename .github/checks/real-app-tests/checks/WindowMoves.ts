@@ -20,7 +20,10 @@ const _mostDrags = 3;
 /** How long a drag tries to reach its goal before it starts again, in milliseconds. */
 const _dragLimit = 1000;
 
-/** How long the window may take to follow one move, in milliseconds. */
+/**
+ * How long the window may take to follow the first move, in milliseconds. Each later move gets twice as long, because
+ * Mutter follows late on a busy machine, and a move away before that would undo the last one again and again.
+ */
 const _followLimit = 60;
 
 /** The least distance between two presses that no system takes for a double-click. */
@@ -130,7 +133,8 @@ export class WindowMoves {
     public async FastDrag(distance: number): Promise<void> {
         let tries = 1;
 
-        while (!await this.TryFastDrag(distance, tries === _mostDrags)) {
+        // A second drag goes the other way, or several of them would push the window against the end of the screen.
+        while (!await this.TryFastDrag(tries % 2 === 1 ? distance : -distance, tries === _mostDrags)) {
             tries++;
         }
     }
@@ -240,21 +244,24 @@ export class WindowMoves {
     private async MoveUntil(what: string, [left, top]: Point, limit: number,
         test: (state: IWindowState) => boolean): Promise<void> {
         const end = performance.now() + limit;
+        let patience = _followLimit;
 
-        while (!await this.MoveOnce(what, [left, top], test)) {
+        while (!await this.MoveOnce(what, [left, top], patience, test)) {
             if (performance.now() > end) {
                 throw new Error(`${what}: not within ${String(limit)} ms, but ${StateInWords(this._app.System.State)}`);
             }
 
+            patience *= 2;
             await this._app.Input({ Move: [left + 8, top + 8] });
             await this._app.Settled();
         }
     }
 
-    /** Moves the held pointer to the point, and returns whether the state then passes the test and goes on to. */
-    private async MoveOnce(what: string, point: Point, test: (state: IWindowState) => boolean): Promise<boolean> {
+    /** Moves the held pointer to the point, and returns whether the state passes the test in time and goes on to. */
+    private async MoveOnce(what: string, point: Point, limit: number,
+        test: (state: IWindowState) => boolean): Promise<boolean> {
         await this._app.Input({ Move: point });
-        const isThere = await this._app.Window(what, test, _followLimit).then(() => true, () => false);
+        const isThere = await this._app.Window(what, test, limit).then(() => true, () => false);
         return isThere && test(await this._app.Settled());
     }
 }

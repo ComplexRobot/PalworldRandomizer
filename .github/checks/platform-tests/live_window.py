@@ -1,12 +1,11 @@
 # Live tests of the window of the published desktop app: its buttons, its move area, its edges and the places where the
 # system itself moves it. live_desktop.py runs them.
 import sys
-import unittest
 from collections.abc import Callable
 
 from cases.language_cases import LANGUAGE, open_language_list
 from cases.tab_menu import open_first_tab_menu, wait_menu_closed
-from cases.window_button import RESTORE, WindowButton
+from cases.window_button import WindowButton
 from desktop.limits import WAIT_SECONDS
 from desktop.window_steps import click_window_button, place, wait_for_place, wait_for_window, window_button
 from desktop.window_test_case import DRAG, ROOM, ROUNDS, WindowTestCase
@@ -43,11 +42,6 @@ class WindowTests(WindowTestCase):
         free = self.system.free_area()
         return place(session.read_window()), (free.left, free.top, free.width // 2, free.height)
 
-    # Waits until the maximize button has exactly the name.
-    def wait_for_maximize_name(self, session: Session, step: str, name: str) -> None:
-        session.waits.wait_until(step, f"a maximize button with the name {name!r}",
-            lambda: window_button(session, WindowButton.MAXIMIZE).name, lambda found: found == name, WAIT_SECONDS)
-
     # Double-clicks the empty space of the strip.
     def double_click_strip(self, session: Session) -> None:
         session.actions.click(self.empty_strip_point(session), count=2)
@@ -67,45 +61,9 @@ class WindowTests(WindowTestCase):
     def drag_window_to(self, session: Session, start: Point, end: Point) -> None:
         self.drag_by(session, start, end.left - start.left, end.top - start.top, rest=PREVIEW_SECONDS)
 
-    # A click on the maximize button closes an open menu and maximizes the window, whose page then still has the keys,
-    # and a second click restores its place and size.
-    @unittest.skipIf(sys.platform == MAC, "The button of macOS enters full screen, which has a test of its own.")
-    def test_the_maximize_button_maximizes_and_restores_the_window(self) -> None:
-        with self.session() as session:
-            steps = self.shared_steps(session)
-            before = place(session.read_window())
-            open_first_tab_menu(steps)
-            click_window_button(session, WindowButton.MAXIMIZE)
-            self.frame.wait_for_maximized(session, "click the maximize button")
-            wait_menu_closed(steps, "click the maximize button")
-            self.wait_for_layout(session)
-            self.add_tab(session)
-            click_window_button(session, WindowButton.MAXIMIZE)
-            wait_for_place(session, "click the maximize button again", before)
-
     # A double-click on empty space of the strip maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_strip_maximizes_and_restores_the_window(self) -> None:
         self.check_double_click("the strip", self.double_click_strip)
-
-    # The maximize button has the name Restore while the window is maximized and the name Maximize otherwise, whether a
-    # click on it or a double-click on the strip changed the window.
-    @unittest.skipIf(sys.platform == MAC, "The system draws and names the buttons of macOS.")
-    def test_the_maximize_button_has_the_name_restore_in_a_maximized_window(self) -> None:
-        with self.session() as session:
-            before = place(self.wait_for_ui(session))
-            self.wait_for_maximize_name(session, "start the app", WindowButton.MAXIMIZE.value)
-            self.maximize(session)
-            self.wait_for_maximize_name(session, "click the maximize button", RESTORE)
-            self.double_click_strip(session)
-            self.wait_for_maximize_name(session, "double-click the strip", WindowButton.MAXIMIZE.value)
-            wait_for_place(session, "double-click the strip", before)
-            self.wait_for_layout(session)
-            self.double_click_strip(session)
-            self.wait_for_maximize_name(session, "double-click the strip again", RESTORE)
-            self.frame.wait_for_maximized(session, "double-click the strip again")
-            self.wait_for_layout(session)
-            click_window_button(session, WindowButton.MAXIMIZE)
-            self.wait_for_maximize_name(session, "click the maximize button again", WindowButton.MAXIMIZE.value)
 
     # A double click on the move area maximizes the window, and a second one restores its place and size.
     def test_a_double_click_on_the_move_area_maximizes_and_restores_the_window(self) -> None:

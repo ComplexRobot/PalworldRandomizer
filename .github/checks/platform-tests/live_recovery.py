@@ -1,22 +1,14 @@
 # Live tests of what the published desktop app does once its page cannot go on. A test ends the process of the page, as
-# a crash does, or freezes it, as an endless loop does, or takes the web view from the app before its start. Each starts
-# the app that DESKTOP_APP names and reads and answers the message that the app then shows outside of its page. They
-# need psutil from PyPI, on Linux the session that linux_session.sh starts and on macOS the Accessibility permission.
-# More tests look at apps that start together or right after one that ended, whose web views share a folder or, on
-# Windows, take one each.
-import os
+# a crash does, or freezes it, as an endless loop does. Each starts the app that DESKTOP_APP names and reads and answers
+# the message that the app then shows outside of its page. They need psutil from PyPI and the Accessibility permission.
 import sys
-import tempfile
 import threading
 import unittest
-from pathlib import Path
-from unittest import mock
 
 import psutil
 
-from desktop.app_messages import OK, app_messages
-from desktop.app_processes import (BROWSER_LOCK, FOLDER_ARGUMENT, app_processes, browser_processes, dotnet_programs,
-    page_folders, page_processes)
+from desktop.app_messages import app_messages
+from desktop.app_processes import app_processes, dotnet_programs, page_processes
 from desktop.kept_files import keep_game_files
 from desktop.limits import START_SECONDS, WAIT_SECONDS
 from desktop.live_run import run_live_tests
@@ -28,21 +20,12 @@ from driver.launched_process import LaunchedProcess
 from driver.phases import APP_ANSWERED, UI_SHOWN
 from driver.processes import end_processes
 from driver.synchronizer import wait_until
-from driver.systems import MAC, WINDOWS
+from driver.systems import MAC
 
 NO_ANSWER = "Palworld Randomizer does not respond."
 RESTART = "Restart"
 WAIT = "Wait"
 PAGE_ENDED = "The process of the page ended."
-
-# Why the tests of the folder run on Windows alone.
-ONE_FOLDER = "On Linux and macOS running apps share a folder."
-
-# The environment variable that names the one folder in which WebView2 is looked for, and what the message of Tauri
-# without WebView2 says.
-WEBVIEW_FOLDER = "WEBVIEW2_BROWSER_EXECUTABLE_FOLDER"
-WEBVIEW_NAME = "WebView2 Runtime"
-WEBVIEW_ADDRESS = "https://developer.microsoft.com/en-us/microsoft-edge/webview2"
 
 # The seconds after which the run counts as stuck.
 RUN_SECONDS = 400
@@ -85,7 +68,7 @@ class StartedAppsTestCase(unittest.TestCase):
     # Closes the messages that the ended apps left open. macOS keeps those, and the next test would read one as the
     # message of its own app.
     def close_messages(self) -> None:
-        messages = app_messages(0, self.clock, self.addCleanup)
+        messages = app_messages(self.clock)
 
         # Clicks the button that leaves the app running in a message that stands still, and returns whether it did.
         def close() -> bool:
@@ -148,7 +131,7 @@ class RecoveryTests(StartedAppsTestCase):
     # Waits until the app says that it does not respond and logs it, which is the entry of this number, chooses the
     # restart and waits until the app is gone.
     def restart(self, app: psutil.Process, limit_seconds: float, entries: int = 1) -> None:
-        messages = app_messages(app.pid, self.clock, self.addCleanup)
+        messages = app_messages(self.clock)
         text, buttons = messages.wait_for_message(limit_seconds)
         self.assertIn(NO_ANSWER, text)
         self.assertEqual({RESTART, WAIT}, buttons.keys())
@@ -163,7 +146,6 @@ class RecoveryTests(StartedAppsTestCase):
 
     # On macOS the app loads a page that ended again without a question, and notes that. The program of the old page
     # ends, and the new page starts its own one and answers the host.
-    @unittest.skipUnless(sys.platform == MAC, "Only macOS tells the app that its page ended.")
     def test_an_ended_page_is_loaded_again(self) -> None:
         app = self.start()
         self.wait_for_program(1)
@@ -183,26 +165,13 @@ class RecoveryTests(StartedAppsTestCase):
         self.assertTrue(self.apps[-1].is_running())
         self.assertEqual(0, self.error_count(NO_ANSWER))
 
-    # An app whose page ended offers a restart, which brings a working page.
-    @unittest.skipIf(sys.platform == MAC, "macOS tells the app that its page ended, and the app loads it again.")
-    def test_an_ended_page_leads_to_a_restart(self) -> None:
-        app = self.start()
-        self.wait_for_ui(1)
-        pages = page_processes(app)
-        self.assertNotEqual([], pages)
-
-        for page in pages:
-            page.kill()
-
-        self.check_restart(app, MESSAGE_SECONDS, 2)
-
     # An app whose page hangs stays when the user waits, and shows no further message once the page goes on. When the
     # page hangs again, the app offers a restart, which brings a working page.
     def test_a_frozen_page_goes_on_or_leads_to_a_restart(self) -> None:
         app = self.start()
         self.wait_for_ui(1)
         pages = self.freeze(app)
-        messages = app_messages(app.pid, self.clock, self.addCleanup)
+        messages = app_messages(self.clock)
         _, buttons = messages.wait_for_message(MESSAGE_SECONDS)
 
         for page in pages:
@@ -243,65 +212,6 @@ class RecoveryTests(StartedAppsTestCase):
 
         self.assertEqual(0, self.shown_times())
         self.check_restart(app, START_MESSAGE_SECONDS, 1)
-
-
-# The web view that the desktop app takes at its start: its folder, and none at all.
-class WebViewTests(StartedAppsTestCase):
-    # An app that starts while the browser process of an ended one still runs takes another folder at once. A start
-    # after the end of that process takes the first folder again, so that the folders do not pile up.
-    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_start_does_not_wait_for_an_old_browser(self) -> None:
-        app = self.start()
-        self.wait_for_ui(1)
-        folders = page_folders()
-        browsers = browser_processes(app)
-        self.assertNotEqual([], browsers)
-
-        for browser in browsers:
-            browser.suspend()
-
-        app.kill()
-        app.wait(WAIT_SECONDS)
-        self.start()
-        self.wait_for_ui(2)
-        self.assertEqual(1, len(page_folders() - folders))
-        self.stop_all()
-        self.start()
-        self.wait_for_ui(3)
-        self.assertEqual(folders, page_folders())
-
-    # Apps that start at the same moment all show their UI, also when they take the same folder.
-    @unittest.skipIf(sys.platform == MAC, "macOS draws no page in a window that another one covers.")
-    def test_apps_that_start_together_show_their_ui(self) -> None:
-        self.start()
-        self.start()
-        self.wait_for_ui(2)
-
-    # An app takes a folder in which a power cut left the file of the browser process.
-    @unittest.skipUnless(sys.platform == WINDOWS, ONE_FOLDER)
-    def test_a_start_after_a_power_cut_takes_the_same_folder(self) -> None:
-        self.start()
-        self.wait_for_ui(1)
-        folder, = page_folders()
-        self.stop_all()
-        lock = Path(folder.removeprefix(FOLDER_ARGUMENT), BROWSER_LOCK)
-        self.assertFalse(lock.exists())
-        lock.touch()
-        self.start()
-        self.wait_for_ui(2)
-        self.assertEqual({folder}, page_folders())
-
-    # On Windows without WebView2 the app says what is missing and where to get it, and ends with that message.
-    @unittest.skipUnless(sys.platform == WINDOWS, "Linux and macOS bring their web view with the system.")
-    def test_a_start_without_webview2_says_what_to_install(self) -> None:
-        with (tempfile.TemporaryDirectory() as empty, mock.patch.dict(os.environ, {WEBVIEW_FOLDER: empty})):
-            app = self.start()
-            messages = app_messages(app.pid, self.clock, self.addCleanup)
-            text, buttons = messages.wait_for_message(WAIT_SECONDS)
-            self.assertIn(WEBVIEW_NAME, text)
-            self.assertIn(WEBVIEW_ADDRESS, text)
-            messages.click(buttons[OK])
-            self.assertNotEqual(0, app.wait(WAIT_SECONDS))
 
 
 if __name__ == "__main__":
