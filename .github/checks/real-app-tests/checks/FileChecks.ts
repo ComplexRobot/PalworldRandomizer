@@ -32,6 +32,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A new user chooses both files in the dialogs of the system, which open where the user last was",
         Kind: "Input",
+        ExpectedErrors: [/GameFileException/u],
 
         /** Chooses each file and one of another type, and cancels a dialog. */
         async Run(stage) {
@@ -70,6 +71,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The app follows each change of the game files, says what is wrong and writes it into the error log",
         Kind: "Apart",
+        ExpectedErrors: [/GameFileException/u],
 
         /** Replaces the files as an update of the game does. */
         async Run(stage) {
@@ -123,6 +125,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
         Kind: "Input",
+        ExpectedErrors: [/GameFileException/u],
 
         /** Drops a file beside the boxes and on each of them. */
         async Run(stage) {

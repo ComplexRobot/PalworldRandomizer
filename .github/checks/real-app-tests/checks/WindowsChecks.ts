@@ -273,6 +273,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "Without WebView2, the app says what is missing and where to get it",
         Kind: "Apart",
+        ExpectedErrors: [/Could not find the webview runtime/u],
 
         /** Has the app look for WebView2 in an empty folder. */
         async Run(stage) {

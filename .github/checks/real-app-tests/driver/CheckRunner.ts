@@ -19,6 +19,9 @@ function InWords(error: unknown): string {
     return `${error instanceof Error ? error.message : String(error)}${cause}`;
 }
 
+/** The start of an entry of the error log, which is the time of the error on a line of its own. */
+const _entryStart = /^(?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ$)/mu;
+
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
 export class CheckRunner {
     /** The machine. */
@@ -100,10 +103,13 @@ export class CheckRunner {
         const shared = new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false));
 
         let last = "";
+        // The app can log the error of a check while the next one uses it.
+        const expected: RegExp[] = [];
 
         for (const check of checks) {
-            this.NoteLog(last, shared.TakeUnreadLog());
+            this.NoteLog(last, shared.TakeUnreadLog(), expected);
             last = check.Name;
+            expected.push(...check.ExpectedErrors ?? []);
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
             await this.Try(check, stage, () => `${shared.History}${stage.History}`);
             this._startCount += stage.StartCount;
@@ -115,7 +121,7 @@ export class CheckRunner {
         }
 
         await shared.Close();
-        this.NoteLog(last, shared.TakeUnreadLog());
+        this.NoteLog(last, shared.TakeUnreadLog(), expected);
         this._startCount += shared.StartCount;
     }
 
@@ -126,14 +132,17 @@ export class CheckRunner {
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         await this.Try(check, stage, () => `${shared.History}${stage.History}`);
         await shared.Close();
-        this.NoteLog(check.Name, shared.TakeUnreadLog());
+        this.NoteLog(check.Name, shared.TakeUnreadLog(), check.ExpectedErrors);
         await this._machine.Renew();
     }
 
-    /** Fails the part when the apps of the check logged an error that the check did not read. */
-    private NoteLog(name: string, log: string): void {
-        if (log !== "") {
-            this._late.Add(name, `The app logged an error that the check does not expect:\n${log}`);
+    /** Fails the part when the log, of which the check read nothing, holds an error other than the expected ones. */
+    private NoteLog(name: string, log: string, expected: readonly RegExp[] = []): void {
+        const entries = log.split(_entryStart).filter(entry =>
+            entry.trim() !== "" && !expected.some(error => error.test(entry)));
+
+        if (entries.length > 0) {
+            this._late.Add(name, `The app logged an error that the check does not expect:\n${entries.join("")}`);
         }
     }
 
@@ -155,6 +164,6 @@ export class CheckRunner {
         await stage.Close();
         // An app of its own logs for its check alone, so the text of a failure already holds all of it. The log of the
         // shared app can hold an error of the check before, and counts in any case.
-        this.NoteLog(check.Name, failure === null ? stage.UnreadLog : "");
+        this.NoteLog(check.Name, failure === null ? stage.UnreadLog : "", check.ExpectedErrors);
     }
 }

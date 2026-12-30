@@ -14,6 +14,9 @@ export interface ICheck {
     /** What the check needs. */
     readonly Kind: CheckKind;
 
+    /** What the app logs as an error because of what the check does. Every other error in its log fails the part. */
+    readonly ExpectedErrors?: readonly RegExp[];
+
     /** Runs the check, and fails with the step that did and what the app showed. */
     Run(stage: Stage): Promise<void>;
 }

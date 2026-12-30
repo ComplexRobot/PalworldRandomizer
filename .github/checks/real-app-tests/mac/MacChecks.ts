@@ -133,7 +133,8 @@ export const MacChecks: readonly ICheck[] = [
             const app = await stage.NewPage();
             const moves = new WindowMoves(app, stage);
 
-            for (const distance of [20, -20]) {
+            // The way back ends clear of the left side of the screen, to which macOS pulls a window near it.
+            for (const distance of [40, -20]) {
                 await moves.QuickPress(0, 0);
                 await moves.FastDrag(distance);
             }
@@ -166,6 +167,7 @@ export const MacChecks: readonly ICheck[] = [
     {
         Name: "A new user chooses both files in the dialog of macOS, which shows others only after a switch on Setup",
         Kind: "Input",
+        ExpectedErrors: [/GameFileException/u],
 
         /**
          * Chooses each file, and tries to reach the mapping file in the dialog for the archive. macOS takes every file

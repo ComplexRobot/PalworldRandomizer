@@ -55,6 +55,7 @@ export class LateFailures {
 
     /** The failures so far, once the promises that already rejected told so. */
     public async Results(): Promise<readonly ICheckResult[]> {
+        this._last = "The end of the part";
         await new Promise(resolve => {
             setImmediate(resolve);
         });
