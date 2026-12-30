@@ -165,8 +165,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
       - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK and PyGObject"
-        timeout-minutes: 5
+        timeout-minutes: &linux-packages-minutes 16
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
@@ -313,8 +314,8 @@ jobs:
     needs: browser-start
     if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
     runs-on: ${{ matrix.runner }}
-    # The cases end before the job does, so that the screenshots still get uploaded.
-    timeout-minutes: 45
+    # The cases end before the job does, also after a slow preparation, so that the screenshots still get uploaded.
+    timeout-minutes: 60
     name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
     strategy:
       fail-fast: false
@@ -352,7 +353,7 @@ jobs:
           name: page-report-scripts
           path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
       - name: "Prepare: install the Linux desktop tools and the build tools of PyGObject"
-        timeout-minutes: 5
+        timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt gir1.2-gtk-3.0
       - name: "Prepare: install the Python packages from PyPI"
