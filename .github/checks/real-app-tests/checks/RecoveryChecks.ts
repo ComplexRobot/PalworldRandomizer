@@ -1,5 +1,5 @@
 import Assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
@@ -35,11 +35,15 @@ const _programEnded = process.platform === "win32" ? "The .NET program of the ap
 /** What it says when nothing takes the output of the app. */
 const _noReader = "The standard output of the app takes no more lines";
 
-/** The numbers of the processes of the app whose names match. */
-async function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> {
-    const found = (await app.Family()).filter(process => name.test(process.Name)).map(process => process.Id);
-    Assert.notEqual(found.length, 0, `no process ${String(name)}`);
-    return found;
+/** The numbers of the processes of the app whose names match, once there are any. */
+function ProcessesOf(app: RunningApp, name: RegExp): Promise<readonly number[]> {
+    let names = "";
+    return LookFor(`a process ${String(name)}`, async () => {
+        const family = await app.Family();
+        names = family.map(process => process.Name).join(", ");
+        const found = family.filter(process => name.test(process.Name)).map(process => process.Id);
+        return found.length > 0 && found;
+    }, () => `There are ${names}.`);
 }
 
 /** The one message that the app shows outside of its page. */
@@ -69,8 +73,7 @@ function CountOf(text: string, part: string): number {
 async function Restart(app: RunningApp): Promise<void> {
     const count = app.PhaseCount("UIShown");
     await app.ClickMessageButton("Restart");
-    await app.Ended;
-    Assert.equal(app.Process.exitCode, 0, "the exit code of the app");
+    Assert.equal(await app.End(), 0, "the exit code of the app");
     await LookFor("the page of the new app", () => app.PhaseCount("UIShown") === count + 1, () => app.Output,
         Limits.Load);
 }
@@ -146,6 +149,44 @@ export const RecoveryChecks: readonly ICheck[] = [
         },
     },
     {
+        Name: "A start removes the program of an older version and one that is damaged",
+        Kind: "Apart",
+
+        /** Leaves a file of an older version, and empties the program after the first start. */
+        async Run(stage) {
+            const user = stage.NewUserWithFiles();
+            const folder = Path.join(user.AppFolder, "Program");
+            const first = await stage.Launch(user);
+            await first.Phase("AppAnswered");
+            const [version = ""] = readdirSync(folder);
+            const [name = ""] = readdirSync(Path.join(folder, version));
+            const written = statSync(Path.join(folder, version, name)).mtimeMs;
+            first.Kill();
+            await first.End();
+            mkdirSync(Path.join(folder, "older"));
+            writeFileSync(Path.join(folder, "older", name), "");
+            const second = await stage.Launch(user);
+            await second.Phase("AppAnswered");
+            await LookFor("the end of the older program", () => readdirSync(folder).join() === version,
+                () => user.ErrorLog);
+            Assert.equal(statSync(Path.join(folder, version, name)).mtimeMs, written, "the time of the program");
+            second.Kill();
+            await second.End();
+            await LookFor("an emptied program", () => {
+                try {
+                    writeFileSync(Path.join(folder, version, name), "");
+                    return true;
+                } catch {
+                    return false;
+                }
+            });
+            await stage.Launch(user);
+            await LookFor("the end of the damaged program", () => readdirSync(folder).length === 0,
+                () => user.ErrorLog, Limits.Load);
+            await LookFor("the error in the error log", () => user.ErrorLog.includes("os error"));
+        },
+    },
+    {
         Name: "An app that cannot write its data says why in a message and ends",
         Kind: "Apart",
 
@@ -159,8 +200,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             const text = (await running.MessageText()).replaceAll(/\s+/gu, " ");
             Assert.ok(text.includes(_notStarted), text);
             await running.ClickMessageButton("OK");
-            await running.Ended;
-            Assert.equal(running.Process.exitCode, 1, "the exit code");
+            Assert.equal(await running.End(), 1, "the exit code");
             Assert.ok(running.Output.includes(_notStarted), running.Output);
         },
     },

@@ -44,6 +44,9 @@ const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "
 /** How many of the last characters that the app wrote the text of a failure shows. */
 const _outputLength = 1500;
 
+/** The letters of the orders that run a script. */
+const _scriptKinds: readonly string[] = ["E", "A"];
+
 /** The letter of an order with input. */
 const _inputKind = "I";
 
@@ -196,6 +199,11 @@ export abstract class RunningApp implements ISystem {
         };
     }
 
+    /** Waits until the app ended, and gives its exit code, null after a signal. */
+    public End(): Promise<number | null> {
+        return Within(Limits.Load, "the end of the app", this.Ended);
+    }
+
     /** How often the app told so far that the phase ended. */
     public PhaseCount(name: string): number {
         return this.Output.split("\n").filter(line => _phaseLine.exec(line)?.[1] === name).length;
@@ -233,7 +241,8 @@ export abstract class RunningApp implements ISystem {
         const { promise, resolve, reject } = Promise.withResolvers<string>();
         this._orders.set(this._number, { Kind: kind, Resolve: resolve, Reject: reject });
         this.Send(`${kind} ${String(this._number)} ${rest}`);
-        return promise;
+        // A script in the page has a limit of its own.
+        return _scriptKinds.includes(kind) ? promise : Within(Limits.Load, `the answer to the order ${kind}`, promise);
     }
 
     /** Takes a line of the probe. */

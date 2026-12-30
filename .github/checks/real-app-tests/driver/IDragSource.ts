@@ -1,11 +1,4 @@
-/** What a drag from the window of another program holds: a file by its path, or a text. */
-type DraggedValue = Readonly<{
-    /** The path of the file. */
-    File: string;
-}> | Readonly<{
-    /** The text. */
-    Text: string;
-}>;
+import type { DraggedValue } from "./DraggedValue.ts";
 
 /** The window of another program, from which the driver drags. */
 export interface IDragSource {

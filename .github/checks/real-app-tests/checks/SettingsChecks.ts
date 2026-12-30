@@ -98,7 +98,7 @@ export const SettingsChecks: readonly ICheck[] = [
                 return [order, separator, clock].join() === "DayMonthYear,Hyphen,TwentyFourHours";
             });
             running.Kill();
-            await running.Ended;
+            await running.End();
             const next = await stage.Start(user);
             await OpenSetup(next);
             await next.Until("the form of dates", (wanted: string) =>

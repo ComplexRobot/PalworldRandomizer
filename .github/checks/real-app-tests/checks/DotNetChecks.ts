@@ -108,7 +108,7 @@ export const DotNetChecks: readonly ICheck[] = [
                 _installLimit);
             Assert.ok(InstalledDotNets(user).includes("older"), "the .NET of the running app");
             running.Kill();
-            await running.Ended;
+            await running.End();
             const next = await stage.Launch(user, { ...variables, ..._offline });
             await next.Phase("AppAnswered");
             await WaitForOnly(user, "the newest .NET alone", name => name !== "older");

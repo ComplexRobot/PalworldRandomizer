@@ -8,4 +8,5 @@ comments at the start of `linux/Probe.c`, `linux/DragSource.c` and `windows/Help
   open, and the driver then asks again.
 - Linux, the window of the drags writes the line `taken-over` once the window manager has taken a drag over. Only the
   driver under Mutter waits for it. The window also turns off `gdk_x11_window_set_frame_sync_enabled` for each of its
-  windows, because a drag under Mutter otherwise does not begin at times.
+  windows, because a drag under Mutter otherwise does not begin at times.- Windows, `B <number> <label>`: posts `WM_COMMAND` with the number of the button to the parent of the button, as the
+  clicked button does. `BM_CLICK` got lost in about 1 of 25 messages, those that were not the active window.

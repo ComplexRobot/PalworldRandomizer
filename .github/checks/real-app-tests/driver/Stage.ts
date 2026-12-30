@@ -99,10 +99,14 @@ export class Stage {
         return user;
     }
 
-    /** Starts the app for the user, and returns before its page shows. */
-    public async Launch(user: UserData, variables: Readonly<Record<string, string>> = {}): Promise<RunningApp> {
+    /**
+     * Starts the app for the user, and returns before its page shows. The start can ask for a window that does not
+     * show, as a shortcut of Windows can.
+     */
+    public async Launch(user: UserData, variables: Readonly<Record<string, string>> = {},
+        isHidden = false): Promise<RunningApp> {
         await this._shared?.Close();
-        const start = { User: user, Variables: variables };
+        const start = { User: user, Variables: variables, IsHidden: isHidden };
         const app = await (this._isApart ? this._machine.StartApart(start) : this._machine.Start(start));
         this._apps.push(app);
         return app;

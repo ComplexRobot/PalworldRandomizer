@@ -581,7 +581,11 @@ static BOOL ClickButton(const char *label) {
 
     if (found.dialogCount) EnumChildWindows(found.dialogs[0], FindButton, (LPARAM)&search);
 
-    if (search.button) PostMessageW(search.button, BM_CLICK, 0, 0);
+    // A click by BM_CLICK gets lost while the message is not the active window. This is what a clicked button sends.
+    if (search.button) {
+        PostMessageW(GetParent(search.button), WM_COMMAND, MAKEWPARAM(GetDlgCtrlID(search.button), BN_CLICKED),
+            (LPARAM)search.button);
+    }
 
     return search.button != NULL;
 }

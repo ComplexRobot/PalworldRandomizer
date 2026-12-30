@@ -55,8 +55,8 @@ export class WindowsApp extends RunningApp {
         const startTime = Date.now();
         const { User: user, Variables: variables } = start;
         // Windows finds the folder for the data of the app by the folder of the user.
-        const running = spawn(program, [], { stdio: ["ignore", "pipe", "pipe"], env: { ...process.env,
-            USERPROFILE: user.Home, LOCALAPPDATA: user.AllApps, ...variables } });
+        const running = spawn(program, [], { windowsHide: start.IsHidden, stdio: ["ignore", "pipe", "pipe"],
+            env: { ...process.env, USERPROFILE: user.Home, LOCALAPPDATA: user.AllApps, ...variables } });
         const app = new WindowsApp(running, spawn(helper, [], { stdio: ["pipe", "pipe", "inherit"] }), start,
             startTime);
         await app.Order("W", `${String(running.pid)}\n`);

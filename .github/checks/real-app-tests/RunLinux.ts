@@ -4,10 +4,27 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";
-import { AllChecks } from "./checks/AllChecks.ts";
+import { DotNetChecks } from "./checks/DotNetChecks.ts";
+import { FileChecks } from "./checks/FileChecks.ts";
 import { LinuxChecks } from "./checks/LinuxChecks.ts";
+import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
+import { SettingsChecks } from "./checks/SettingsChecks.ts";
+import { StartChecks } from "./checks/StartChecks.ts";
+import { WindowChecks } from "./checks/WindowChecks.ts";
 import { CheckRunner } from "./driver/CheckRunner.ts";
+import type { ICheck } from "./driver/ICheck.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
+
+/** Every check but those of .NET. */
+const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...FileChecks,
+    ...SettingsChecks, ...LinuxChecks];
+
+/**
+ * The checks under each window manager. Both run every check that gets input. No window manager changes the others, so
+ * each of those runs once, the long ones of .NET where fewer others run.
+ */
+const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([["xfwm4", _checks],
+    ["Mutter", [...DotNetChecks, ..._checks.filter(check => check.Kind !== "Apart")]]]);
 
 /** Runs the checks of the app with the native tools under the window manager. */
 async function RunLinux(program = "", tools = "", manager = ""): Promise<void> {
@@ -21,8 +38,7 @@ async function RunLinux(program = "", tools = "", manager = ""): Promise<void> {
 
     try {
         const runner = new CheckRunner(machine, Path.resolve(tools, "files"));
-        const results = await runner.Run([...AllChecks, ...LinuxChecks]
-            .filter(check => manager === "xfwm4" || check.Kind !== "Apart"));
+        const results = await runner.Run(_parts.get(manager) ?? []);
         ReportPart({ Part: `Real app on Linux under ${manager}`, Checks: results, Starts: runner.StartCount,
             StartLimit: 40, RepeatedInputs: runner.RepeatedInputs });
     } finally {

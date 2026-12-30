@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:
 import Path from "node:path";
 import { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
+import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { UserData } from "../driver/UserData.ts";
@@ -11,6 +12,7 @@ import { RunScript } from "../windows/RunScript.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
 import { BoxOf, DropFile } from "./DroppedFile.ts";
 import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
+import { WindowMoves } from "./WindowMoves.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -20,6 +22,9 @@ const _maximizeButton = 9;
 
 /** The class of the window that holds the snap layouts, and how far below the button the test looks for it. */
 const _snapLayouts = { Class: "Xaml_WindowedPopupClass", Distance: 100 } as const;
+
+/** How far below the top of the window a point lies in the maximize button of the window and of the maximized one. */
+const _sharedDepth = 14;
 
 /** The scale of the display one step above the usual one, as the step and as a factor. */
 const _largeDisplay = { Step: 1, Scale: 1.25 } as const;
@@ -185,6 +190,45 @@ export const WindowsChecks: readonly ICheck[] = [
         },
     },
     {
+        Name: "A shortcut that asks for a minimized window opens the app all the same",
+        Kind: "Apart",
+
+        /** Starts the app with that wish. */
+        async Run(stage) {
+            const running = await stage.Launch(stage.NewUserWithFiles(), {}, true);
+            await running.Phase("UIShown");
+            await new App(running).Window("the window", state => state.IsVisible && !state.IsMinimized
+                && state.IsPageInPlace);
+        },
+    },
+    {
+        Name: "Each click of a fast series on the maximize button counts, and the edge above it resizes the window",
+        Kind: "Window",
+
+        /** Clicks the part of the button that stays under the pointer, three times and then once. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
+            const [middle] = await app.Spot(".window-button", "Maximize");
+            const wide = await app.Page(() => screen.availWidth);
+            // The maximized window has the button as far from the right side of the screen.
+            const both = [Math.round((middle + wide - (left + width - middle)) / 2), top + _sharedDepth] as const;
+            await app.Input({ Move: both });
+            await app.Settled();
+            await app.Input(...[1, 2, 3].flatMap((): readonly InputStep[] => [{ Down: 1 }, { Up: 1 }]));
+            await app.Window("the maximized window after three clicks", state => state.IsMaximized
+                && state.IsPageInPlace);
+            await RequireMaximizePlace(app);
+            await app.Input({ Down: 1 }, { Up: 1 });
+            await app.Window("the window after the fourth click", state => !state.IsMaximized && state.IsPageInPlace);
+            await RequireMaximizePlace(app);
+            const moves = new WindowMoves(app, stage);
+            await moves.DragEdge("the edge above the maximize button", [middle, top + 2], [0, 10],
+                [left, top + 10, width, height - 10]);
+            await app.Input({ Up: 1 });
+        },
+    },
+    {
         Name: "A start takes another folder for its web view while the browser of a killed app hangs",
         Kind: "Apart",
 
@@ -197,7 +241,7 @@ export const WindowsChecks: readonly ICheck[] = [
             Assert.notEqual(browsers.length, 0, "the browser");
             await Promise.all(browsers.map(({ Id: id }) => running.Hold(id, true)));
             running.Process.kill();
-            await running.Ended;
+            await running.End();
             const next = await stage.Launch(user);
             await next.Phase("UIShown");
             Assert.deepEqual(readdirSync(WebViews(user)).toSorted(), ["1", "2"], "the folders of the web views");
@@ -217,7 +261,7 @@ export const WindowsChecks: readonly ICheck[] = [
             await running.Phase("UIShown");
             Assert.deepEqual(readdirSync(WebViews(user)), ["1"], "the folders after the power cut");
             running.Kill();
-            await running.Ended;
+            await running.End();
             await RemoveOnceFree(WebViews(user));
             mkdirSync(lock, { recursive: true });
             const next = await stage.Launch(user);
@@ -239,7 +283,7 @@ export const WindowsChecks: readonly ICheck[] = [
             Assert.ok(text.includes("WebView2 Runtime"), text);
             Assert.ok(text.includes("https://developer.microsoft.com/en-us/microsoft-edge/webview2"), text);
             await running.ClickMessageButton("OK");
-            await running.Ended;
+            await running.End();
             Assert.notEqual(running.Process.exitCode, 0, "the exit code");
         },
     },
@@ -255,7 +299,7 @@ export const WindowsChecks: readonly ICheck[] = [
             await running.Phase("AppAnswered");
             const [version = ""] = readdirSync(folder);
             running.Kill();
-            await running.Ended;
+            await running.End();
             const program = Path.join(folder, version, _programFile);
             await RemoveOnceFree(program);
             const next = await stage.Launch(user);

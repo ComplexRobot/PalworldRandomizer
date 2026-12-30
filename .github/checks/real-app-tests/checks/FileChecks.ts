@@ -44,6 +44,9 @@ export const FileChecks: readonly ICheck[] = [
             await ChooseFile(app, archive);
             await WaitForFiles(app, archive, "");
             await OpenDialog(app, GameFileNames.Mappings);
+            // The host answers the page during the dialog, or it would offer a restart after a while.
+            await app.System.EvaluateInApp(
+                "return String(await __TAURI_INTERNALS__.invoke('plugin:window|is_maximized', { label: 'main' }))");
             await app.Window("the folder of the archive in the dialog", state =>
                 state.Dialogs[0]?.Folder === user.GameFolder);
             await ChooseFile(app, mappings);
@@ -110,7 +113,7 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForFiles(app, archive, mappings);
             await WaitForToast(app, `${GameFileNames.Mappings} is not at its place anymore`);
             running.Kill();
-            await running.Ended;
+            await running.End();
             Assert.deepEqual(user.Settings("Setup.json"), user.GamePaths, "the settings after that start");
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
             const next = await stage.Start(user);
@@ -136,6 +139,24 @@ export const FileChecks: readonly ICheck[] = [
             await DropFile(stage, app, BoxOf("Archive"), "Archive");
             await WaitForFiles(app, file, file);
             await WaitForStatus(app, "is damaged or not the game's archive.");
+        },
+    },
+    {
+        Name: "The keys with which a browser reloads, prints and searches a page do nothing",
+        Kind: "Input",
+
+        /** Presses the keys and goes on typing. */
+        async Run(stage) {
+            const app = await stage.NewPage();
+            await app.Type("one");
+            await WaitForText(app, "one");
+            await app.Keys("F5");
+            await app.Shortcut("r", "p", "f");
+            await OpenTab(app);
+            await app.Type("two");
+            await WaitForText(app, "two");
+            Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 2, "the tabs");
+            Assert.equal(app.System.State.Dialogs.length, 0, "the open dialogs");
         },
     },
     {
