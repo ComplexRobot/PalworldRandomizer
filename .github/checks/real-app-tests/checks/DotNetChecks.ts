@@ -87,9 +87,6 @@ export const DotNetChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
-            await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(Limits.Load, "the share of the download on Setup", () =>
-                probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
             const longestTurn = await MeasureTurns(app);
             const told = WaitForToast(app, ".NET is installed");
             await WaitForInstallation(running, user);
@@ -165,7 +162,9 @@ export const DotNetChecks: readonly ICheck[] = [
             await LookFor("the damage in the error log", () => user.ErrorLog.includes(_damaged), () => user.ErrorLog,
                 Limits.Load);
             await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(Limits.Load, "the installation on Setup", () => probe.All(".dotnet-title").length > 0);
+            await app.UntilFor(Limits.Load, "the installation with the share of its download on Setup", () =>
+                probe.All(".dotnet-title").length > 0
+                && probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
         },
     },
     {

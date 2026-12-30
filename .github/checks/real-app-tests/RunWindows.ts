@@ -4,6 +4,7 @@
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
+import { PageChecks } from "./checks/PageChecks.ts";
 import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
@@ -17,7 +18,7 @@ import { WindowsMachine } from "./windows/WindowsMachine.ts";
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
     ["window", [...StartChecks, ...WindowChecks]],
     ["system", WindowsChecks],
-    ["files", [...RecoveryChecks, ...FileChecks]],
+    ["files", [...RecoveryChecks, ...PageChecks, ...FileChecks]],
     ["dotnet", [...DotNetChecks, ...SettingsChecks]],
 ]);
 

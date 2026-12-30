@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
 import { FileChecks } from "./checks/FileChecks.ts";
+import { PageChecks } from "./checks/PageChecks.ts";
 import { LinuxChecks } from "./checks/LinuxChecks.ts";
 import { RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
@@ -15,8 +16,8 @@ import { RunPart } from "./driver/RunPart.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
 
 /** Every check but those of .NET. */
-const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...FileChecks,
-    ...SettingsChecks, ...LinuxChecks];
+const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...PageChecks,
+    ...FileChecks, ...SettingsChecks, ...LinuxChecks];
 
 /**
  * The checks under each window manager. Both run every check that gets input. No window manager changes the others, so
