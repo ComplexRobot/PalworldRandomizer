@@ -490,7 +490,7 @@ jobs:
     steps:
       - *checkout
       - name: "Prepare: install the build tools of WebKitGTK"
-        timeout-minutes: 16
+        timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
       - name: "Prepare: download the crates of the native part"
@@ -515,7 +515,7 @@ jobs:
     steps:
       - *checkout
       - name: "Prepare: install the build tools of WebKitGTK"
-        timeout-minutes: 16
+        timeout-minutes: *linux-packages-minutes
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
       - name: "Prepare: install the Python packages from PyPI"
         timeout-minutes: 5
