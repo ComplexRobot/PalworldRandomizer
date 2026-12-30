@@ -7,8 +7,8 @@
 # A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. In
 # three rare cases a job starts again although a test of it failed:
 # - The machine died later. GitHub then lists no step of the job.
-# - The machine shut down during the step in which the test failed, because that step goes on after a failed test. GitHub
-#   then shows the step as canceled.
+# - The machine shut down during the step in which the test failed, because that step goes on after a failed test.
+#   GitHub then shows the step as canceled.
 # - The job depends on a job that starts again. GitHub then restarts both.
 # A job that got no machine starts again until GitHub refuses, which it does after 50 restarts of a run. For any other
 # reason a job starts again up to MOST_RESTARTS times, because a change can cause these too, for example when it fills
