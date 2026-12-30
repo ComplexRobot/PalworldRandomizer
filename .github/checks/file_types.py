@@ -10,18 +10,17 @@
 import posixpath
 
 from file_kinds import JAVASCRIPT, RENDERER, TYPESCRIPT, has_extension
-from git_command import git
+from git_command import SET, attribute_values, git
 from report import exit_if_any, report_any
 from text_files import ENCODING, NUL
 
 RENDERER_FOLDER = f"{RENDERER}/"
 ATTRIBUTES = ".gitattributes"
 
-# The attributes the check reads, and the values of the attribute text for a file declared text, a file declared
-# binary and a file no line covers.
+# The attributes the check reads, and the values of the attribute text for a file declared binary and a file no line
+# covers. A file declared text has the value SET.
 TEXT = "text"
 EOL = "eol"
-SET = "set"
 UNSET = "unset"
 UNSPECIFIED = "unspecified"
 
@@ -32,8 +31,7 @@ PROBES = ("catch-all-probe.no-file-type", "catch-all-probe")
 # The text and eol attributes that the .gitattributes files of HEAD give each path, by path and then by attribute.
 def attributes(paths):
     output = git("check-attr", "--source", "HEAD", "-z", "--stdin", TEXT, EOL, data=NUL.join(paths).encode(ENCODING))
-    fields = output.decode(ENCODING).split(NUL)
-    values = {(path, name): value for path, name, value in zip(fields[::3], fields[1::3], fields[2::3])}
+    values = {(path, name): value for path, name, value in attribute_values(output)}
     return {path: {name: values[path, name] for name in (TEXT, EOL)} for path in paths}
 
 

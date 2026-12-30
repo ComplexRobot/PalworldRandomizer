@@ -26,7 +26,7 @@ TEST_FILE = re.compile(rf"{re.escape(RENDERER)}/(([^/]+?)(?:/.*)?\.test\.(tsx?))
 # The name of a passed test at the top level of a TAP summary.
 PASSED = re.compile(r"^ok \d+ - (.*)$", re.MULTILINE)
 
-# The group in TestGroups.txt of the tests in each folder. Those of a folder without one are never left out.
+# The group in TestGroups.gitattributes of the tests in each folder. Those of a folder without one are never left out.
 FOLDER_GROUPS = {
     "Lint": "typescript-rules",
     "Notices": "license-notices",
@@ -100,9 +100,10 @@ def main():
 
     fail_on_any(problems(files, os.environ["LEFT_OUT"], os.environ["RUNNER_TEMP"]),
         "folders and kinds of TypeScript tests that did not run or did not pass",
-        "Read the step of each folder. A new folder needs a group in TESTS and SETS of test_groups.py, in "
-        "TestGroups.txt and in FOLDER_GROUPS of typescript_summaries.py, and in the job typescript-tests of tests.yml "
-        "its name in the condition and a step that runs typescript_tests.sh.")
+        "Read the step of each folder. A new folder needs a group in TESTS of test_groups.py, in the word "
+        "typescript-folders and behind its files in TestGroups.gitattributes, and in FOLDER_GROUPS of "
+        "typescript_summaries.py. In the job typescript-tests of tests.yml it needs its name in the condition and a "
+        "step that runs typescript_tests.sh.")
 
 
 if __name__ == "__main__":

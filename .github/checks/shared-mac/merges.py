@@ -37,9 +37,9 @@ class Merges(CoordinatorMerges):
         found = [(each, merges.get((MERGE_REFS.replace("*", str(each.number)), each.head))) for each in pull_requests]
         return [each.head for each, merge in found if merge is not None and not self._needs_mac(each, merge)]
 
-    # Whether the merge changes a file that the tests on macOS use by the entries of its first parent or by its own, or
-    # changes whether they use a file. Prints why at the first look. When either entries cannot be read, every changed
-    # file counts as used.
+    # Whether the merge changes a file that the tests on macOS use by the list of its first parent or by its own, or
+    # changes whether they use a file. Prints why at the first look. When either list cannot be read, every changed file
+    # counts as used.
     def _needs_mac(self, pull_request: PullRequest, merge: str) -> bool:
         if merge not in self._needed:
             print(f"#{pull_request.number} at {pull_request.head}, merged as {merge}:", flush=True)

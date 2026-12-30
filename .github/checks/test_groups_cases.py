@@ -1,6 +1,6 @@
 # Usage: python -B .github/checks/test_groups_cases.py, in a job of GitHub, in a checkout, with PyYAML from PyPI on the
 # PYTHONPATH.
-# Tests of test_groups.py and run_group.sh in small repos of their own, and of the entries and the jobs of the checkout.
+# Tests of test_groups.py and run_group.sh in small repos of their own, and of DATA and the jobs of the checkout.
 # Exits with 1 when one fails.
 import contextlib
 import io
@@ -11,7 +11,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from unittest import mock
 
 import test_groups
@@ -19,41 +19,49 @@ from file_kinds import RENDERER
 from git_command import git
 from macos_jobs import jobs_of
 from report import fail
-from test_groups import DATA, MAC, NONE, SETS, TESTS, files_and_patterns, groups_of, needed_groups, paths, read_entries
+from test_groups import ANY_FOLDER, DATA, MAC, NONE, TESTS, files_and_patterns, needed_groups, paths, read_uses
 from text_files import ENCODING
 from typescript_summaries import FOLDER_GROUPS, test_files
 
 SCRIPT = test_groups.__file__
 RUN_GROUP = ".github/checks/run_group.sh"
 AUTHOR = ("-c", "user.name=Cases", "-c", "user.email=cases@localhost")
-SMALL_DATA = f"""# Two headings.
-[App]
-App/ = browser desktop mac
-App/*.md App/*.txt = {NONE}
-Everything.txt = {" ".join(TESTS)}
-{DATA} = {NONE}
+SMALL_DATA = f"""# Two words, a folder and a kind of file.
+[attr]apps browser desktop mac
+[attr]{NONE}
+/App/** apps
+/App/*.md -browser -desktop -mac
+/App/*.txt -browser -desktop -mac
+/Everything.txt {" ".join(TESTS)}
+/{DATA} {NONE}
 
-[Rest]
-browser_* =
-    browser
-README.md = {NONE}
-*.settings = desktop mac format
+/browser_* browser
+/README.md {NONE}
+*.settings desktop mac format
 """
 FILES = {DATA: SMALL_DATA, "App/Page.ts": "1", "App/Notes.md": "2", "App/List.txt": "3", "Everything.txt": "4",
     "browser_page.py": "5", "README.md": "6"}
-# The patterns of the entries of the desktop group.
-DESKTOP_PATTERNS = ["App/", "Everything.txt", "*.settings"]
-# Texts of DATA that cannot be read, each with what the message about it names: a heading that stands twice, an entry
-# that does, an entry with an unknown group, as after a group went, one without a group, one with NONE beside a group,
-# one without an equals sign, as in the old form of DATA, and one without a heading.
+# The patterns of the lines for the desktop group.
+DESKTOP_PATTERNS = ["/App/**", "/Everything.txt", "*.settings"]
+# Texts of DATA that cannot be read, each with what the message about it names: a word that is defined twice, one with
+# the name of a group, a misspelled group, as after a group went, a value, a kind of file without a name, a word without
+# a group, a line with NONE beside a group, a kind of file with NONE, a word behind a minus, a path without its first
+# slash, the old form of DATA, a negative pattern, and a line that is too long, of which Git only warns.
 UNREADABLE = {
-    f"{SMALL_DATA}[App]\nNew.py = browser\n": "'App'",
-    f"{SMALL_DATA}README.md = browser\n": "'README.md'",
-    SMALL_DATA.replace("= desktop mac", "= desktops mac"): "*.settings",
-    f"{SMALL_DATA}New.py =\n": "New.py",
-    f"{SMALL_DATA}New.py = {NONE} browser\n": "New.py",
-    "[browser desktop]\nApp/\n\n[none]\nREADME.md\n": "App/",
-    "App/ = browser\n": "App/",
+    f"{SMALL_DATA}[attr]apps browser\n": "defines apps, a name that is taken",
+    f"{SMALL_DATA}[attr]browser desktop\n": "[attr]browser desktop, defines browser, a name that is taken",
+    SMALL_DATA.replace("s desktop mac format", "s desktops mac"): "*.settings desktops mac, must name groups or words, "
+        "but has desktops.",
+    f"{SMALL_DATA}/New.py browser=no\n": "/New.py browser=no, must name groups or words, but has browser=no.",
+    f"{SMALL_DATA}*.new\n": "*.new, must name groups or words, but has no name.",
+    f"{SMALL_DATA}[attr]empty\n": "[attr]empty, must name groups or words, but has no name.",
+    f"{SMALL_DATA}/New.py {NONE} browser\n": f"/New.py {NONE} browser, must have {NONE} alone",
+    f"{SMALL_DATA}*.md {NONE}\n": f"*.md {NONE}, must have {NONE} alone, behind a pattern that starts with /",
+    f"{SMALL_DATA}/App/Page.ts -apps\n": "/App/Page.ts -apps, takes away the word apps",
+    f"{SMALL_DATA}App/New.ts browser\n": "App/New.ts browser, must start with /",
+    "[App]\nApp/ = browser desktop\n": "Line 1, [App], must name groups or words",
+    f"{SMALL_DATA}!/App/Page.ts browser\n": "Line 13, !/App/Page.ts browser, starts with !",
+    f"{SMALL_DATA}/{'x' * 2048} browser\n": "Git says: warning: ignoring overly long attributes line 13",
 }
 
 # The files whose change can alter every choice, and those besides whose change can alter the tests of every group that
@@ -105,6 +113,17 @@ def groups_in(step):
 # Whether the step leaves itself out by the choice or removes files, which run_group.sh does for the other steps.
 def is_own_choice(step):
     return CONDITION_GROUP.search(step.get("if", "")) is not None or REMOVAL in step.get("run", "")
+
+
+# Two names of files that the pattern for a kind of file covers, in which each * stands for nothing or for some letters.
+def names_of_kind(pattern):
+    name = pattern.removeprefix(ANY_FOLDER)
+    return name.replace("*", ""), name.replace("*", "New")
+
+
+# What DATA of the checkout says, also about the files.
+def checkout_uses(files):
+    return read_uses(Path(DATA).read_text(encoding=ENCODING), files)
 
 
 # A repo with FILES, in which a case can merge a change.
@@ -165,11 +184,11 @@ class DecisionCases(RepoCase):
     def needs(self):
         return {path: groups for path, groups in needed_groups(self.folder, "HEAD")[0].items() if groups}
 
-    # Files of other groups and of none count for nothing, also a new one that an entry covers.
+    # Files of other groups and of none count for nothing, also a new one that a line covers.
     def test_files_of_other_groups_are_not_used(self):
         self.check_used([], {"README.md": None, "App/Notes.md": "changed", "browser_new.py": "new"})
 
-    # A file of the group counts, also a new one that an entry covers.
+    # A file of the group counts, also a new one that a line covers.
     def test_files_of_the_group_are_used(self):
         self.check_used(["App/New.ts", "App/Page.ts"], {"App/New.ts": "new", "App/Page.ts": "changed",
             "README.md": "changed"})
@@ -182,41 +201,41 @@ class DecisionCases(RepoCase):
     def test_a_used_file_that_goes_is_used(self):
         self.check_used(["App/Page.ts"], {"App/Page.ts": None})
 
-    # The first file for a pattern that covers no file yet counts, also in a folder whose entry leaves the group out.
+    # The first file for a pattern that covers no file yet counts, also in a folder whose line leaves the group out.
     def test_the_first_settings_file_is_used(self):
         self.check_used(["App/Notes.settings", "new.settings"], {"App/Notes.settings": "1", "new.settings": "1"},
             "format")
 
-    # A new file with an entry of its own counts for the groups of that entry alone.
-    def test_a_new_file_is_used_by_the_groups_of_its_entry(self):
-        self.merge({"New.py": "new", DATA: f"{SMALL_DATA}New.py = desktop\n"})
+    # A new file with a line of its own counts for the groups of that line alone.
+    def test_a_new_file_is_used_by_the_groups_of_its_line(self):
+        self.merge({"New.py": "new", DATA: f"{SMALL_DATA}/New.py desktop\n"})
         self.assertEqual({"New.py": {"desktop"}}, self.needs())
 
-    # An unchanged file counts for each group that its entry gains or loses, and for no other one.
-    def test_a_file_counts_for_the_groups_that_its_entry_gains_or_loses(self):
+    # An unchanged file counts for each group that its line gains or loses, and for no other one.
+    def test_a_file_counts_for_the_groups_that_its_line_gains_or_loses(self):
         for old, new in ((NONE, "desktop"), ("desktop", NONE), ("browser desktop", "browser")):
             with self.subTest(old=old, new=new):
-                self.commit({DATA: SMALL_DATA.replace(f"README.md = {NONE}", f"README.md = {old}")})
-                self.merge({DATA: SMALL_DATA.replace(f"README.md = {NONE}", f"README.md = {new}")})
+                self.commit({DATA: SMALL_DATA.replace(f"README.md {NONE}", f"README.md {old}")})
+                self.merge({DATA: SMALL_DATA.replace(f"README.md {NONE}", f"README.md {new}")})
                 self.assertEqual({"README.md": {"desktop"}}, self.needs())
 
-    # A changed file counts by the old entry too when the pull request takes the group from it.
-    def test_a_changed_file_counts_by_its_old_entry(self):
-        self.check_used(["App/Page.ts"], {DATA: f"{SMALL_DATA}App/Page.ts = {NONE}\n", "App/Page.ts": "changed"})
+    # A changed file counts by the old list too when the pull request takes the group from it.
+    def test_a_changed_file_counts_by_the_old_list(self):
+        self.check_used(["App/Page.ts"], {DATA: f"{SMALL_DATA}/App/Page.ts -desktop\n", "App/Page.ts": "changed"})
 
     # A change of DATA that leaves the groups of every file as they are counts for none.
     def test_a_changed_comment_in_the_data_is_not_used(self):
         self.merge({DATA: f"# Another comment.\n{SMALL_DATA}"})
         self.assertEqual({}, self.needs())
 
-    # A group that only the entries of the pull request name needs its tests for each file that they give it.
-    def test_a_new_group_uses_the_files_of_its_entries(self):
-        self.commit({DATA: SMALL_DATA.replace(" desktop", "")})
+    # A group that only the list of the pull request names needs its tests for each file that it gives the group.
+    def test_a_new_group_uses_the_files_of_its_lines(self):
+        self.commit({DATA: SMALL_DATA.replace(" -desktop", "").replace(" desktop", "")})
         self.check_used(["App/Base.ts", "App/Page.ts", "Everything.txt"], {DATA: SMALL_DATA})
 
     # When DATA cannot be read or is missing in the first parent or in the merge, every changed file counts for every
     # group. One warning names that commit.
-    def test_without_readable_entries_every_changed_file_is_used(self):
+    def test_without_a_readable_list_every_changed_file_is_used(self):
         for text in (*UNREADABLE, None):
             for old, new, commit in ((text, SMALL_DATA, "HEAD^1"), (SMALL_DATA, text, "HEAD")):
                 with self.subTest(text=text, commit=commit), contextlib.redirect_stdout(io.StringIO()) as log:
@@ -226,6 +245,25 @@ class DecisionCases(RepoCase):
                     self.assertEqual(1, log.getvalue().count("::warning::"))
                     self.assertIn(self.git("rev-parse", commit), log.getvalue())
                     self.commit({DATA: SMALL_DATA})
+
+    # Only the text of DATA decides. The attributes that the repo, the settings of its user and the computer give files
+    # change nothing. Neither do a setting that lets Git ignore the case of a path, one that hides a repo without files
+    # from it, and a variable that names another repo. Writes the attributes of the computer as root.
+    def test_other_attributes_and_settings_do_not_count(self):
+        other = "* -browser format\n[attr]apps format\n"
+        settings = (f"[core]\nattributesFile = {self.folder}/home/other\nignoreCase = true\n"
+            f"[init]\ntemplateDir = {self.folder}/home/template\n[safe]\nbareRepository = explicit\n")
+        self.commit({".gitattributes": other, ".git/info/attributes": other, "home/other": other,
+            "home/template/info/attributes": other, "home/.gitconfig": settings})
+        system = self.git("var", "GIT_ATTR_SYSTEM")
+        self.addCleanup(subprocess.run, ["sudo", "rm", "-f", system], check=True)
+        subprocess.run(["sudo", "tee", system], input=other, text=True, stdout=subprocess.DEVNULL, check=True)
+
+        with contextlib.chdir(self.folder), mock.patch.dict(os.environ, {"HOME": str(self.folder / "home"),
+            "GIT_ATTR_SOURCE": "HEAD", "GIT_DIR": str(self.folder / ".git")}):
+            groups = read_uses(SMALL_DATA, ["App/Page.ts", "app/Page.ts"]).groups
+
+        self.assertEqual({"App/Page.ts": {"browser", "desktop", "mac"}, "app/Page.ts": set()}, groups)
 
     # A commit that the repo does not hold is an error.
     def test_a_missing_commit_is_an_error(self):
@@ -247,8 +285,8 @@ class CommandCases(RepoCase):
             f"changed files. A change of these would have run them:\n{patterns}Left out: "))
         self.assertTrue(all(f"Left out: {tests}\n" in log for group, tests in TESTS.items() if group != "browser"))
 
-    # When the entries of the first parent cannot be read, the output names no group.
-    def test_decide_leaves_out_nothing_without_readable_entries(self):
+    # When DATA of the first parent cannot be read, the output names no group.
+    def test_decide_leaves_out_nothing_without_a_readable_list(self):
         self.commit({DATA: next(iter(UNREADABLE))})
         self.merge({DATA: SMALL_DATA})
         exit_code, log, outputs = self.run_script("decide")
@@ -271,7 +309,7 @@ class CommandCases(RepoCase):
 
         self.assertFalse(output.exists())
 
-    # The files of other groups and of none go, and so does one without an entry. Those of the group stay.
+    # The files of other groups and of none go, and so does one without a line. Those of the group stay.
     def test_remove_deletes_the_unused_files(self):
         self.commit({"New.py": "new"})
         exit_code, _, _ = self.run_script("remove", "desktop", GITHUB_ACTIONS="true")
@@ -286,33 +324,50 @@ class CommandCases(RepoCase):
                 self.assertEqual(1, self.run_script("remove", group, GITHUB_ACTIONS=actions)[0])
                 self.assertTrue(all((self.folder / path).exists() for path in FILES))
 
-    # The check passes when every file has an entry and every entry decides a file, but for one that starts with *.
+    # Runs the check on the texts, and checks that it fails with this start of an error.
+    def check_fails(self, error, texts):
+        self.commit(texts)
+        exit_code, log, _ = self.run_script("check")
+        self.assertEqual(1, exit_code)
+        self.assertIn(f"::error::{error}", log)
+        return log
+
+    # The check passes when every file has a line and every line counts, but for one for a kind of file.
     def test_check_passes(self):
         self.assertEqual(0, self.run_script("check")[0])
 
-    # The check names a file without an entry, DATA and every group and word to choose from.
-    def test_check_fails_on_a_file_without_an_entry(self):
-        self.commit({"New.py": "new"})
-        exit_code, log, _ = self.run_script("check")
-        self.assertEqual(1, exit_code)
-        self.assertIn(f"::error::1 files without an entry in {DATA}\nNew.py\n", log)
-        self.assertTrue(all(f"\n  {name}: " in log for name in (*TESTS, *SETS, NONE)))
+    # The check names a file without a line, also when a pattern for its kind covers it, and every group and word to
+    # choose from.
+    def test_check_fails_on_a_file_without_a_line(self):
+        log = self.check_fails(f"2 files without a line in {DATA}\nNew.py\nNew/First.settings\n", {"New.py": "new",
+            "New/First.settings": "new"})
+        self.assertTrue(all(f"\n  {group}: {tests}\n" in log for group, tests in TESTS.items()))
+        self.assertIn(f"\n  apps: browser desktop mac\n  {NONE}: none of these tests", log)
 
-    # The check names an entry whose file is gone, to be deleted, and apart from it one whose files a later entry
-    # decides, to be moved below that one.
-    def test_check_fails_on_an_entry_that_decides_no_file(self):
-        self.commit({"README.md": None, DATA: f"{SMALL_DATA}browser_page.* = {NONE}\n"})
-        exit_code, log, _ = self.run_script("check")
-        self.assertEqual(1, exit_code)
-        self.assertIn(f"::error::1 entries in {DATA} that cover no file\nREADME.md = {NONE}\nDelete each", log)
-        self.assertIn(f"decide its files\nbrowser_* = browser: browser_page.* = {NONE}\nMove each", log)
+    # The check names a line whose file is gone, and apart from it each line that changes nothing: one with a group that
+    # its file has already, one that takes away a group that it does not have, and one with NONE for a file with groups.
+    def test_check_fails_on_a_line_that_changes_nothing(self):
+        idle = ["/App/Page.ts browser", "/browser_page.py -mac", f"/Everything.txt {NONE}"]
+        log = self.check_fails(f"1 lines in {DATA} that cover no file\n/README.md {NONE}\nDelete each",
+            {"README.md": None, DATA: SMALL_DATA + "\n".join(idle)})
+        self.assertIn("\n".join([f"::error::3 lines in {DATA} that change nothing", *idle, "Delete each"]), log)
 
-    # The check names a group that no entry names, though one entry stands for all groups.
+    # The check names a word that lacks a group or has one too many, with that group, and one that no line has.
+    def test_check_fails_on_a_wrong_word(self):
+        words = f"[attr]all {' '.join(TESTS)}\n[attr]tests-run all\n[attr]unused browser\n"
+        log = self.check_fails(f"2 words in {DATA} with groups missing or too many\nall: ui\ntests-run: mac, ui\nAdd",
+            {"New.py": "new", DATA: f"{SMALL_DATA}{words.replace(' ui', '')}/New.py all -mac\n/New.py tests-run\n"})
+        self.assertIn(f"::error::1 words in {DATA} that no line has\nunused\n", log)
+
+    # The check names a file whose line only lists it, though no pattern for its kind gives it a group.
+    def test_check_fails_on_a_file_without_a_group_whose_line_has_no_name(self):
+        self.check_fails(f"1 files without a group whose line in {DATA} has no name\nNew.py\nWrite the groups",
+            {"New.py": "new", "New.settings": "new", DATA: f"{SMALL_DATA}/New.py\n/New.settings\n"})
+
+    # The check names a group that no line names, though a word stands for all groups.
     def test_check_fails_on_a_group_without_files(self):
-        self.commit({DATA: SMALL_DATA.replace(" shared-mac", "")})
-        exit_code, log, _ = self.run_script("check")
-        self.assertEqual(1, exit_code)
-        self.assertIn(f"::error::1 groups that no entry in {DATA} names\nshared-mac\n", log)
+        self.check_fails(f"1 groups that no line in {DATA} names\nshared-mac\n", {"New.py": "new",
+            DATA: f"{SMALL_DATA.replace(' shared-mac', '')}[attr]all {' '.join(TESTS)}\n/New.py all\n"})
 
     # The check fails with one error that says that DATA is missing.
     def test_check_fails_without_the_data(self):
@@ -321,8 +376,8 @@ class CommandCases(RepoCase):
         self.assertEqual((1, 1), (exit_code, log.count("::error::")))
         self.assertIn(f"::error::{DATA} is missing. ", log)
 
-    # The check fails with one error that names DATA and what cannot be read.
-    def test_check_fails_on_unreadable_entries(self):
+    # The check fails with one error that names DATA, the line that cannot be read and what is wrong with it.
+    def test_check_fails_on_an_unreadable_list(self):
         for text, fault in UNREADABLE.items():
             with self.subTest(text=text):
                 self.commit({DATA: text})
@@ -334,11 +389,13 @@ class CommandCases(RepoCase):
 
 # What run_group.sh does in a repo that holds the scripts too.
 class RunCases(RepoCase):
-    # Adds the scripts and the entries that they need to the repo.
+    # Adds the scripts and the lines that they need to the repo.
     def setUp(self):
         super().setUp()
         scripts = {path: Path(path).read_text(encoding=ENCODING) for path in (*SCRIPT_FILES, *RUN_FILES)}
-        self.commit({**scripts, ".gitattributes": "*.ts text\n*.md text\n", DATA: f"{SMALL_DATA}.git* = all\n"})
+        names = " ".join(TESTS)
+        self.commit({**scripts, ".gitattributes": "*.ts text\n*.md text\n",
+            DATA: f"{SMALL_DATA}/.github/** {names}\n/.gitattributes {names}\n"})
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
         self.temporary = temporary.name
@@ -369,7 +426,7 @@ class RunCases(RepoCase):
         self.assertNotIn("ran\n", log)
 
 
-# The entries and the jobs of the checkout.
+# DATA and the jobs of the checkout.
 class CheckoutCases(unittest.TestCase):
     # Reads the jobs once for each case.
     def setUp(self):
@@ -379,12 +436,21 @@ class CheckoutCases(unittest.TestCase):
 
     # A change of a file that the choice or the groups need runs every group that it can alter.
     def test_the_files_of_the_choice_run_every_group(self):
-        entries = read_entries(Path(DATA).read_text(encoding=ENCODING))
+        expected = {**dict.fromkeys(SCRIPT_FILES, {*TESTS}), **dict.fromkeys(RUN_FILES, {*TESTS} - {MAC})}
+        self.assertEqual(expected, checkout_uses([*expected]).groups,
+            f"The line of each in {DATA} must name these groups.")
 
-        for path, groups in (*((path, {*TESTS}) for path in SCRIPT_FILES),
-            *((path, {*TESTS} - {MAC}) for path in RUN_FILES)):
-            with self.subTest(path=path):
-                self.assertEqual(groups, groups_of(path, entries), f"The entry of {path} in {DATA} must name them.")
+    # A new file of each kind, such as settings or a project, runs the groups of its kind in each folder with files,
+    # whatever the lines of the folder take away.
+    def test_a_new_file_runs_the_groups_of_its_kind_in_each_folder(self):
+        tracked = {*paths(".", "ls-files", "-z")}
+        kinds = [line for line in checkout_uses([]).lines if not line.is_rooted()]
+        folders = {folder for path in tracked for folder in PurePosixPath(path).parents}
+        expected = {str(folder / name): kind.groups for folder in folders for kind in kinds
+            for name in names_of_kind(kind.pattern)}
+        found = checkout_uses([*expected]).groups
+        self.assertEqual({}, {path: groups - found[path] for path, groups in expected.items()
+            if path not in tracked and not groups <= found[path]}, f"{DATA} must give each new file these groups too.")
 
     # The jobs run every group but the one of the Mac.
     def test_every_group_has_a_job(self):
@@ -433,15 +499,16 @@ class CheckoutCases(unittest.TestCase):
 
     # Each test file of the renderer is used by the group of its folder, which would otherwise remove it unnoticed.
     def test_each_test_file_is_used_by_the_group_of_its_folder(self):
-        entries = read_entries(Path(DATA).read_text(encoding=ENCODING))
+        tracked = paths(".", "ls-files", "-z")
+        groups = checkout_uses(tracked).groups
 
-        for (folder, _), files in test_files(paths(".", "ls-files", "-z")).items():
+        for (folder, _), files in test_files(tracked).items():
             group = FOLDER_GROUPS.get(folder)
 
             with self.subTest(folder=folder):
                 self.assertIsNotNone(group, "The folder needs a group in FOLDER_GROUPS of typescript_summaries.py.")
-                self.assertEqual([], [file for file in files if group not in groups_of(f"{RENDERER}/{file}", entries)],
-                    f"The entry of each in {DATA} must name {group}.")
+                self.assertEqual([], [file for file in files if group not in groups[f"{RENDERER}/{file}"]],
+                    f"The line of each in {DATA} must name {group}.")
 
     # typescript_summaries.py gives each folder the group whose step runs its tests.
     def test_the_steps_run_the_groups_of_their_folders(self):
@@ -453,8 +520,8 @@ class CheckoutCases(unittest.TestCase):
     # The word typescript-folders stands for the group of each folder of the renderer but RULES_FOLDER.
     def test_the_word_for_the_folders_names_their_groups(self):
         self.assertEqual({group for folder, group in FOLDER_GROUPS.items() if folder != RULES_FOLDER},
-            {*SETS["typescript-folders"]},
-            "SETS of test_groups.py and FOLDER_GROUPS of typescript_summaries.py must name the same groups.")
+            checkout_uses([]).words["typescript-folders"],
+            f"{DATA} and FOLDER_GROUPS of typescript_summaries.py must name the same groups.")
 
 
 # Runs the cases, and says at the end what a failed one means.

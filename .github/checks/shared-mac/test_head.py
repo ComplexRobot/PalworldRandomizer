@@ -104,8 +104,8 @@ class HeadTest:
             subprocess.run(["bash", str(CHECKS_FOLDER / script), *arguments], cwd=folders.CHECKOUT,
                 timeout=DOWNLOAD_SECONDS)
 
-        # So a test fails when it needs a file whose entry does not name the Mac. The script comes from the checkout,
-        # because the pull request can change it together with the entries.
+        # So a test fails when it needs a file that the list does not give the Mac. The script comes from the checkout,
+        # because the pull request can change it together with the list.
         if (folders.CHECKOUT / TEST_GROUPS).exists():
             self._run_script(REMOVAL_SCRIPT, "remove", GROUP)
 

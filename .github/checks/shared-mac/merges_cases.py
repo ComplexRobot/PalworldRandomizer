@@ -18,9 +18,10 @@ from pull_request import PullRequest
 
 APP = "App/Main.rs"
 DOCUMENT = "README.md"
-GROUPS = f"[Files]\n{TEST_GROUPS} = none\nApp/ = desktop mac\n{DOCUMENT} = none\n"
-# Entries that nobody can read: those in the old form and those with a group that is not in TESTS of test_groups.py.
-UNREADABLE = ("[desktop mac]\nApp/\n", GROUPS.replace("desktop", "unknown"))
+GROUPS = f"/{TEST_GROUPS}\n/App/** desktop mac\n/{DOCUMENT}\n"
+# Lists that cannot be read: one in the old form, one with a group that is not in TESTS of test_groups.py, and one with
+# a line that is too long for Git, which leaves it out.
+UNREADABLE = ("[Files]\nApp/ = desktop mac\n", GROUPS.replace("desktop", "unknown"), f"{GROUPS}/{'x' * 2048} mac\n")
 
 
 # What Merges says of the pull requests in the repo.
@@ -68,18 +69,18 @@ class MergesCases(unittest.TestCase):
 
         return [each.number for each in pull_requests if each.head in heads], log.getvalue()
 
-    # A changed document and a new file whose entry does not name the Mac need none. A file that the Mac uses needs one,
-    # and so does one that it uses only before or only after the head changes the entries. The log names the entries or
+    # A changed document and a new file whose line does not name the Mac need none. A file that the Mac uses needs one,
+    # and so does one that it uses only before or only after the head changes the list. The log names the patterns or
     # the files once.
-    def test_the_files_decide_by_the_entries_of_the_base_and_the_head(self) -> None:
+    def test_the_files_decide_by_the_lists_of_the_base_and_the_head(self) -> None:
         pull_requests = [self.push(1, {DOCUMENT: "2"}), self.push(2, {"New.txt": "1",
-            TEST_GROUPS: f"{GROUPS}New.txt = desktop\n"}), self.push(3, {DOCUMENT: "2", APP: "2"}),
-            self.push(4, {TEST_GROUPS: "[Files]\n* = none\n", APP: "2"}),
-            self.push(5, {TEST_GROUPS: GROUPS.replace("none", "mac")})]
+            TEST_GROUPS: f"{GROUPS}/New.txt desktop\n"}), self.push(3, {DOCUMENT: "2", APP: "2"}),
+            self.push(4, {TEST_GROUPS: "/**\n", APP: "2"}),
+            self.push(5, {TEST_GROUPS: f"{GROUPS}/{DOCUMENT} mac\n"})]
         numbers, log = self.look(*pull_requests)
         self.assertEqual([1, 2], numbers)
         *left_out, third, fourth, fifth = log.split("#")[1:]
-        self.assertEqual([True] * 2, ["  App/\n" in text for text in left_out])
+        self.assertEqual([True] * 2, ["  /App/**\n" in text for text in left_out])
         self.assertEqual([True] * 3, [name in text for name, text in ((APP, third), (APP, fourth), (DOCUMENT, fifth))])
         self.assertEqual(([1, 2], ""), self.look(*pull_requests))
 
@@ -94,9 +95,9 @@ class MergesCases(unittest.TestCase):
         self.assertEqual([1], self.look(self.push(1, {DOCUMENT: "3"}))[0])
         self.assertEqual([], self.look(self.push(1, {APP: "3"}))[0])
 
-    # Nobody can read the entries of the head or of its base. The head needs a Mac, the look goes on with the next one,
+    # The list of the head or of its base cannot be read. The head needs a Mac, the look goes on with the next one,
     # and a warning names the commit.
-    def test_unreadable_entries_need_a_mac(self) -> None:
+    def test_an_unreadable_list_needs_a_mac(self) -> None:
         readable = self.base
 
         for text in UNREADABLE:

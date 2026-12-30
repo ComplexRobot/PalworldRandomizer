@@ -166,10 +166,11 @@ jobs:
         run: python -B .github/checks/system_checks.py "$RUNNER_OS" platform
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
-  # Decides which groups of tests the pull request leaves out, by the files that TestGroups.txt gives them. Every other
-  # job waits for it and starts only when it succeeded, so that no test runs for a pull request whose choice cannot be
-  # known. It first looks whether it can choose, and then sets its output, which names each left-out group in brackets.
-  # It decides only for a pull request, because the last commit alone does not show what a pushed branch changes.
+  # Decides which groups of tests the pull request leaves out, by the files that TestGroups.gitattributes gives them.
+  # Every other job waits for it and starts only when it succeeded, so that no test runs for a pull request whose choice
+  # cannot be known. It first looks whether it can choose, and then sets its output, which names each left-out group in
+  # brackets. It decides only for a pull request, because the last commit alone does not show what a pushed branch
+  # changes.
   test-choice:
     runs-on: ubuntu-latest
     name: Choice of the tests
