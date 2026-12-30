@@ -1,7 +1,7 @@
 import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
-import { DropText, RefusedFiles } from "../checks/DroppedFile.ts";
+import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
 import { PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
@@ -38,9 +38,6 @@ const _heightError = 2;
 
 /** The scale of the page after three presses of the key that enlarges it. */
 const _largeScale = 1.5;
-
-/** The dropped text. */
-const _droppedAddress = "http://127.0.0.1:9/";
 
 /** An archive whose name stands before those of both files of the game in the dialog. */
 const _firstArchive = "Another.pak";
@@ -203,16 +200,17 @@ export const MacChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "A text from another program changes neither the page nor its tabs",
+        Name: "A dropped address from another program changes neither the page nor its tabs",
         Kind: "Input",
 
         /** Drops an address, which a web view opens in the place of its page when nobody keeps it from that. */
         async Run(stage) {
             const app = await stage.NewPage();
             const pages = await app.Page(() => probe.Pages());
-            await DropText(stage.Source, app, _droppedAddress);
-            Assert.equal(await app.Page(() => probe.Pages()), pages, "the tabs after the drop");
-            await OpenTab(app);
+            await DropAddress(stage.Source, app, async () => {
+                Assert.equal(await app.Page(() => probe.Pages()), pages, "the tabs after the drop");
+                await OpenTab(app);
+            });
         },
     },
     {

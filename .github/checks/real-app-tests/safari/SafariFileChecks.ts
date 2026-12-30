@@ -1,6 +1,6 @@
 import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
-import { BoxOf, DropFrom, DropText } from "../checks/DroppedFile.ts";
+import { BoxOf, DropAddress, DropFrom } from "../checks/DroppedFile.ts";
 import { GameVersion, LoadedStatus, MoveToFile, WaitForFiles, WaitForStatus } from "../checks/PageSteps.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { ChordSteps } from "../driver/TypedText.ts";
@@ -19,9 +19,6 @@ const _firstArchive = "Another.pak";
 /** The milliseconds after which the key that closes the dialog counts as lost. */
 const _closeLimit = 600;
 
-/** The text that a check drops. */
-const _droppedAddress = "http://127.0.0.1:9/";
-
 /**
  * The checks of the files of the game in Safari: the drop, the dialog and .NET. Safari itself carries the files into
  * the page, opens the dialog with the types that the page names, and runs .NET in its WebAssembly, which no test of the
@@ -29,20 +26,18 @@ const _droppedAddress = "http://127.0.0.1:9/";
  */
 export const SafariFileChecks: readonly ISafariCheck[] = [
     {
-        Name: "Dropped files load, a dropped text changes nothing, and the browser keeps the icons of the archive",
+        Name: "Dropped files load, a dropped address changes nothing, and the browser keeps the icons of the archive",
 
-        /**
-         * Drops both files, and between them an address, which Safari opens in the place of the page unless the page
-         * takes the drop.
-         */
+        /** Drops both files, and between them the address of another page. */
         async Run(stage) {
             const { App: app, Source: source } = stage;
             await stage.Open();
             await DropFrom(source, app, stage.GameFile("Mappings"), BoxOf("Mappings"), "Mappings");
             await WaitForFiles(app, "", GameFileNames.Mappings);
-            await DropText(source, app, _droppedAddress);
-            await DropFrom(source, app, stage.GameFile("Archive"), BoxOf("Archive"), "Archive");
-            await WaitForFiles(app, GameFileNames.Archive, GameFileNames.Mappings);
+            await DropAddress(source, app, async () => {
+                await DropFrom(source, app, stage.GameFile("Archive"), BoxOf("Archive"), "Archive");
+                await WaitForFiles(app, GameFileNames.Archive, GameFileNames.Mappings);
+            });
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             const iconCount = await app.System.Evaluate(`return await new Promise((resolve, reject) => {
                 const opening = indexedDB.open("Palworld-Randomizer-Icons");
@@ -74,6 +69,7 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
                 HasWorked: () => browser.Dialog?.HasPathBox === false });
             await app.Window("the archive in the dialog", () => browser.Dialog?.File === GameFileNames.Archive
                 && browser.Dialog.IsReady);
+
             // macOS takes every file from the box for a path, so only the arrow keys show which files the dialog
             // refuses.
             for (const [key, file] of [["Up", _firstArchive], ["Down", GameFileNames.Archive]] as const) {

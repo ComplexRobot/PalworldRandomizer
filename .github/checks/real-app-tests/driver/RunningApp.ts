@@ -162,7 +162,7 @@ export abstract class RunningApp implements IDesktopSystem {
     public async Input(steps: readonly InputStep[]): Promise<void> {
         const orders = steps.map(step => this.OrderOf(step)).join(" ");
         this.Note(`input ${orders}`);
-        const wasOver = this.IsOver;
+        const { IsOver: wasOver } = this;
         await this.Order("I", `${orders}\n`).catch((error: unknown) => {
             if (wasOver || !this.IsOver) {
                 throw error;
@@ -219,8 +219,8 @@ export abstract class RunningApp implements IDesktopSystem {
             }
 
             return false;
-        }, () => `the phase ${name} for the time ${String(count)}: not within ${String(limit)} ms. The app wrote `
-            + this.Output);
+        }, () => [`the phase ${name} for the time ${String(count)}: not within ${String(limit)} ms. The app wrote`,
+            this.Output].join(" "));
     }
 
     /** Sends the order of the letter, and gives its answer. */

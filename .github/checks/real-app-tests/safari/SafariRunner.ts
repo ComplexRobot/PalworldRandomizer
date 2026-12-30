@@ -62,6 +62,10 @@ export class SafariRunner {
 
     /** Runs the checks, and gives the tries of each. Without Safari, none of them gets a try. */
     public async Run(checks: readonly ISafariCheck[]): Promise<readonly ICheckResult[]> {
+        if (checks.length === 0) {
+            return [];
+        }
+
         const start = performance.now();
         const starts = await this.RunAll([_start]);
         const hasSafari = starts.every(({ Tries: tries }) => tries.at(-1) === null);

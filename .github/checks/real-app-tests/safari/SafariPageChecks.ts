@@ -8,6 +8,12 @@ import { ClickNewTab, DockAndBringBack } from "./TabSteps.ts";
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
+/**
+ * What the app writes into its error log when a reload comes while the page still loads .NET. WebKit then ends the open
+ * downloads, and the page notes that before it goes away.
+ */
+const _canceledDownload = " failed 0 TypeError: Load failed";
+
 /** Waits in the page until it has drawn what it changed so far. */
 const _nextFrames = `await new Promise(resolve => {
         requestAnimationFrame(() => { requestAnimationFrame(resolve); });
@@ -18,6 +24,7 @@ const _nextFrames = `await new Promise(resolve => {
 export const SafariPageChecks: readonly ISafariCheck[] = [
     {
         Name: "Changed settings survive a reload, and with Auto-Restore Settings off a hard reload begins anew",
+        LoggedErrors: [_canceledDownload],
 
         /** Changes a number and a switch, and loads the page twice. */
         async Run(stage) {

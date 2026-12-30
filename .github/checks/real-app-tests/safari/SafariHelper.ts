@@ -86,8 +86,8 @@ export class SafariHelper {
         if (id === undefined) {
             this._onDialog(dialog);
         } else {
-            this._orders.Take({ Id: id, ...error !== undefined
-                && { Error: `The program beside Safari failed: ${error}` } });
+            const failure = error === undefined ? {} : { Error: `The program beside Safari failed: ${error}` };
+            this._orders.Take({ Id: id, ...failure });
         }
     }
 }

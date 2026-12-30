@@ -1,3 +1,4 @@
+import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { IDialog } from "../driver/IDialog.ts";
@@ -45,13 +46,15 @@ export async function WaitForFiles(app: App<ISystem>, ...paths: readonly string[
 }
 
 /**
- * Presses the arrow key in the open dialog until it names the file as its choice. The dialog can lose a key as long as
- * it is new, and one key more changes nothing when no file stands behind that one.
+ * Presses the arrow key in the open dialog until it names another choice, which has to be the file. The dialog can lose
+ * a key as long as it is new.
  */
 export async function MoveToFile(app: App<ISystem>, key: string, file: string, chosen: () => string | null | undefined,
     onRepeat: (problem: unknown) => void): Promise<void> {
-    await RepeatInput(app, { What: `${file} as the choice after the key ${key}`, Limit: _arrowLimit,
-        Send: () => app.Keys(key), HasWorked: () => chosen() === file }, onRepeat);
+    const before = chosen();
+    await RepeatInput(app, { What: `another choice than ${String(before)} after the key ${key}`, Limit: _arrowLimit,
+        Send: () => app.Keys(key), HasWorked: () => ![before, null, undefined].includes(chosen()) }, onRepeat);
+    Assert.equal(chosen(), file, `the choice after the key ${key}`);
 }
 
 /** Closes every toast, since one can cover what a check clicks. */

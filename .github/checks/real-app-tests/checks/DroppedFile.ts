@@ -1,3 +1,5 @@
+import Assert from "node:assert/strict";
+import { LocalServer } from "../../web-server/LocalServer.ts";
 import type { App } from "../driver/App.ts";
 import type { DraggedValue } from "../driver/DraggedValue.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
@@ -66,11 +68,8 @@ export function DropFile(stage: Stage, app: App, selector: string, box: string |
     return DropFrom(stage.Source, app, stage.OtherFile(), selector, box);
 }
 
-/**
- * Drops the text from the window of another program on the middle of the page, whose host may keep it from the page,
- * and returns once the drag has ended.
- */
-export async function DropText(source: IDragSource, app: App<ISystem>, text: string): Promise<void> {
+/** Drops the text from the window of another program on the middle of the page, and returns once the drag has ended. */
+async function DropText(source: IDragSource, app: App<ISystem>, text: string): Promise<void> {
     const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
     const goal = [Math.round(left + width / 2), Math.round(top + height / 2)] as const;
     await PickUp(source, app, { Text: text });
@@ -78,6 +77,26 @@ export async function DropText(source: IDragSource, app: App<ISystem>, text: str
     await app.Settled();
     await app.Input({ Up: 1 });
     await source.End();
+}
+
+/**
+ * Drops the address of a page on the app and then uses the app. Fails when the web view loads that page, which it does
+ * in the place of its own when nobody keeps the drop from it.
+ */
+export async function DropAddress(source: IDragSource, app: App<ISystem>, use: () => Promise<void>): Promise<void> {
+    let visitCount = 0;
+    const server = new LocalServer((_, response) => {
+        visitCount++;
+        response.end("<!DOCTYPE html><title>Another page</title>");
+    });
+
+    try {
+        await DropText(source, app, await server.Open());
+        await use();
+        Assert.equal(visitCount, 0, "the loads of the page whose address was dropped");
+    } finally {
+        server.Close();
+    }
 }
 
 /** Drops the value from the window of another program on the element of the class once the page hears it there. */
