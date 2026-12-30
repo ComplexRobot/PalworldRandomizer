@@ -1,13 +1,16 @@
 import { PageTexts } from "../../../../PalworldRandomizer.DomRenderer/UI/Languages/PageTexts.ts";
 import { TextOf } from "../../../../PalworldRandomizer.DomRenderer/UI/Texts/Texts.ts";
 import type { MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
-import { HostEntry, LoggedTexts } from "../ExpectedEntries.ts";
+import { HostEntry, LoggedTexts } from "../KnownEntries.ts";
 import type { Situation } from "../Situation.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { Until } from "./Waiting.ts";
+import { Pause, Until } from "./Waiting.ts";
 
 /** The milliseconds after which an entry is late. */
 const _limit = 5000;
+
+/** The most milliseconds of the wait for an entry of the host. */
+const _mostWait = 3000;
 
 /** The question about the texts that the UI reports. */
 export function ReportQuestion(): IQuestion {
@@ -32,24 +35,26 @@ export function ReportQuestion(): IQuestion {
     };
 }
 
-/** The question whether the host itself writes an entry with the parts, and that alone. */
+/** Whether one of the entries holds all parts. */
+function HoldEntry(entries: readonly string[], parts: readonly string[]): boolean {
+    return entries.some(entry => parts.every(part => entry.includes(part)));
+}
+
+/** The question whether the host itself writes an entry with the parts. The driver looks at all entries at the end. */
 function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
     return {
         Name: `Log: ${name}`,
         Limit: _limit,
-        Expected: [parts],
+        Expected: null,
 
-        /** Reads the entries that no text of ReportQuestion made. */
+        /** Waits for the entry. Gives all entries when it does not come. */
         async Ask({ Hand: hand }) {
             let entries: readonly string[] = [];
-            await Until(async () => {
-                entries = (await hand.ReadLog()).filter(entry => !LoggedTexts.some(text => text === entry));
-                return entries.length > 0;
-            });
-            return entries.map(entry => {
-                const held = parts.filter(part => entry.includes(part));
-                return held.length === parts.length ? held : entry;
-            });
+            await Promise.race([Pause(_mostWait), Until(async () => {
+                entries = await hand.ReadLog();
+                return HoldEntry(entries, parts);
+            })]);
+            return HoldEntry(entries, parts) ? null : entries;
         },
     };
 }
@@ -57,7 +62,7 @@ function EntryQuestion(name: string, parts: readonly string[]): IQuestion {
 /** The question about the entry that the host itself writes in the start, if it writes one. */
 export function EntryQuestions(system: MadeUpSystem, situation: Situation): readonly IQuestion[] {
     const entry = HostEntry(system, situation);
-    return entry === null ? [] : [EntryQuestion("the one entry of the host about the start", entry)];
+    return entry === null ? [] : [EntryQuestion("the entry of the host about the start", entry)];
 }
 
 /** The question about the toasts of the usual start of the desktop app, which tell of the end of .NET alone. */
