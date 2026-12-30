@@ -153,6 +153,8 @@ export class WindowMoves {
         const start = PlaceOf(await this._app.Settled()).join();
         const [right, down] = [Math.sign(way[0]) * _firstMove, Math.sign(way[1]) * _firstMove];
         await this._app.Input({ Move: from }, { Down: 1 });
+        // Windows tells that it took over. It would count the way of the edge only from a later point.
+        await this._app.Window(`${what}: the start of the drag by the system`, state => state.IsDragged !== false);
         await this._app.Settled();
         // Mutter takes the drag only while the pointer is near the press.
         await this.MoveUntil(`${what}: the first move of the edge`, [from[0] + right, from[1] + down], Limits.Step,

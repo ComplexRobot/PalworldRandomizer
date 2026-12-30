@@ -10,7 +10,7 @@ import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { RunScript } from "../windows/RunScript.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
-import { BoxOf, DropFile } from "./DroppedFile.ts";
+import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
 import { WindowMoves } from "./WindowMoves.ts";
 
@@ -41,6 +41,9 @@ const _programFile = "PalworldRandomizer.AppProcess.exe";
 
 /** What the error log says about a file that the app cannot remove. */
 const _notRemoved = "The app cannot remove";
+
+/** What it says without WebView2. */
+const _noWebView = "Could not find the webview runtime";
 
 /** The app with what only Windows offers. */
 function OnWindows(app: App): WindowsApp {
@@ -139,6 +142,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "On a display with a larger scale, the window fits the screen and a dropped file finds its box",
         Kind: "Window",
+        LoggedErrors: [RefusedFiles],
 
         /** Starts the app at the scale. */
         async Run(stage) {
@@ -284,6 +288,7 @@ export const WindowsChecks: readonly ICheck[] = [
     {
         Name: "Without WebView2, the app says what is missing and where to get it",
         Kind: "Apart",
+        LoggedErrors: [_noWebView],
 
         /** Has the app look for WebView2 in an empty folder. */
         async Run(stage) {

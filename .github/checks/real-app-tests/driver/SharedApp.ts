@@ -51,6 +51,9 @@ export class SharedApp implements ISharedApp {
     /** The app, or null while none runs. */
     private _app: IOpenApp | null = null;
 
+    /** What the error log may hold because of the last check. */
+    private _loggedErrors: readonly string[] = [];
+
     /** The number of starts so far. */
     private _startCount = 0;
 
@@ -73,7 +76,7 @@ export class SharedApp implements ISharedApp {
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
-        this.Problems().forEach(this._takeProblem);
+        this._app?.Stage.Problems(this._loggedErrors).forEach(this._takeProblem);
 
         if (open === null || !await IsAsAtStart(open)) {
             await this.Close();
@@ -91,16 +94,21 @@ export class SharedApp implements ISharedApp {
         return app;
     }
 
-    /** What went wrong in the app since the last look, as Stage.Problems tells it. */
-    public Problems(loggedErrors?: readonly string[]): readonly string[] {
-        return this._app?.Stage.Problems(loggedErrors) ?? [];
+    /**
+     * What went wrong in the app during a check, as Stage.Problems tells it. The log may hold these texts because of the
+     * check, and those of the check before, because the app can write an entry late.
+     */
+    public Problems(loggedErrors: readonly string[] = []): readonly string[] {
+        const expected = [...this._loggedErrors, ...loggedErrors];
+        this._loggedErrors = loggedErrors;
+        return this._app?.Stage.Problems(expected) ?? [];
     }
 
     /** ISharedApp. */
     public async Close(): Promise<void> {
         const stage = this._app?.Stage;
         this._app = null;
-        (await stage?.Close())?.forEach(this._takeProblem);
+        (await stage?.Close(this._loggedErrors))?.forEach(this._takeProblem);
     }
 
     /** Starts the app. */
