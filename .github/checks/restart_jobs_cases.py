@@ -62,9 +62,9 @@ class Attempts:
     def runs(self):
         return job_runs(self.jobs, self.count(), lambda job: self.messages.get(job, []))
 
-    # The names of the jobs that start again.
-    def restarted(self):
-        return [run.name for run in restarts(self.runs())]
+    # The names of the jobs that start again after an attempt with this conclusion.
+    def restarted(self, conclusion="failure"):
+        return [run.name for run in restarts(self.runs(), conclusion)]
 
 
 # Which jobs of a run start again.
@@ -86,12 +86,25 @@ class RestartCases(unittest.TestCase):
             with self.subTest(job=job):
                 self.assertEqual([], Attempts().add(("Job", *job)).restarted())
 
-    # Somebody or a newer push canceled the run. Nothing starts again, not even a job that had failed before.
+    # Somebody or a newer push canceled the run. Nothing starts again, not even a job that had failed before. GitHub
+    # gives no message when the other job still waited for one that it needs.
     def test_a_canceled_run_stays_canceled(self):
-        for message in (CANCELED, REPLACED):
-            with self.subTest(message=message):
-                run = Attempts().add(("Failed", "failure", NOT_READY), ("Canceled", "cancelled", [], message))
-                self.assertEqual([], run.restarted())
+        for messages in ([CANCELED], [REPLACED], []):
+            with self.subTest(messages=messages):
+                run = Attempts().add(("Failed", "failure", NOT_READY), ("Canceled", "cancelled", [], *messages))
+                self.assertEqual([], run.restarted("cancelled"))
+
+    # Somebody canceled the run while only a job ran that goes on after that.
+    def test_a_canceled_run_without_a_canceled_job_stays_canceled(self):
+        run = Attempts().add(("Failed", "failure", NOT_READY), ("Passed", "success", READY))
+        self.assertEqual([], run.restarted("cancelled"))
+
+    # The tests of one job hang until its time limit, for which GitHub can call the whole run canceled. The other job
+    # still starts again.
+    def test_a_time_limit_cancels_no_run(self):
+        run = Attempts().add(("Hung", "cancelled", [*READY, ("Tests", "cancelled")], LIMIT),
+            ("Job", "failure", NOT_READY))
+        self.assertEqual(["Job"], run.restarted("cancelled"))
 
     # A job that fails before its tests each time starts again MOST_RESTARTS times.
     def test_the_restarts_of_a_job_that_had_a_machine_are_limited(self):
@@ -120,17 +133,16 @@ class RestartCases(unittest.TestCase):
     # One request restarts all failed jobs, unless one of them must stay. Then it restarts one job.
     def test_a_job_whose_test_failed_is_not_in_the_request(self):
         run = Attempts().add(("One", "failure", NOT_READY), ("Two", "failure", NOT_READY)).runs()
-        self.assertEqual("actions/runs/5/rerun-failed-jobs", request_for(RUN, restarts(run), run))
+        self.assertEqual("actions/runs/5/rerun-failed-jobs", request_for(RUN, restarts(run, "failure"), run))
         run = Attempts().add(("Red", "failure", TEST_FAILED), ("Two", "failure", NOT_READY)).runs()
-        self.assertEqual("actions/jobs/2/rerun", request_for(RUN, restarts(run), run))
+        self.assertEqual("actions/jobs/2/rerun", request_for(RUN, restarts(run, "failure"), run))
 
 
 # When the script sends the request.
 class RequestCases(unittest.TestCase):
     # Runs the script on the first attempt of a run with the job, while GitHub answers with the fields in the place of
     # the usual ones. Returns the paths that the script posted to.
-    def posted(self, job=("Job", "failure", NOT_READY), conclusion="failure", newest=1, commit=COMMIT,
-        states=("active",)):
+    def posted(self, job=("Job", "failure", NOT_READY), newest=1, commit=COMMIT, states=("active",)):
         run = Attempts().add(job)
         posted = []
         left = [*states]
@@ -147,9 +159,10 @@ class RequestCases(unittest.TestCase):
             if path == f"actions/workflows/{WORKFLOW}":
                 return [left.pop(0) if len(left) > 1 else left[0]]
 
-            fields = [WORKFLOW, conclusion] if ".workflow_id" in arguments[-1] else [newest, "agent/change", COMMIT]
             heads = [["refs/heads/agent/change", commit], ["refs/heads/agent/change-2", COMMIT]]
-            return {f"actions/runs/{RUN}": fields, f"actions/runs/{RUN}/jobs?filter=all": run.jobs,
+            return {f"actions/runs/{RUN}/attempts/1": [WORKFLOW, "failure"],
+                f"actions/runs/{RUN}/attempts/1/jobs": run.jobs,
+                f"actions/runs/{RUN}": [newest, "agent/change", COMMIT],
                 "git/matching-refs/heads/agent/change": heads}[path]
 
         with (mock.patch.object(restart_jobs, "github", answer), mock.patch.object(restart_jobs.time, "sleep"),
@@ -166,7 +179,7 @@ class RequestCases(unittest.TestCase):
 
     # The run was canceled, somebody restarted it already, or the branch has a newer commit.
     def test_a_run_that_is_over_stays_as_it_is(self):
-        for change in ({"conclusion": "cancelled"}, {"newest": 2}, {"commit": "newer"},
+        for change in ({"job": ("Job", "cancelled", [], CANCELED)}, {"newest": 2}, {"commit": "newer"},
             {"job": ("Job", "failure", TEST_FAILED)}):
             with self.subTest(change=change):
                 self.assertEqual([], self.posted(**change))

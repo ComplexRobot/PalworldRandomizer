@@ -26,7 +26,8 @@ FIRST_STEP = "Set up job"
 MOST_RESTARTS = 2
 
 # The conclusions of a job or a step that ended without success. A job that ran into its time limit is canceled too.
-FAILURES = ("failure", "cancelled", "timed_out")
+CANCELED_END = "cancelled"
+FAILURES = ("failure", CANCELED_END, "timed_out")
 
 # What the annotations of a job say when somebody or a newer push canceled its run.
 CANCELED = ("The run was canceled by", "Canceling since a higher priority waiting request")
@@ -56,23 +57,28 @@ MACHINE_REASONS = {"The job was not acquired by Runner": Reason.NO_MACHINE,
 
 
 # One run of a job: its name, its end, the ID of its copy in the newest attempt that lists it, whether that is the
-# attempt that ended, whether it failed, its steps and the messages of its annotations.
+# attempt that ended, its conclusion, its steps and the messages of its annotations.
 class JobRun(NamedTuple):
     name: str
     ended: str
     job: int
     is_current: bool
-    has_failed: bool
+    conclusion: str
     steps: list[dict]
     messages: list[str]
 
-    # Whether somebody or a newer push canceled the job.
+    # Whether the job ended without success.
+    def has_failed(self):
+        return self.conclusion in FAILURES
+
+    # Whether somebody or a newer push canceled the job. GitHub says nothing about a job that still waited for others.
     def is_canceled(self):
-        return any(text in message for text in CANCELED for message in self.messages)
+        return self.conclusion == CANCELED_END and not self.messages or any(text in message for text in CANCELED
+            for message in self.messages)
 
     # Why the job starts again, or None when it passed, a test of it failed or somebody canceled it.
     def reason(self):
-        if not self.has_failed or self.is_canceled():
+        if not self.has_failed() or self.is_canceled():
             return None
 
         reasons = (reason for text, reason in MACHINE_REASONS.items() if any(text in each for each in self.messages))
@@ -87,7 +93,7 @@ def ended_before_tests(steps):
         for step in ordered[:len(before) + 1])
 
 
-# The runs of the jobs, from GitHub's list of the jobs of all attempts of a run and a function that gives the messages
+# The runs of the jobs, from GitHub's lists of the jobs of all attempts of a run and a function that gives the messages
 # of a job by its ID. An attempt also lists each job that it did not run again, as a copy with a new ID, the old name
 # and end and no annotations.
 def job_runs(jobs, attempt, messages_of):
@@ -96,17 +102,24 @@ def job_runs(jobs, attempt, messages_of):
     for job in sorted(jobs, key=lambda job: job["run_attempt"]):
         copies.setdefault((job["name"], job["completed_at"]), []).append(job)
 
-    return [JobRun(name, ended, same[-1]["id"], same[-1]["run_attempt"] == attempt, same[-1]["conclusion"] in FAILURES,
+    return [JobRun(name, ended, same[-1]["id"], same[-1]["run_attempt"] == attempt, same[-1]["conclusion"],
         same[-1]["steps"], messages_of(same[0]["id"]) if same[-1]["conclusion"] in FAILURES else [])
         for (name, ended), same in copies.items()]
 
 
-# The jobs of the attempt that start again, the one that ended first in front, by the runs of all its jobs. Without any
-# when the run was canceled.
-def restarts(runs):
+# Whether somebody or a newer push canceled the attempt with this conclusion and these jobs. GitHub also calls a run
+# canceled in which one job got no machine or ran into its time limit.
+def is_run_canceled(conclusion, current):
+    return any(job.is_canceled() for job in current) or conclusion == CANCELED_END and all(job.conclusion
+        != CANCELED_END for job in current)
+
+
+# The jobs that start again after the attempt with this conclusion, the one that ended first in front, by the runs of
+# all jobs. None does when the attempt was canceled.
+def restarts(runs, conclusion):
     current = [run for run in runs if run.is_current]
 
-    if any(run.is_canceled() for run in current):
+    if is_run_canceled(conclusion, current):
         return []
 
     limited = [run.name for run in runs if run.reason() not in (None, Reason.NO_MACHINE)]
@@ -118,7 +131,7 @@ def restarts(runs):
 # start them all. The one for all failed jobs would also restart those that must stay. Then only the first one starts,
 # and the next one follows when the run ends again.
 def request_for(run, chosen, runs):
-    is_all = len(chosen) == sum(job.is_current and job.has_failed for job in runs)
+    is_all = len(chosen) == sum(job.is_current and job.has_failed() for job in runs)
     return f"actions/runs/{run}/rerun-failed-jobs" if is_all else f"actions/jobs/{chosen[0].job}/rerun"
 
 
@@ -171,21 +184,19 @@ def obstacle(run, attempt):
 
 # Starts the jobs of the run again that ended without a result, or says why not.
 def main(run, attempt):
-    workflow, conclusion = github(f"actions/runs/{run}", "--jq", "(.workflow_id, .conclusion) | tojson")
-
-    if conclusion == "cancelled":
-        print("The run was canceled. Nothing starts again.")
-        return
-
-    runs = job_runs(github(f"actions/runs/{run}/jobs?filter=all", "--paginate", "--jq", ".jobs[] | tojson"), attempt,
-        messages)
+    # GitHub fails at a request for the jobs of all attempts at once when a run has many.
+    jobs = [job for number in range(1, attempt + 1) for job in github(f"actions/runs/{run}/attempts/{number}/jobs",
+        "--paginate", "--jq", ".jobs[] | tojson")]
+    runs = job_runs(jobs, attempt, messages)
 
     for job in runs:
-        if job.is_current and job.has_failed:
+        if job.is_current and job.has_failed():
             reason = job.reason()
             print(f"{job.name}: {reason.value if reason else 'a test failed, or somebody canceled it'}.")
 
-    chosen = restarts(runs)
+    workflow, conclusion = github(f"actions/runs/{run}/attempts/{attempt}", "--jq",
+        "(.workflow_id, .conclusion) | tojson")
+    chosen = restarts(runs, conclusion)
 
     if not chosen:
         print("Nothing starts again.")

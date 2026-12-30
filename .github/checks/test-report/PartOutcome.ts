@@ -26,7 +26,7 @@ function DescribeCheck(check: ICheckResult): string {
     return [`- ${check.Name}`, ...tries.length === 0 ? ["    Did not run."] : tries].join("\n\n");
 }
 
-/** The heading with the checks below it, or nothing when there are none. */
+/** The heading with the checks below it, or nothing without a check. */
 function DescribeChecks(heading: string, checks: readonly ICheckResult[]): readonly string[] {
     return checks.length === 0 ? [] : [`#### ${heading}`, ...checks.map(DescribeCheck)];
 }
