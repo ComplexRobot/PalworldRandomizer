@@ -15,12 +15,19 @@ const _entries: Readonly<Partial<Record<Situation, readonly string[]>>> = {
     FileForDotNet: ["failed to read directory"],
     HeldWebView: ["The app cannot remove", "lockfile"],
     CrashingDotNet: [_ended, "Unhandled exception", "MissingHook.dll", "   at "],
-    NoWorker: ["WorkerFailed"],
-    UselessWorker: ["NotIsolated"],
-    NoDotNet: ["dotnet.js"],
+    NoWorker: ["TypeError", "IsolationWorker.js"],
+    UselessWorker: ["still not cross-origin isolated"],
+    NoDotNet: ["TypeError", "module"],
     NoMemory: ["could not allocate memory"],
     BrokenDotNet: ["The made-up .NET does not start."],
 };
+
+/**
+ * The entries of Chromium about the files that the page could not open for .NET: the two of the visit before, for which
+ * the browser first needs the permission of the user, and the archive that a question removes. The other browsers hand
+ * the page a file that .NET reads itself.
+ */
+const _unopened: readonly (readonly string[])[] = [["NotAllowedError"], ["NotAllowedError"], ["NotFoundError"]];
 
 /** The entry that the host itself writes in the start, as the texts that it holds, or null when it writes none. */
 export function HostEntry(system: MadeUpSystem, situation: Situation): readonly string[] | null {
@@ -34,5 +41,8 @@ export function HostEntry(system: MadeUpSystem, situation: Situation): readonly 
 /** Each entry that the error log has to hold after the start, as the texts that it holds. */
 export function ExpectedEntries(system: MadeUpSystem, situation: Situation): readonly (readonly string[])[] {
     const entry = HostEntry(system, situation);
-    return [...situation === "Usual" ? LoggedTexts.map(text => [text]) : [], ...entry === null ? [] : [entry]];
+    return [
+        ...situation === "Usual" ? LoggedTexts.map(text => [text]) : [],
+        ...situation === "Usual" && system === "Chromium" ? _unopened : [], ...entry === null ? [] : [entry],
+    ];
 }

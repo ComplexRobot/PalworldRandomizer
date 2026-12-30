@@ -141,15 +141,18 @@ function ReadMessage(text: string): INumberedMessage {
     return message;
 }
 
+/** Whether the app has ended, by itself or by a signal. */
+function HasEnded(app: ChildProcess): boolean {
+    return app.exitCode !== null || app.signalCode !== null;
+}
+
 /** Waits until the app ends, which the page asked its window for. Tells of an end that is late or has an error code. */
 async function EndProblems(app: ChildProcess): Promise<readonly string[]> {
-    const hasEnded = () => app.exitCode !== null || app.signalCode !== null;
-
-    if (!hasEnded()) {
+    if (!HasEnded(app)) {
         await Promise.race([once(app, "exit"), Pause(_endLimit, null, { ref: false })]);
     }
 
-    if (!hasEnded()) {
+    if (!HasEnded(app)) {
         return [`The app still ran ${String(_endLimit)} ms after its window closed.`];
     }
 

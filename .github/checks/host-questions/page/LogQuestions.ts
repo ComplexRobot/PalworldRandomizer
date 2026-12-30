@@ -18,7 +18,9 @@ export function ReportQuestion(): IQuestion {
         /** Reports both texts and reads the log. */
         async Ask({ Host: host, Hand: hand }) {
             const before = await hand.ReadLog();
-            LoggedTexts.forEach(host.ReportError);
+            LoggedTexts.forEach(text => {
+                host.ReportError(text);
+            });
             let entries = await hand.ReadLog();
 
             while (entries.length < before.length + LoggedTexts.length) {

@@ -71,8 +71,8 @@ export class BrowserDriver implements IHostDriver {
     }
 
     /**
-     * Opens the page in a new profile, for the usual start after a visit before, and settles once the browser ended. The
-     * log holds the entries of both visits.
+     * Opens the page in a new profile, for the usual start after a visit before, and settles once the browser ended.
+     * The log holds the entries of both visits.
      */
     public async Ask(situation: Situation): Promise<IStartOutcome> {
         this._files.Restore();
