@@ -8,7 +8,8 @@ const _summaryVariable = "GITHUB_STEP_SUMMARY";
 /**
  * Writes what the part did into the log and into the summary of the run. Throws an error, which fails the job when
  * nothing catches it, if a check failed or ran too often, if no check ran, or if the part started more pages or apps
- * than its limit. Call it once, after the last try of the last check.
+ * than its limit. Throws one before it writes anything if the environment names no file for the summary, as outside a
+ * job of GitHub Actions. Call it once, after the last try of the last check.
  */
 export function ReportPart(report: IPartReport, environment: Readonly<NodeJS.ProcessEnv> = process.env): void {
     const summary = environment[_summaryVariable];

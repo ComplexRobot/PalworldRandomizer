@@ -1,36 +1,28 @@
 # Usage: python3 -B .github/checks/restart_jobs.py <run> <attempt>, in restart-jobs.yml, with GH_TOKEN and
 # GITHUB_REPOSITORY in the environment. The attempt of the run has ended.
-# Starts the jobs of the run again that ended without a result for a reason of their machine: a job that got no machine
-# or lost it, and one that failed or hung before its first test. A job tells by its steps whether its tests had begun: a
-# step whose name starts with PREPARATION comes before them, and so does GitHub's own FIRST_STEP. Any other step is a
-# test, also one that compiles, because a change can break it.
+# Starts the jobs of the run again that ended without a result because of their machine: a job that got no machine, one
+# that lost it, also in the middle of its tests, and one that failed or hung before its first test. A job tells by its
+# steps whether its tests had begun: a step whose name starts with PREPARATION comes before them, and so does GitHub's
+# own FIRST_STEP. Any other step is a test, also one that compiles, because a change can break it.
+# A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. Of
+# a machine that died GitHub lists no step, so such a job starts again whatever its tests had shown.
 # A job that got no machine starts again until GitHub refuses, which it does after 50 restarts of a run. For any other
 # reason a job starts again up to MOST_RESTARTS times, because a change can cause these too, for example when it fills
-# the memory of the machine. A job whose test failed stays as it is.
+# the memory of the machine.
 # Leaves the run alone when somebody or a newer push canceled it, when it has a newer attempt and when its branch is
 # gone or has a newer commit. Waits while the workflow of the run is off, as during a landing, because GitHub restarts
 # nothing then. Fails when that lasts longer than OFF_MINUTES or when a request fails again and again.
-import enum
-import itertools
 import json
 import os
 import subprocess
 import sys
 import time
-from typing import NamedTuple
 
+from job_result import CANCELED_END, job_results, tells_cancel
 from report import fail, print_warning
+from restart_reason import RestartReason
 
-PREPARATION = "Prepare: "
-FIRST_STEP = "Set up job"
 MOST_RESTARTS = 2
-
-# The conclusions of a job or a step that ended without success. A job that ran into its time limit is canceled too.
-CANCELED_END = "cancelled"
-FAILURES = ("failure", CANCELED_END, "timed_out")
-
-# What the annotations of a job say when somebody or a newer push canceled its run.
-CANCELED = ("The run was canceled by", "Canceling since a higher priority waiting request")
 
 # The seconds before a restart, in which a fault of GitHub or the network can end, those between two looks at a workflow
 # that is off, and the minutes after which the wait for it ends.
@@ -42,102 +34,31 @@ OFF_MINUTES = 60
 REQUEST_SECONDS = 180
 RETRY_SECONDS = (10, 60)
 
-
-# Why a job starts again.
-class Reason(enum.Enum):
-    NO_MACHINE = "got no machine"
-    LOST_MACHINE = "lost its machine"
-    NO_TEST = "ended before its first test"
+NOTHING = "Nothing starts again."
 
 
-# What the annotations of a job say when GitHub gave it no machine or lost the machine.
-MACHINE_REASONS = {"The job was not acquired by Runner": Reason.NO_MACHINE,
-    "lost communication with the server": Reason.LOST_MACHINE,
-    "The runner has received a shutdown signal": Reason.LOST_MACHINE}
+# Whether somebody or a newer push canceled the attempt with this conclusion and these results. GitHub also calls an
+# attempt canceled in which one job got no machine or ran into its time limit, and only the messages of its canceled
+# jobs tell that apart. After a cancel, those of the first one do.
+def is_run_canceled(conclusion, results, messages_of):
+    canceled = [result for result in results if result.is_current and result.conclusion == CANCELED_END]
+    return conclusion == CANCELED_END and (not canceled
+        or any(tells_cancel(messages_of(result.first_id)) for result in canceled))
 
 
-# One run of a job: its name, its end, the ID of its copy in the newest attempt that lists it, whether that is the
-# attempt that ended, its conclusion, its steps and the messages of its annotations.
-class JobRun(NamedTuple):
-    name: str
-    ended: str
-    job: int
-    is_current: bool
-    conclusion: str
-    steps: list[dict]
-    messages: list[str]
-
-    # Whether the job ended without success.
-    def has_failed(self):
-        return self.conclusion in FAILURES
-
-    # Whether somebody or a newer push canceled the job. GitHub says nothing about a job that still waited for others.
-    def is_canceled(self):
-        return self.conclusion == CANCELED_END and not self.messages or any(text in message for text in CANCELED
-            for message in self.messages)
-
-    # Why the job starts again, or None when it passed, a test of it failed or somebody canceled it.
-    def reason(self):
-        if not self.has_failed() or self.is_canceled():
-            return None
-
-        reasons = [reason for text, reason in MACHINE_REASONS.items() if any(text in each for each in self.messages)]
-
-        # Of a machine that died GitHub can say only that the job ran into its time limit, and then it lists no step.
-        if not reasons and not self.steps:
-            return Reason.LOST_MACHINE
-
-        return reasons[0] if reasons else Reason.NO_TEST if ended_before_tests(self.steps) else None
+# The results of the jobs that start again, the one that ended first in front, by the reasons of all failed results.
+def restarts(reasons):
+    limited = [result.name for result, reason in reasons.items() if reason not in (None, RestartReason.NO_MACHINE)]
+    return sorted((result for result, reason in reasons.items() if result.is_current and reason is not None
+        and limited.count(result.name) <= MOST_RESTARTS), key=lambda result: result.ended)
 
 
-# Whether the first of the steps that failed is a preparation and no test came before it.
-def ended_before_tests(steps):
-    ordered = sorted(steps, key=lambda step: step["number"])
-    before = [*itertools.takewhile(lambda step: step["conclusion"] not in FAILURES, ordered)]
-    return len(before) < len(ordered) and all(step["name"] == FIRST_STEP or step["name"].startswith(PREPARATION)
-        for step in ordered[:len(before) + 1])
-
-
-# The runs of the jobs, from GitHub's lists of the jobs of all attempts of a run and a function that gives the messages
-# of a job by its ID. An attempt also lists each job that it did not run again, as a copy with a new ID, the old name
-# and end and no annotations.
-def job_runs(jobs, attempt, messages_of):
-    copies = {}
-
-    for job in sorted(jobs, key=lambda job: job["run_attempt"]):
-        copies.setdefault((job["name"], job["completed_at"]), []).append(job)
-
-    return [JobRun(name, ended, same[-1]["id"], same[-1]["run_attempt"] == attempt, same[-1]["conclusion"],
-        same[-1]["steps"], messages_of(same[0]["id"]) if same[-1]["conclusion"] in FAILURES else [])
-        for (name, ended), same in copies.items()]
-
-
-# Whether somebody or a newer push canceled the attempt with this conclusion and these jobs. GitHub also calls a run
-# canceled in which one job got no machine or ran into its time limit.
-def is_run_canceled(conclusion, current):
-    return any(job.is_canceled() for job in current) or conclusion == CANCELED_END and all(job.conclusion
-        != CANCELED_END for job in current)
-
-
-# The jobs that start again after the attempt with this conclusion, the one that ended first in front, by the runs of
-# all jobs. None does when the attempt was canceled.
-def restarts(runs, conclusion):
-    current = [run for run in runs if run.is_current]
-
-    if is_run_canceled(conclusion, current):
-        return []
-
-    limited = [run.name for run in runs if run.reason() not in (None, Reason.NO_MACHINE)]
-    return sorted((run for run in current if run.reason() is not None
-        and limited.count(run.name) <= MOST_RESTARTS), key=lambda run: run.ended)
-
-
-# The request that starts the jobs again. GitHub refuses a second restart while the run goes on, so one request has to
-# start them all. The one for all failed jobs would also restart those that must stay. Then only the first one starts,
-# and the next one follows when the run ends again.
-def request_for(run, chosen, runs):
-    is_all = len(chosen) == sum(job.is_current and job.has_failed() for job in runs)
-    return f"actions/runs/{run}/rerun-failed-jobs" if is_all else f"actions/jobs/{chosen[0].job}/rerun"
+# The request that starts the chosen jobs again. GitHub refuses a second restart while the run goes on, so one request
+# has to start them all. The one for all failed jobs would also restart those that must stay. Then only the first one
+# starts, and the next one follows when the run ends again.
+def request_for(run_id, chosen, reasons):
+    is_all = len(chosen) == sum(result.is_current for result in reasons)
+    return f"actions/runs/{run_id}/rerun-failed-jobs" if is_all else f"actions/jobs/{chosen[0].newest_id}/rerun"
 
 
 # What GitHub's API answers to gh api with the arguments, for the path in the repo: one value for each line. Tries a
@@ -159,25 +80,32 @@ def github(path, *arguments):
             time.sleep(seconds)
 
 
-# The messages of the annotations of the job.
-def messages(job):
-    return github(f"check-runs/{job}/annotations", "--paginate", "--jq", ".[].message | tojson")
+# The messages of the annotations of the job with the ID.
+def annotation_messages(job_id):
+    return github(f"check-runs/{job_id}/annotations", "--paginate", "--jq", ".[].message | tojson")
+
+
+# The jobs that GitHub lists for each attempt of the run up to this one. GitHub fails at a request for those of all
+# attempts at once when a run has many.
+def listed_jobs(run_id, attempt):
+    return [job for number in range(1, attempt + 1) for job in github(
+        f"actions/runs/{run_id}/attempts/{number}/jobs", "--paginate", "--jq", ".jobs[] | tojson")]
 
 
 # Waits until the workflow is on. Fails when it stays off.
-def wait_for_workflow(workflow):
+def wait_for_workflow(workflow_id):
     end = time.monotonic() + OFF_MINUTES * 60
 
-    while github(f"actions/workflows/{workflow}", "--jq", ".state | tojson") != ["active"]:
+    while github(f"actions/workflows/{workflow_id}", "--jq", ".state | tojson") != ["active"]:
         if time.monotonic() > end:
             fail(f"The workflow was off for {OFF_MINUTES} minutes, so GitHub restarts no job of it.")
 
         time.sleep(LOOK_SECONDS)
 
 
-# Why the run must stay as it is, or None. The branch of a pull request that landed or was closed for good is gone.
-def obstacle(run, attempt):
-    newest, branch, commit = github(f"actions/runs/{run}", "--jq",
+# Why the run is outdated, or None. The branch of a pull request that landed or was closed for good is gone.
+def outdated(run_id, attempt):
+    newest, branch, commit = github(f"actions/runs/{run_id}", "--jq",
         "(.run_attempt, .head_branch, .head_sha) | tojson")
     heads = github(f"git/matching-refs/heads/{branch}", "--jq", ".[] | [.ref, .object.sha] | tojson")
 
@@ -187,36 +115,43 @@ def obstacle(run, attempt):
     return None if [f"refs/heads/{branch}", commit] in heads else f"{commit} is not the newest commit of {branch}."
 
 
-# Starts the jobs of the run again that ended without a result, or says why not.
-def main(run, attempt):
-    # GitHub fails at a request for the jobs of all attempts at once when a run has many.
-    jobs = [job for number in range(1, attempt + 1) for job in github(f"actions/runs/{run}/attempts/{number}/jobs",
-        "--paginate", "--jq", ".jobs[] | tojson")]
-    runs = job_runs(jobs, attempt, messages)
+# Starts the jobs again that ended without a result, or says why none does. Reads no annotation of an outdated run.
+def main(run_id, attempt):
+    if why := outdated(run_id, attempt):
+        print(why, NOTHING)
+        return
 
-    for job in runs:
-        if job.is_current and job.has_failed():
-            reason = job.reason()
-            print(f"{job.name}: {reason.value if reason else 'a test failed, or somebody canceled it'}.")
-
-    workflow, conclusion = github(f"actions/runs/{run}/attempts/{attempt}", "--jq",
+    workflow_id, conclusion = github(f"actions/runs/{run_id}/attempts/{attempt}", "--jq",
         "(.workflow_id, .conclusion) | tojson")
-    chosen = restarts(runs, conclusion)
+    results = job_results(listed_jobs(run_id, attempt), attempt)
+
+    if is_run_canceled(conclusion, results, annotation_messages):
+        print("The run was canceled.", NOTHING)
+        return
+
+    reasons = {result: result.restart_reason(annotation_messages(result.first_id)) for result in results
+        if result.has_failed()}
+
+    for result, reason in reasons.items():
+        if result.is_current:
+            print(f"{result.name}: {reason.value if reason else 'stays as it is'}.")
+
+    chosen = restarts(reasons)
 
     if not chosen:
-        print("Nothing starts again.")
+        print(NOTHING)
         return
 
     time.sleep(PAUSE_SECONDS)
-    wait_for_workflow(workflow)
+    wait_for_workflow(workflow_id)
 
-    if problem := obstacle(run, attempt):
-        print(f"{problem} Nothing starts again.")
+    if why := outdated(run_id, attempt):
+        print(why, NOTHING)
         return
 
-    request = request_for(run, chosen, runs)
+    request = request_for(run_id, chosen, reasons)
     github(request, "--method", "POST", "--silent")
-    print(f"Sent {request}. These jobs wait for a restart: {', '.join(job.name for job in chosen)}.")
+    print(f"Sent {request}. These jobs wait for a restart: {', '.join(result.name for result in chosen)}.")
 
 
 if __name__ == "__main__":

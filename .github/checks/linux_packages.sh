@@ -6,7 +6,9 @@
 # at its usual speed. apt leaves a mirror that sends nothing for 15 seconds, but never one that is slow. So the
 # download gets limit seconds from each mirror. When it does not end in that time or fails, the script takes the mirror
 # off the list and starts again with the next one, and apt keeps the packages that already arrived. Fails, naming the
-# last mirror, when no mirror is left. The installation itself loads nothing and gets install_limit seconds.
+# last mirror, when no mirror is left. The installation itself loads nothing and gets install_limit seconds. So the
+# script takes up to 2 * (limit + kill_after) seconds for each mirror and install_limit + kill_after seconds on top, and
+# the steps of tests.yml that call it need a time limit above that.
 set -euo pipefail
 mirrors="$1"
 packages=(x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev

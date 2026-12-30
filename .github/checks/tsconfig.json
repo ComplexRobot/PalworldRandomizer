@@ -6,6 +6,5 @@
         "erasableSyntaxOnly": true,
         "typeRoots": ["../../PalworldRandomizer.DomRenderer/node_modules/@types"]
     },
-    "include": ["**/*.ts"],
-    "exclude": ["**/node_modules"]
+    "include": ["**/*.ts"]
 }
