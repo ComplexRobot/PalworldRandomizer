@@ -17,8 +17,9 @@ import { WindowMoves } from "./WindowMoves.ts";
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
-/** The number by which a window tells Windows that the pointer is on its maximize button. */
+/** The numbers by which a window tells Windows that the pointer is on its maximize button and on its top edge. */
 const _maximizeButton = 9;
+const _topEdge = 12;
 
 /** The class of the window that holds the snap layouts, and how far below the button the test looks for it. */
 const _snapLayouts = { Class: "Xaml_WindowedPopupClass", Distance: 100 } as const;
@@ -213,6 +214,8 @@ export const WindowsChecks: readonly ICheck[] = [
             const wide = await app.Page(() => screen.availWidth);
             // The maximized window has the button as far from the right side of the screen.
             const both = [Math.round((middle + wide - (left + width - middle)) / 2), top + _sharedDepth] as const;
+            // The app puts the button that Windows knows over that of the page a moment after the page shows.
+            await RequireMaximizePlace(app);
             await app.Input({ Move: both });
             await app.Settled();
             await app.Input(...[1, 2, 3].flatMap((): readonly InputStep[] => [{ Down: 1 }, { Up: 1 }]));
@@ -222,8 +225,11 @@ export const WindowsChecks: readonly ICheck[] = [
             await app.Input({ Down: 1 }, { Up: 1 });
             await app.Window("the window after the fourth click", state => !state.IsMaximized && state.IsPageInPlace);
             await RequireMaximizePlace(app);
+            const edge = [middle, top + 2] as const;
+            await LookFor("the edge above the maximize button", async () =>
+                (await OnWindows(app).PartsAt([edge]))[0] === _topEdge);
             const moves = new WindowMoves(app, stage);
-            await moves.DragEdge("the edge above the maximize button", [middle, top + 2], [0, 10],
+            await moves.DragEdge("the edge above the maximize button", edge, [0, 10],
                 [left, top + 10, width, height - 10]);
             await app.Input({ Up: 1 });
         },
