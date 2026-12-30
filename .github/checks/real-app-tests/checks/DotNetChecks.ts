@@ -17,11 +17,8 @@ declare const probe: IPageProbe;
 /** The most milliseconds for a download of .NET and all that follows until its program runs. */
 const _installLimit = 80_000;
 
-/**
- * The most milliseconds in which the page may answer nothing while the app installs .NET. The Macs of GitHub have three
- * cores, on which several apps at once let a page wait for up to two seconds.
- */
-const _turnLimit = process.platform === "darwin" ? 5000 : 1000;
+/** The most milliseconds in which the page may answer nothing while the app installs .NET. */
+const _turnLimit = 1000;
 
 /** The milliseconds between an answer of the page and the next question to it. */
 const _askPause = 4;

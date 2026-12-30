@@ -27,8 +27,8 @@ const _names = {
     OnOwnApp: [
         "The app opens one titled window in front and in the middle of the screen, and its page has the keys",
         "The next start has the settings of the user, also after the app was killed",
-        "The app installs .NET when the computer has none, and answers the user meanwhile",
     ],
+    Alone: ["The app installs .NET when the computer has none, and answers the user meanwhile"],
 } as const;
 
 /** The checks of the names, each of which has to exist. */
@@ -52,8 +52,11 @@ async function RunMac(folder = "", tools = ""): Promise<void> {
     chmodSync(program, 0o755);
     const machine = new MacMachine({ Program: program, Tools: Path.resolve(tools),
         Sockets: mkdtempSync(Path.join(tmpdir(), "s-")) });
+    // This check measures how soon the page answers. Four apps at once on the three cores of a Mac hold each other and
+    // the driver up for up to two seconds, so it runs last among those that run one after another.
+    const alone = ChecksOf(_names.Alone).map(check => ({ ...check, Kind: "Input" }) as const);
     await RunPart("Real app on macOS", machine, tools,
-        [...ChecksOf(_names.OnSharedApp), ...MacChecks, ...ChecksOf(_names.OnOwnApp)]);
+        [...ChecksOf(_names.OnSharedApp), ...MacChecks, ...ChecksOf(_names.OnOwnApp), ...alone]);
 }
 
 await RunMac(...process.argv.slice(2));
