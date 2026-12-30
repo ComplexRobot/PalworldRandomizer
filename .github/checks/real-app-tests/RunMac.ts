@@ -1,6 +1,6 @@
-// Usage: node RunMac.ts <app> <folder that mac_tools.sh filled>
+// Usage: node RunMac.ts <folder with the app> <folder with the files of native_part.sh and tools.sh>
 // Runs the checks of the real app on macOS, and fails when one of them fails each time.
-import { mkdtempSync } from "node:fs";
+import { chmodSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";
@@ -52,8 +52,11 @@ function ChecksOf(names: readonly string[]): readonly ICheck[] {
 }
 
 /** Runs the checks of the app with the native tools. */
-async function RunMac(program = "", tools = ""): Promise<void> {
-    const machine = new MacMachine({ Program: Path.resolve(program), Tools: Path.resolve(tools),
+async function RunMac(folder = "", tools = ""): Promise<void> {
+    const program = Path.resolve(folder, "PalworldRandomizer");
+    // An artifact of GitHub loses the right to run.
+    chmodSync(program, 0o755);
+    const machine = new MacMachine({ Program: program, Tools: Path.resolve(tools),
         Sockets: mkdtempSync(Path.join(tmpdir(), "s-")) });
 
     try {

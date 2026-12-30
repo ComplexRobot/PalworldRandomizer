@@ -5,7 +5,7 @@ import type { DraggedValue } from "../driver/DraggedValue.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import { LookFor } from "../driver/Waits.ts";
 
-/** The program of DragSource.m, whose window lies over that of the app under test and never takes its keys. */
+/** The program of native/Mac/DragSource.rs, whose window lies over that of the app under test and never takes its keys. */
 export class MacDragSource implements IDragSource {
     /** The left side, the top and the size of the window. */
     private readonly _place: readonly [number, number, number];

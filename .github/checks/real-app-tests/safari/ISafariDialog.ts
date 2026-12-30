@@ -1,4 +1,4 @@
-/** What SafariHelper.m tells of the dialog for a file. */
+/** What native/Mac/SafariHelper.rs tells of the dialog for a file. */
 export interface ISafariDialog {
     /** Whether the box for a path is open over the dialog. */
     readonly HasPathBox: boolean;

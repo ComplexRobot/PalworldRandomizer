@@ -1,6 +1,7 @@
 # Usage: bash .github/checks/real-app-tests/native_part.sh <folder>
 # Compiles the native part of the tests of the real app for the system on which this runs, and puts its files into the
-# folder under the names by which the tests start them. On Linux it needs the headers of WebKitGTK.
+# folder under the names by which the tests start them. On Linux it needs the headers of WebKitGTK. On a Mac with an
+# Apple chip it needs the Rust target x86_64-apple-darwin too, because Safari runs on Intel Macs.
 set -euo pipefail
 folder=$1
 crate=$(dirname "$0")/native
@@ -15,8 +16,9 @@ case $(uname -s) in
         ;;
     Darwin)
         cp "$built/libNativePart.dylib" "$folder/MacProbe.dylib"
-        cp "$built/Helper" "$folder/DragSource"
-        cp "$built/Helper" "$folder/SafariHelper"
+        (cd "$crate" && cargo build --release --locked --bin Helper --target x86_64-apple-darwin)
+        lipo -create -output "$folder/DragSource" "$built/Helper" "$crate/target/x86_64-apple-darwin/release/Helper"
+        cp "$folder/DragSource" "$folder/SafariHelper"
         ;;
     *)
         cp "$built/Helper.exe" "$folder"

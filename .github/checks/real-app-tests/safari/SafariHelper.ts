@@ -15,7 +15,7 @@ interface IHelperLine {
     readonly Id?: number;
 }
 
-/** The program of SafariHelper.m. */
+/** The program of native/Mac/SafariHelper.rs. */
 export class SafariHelper {
     /** The program. */
     private readonly _process: ChildProcess;

@@ -1,4 +1,4 @@
-// Usage: node RunSafari.ts <publication of the browser version> <folder that mac_tools.sh filled> <Files or Page>
+// Usage: node RunSafari.ts <publication of the browser version> <folder with the native tools> <Files or Page>
 // Runs one group of the checks in the real Safari, and fails when one of them fails each time.
 import Path from "node:path";
 import { ReportPart } from "../test-report/ReportPart.ts";

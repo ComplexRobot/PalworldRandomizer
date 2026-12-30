@@ -75,7 +75,7 @@ export class MacApp extends ConnectedApp {
 
     /** Brings the app to the front. */
     public async BringToFront(): Promise<void> {
-        await this.Order("F", "\n");
+        await this.Order("A", "\n");
     }
 
     /** The kind of the control at the point of the screen, as the accessibility interface names it. */
@@ -97,19 +97,13 @@ export class MacApp extends ConnectedApp {
     }
 
     /** RunningApp. */
-    public MessageText(): Promise<string> {
-        return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
-    }
-
-    /** RunningApp. */
     public IsRunning(id: number): boolean {
         return spawnSync("ps", ["-p", String(id)]).status === 0;
     }
 
-    /** RunningApp. */
-    public Hold(id: number, isHeld: boolean): Promise<void> {
-        process.kill(id, isHeld ? "SIGSTOP" : "SIGCONT");
-        return Promise.resolve();
+    /** ISystem. */
+    public EvaluateInApp(): Promise<string> {
+        return Promise.reject(new Error("No check on macOS runs a script among those of the app."));
     }
 
     /** RunningApp. */

@@ -69,6 +69,18 @@ impl Control {
         elements.map(|element| Self { _element: element }).collect()
     }
 
+    /// Presses the button.
+    pub(super) fn Press(&self) -> Result<(), Box<dyn Error>> {
+        // SAFETY: The system answers with an error for a control that is no button.
+        let answer = unsafe { self._element.perform_action(&CFString::from_static_str("AXPress")) };
+
+        if answer == AXError::Success {
+            return Ok(());
+        }
+
+        Err(format!("The accessibility interface gives the error {} for a press.", answer.0).into())
+    }
+
     /// Gives the attribute the value. Gives an error for a control that takes no such value.
     pub(super) fn Write(&self, name: &str, value: &CFType) -> Result<(), Box<dyn Error>> {
         // SAFETY: The system checks the type of the value.

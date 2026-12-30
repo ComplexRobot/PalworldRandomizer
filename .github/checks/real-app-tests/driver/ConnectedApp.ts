@@ -17,14 +17,33 @@ export abstract class ConnectedApp extends RunningApp {
         return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
-    /** ISystem. */
-    public EvaluateInApp(script: string): Promise<string> {
-        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
+    /** RunningApp. */
+    public MessageText(): Promise<string> {
+        return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
+    }
+
+    /** RunningApp. */
+    public Hold(id: number, isHeld: boolean): Promise<void> {
+        process.kill(id, isHeld ? "SIGSTOP" : "SIGCONT");
+        return Promise.resolve();
     }
 
     /** RunningApp. */
     public Kill(): void {
-        this.Process.kill("SIGKILL");
+        const { pid: id } = this.Process;
+
+        if (id === undefined) {
+            return;
+        }
+
+        try {
+            // The app leads a group of its own, in which its processes stay when it ends before them.
+            process.kill(-id, "SIGKILL");
+        } catch (error: unknown) {
+            if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) {
+                throw error;
+            }
+        }
     }
 
     /** RunningApp. */
@@ -41,11 +60,12 @@ export abstract class ConnectedApp extends RunningApp {
         await new Promise<void>(listening => {
             server.listen(start.Socket, listening);
         });
-        const app = make(spawn(start.Program, [], { stdio: ["ignore", "pipe", "pipe"], env: { ...start.Environment,
-            PROBE_SCRIPT: start.Script, PROBE_SOCKET: start.Socket } }));
+        const app = make(spawn(start.Program, [], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: {
+            ...start.Environment, PROBE_SCRIPT: start.Script, PROBE_SOCKET: start.Socket } }));
 
         try {
-            app.Attach(await Within(Limits.Load, "the probe in the app", Promise.race([connected, app.EndBefore()])));
+            app.Attach(await Within(Limits.Load, "the page or a message of the app",
+                Promise.race([connected, app.EndBefore()])));
         } catch (error: unknown) {
             app.Kill();
             throw error;

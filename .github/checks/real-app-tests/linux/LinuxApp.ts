@@ -1,30 +1,12 @@
-import { type ChildProcess, spawn } from "node:child_process";
-import { readFileSync, rmSync } from "node:fs";
-import { createServer, type Socket } from "node:net";
-import { createInterface } from "node:readline";
+import type { ChildProcess } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { ConnectedApp } from "../driver/ConnectedApp.ts";
+import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
-import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
-import { RunningApp } from "../driver/RunningApp.ts";
-import { Within } from "../driver/Waits.ts";
 
 /** What a start of the app on Linux takes. */
-interface ILinuxStart {
-    /** The program of the app. */
-    readonly Program: string;
-
-    /** The library of the native part. */
-    readonly Probe: string;
-
-    /** The file with the script of the probe. */
-    readonly Script: string;
-
-    /** The path of a socket that does not exist yet. */
-    readonly Socket: string;
-
-    /** The variables of the app, among them those of its screen. */
-    readonly Environment: Readonly<NodeJS.ProcessEnv>;
-
+interface ILinuxStart extends IConnectedStart {
     /** Whether the pointer goes through Mutter in place of the X server. */
     readonly IsUnderMutter: boolean;
 }
@@ -65,15 +47,12 @@ function DescendantsOf(id: number): readonly Readonly<{ Id: number; Name: string
 }
 
 /** The app on Linux, with the probe that LD_PRELOAD brings into it. */
-export class LinuxApp extends RunningApp {
+export class LinuxApp extends ConnectedApp {
     /** ISystem. */
     public readonly Modifier = "Control";
 
     /** ISystem. */
     public readonly MoveError: number;
-
-    /** The connection to the probe, once it is there. */
-    private _socket: Socket | null = null;
 
     /**
      * Drives the app. Mutter multiplies the width of a moved window by the part of it left of the press, and drops the
@@ -85,38 +64,10 @@ export class LinuxApp extends RunningApp {
     }
 
     /** Starts the app and waits until its probe answers. */
-    public static async Start(start: ILinuxStart): Promise<LinuxApp> {
-        const server = createServer();
-        const { promise: connected, resolve } = Promise.withResolvers<Socket>();
-        server.once("connection", resolve);
-        await new Promise<void>(listening => {
-            server.listen(start.Socket, listening);
-        });
-        const app = new LinuxApp(spawn(start.Program, [], { detached: true, stdio: ["ignore", "pipe", "pipe"], env: {
-            ...start.Environment,
-            LD_PRELOAD: start.Probe,
-            PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest",
-            PROBE_SCRIPT: start.Script,
-            PROBE_SOCKET: start.Socket,
-        } }), start.IsUnderMutter);
-
-        try {
-            app.Attach(await Within(Limits.Load, "the page or a message of the app",
-                Promise.race([connected, app.EndBefore()])));
-        } catch (error: unknown) {
-            app.Kill();
-            throw error;
-        } finally {
-            server.close();
-            rmSync(start.Socket, { force: true });
-        }
-
-        return app;
-    }
-
-    /** ISystem. */
-    public Evaluate(script: string): Promise<string> {
-        return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
+    public static Start(start: ILinuxStart): Promise<LinuxApp> {
+        const environment = { ...start.Environment, LD_PRELOAD: start.Probe,
+            PROBE_POINTER: start.IsUnderMutter ? "mutter" : "xtest" };
+        return this.Connect({ ...start, Environment: environment }, app => new LinuxApp(app, start.IsUnderMutter));
     }
 
     /** ISystem. */
@@ -130,52 +81,12 @@ export class LinuxApp extends RunningApp {
     }
 
     /** RunningApp. */
-    public MessageText(): Promise<string> {
-        return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
-    }
-
-    /** RunningApp. */
     public IsRunning(id: number): boolean {
         return ReadProcess(() => !ProcessFile(id, "stat").includes(_ended), false);
     }
 
     /** RunningApp. */
-    public Hold(id: number, isHeld: boolean): Promise<void> {
-        process.kill(id, isHeld ? "SIGSTOP" : "SIGCONT");
-        return Promise.resolve();
-    }
-
-    /** RunningApp. */
-    public Kill(): void {
-        // The app leads a group of its own, in which its processes stay when it ends before them.
-        ReadProcess(() => this.Process.pid !== undefined && process.kill(-this.Process.pid, "SIGKILL"), false);
-    }
-
-    /** RunningApp. */
     protected OrderOf(step: InputStep): string {
         return OrderOfStep(step, key => _keysyms.get(key) ?? key.charCodeAt(0));
-    }
-
-    /** RunningApp. */
-    protected Send(text: string): void {
-        this._socket?.write(text);
-    }
-
-    /** Talks to the probe through the socket from now on. */
-    private Attach(socket: Socket): void {
-        this._socket = socket;
-        // The end of the app breaks the connection, which the open orders learn from the end itself.
-        socket.on("error", error => {
-            this.Output += `The connection to the probe ended: ${error.message}\n`;
-        });
-        createInterface(socket).on("line", line => {
-            this.Take(line);
-        });
-    }
-
-    /** Fails once the app ends. */
-    private async EndBefore(): Promise<never> {
-        const code = await this.Ended;
-        throw new Error(`the app ended with the code ${String(code)} before its page opened, and wrote ${this.Output}`);
     }
 }

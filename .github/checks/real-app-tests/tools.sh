@@ -1,16 +1,23 @@
 # Usage: bash .github/checks/real-app-tests/tools.sh <folder with the files of native_part.sh>
 # Gets a machine ready for the tests of the real app. Writes the made-up files of the game into the folder files of the
-# given one. On Windows, has the web view of the app open a port, over which the tests reach its page. An app with the
-# rights of an administrator, as on the machines of GitHub, takes no variable for that.
+# given one. On macOS, mac_tools.sh does the rest. On Windows, has the web view of the app open a port, over which the
+# tests reach its page. An app with the rights of an administrator, as on the machines of GitHub, takes no variable for
+# that.
 set -euo pipefail
 tools=$1
 python3 -B "$(dirname "$0")/../made_up_game_files.py" "$tools/files"
 
-if [[ $(uname -s) == Linux ]]; then
-    # An artifact of GitHub loses the right to run.
-    chmod +x "$tools"/*
-else
-    # Git Bash would take the slash of an option for the start of a path.
-    MSYS_NO_PATHCONV=1 reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
-        /v PalworldRandomizer.exe /t REG_SZ /d "--remote-debugging-port=0" /f
-fi
+case $(uname -s) in
+    Linux)
+        # An artifact of GitHub loses the right to run.
+        chmod +x "$tools"/*
+        ;;
+    Darwin)
+        bash "$(dirname "$0")/mac_tools.sh" "$tools"
+        ;;
+    *)
+        # Git Bash would take the slash of an option for the start of a path.
+        MSYS_NO_PATHCONV=1 reg.exe add 'HKLM\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments' \
+            /v PalworldRandomizer.exe /t REG_SZ /d "--remote-debugging-port=0" /f
+        ;;
+esac
