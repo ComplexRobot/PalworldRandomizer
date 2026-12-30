@@ -11,7 +11,7 @@ PREPARATION = "Prepare: "
 FIRST_STEP = "Set up job"
 
 # The conclusions of a job or a step. That of a job is CANCELED_END also when it got no machine or ran into its time
-# limit, and that of a step when it still ran at the end of its job.
+# limit, and that of a step when it still ran at the end of its job, unless the machine was lost with it.
 FAILED_END = "failure"
 CANCELED_END = "cancelled"
 SKIPPED_END = "skipped"
@@ -24,7 +24,7 @@ NO_MACHINE_TEXT = "The job was not acquired by Runner"
 LOST_MACHINE_TEXT = "lost communication with the server"
 
 
-# A step of a job: its name and its conclusion, which is None when the step had not ended.
+# A step of a job: its name and its conclusion, which is None when the machine was lost before the step ended.
 class _Step(NamedTuple):
     name: str
     conclusion: str | None
@@ -57,7 +57,7 @@ class JobResult(NamedTuple):
         if any(NO_MACHINE_TEXT in message for message in messages):
             return RestartReason.NO_MACHINE
 
-        if self.steps and self._ended_before_tests():
+        if self._ended_before_tests():
             return RestartReason.NO_TEST
         return RestartReason.LOST_MACHINE if self._lost_machine(messages) and not self._has_failed_test() else None
 
