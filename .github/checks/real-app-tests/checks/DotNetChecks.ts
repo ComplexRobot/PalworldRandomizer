@@ -5,6 +5,7 @@ import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
+import type { RunningApp } from "../driver/RunningApp.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { CopyDotNet, InstallDotNet, InstalledDotNets, LibraryIn } from "./DotNetFiles.ts";
@@ -22,8 +23,9 @@ const _turnLimit = 1000;
 /** Variables with which each request for the internet fails at once, because nothing listens on the port. */
 const _offline: Readonly<Record<string, string>> = { HTTPS_PROXY: "http://127.0.0.1:9" };
 
-/** What the error log says when .NET could not be loaded without the internet. */
-const _notInstalled = ".NET could not be installed (NoConnection)";
+/** What the error log says when the installation of .NET failed, and when that was for want of the internet. */
+const _failedInstallation = ".NET could not be installed";
+const _notInstalled = `${_failedInstallation} (NoConnection)`;
 
 /** What it says about a damaged .NET. */
 const _damaged = " is damaged: ";
@@ -43,6 +45,17 @@ async function WaitForOnly(user: UserData, what: string, test: (name: string) =>
     await LookFor(what, () => InstalledDotNets(user).length === 1 && InstalledDotNets(user).every(test),
         () => `The user has ${InstalledDotNets(user).join(", ")}, and the error log holds ${user.ErrorLog}`,
         Limits.Load);
+}
+
+/** Waits until the program runs on the .NET that the app installs, and fails at once when the download fails. */
+async function WaitForInstallation(running: RunningApp, user: UserData): Promise<void> {
+    await LookFor("the program on the installed .NET", () => {
+        if (user.ErrorLog.includes(_failedInstallation)) {
+            throw new Error(`the installation failed: ${user.ErrorLog}`);
+        }
+
+        return running.PhaseCount("AppAnswered") > 0;
+    }, () => running.Output, _installLimit);
 }
 
 /** Has the page measure from now on how long it answers nothing at most, and gives what tells the result. */
@@ -72,7 +85,7 @@ export const DotNetChecks: readonly ICheck[] = [
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
             const longestTurn = await MeasureTurns(app);
-            await running.Phase("AppAnswered", 1, _installLimit);
+            await WaitForInstallation(running, user);
             const turn = await longestTurn();
             Assert.ok(turn < _turnLimit, `the page answered nothing for ${String(Math.round(turn))} ms`);
             await WaitForOnly(user, "the installed .NET", () => true);
@@ -123,7 +136,7 @@ export const DotNetChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             rmSync(LibraryIn(InstallDotNet(user, "damaged"), "System.Private.CoreLib.dll"));
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
-            await running.Phase("AppAnswered", 1, _installLimit);
+            await WaitForInstallation(running, user);
             await WaitForOnly(user, "the new .NET alone", name => name !== "damaged");
             Assert.ok(user.ErrorLog.includes(_damaged), user.ErrorLog);
         },

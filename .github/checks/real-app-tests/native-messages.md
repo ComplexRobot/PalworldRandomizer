@@ -10,3 +10,6 @@ comments at the start of `linux/Probe.c`, `linux/DragSource.c` and `windows/Help
   driver under Mutter waits for it. The window also turns off `gdk_x11_window_set_frame_sync_enabled` for each of its
   windows, because a drag under Mutter otherwise does not begin at times.- Windows, `B <number> <label>`: posts `WM_COMMAND` with the number of the button to the parent of the button, as the
   clicked button does. `BM_CLICK` got lost in about 1 of 25 messages, those that were not the active window.
+- Windows, `P` and `K`: the family of the app also holds the process `msedgewebview2.exe` whose command line has
+  `--mojo-named-platform-channel-pipe=<number of the app>.`, and what descends from it. In 6 of 179 starts, Explorer
+  started that process in place of the app. I changed `native/Windows/Relative.rs` for it on `agent/847-desktop-app`.
