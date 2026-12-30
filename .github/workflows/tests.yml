@@ -27,14 +27,26 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # The action keeps each program that has the hash in its own list, and downloads every other one from its site.
+      # The merge checker installs these programs too, but in the same step as its check. Its script setup_tools.py
+      # keeps each one in the folder that has the hash in its own list, and downloads every other one from its site.
       - name: "Prepare: download Weave and Mergiraf from an earlier run"
         continue-on-error: true
         timeout-minutes: 5
         run: bash .github/checks/artifact_download.sh merge-programs "$RUNNER_TEMP/merge-checker/bin"
         env:
           GH_TOKEN: ${{ github.token }}
-      - uses: ComplexRobot/merge-checker@v1
+      - name: "Prepare: check out the merge checker"
+        timeout-minutes: 5
+        uses: actions/checkout@v7
+        with:
+          repository: ComplexRobot/merge-checker
+          ref: v1
+          path: .build/merge-checker
+      - name: "Prepare: install Weave and Mergiraf"
+        timeout-minutes: 5
+        run: python3 -B .build/merge-checker/setup_tools.py --dest "$RUNNER_TEMP/merge-checker/bin"
+      - name: Merge check
+        uses: ./.build/merge-checker
       # Each run uploads them again, so that the newest artifact does not expire as long as runs go on.
       - name: Upload Weave and Mergiraf for later runs
         continue-on-error: true
@@ -165,8 +177,9 @@ jobs:
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
+      # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
       - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK and PyGObject"
-        timeout-minutes: 5
+        timeout-minutes: &linux-packages-minutes 16
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
@@ -186,8 +199,10 @@ jobs:
         env: &token
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
+      # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
       - name: Publish, lint and drive the desktop app
-        run: python3 -B .github/checks/system_checks.py "$RUNNER_OS" desktop
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS desktop
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
           DESKTOP_PYTHON: ${{ matrix.python }}
@@ -313,8 +328,8 @@ jobs:
     needs: browser-start
     if: ${{ !cancelled() && needs.browser-start.outputs.publication == 'success' }}
     runs-on: ${{ matrix.runner }}
-    # The cases end before the job does, so that the screenshots still get uploaded.
-    timeout-minutes: 45
+    # The cases end before the job does, also after a slow preparation, so that the screenshots still get uploaded.
+    timeout-minutes: 60
     name: Shared cases in ${{ matrix.browser }} on ${{ matrix.system }}
     strategy:
       fail-fast: false
@@ -352,7 +367,7 @@ jobs:
           name: page-report-scripts
           path: .build/Release/PalworldRandomizer.DomRenderer/obj/scripts
       - name: "Prepare: install the Linux desktop tools and the build tools of PyGObject"
-        timeout-minutes: 5
+        timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt gir1.2-gtk-3.0
       - name: "Prepare: install the Python packages from PyPI"

@@ -20,12 +20,13 @@ jobs:
     # GitHub ends a job on ubuntu-slim after 15 minutes, and restart_jobs.py waits longer for the end of a landing.
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    name: Restart the jobs that ran no test
+    name: Restart the jobs without a result
     steps:
       - uses: actions/checkout@v7
+        timeout-minutes: 5
         with:
           persist-credentials: false
-      - name: Restart the jobs that ran no test
+      - name: Restart the jobs without a result
         run: python3 -B .github/checks/restart_jobs.py "$RUN" "$ATTEMPT"
         env:
           ATTEMPT: ${{ github.event.workflow_run.run_attempt }}

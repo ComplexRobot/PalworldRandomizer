@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { homedir } from "node:os";
 import Path from "node:path";
 import { createInterface } from "node:readline";
+import { setTimeout as Pause } from "node:timers/promises";
 import type { FileAccess } from "../made-up-host/FileAccess.ts";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import { AskingApp } from "./AskingApp.ts";
@@ -13,12 +14,14 @@ import type { HostReport } from "./HostReport.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
 import type { INumberedMessage } from "./INumberedMessage.ts";
 import { IsObject } from "./IsObject.ts";
+import type { IStartOutcome } from "./IStartOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
 import { QuestionFolderPath } from "./Paths.ts";
 import { Allow, type QuestionFiles, Refuse } from "./QuestionFiles.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
 import type { Situation } from "./Situation.ts";
 import { SmallDisk } from "./SmallDisk.ts";
+import { TextOfError } from "./TextOfError.ts";
 
 /** What a line of the script of the questions holds in the output of the app. */
 const _line = /HostQuestions (\{.*\})/;
@@ -138,6 +141,22 @@ function ReadMessage(text: string): INumberedMessage {
     return message;
 }
 
+/** Waits until the app ends, which the page asked its window for. Tells of an end that is late or has an error code. */
+async function EndProblems(app: ChildProcess): Promise<readonly string[]> {
+    const hasEnded = () => app.exitCode !== null || app.signalCode !== null;
+
+    if (!hasEnded()) {
+        await Promise.race([once(app, "exit"), Pause(_endLimit, null, { ref: false })]);
+    }
+
+    if (!hasEnded()) {
+        return [`The app still ran ${String(_endLimit)} ms after its window closed.`];
+    }
+
+    return app.exitCode === 0 ? []
+        : [`The app ended with ${String(app.exitCode ?? app.signalCode)} after its window closed.`];
+}
+
 /** One start of the desktop app whose page asks the questions. */
 class DesktopStart {
     /** The files of the questions. */
@@ -159,28 +178,24 @@ class DesktopStart {
         this._situation = situation;
     }
 
-    /** Starts the app, does what the page asks for, and settles with the answers once the app has ended. */
-    public async Run(): Promise<HostReport> {
+    /** Starts the app, does what the page asks for, and settles once the app has ended. */
+    public async Run(): Promise<IStartOutcome> {
         this.Prepare();
         const hooks = this._situation === "CrashingDotNet" ? { [_hooks]: Path.join(_data, "MissingHook.dll") } : {};
         const app = spawn(AskingApp, [], {
             stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, ...hooks, XDG_DATA_HOME: Path.dirname(_data) },
         });
+        const end = once(app, "exit");
         const stop = setTimeout(() => app.kill("SIGKILL"), _startLimit);
 
         try {
-            const report = await this.Follow(app);
-            const entries = ReadLog().length;
-            await this.RequireEnd(app);
-
-            if (ReadLog().length !== entries) {
-                throw new Error(`The app wrote to its error log at its end:\n${ReadLog().slice(entries).join("\n")}`);
-            }
-
-            return report;
+            const report = await this.Follow(app).catch(TextOfError);
+            const late = typeof report === "string" ? [] : await EndProblems(app);
+            app.kill("SIGKILL");
+            await end;
+            return { Report: report, Late: late, Entries: ReadLog() };
         } finally {
             clearTimeout(stop);
-            app.kill("SIGKILL");
             this.RemoveFault();
         }
     }
@@ -246,6 +261,8 @@ class DesktopStart {
             this.Reply(number, this.AnswerTo(message));
 
             if (message.Kind === "Answers") {
+                // Takes the later output, so that the app never waits for a reader.
+                app.stdout.resume();
                 return message;
             }
         }
@@ -323,17 +340,6 @@ class DesktopStart {
             this._disk?.Fill();
         }
     }
-
-    /** Waits until the app ends, which the page asked its window for. Fails for another exit code than 0. */
-    private async RequireEnd(app: ChildProcess): Promise<void> {
-        if (app.exitCode === null) {
-            await once(app, "exit", { signal: AbortSignal.timeout(_endLimit) });
-        }
-
-        if (app.exitCode !== 0) {
-            throw new Error(`The app ended with ${String(app.exitCode ?? app.signalCode)} after its window closed.`);
-        }
-    }
 }
 
 /** Starts the desktop app of this computer. */
@@ -354,8 +360,8 @@ export class DesktopDriver implements IHostDriver {
         this._disk = this.System === "Linux" ? new SmallDisk(_settings) : null;
     }
 
-    /** Starts the app in the situation, and settles with what its host and the made-up one answered. */
-    public Ask(situation: Situation): Promise<HostReport> {
+    /** Starts the app in the situation, and settles once it has ended. */
+    public Ask(situation: Situation): Promise<IStartOutcome> {
         return new DesktopStart(this._files, this._disk, situation).Run();
     }
 
