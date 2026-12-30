@@ -21,8 +21,8 @@ export interface ICheck {
     readonly IsForMac?: true;
 
     /**
-     * What the app writes into its error log because of the check. Each entry has to hold one of these texts. Without
-     * them, each entry fails the part.
+     * What the app writes into its error log because of the check. Each entry has to hold one of these texts. Any other
+     * entry makes a failed try, also when it comes late.
      */
     readonly LoggedErrors?: readonly string[];
 

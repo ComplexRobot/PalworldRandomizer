@@ -171,12 +171,7 @@ jobs:
             os: ubuntu-latest
             bash: bash
             python: /usr/bin/python3
-          # A Mac with an Apple chip, because the app for macOS runs on no other.
-          - name: macOS
-            os: macos-latest
-            bash: bash
-            python: python3
-    steps:
+    steps: &desktop-start-steps
       - &checkout-with-base
         name: "Prepare: check out the change with its base commit"
         timeout-minutes: 5
@@ -253,6 +248,21 @@ jobs:
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
+  # The Macs have jobs of their own, so that no test on another system waits for one.
+  mac-desktop-start:
+    # A Mac with an Apple chip, because the app for macOS runs on no other.
+    runs-on: macos-latest
+    timeout-minutes: 40
+    name: Desktop start on macOS
+    permissions:
+      actions: read
+      contents: read
+    strategy:
+      matrix:
+        include:
+          - bash: bash
+            python: python3
+    steps: *desktop-start-steps
   native-part:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -265,9 +275,7 @@ jobs:
             os: windows-latest
           - name: Linux
             os: ubuntu-latest
-          - name: macOS
-            os: macos-latest
-    steps:
+    steps: &native-part-steps
       - *checkout
       - name: "Prepare: install the build tools of WebKitGTK"
         timeout-minutes: *linux-packages-minutes
@@ -291,7 +299,12 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
-  # The tests of a job take under a minute on a new machine, so that a part that grows gets a job of its own.
+  mac-native-part:
+    runs-on: macos-latest
+    timeout-minutes: 20
+    name: Native part of the real app tests on macOS
+    steps: *native-part-steps
+  # Each job stays short because a part that grows gets a job of its own.
   real-app-tests:
     needs: [desktop-start, native-part]
     runs-on: ${{ matrix.os }}
@@ -319,9 +332,6 @@ jobs:
           - name: Linux under Mutter
             os: ubuntu-latest
             part: Mutter
-          - name: macOS
-            os: macos-latest
-            program: Mac
     steps:
       - *checkout
       - name: "Prepare: download the desktop app"
@@ -342,15 +352,39 @@ jobs:
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt mutter xwayland libwebkit2gtk-4.1-0
       - name: "Prepare: get the machine ready for the tests"
         timeout-minutes: 5
-        run: bash .github/checks/real-app-tests/tools.sh .build/real-app
-      - name: "Prepare: start the app for macOS once"
-        timeout-minutes: 3
-        if: runner.os == 'macOS'
-        run: bash .github/checks/real-app-tests/mac_first_start.sh .build/app
+        run: bash .github/checks/real-app-tests/tools.sh .build/real-app .build/app
       - name: Tests of the real app
         timeout-minutes: 10
         shell: pwsh
-        run: node ".github/checks/real-app-tests/Run${{ matrix.program || runner.os }}.ts" .build/app .build/real-app ${{ matrix.part }}
+        run: node ".github/checks/real-app-tests/Run${env:RUNNER_OS}.ts" .build/app .build/real-app ${{ matrix.part }}
+  mac-app-tests:
+    needs: [mac-desktop-start, mac-native-part]
+    runs-on: macos-latest
+    timeout-minutes: 20
+    name: Real app on macOS
+    steps:
+      - *checkout
+      - name: "Prepare: download the desktop app"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: tested-desktop-app-macOS
+          path: .build/app
+      - name: "Prepare: download the native part"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: native-part-macOS
+          path: .build/real-app
+      - name: "Prepare: get the Mac ready for the tests"
+        timeout-minutes: 5
+        run: bash .github/checks/real-app-tests/tools.sh .build/real-app .build/app
+      - name: "Prepare: start the app once"
+        timeout-minutes: 3
+        run: bash .github/checks/real-app-tests/mac_first_start.sh .build/app
+      - name: Tests of the real app
+        timeout-minutes: 10
+        run: node .github/checks/real-app-tests/RunMac.ts .build/app .build/real-app
   browser-start:
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -502,9 +536,9 @@ jobs:
           include-hidden-files: true
           retention-days: 7
   safari-tests:
-    needs: [browser-start, native-part]
+    needs: [browser-start, mac-native-part]
     if: >-
-      !cancelled() && needs.browser-start.outputs.publication == 'success' && needs.native-part.result == 'success'
+      !cancelled() && needs.browser-start.outputs.publication == 'success' && needs.mac-native-part.result == 'success'
     # An Intel Mac, because Safari draws no page on GitHub's Macs with an Apple chip.
     runs-on: macos-26-intel
     timeout-minutes: 20

@@ -36,6 +36,9 @@ export interface IPageProbe {
      */
     Until(test: () => unknown, limit: number): Promise<string>;
 
+    /** What the content policy of the page blocked, each as its directive and the address. */
+    readonly Blocked: readonly string[];
+
     /** Whether the page has the keys and has neither lost nor got them within the last moment. */
     readonly KeepsKeys: boolean;
 

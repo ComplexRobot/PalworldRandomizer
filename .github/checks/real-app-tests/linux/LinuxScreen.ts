@@ -95,6 +95,13 @@ export class LinuxScreen {
         if (this._manager !== "None") {
             await this.WaitForManager();
         }
+
+        // Without a change with a time that xfwm4 hears of, the first window stays without the keys about once in 100
+        // sessions. xfwm4 probably gives them for the time of the last event, and X11 refuses too early a time.
+        if (this._manager === "xfwm4") {
+            spawnSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
+                { env: this.Environment });
+        }
     }
 
     /** Starts Mutter without a monitor, and waits for the display of its Xwayland and the file with the key to it. */

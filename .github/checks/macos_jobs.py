@@ -1,7 +1,7 @@
 # Usage: python -B .github/checks/macos_jobs.py, with PyYAML on the PYTHONPATH.
-# Fails when a run of a workflow in .github/workflows can start more than LIMIT jobs on a Mac, because GitHub gives the
-# account so many Macs at once. A run past that would wait for a Mac that it holds itself. Fails also when a workflow
-# other than TESTS_WORKFLOW has a job on a Mac, because the runs of both would add up.
+# Fails when a run of TESTS_WORKFLOW can start more than LIMIT jobs on a Mac, the number that it needs. GitHub gives the
+# account five Macs at once, and the runs of all pull requests share them. Fails also when no job of that workflow asks
+# for a Mac, and when a job of another one does, because the runs of both would add up.
 #
 # GitHub starts one job per combination of a matrix. A job on a Mac may have a matrix with the rows of include alone,
 # each of which is one job, or with the list of one key alone. The check cannot count the jobs of another matrix, and
@@ -23,7 +23,7 @@ from text_files import ENCODING
 
 WORKFLOWS = pathlib.Path(".github", "workflows")
 SUFFIXES = {".yml", ".yaml"}
-LIMIT = 5
+LIMIT = 4
 TESTS_WORKFLOW = "tests.yml"
 
 # The starts of the labels of GitHub's macOS runners, whose images with a beta of Xcode are named xcode, and of the
@@ -122,6 +122,9 @@ def broken_rules(path, jobs):
     if path.name != TESTS_WORKFLOW:
         return broken + [f"{path.as_posix()}: job {name}: only {TESTS_WORKFLOW} may ask for a Mac." for name in macs]
 
+    if not broken and not macs:
+        broken.append(f"{path.as_posix()}: no job asks for a Mac.")
+
     if sum(macs.values()) > LIMIT:
         named = ", ".join(f"{count} by {name}" for name, count in macs.items())
         broken.append(f"{path.as_posix()}: {sum(macs.values())} Macs: {named}. The limit is {LIMIT} Macs per run.")
@@ -143,12 +146,15 @@ def main():
 
     if not paths:
         fail(f"No workflow found in {WORKFLOWS.as_posix()}")
+
+    if WORKFLOWS / TESTS_WORKFLOW not in paths:
+        fail(f"No {TESTS_WORKFLOW} found in {WORKFLOWS.as_posix()}")
     offenders = [rule for path in paths for rule in broken_rules(path, jobs_of(path))]
     print(f"{len(paths)} workflows checked for jobs on a Mac.")
     fail_on_any(offenders, "breaks of the rules for Macs",
-        f"GitHub gives this account {LIMIT} Macs at once. Add the work to a job on a Mac in {TESTS_WORKFLOW}, give a "
-        "job on a Mac a matrix with the rows of include or with one list alone, and name each runner by a label of its "
-        "system.")
+        f"All pull requests share five Macs, and a run gets at most {LIMIT}. Add the work to a job on a Mac in "
+        f"{TESTS_WORKFLOW}, give a job on a Mac a matrix with the rows of include or with one list alone, and name each "
+        "runner by a label of its system.")
 
 
 if __name__ == "__main__":

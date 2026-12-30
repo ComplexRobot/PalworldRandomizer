@@ -78,6 +78,11 @@ export class MacMachine implements IMachine {
         return Promise.resolve();
     }
 
+    /** IMachine. On macOS, a pointer that rests over the app opens nothing. */
+    public Rest(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** Ends the program with the window of the drags. */
     public Close(): void {
         this.Source.Close();

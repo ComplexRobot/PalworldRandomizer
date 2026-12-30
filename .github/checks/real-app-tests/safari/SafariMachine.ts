@@ -33,9 +33,6 @@ export class SafariMachine {
     /** Safari, or null while none is open. */
     private _browser: SafariBrowser | null = null;
 
-    /** The address of the page without the app. */
-    private _emptyPage = "";
-
     /** Serves the publication, whose pages connect to the address of the link. */
     private constructor(paths: ISafariPaths, link: PageLink, address: string) {
         this.Link = link;
@@ -44,12 +41,10 @@ export class SafariMachine {
         this._helper = Path.join(paths.Tools, "SafariHelper");
     }
 
-    /** Opens the servers. Safari opens with Renew. */
+    /** Opens the link and gets the server ready. Safari opens with Renew. */
     public static async Open(paths: ISafariPaths): Promise<SafariMachine> {
         const link = new PageLink();
-        const machine = new SafariMachine(paths, link, await link.Open());
-        machine._emptyPage = await machine.Server.ServeEmptyPage();
-        return machine;
+        return new SafariMachine(paths, link, await link.Open());
     }
 
     /** Safari. */
@@ -61,9 +56,9 @@ export class SafariMachine {
         return this._browser;
     }
 
-    /** The address of a page without the app. */
-    public get EmptyPage(): string {
-        return this._emptyPage;
+    /** The last inputs and dialogs of Safari, for the text of a failure. */
+    public get History(): string {
+        return this._browser?.History ?? "";
     }
 
     /**
@@ -75,7 +70,7 @@ export class SafariMachine {
         this._browser = null;
         await before?.Quit();
         this.Source.Renew();
-        this._browser = await SafariBrowser.Open(this.Link, this._helper, this._emptyPage);
+        this._browser = await SafariBrowser.Open(this.Link, this._helper, await this.Server.ServeEmptyPage());
     }
 
     /** Ends everything but Safari. */

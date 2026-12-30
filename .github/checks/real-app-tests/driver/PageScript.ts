@@ -114,12 +114,22 @@ class PageChanges {
 
 /** The probe of this page. */
 class PageProbe implements IPageProbe {
+    /** IPageProbe. */
+    public readonly Blocked: string[] = [];
+
     /** The changes of the page. */
     private readonly _changes = new PageChanges();
 
     /** Where the element of the last look at a spot was, and in which frame it came there. */
     private _spot: Readonly<{ Element: Element | null; Left: number; Top: number; Frame: number }> =
         { Element: null, Left: 0, Top: 0, Frame: 0 };
+
+    /** Listens to the content policy from now on. */
+    public constructor() {
+        addEventListener("securitypolicyviolation", ({ effectiveDirective: directive, blockedURI: address }) => {
+            this.Blocked.push(`${directive} ${address}`);
+        });
+    }
 
     /** IPageProbe. */
     public get Heard(): IPageProbe["Heard"] {

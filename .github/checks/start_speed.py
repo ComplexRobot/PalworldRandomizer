@@ -1,8 +1,8 @@
 # What desktop_speed.py and browser_speed.py share, which each compare how fast an app starts with how fast the base
 # starts on the same computer. The base is the app of the base commit or of an earlier one, whose SHA the messages name.
-# Starts each app once to warm up and then both in turn, as often as a rule asks for, and judges each compared time of
-# these starts by that rule. When a time is slower, runs a second round of new pairs, and fails when the same time is
-# slower again. Prints the phases of every start, and then a table with what the rule found for each time in each round.
+# Starts each app once to warm up and then both in turn, PAIRS times, and judges each compared time of these starts by a
+# rule. When a time is slower, runs a second round of new pairs, and fails when the same time is slower again. Prints
+# the phases of every start, and then a table with what the rule found for each time in each round.
 import statistics
 import sys
 from dataclasses import dataclass
@@ -10,7 +10,6 @@ from dataclasses import dataclass
 from driver.phases import SPLASH_SHOWN, UI_SHOWN
 from report import print_error
 
-# How many starts of each app a rule compares in a round, unless it names another number.
 PAIRS = 10
 # The word that starts the line of each phase, and the names of the phases that end the compared times.
 PHASE, SPLASH = SPLASH_SHOWN.split()
@@ -37,11 +36,11 @@ class Comparison:
 # The rule that measures an app by the mean of its FASTEST fastest starts, because other work of the computer can only
 # slow a start down. A time is slower when it trails that of the base by more than the margin of its phase.
 class FastestStarts:
-    # Keeps the margin of each compared phase, in milliseconds, and the number of pairs in a round.
-    def __init__(self, margins, pair_count=PAIRS):
+    measure = f"means of the {FASTEST} fastest of {PAIRS} starts each"
+
+    # Keeps the margin of each compared phase, in milliseconds.
+    def __init__(self, margins):
         self._margins = margins
-        self.pair_count = pair_count
-        self.measure = f"means of the {FASTEST} fastest of {pair_count} starts each"
 
     # The comparison of the times of both apps until the phase.
     def compare(self, phase, base_times, changed_times):
@@ -56,9 +55,9 @@ def print_start(label, name, phases):
     print(f"{label}, {name}: " + ", ".join(f"{phase} {after:.0f}" for phase, after in in_order), flush=True)
 
 
-# Starts both apps in turn, as often as the count says, and returns the phases of the starts of each pair.
-def start_pairs(base, changed, count):
-    return [(base.start(f"Pair {pair}"), changed.start(f"Pair {pair}")) for pair in range(1, count + 1)]
+# Starts both apps in turn, PAIRS times, and returns the phases of the starts of each pair.
+def start_pairs(base, changed):
+    return [(base.start(f"Pair {pair}"), changed.start(f"Pair {pair}")) for pair in range(1, PAIRS + 1)]
 
 
 # The comparison of the starts of two apps by a rule, at the end of each of the given phases.
@@ -77,7 +76,7 @@ class StartComparison:
         for app in (base, changed):
             app.start("Warm-up")
 
-        rounds = self.compare_rounds(lambda: start_pairs(base, changed, self._rule.pair_count))
+        rounds = self.compare_rounds(lambda: start_pairs(base, changed))
         self.print_table(rounds)
         self.judge(rounds, commit)
 

@@ -72,6 +72,11 @@ export class LinuxMachine implements IMachine {
         this.Source = this.OpenSource();
     }
 
+    /** IMachine. No system of Linux opens anything below a pointer that rests. */
+    public Rest(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** IMachine. */
     public Start(start: IAppStart): Promise<RunningApp> {
         return this.StartOn(this._screen, start, this._manager === "Mutter");

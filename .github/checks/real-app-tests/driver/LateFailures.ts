@@ -1,75 +1,98 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
+import type { CheckTry } from "./CheckTry.ts";
 import { InWords } from "./InWords.ts";
-
-/** What a failure is called that belongs to no check. */
-const _noCheck = "the test program";
 
 /**
  * The failures that show only after a check ended or beside it, such as an error that the app logs late and a promise
- * that nobody waits for. Each fails the part, also when the check passed or passes later, and names the check.
+ * that nobody waits for. Each makes a failed try of the check from which it comes, which then runs again like any other
+ * failed check.
  */
 export class LateFailures {
-    /** The name of the check from which the running code comes. */
-    private readonly _origin = new AsyncLocalStorage<string>();
+    /** The try from which the running code comes. */
+    private readonly _origin = new AsyncLocalStorage<CheckTry>();
 
-    /** The checks that run now. */
-    private readonly _running = new Set<string>();
+    /** The tries that run now. */
+    private readonly _running = new Set<CheckTry>();
 
-    /** The failures so far. */
-    private readonly _failures: ICheckResult[] = [];
+    /** The failures from before the first try. */
+    private readonly _others: ICheckResult[] = [];
+
+    /** The try that started last. */
+    private _last: CheckTry | undefined;
 
     /** Whether the part was reported. */
     private _isReported = false;
 
+    /** The try from which the running code comes, or undefined outside of one. */
+    public get Current(): CheckTry | undefined {
+        return this._origin.getStore();
+    }
+
     /** Watches the test program from now on until its end. */
     public Watch(): void {
         process.on("uncaughtException", (error: unknown) => {
-            this.Add(this._origin.getStore(), `an error that nothing caught: ${InWords(error)}`);
+            this.AddFromProgram(`an error that nothing caught: ${InWords(error)}`);
         });
         process.on("unhandledRejection", (reason: unknown) => {
-            this.Add(this._origin.getStore(), `a promise that nobody waited for failed: ${InWords(reason)}`);
+            this.AddFromProgram(`a promise that nobody waited for failed: ${InWords(reason)}`);
         });
         process.on("exit", code => {
             if (!this._isReported) {
                 process.exitCode = 1;
-                console.error(`The test program ended with ${String(code)} before its report, during ${this.Running}.`);
+                const names = [...this._running].map(({ Name: name }) => name).join("; ");
+                console.error(`The test program ended with ${String(code)} before its report, during ${names}.`);
             } else if (code !== 0) {
                 console.error(`The test program ended with ${String(code)}.`);
             }
         });
     }
 
-    /** Runs the check of the name, so that each of its failures has the name. */
-    public async Follow(name: string, run: () => Promise<void>): Promise<void> {
+    /** Runs the try, so that each of its failures belongs to it. */
+    public async Follow(attempt: CheckTry, run: () => Promise<void>): Promise<void> {
         // After a crash of the test program, this line alone names the check.
-        console.log(`starts: ${name}`);
-        this._running.add(name);
+        console.log(`starts: ${attempt.Name}`);
+        this._running.add(attempt);
+        this._last = attempt;
 
         try {
-            await this._origin.run(name, run);
+            await this._origin.run(attempt, run);
         } finally {
-            this._running.delete(name);
+            this._running.delete(attempt);
         }
     }
 
-    /** Adds a failure of the check of the name, or of those that run now. */
-    public Add(name: string | undefined, failure: string): void {
-        const result = { Name: `Late failure of ${name ?? this.Running}`, Tries: [failure] };
-        console.error(`${result.Name}: ${failure}`);
-        this._failures.push(result);
-        // Counts also after the report.
-        process.exitCode = 1;
+    /** Makes each of the tries a failed one. */
+    public Add(tries: readonly CheckTry[], failure: string): void {
+        console.error(`Late failure of ${tries.map(({ Name: name }) => name).join("; ")}: ${failure}`);
+        tries.forEach(attempt => {
+            attempt.Fail(`Late failure: ${failure}`);
+        });
+
+        // No check can run again after the report.
+        if (this._isReported) {
+            process.exitCode = 1;
+        }
     }
 
-    /** Gives the failures for the report. Those after it still give the test program an exit code for an error. */
+    /**
+     * Gives the failures that belong to no check, for the report. Each failure after it gives the test program an exit
+     * code for an error.
+     */
     public Take(): readonly ICheckResult[] {
         this._isReported = true;
-        return this._failures;
+        return this._others;
     }
 
-    /** The checks that run now, in words. */
-    private get Running(): string {
-        return this._running.size === 0 ? _noCheck : [...this._running].join("; ");
+    /** Adds a failure of the test program to the try from which it comes, or else to those that run or ran last. */
+    private AddFromProgram(failure: string): void {
+        const last = this._last === undefined ? [] : [this._last];
+        const running = this._running.size === 0 ? last : [...this._running];
+        const tries = this.Current === undefined ? running : [this.Current];
+        this.Add(tries, failure);
+
+        if (tries.length === 0) {
+            this._others.push({ Name: "The test program starts", Tries: [failure] });
+        }
     }
 }

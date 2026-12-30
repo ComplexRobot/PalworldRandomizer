@@ -122,6 +122,11 @@ export class MacApp extends ConnectedApp {
     }
 
     /** RunningApp. */
+    public WindowsAbove(): Promise<string> {
+        return Promise.resolve(this.State.IsOnTop ? "" : "A window that the probe does not name covers the middle.\n");
+    }
+
+    /** RunningApp. */
     public IsRunning(id: number): boolean {
         return spawnSync("ps", ["-p", String(id)]).status === 0;
     }

@@ -88,6 +88,11 @@ export class LinuxApp extends ConnectedApp {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
     }
 
+    /** RunningApp. The checks start each window on their own screens, and no other program opens one there. */
+    public WindowsAbove(): Promise<string> {
+        return Promise.resolve("");
+    }
+
     /** RunningApp. */
     public IsRunning(id: number): boolean {
         return ReadProcess(() => !ProcessFile(id, "stat").includes(_ended), false);

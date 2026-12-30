@@ -9,7 +9,7 @@ import type { RunningApp } from "../driver/RunningApp.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { CopyDotNet, InstallDotNet, InstalledDotNets, LibraryIn } from "./DotNetFiles.ts";
-import { GameVersion, LoadedStatus, PressInPage, WaitForStatus } from "./PageSteps.ts";
+import { GameVersion, LoadedStatus, PressInPage, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -110,7 +110,12 @@ export const DotNetChecks: readonly ICheck[] = [
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
-            const turn = await LongestTurnDuring(app, () => WaitForInstallation(running, user));
+            const turn = await LongestTurnDuring(app, async () => {
+                await PressInPage(app, ".strip-end button:last-child");
+                await app.UntilFor(Limits.Load, "the share of the download on Setup", () =>
+                    probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
+                await Promise.all([WaitForToast(app, ".NET is installed"), WaitForInstallation(running, user)]);
+            });
             Assert.ok(turn < _turnLimit, `the page answered nothing for ${String(Math.round(turn))} ms`);
             await WaitForOnly(user, "the installed .NET", () => true);
             Assert.equal(user.ErrorLog, "", "the error log");

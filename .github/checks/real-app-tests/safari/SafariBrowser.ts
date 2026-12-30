@@ -123,9 +123,9 @@ export class SafariBrowser implements ISystem {
         return this._dialog;
     }
 
-    /** The last inputs and dialogs, then the errors of the pages. */
+    /** The last inputs and dialogs. */
     public get History(): string {
-        return [...this._history.slice(-_historyLength), ...this._link.Faults].join("\n");
+        return this._history.slice(-_historyLength).join("\n");
     }
 
     /** ISystem. */
