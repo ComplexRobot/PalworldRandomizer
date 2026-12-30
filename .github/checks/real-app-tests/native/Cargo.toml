@@ -1,0 +1,183 @@
+[package]
+name = "native-part"
+version = "0.0.0"
+edition = "2024"
+rust-version = "1.94"
+publish = false
+
+[lib]
+name = "NativePart"
+path = "lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "Helper"
+path = "main.rs"
+
+[dependencies]
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+gdkx11 = "0.19"
+gtk = "0.19"
+libc = "0.2.192"
+webkit2gtk = { version = "3.1.0", features = ["v2_40"] }
+x11rb = { version = "0.13.2", features = ["xtest"] }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+block2 = "0.6.2"
+dispatch2 = "0.3.1"
+objc2 = "0.6.5"
+objc2-app-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSApplication",
+    "NSButton",
+    "NSColor",
+    "NSControl",
+    "NSDragging",
+    "NSDraggingItem",
+    "NSDraggingSession",
+    "NSEvent",
+    "NSGraphics",
+    "NSImage",
+    "NSMenu",
+    "NSOpenPanel",
+    "NSPanel",
+    "NSPasteboard",
+    "NSResponder",
+    "NSRunningApplication",
+    "NSSavePanel",
+    "NSScreen",
+    "NSView",
+    "NSWindow",
+    "block2",
+    "objc2-core-foundation",
+] }
+objc2-application-services = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "AXError",
+    "AXUIElement",
+    "AXValue",
+    "HIServices",
+    "libc",
+] }
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CFArray",
+    "CFBase",
+    "CFCGTypes",
+    "CFNumber",
+    "CFString",
+] }
+objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "CGEvent",
+    "CGEventSource",
+    "CGEventTypes",
+    "CGRemoteOperation",
+] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "NSArray",
+    "NSDictionary",
+    "NSError",
+    "NSGeometry",
+    "NSNotification",
+    "NSObject",
+    "NSOperation",
+    "NSRunLoop",
+    "NSString",
+    "NSTimer",
+    "NSURL",
+    "block2",
+    "objc2-core-foundation",
+] }
+objc2-web-kit = { version = "0.3.2", default-features = false, features = [
+    "std",
+    "WKContentWorld",
+    "WKFrameInfo",
+    "WKUserContentController",
+    "WKUserScript",
+    "WKWebView",
+    "WKWebViewConfiguration",
+    "block2",
+    "objc2-app-kit",
+    "objc2-core-foundation",
+] }
+
+[target.'cfg(target_os = "windows")'.dependencies]
+windows = { version = "0.62.2", features = [
+    "Win32_Devices_Display",
+    "Win32_Graphics_Gdi",
+    "Win32_Storage_FileSystem",
+    "Win32_System_Com_StructuredStorage",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_LibraryLoader",
+    "Win32_System_Memory",
+    "Win32_System_Ole",
+    "Win32_System_SystemServices",
+    "Win32_System_Threading",
+    "Win32_System_Variant",
+    "Win32_UI_Accessibility",
+    "Win32_UI_HiDpi",
+    "Win32_UI_Input_KeyboardAndMouse",
+    "Win32_UI_Shell_Common",
+    "Win32_UI_WindowsAndMessaging",
+] }
+
+# The lints of PalworldRandomizer.Desktop, except that unsafe_code is no error here: every call of the system and each
+# function that the system calls needs it. Clippy asks for the reason above each such block in its place.
+[lints.rust]
+missing_docs = "warn"
+non_snake_case = "allow"
+non_upper_case_globals = "allow"
+unsafe_op_in_unsafe_fn = "warn"
+unused_extern_crates = "warn"
+unused_qualifications = "warn"
+
+[lints.clippy]
+collapsible_else_if = "warn"
+default_numeric_fallback = "warn"
+expect_used = "warn"
+filter_map_next = "warn"
+format_push_string = "warn"
+inline_modules = "warn"
+let_underscore_must_use = "warn"
+manual_let_else = "warn"
+map_err_ignore = "warn"
+match_wild_err_arm = "warn"
+match_wildcard_for_single_variants = "warn"
+missing_docs_in_private_items = "warn"
+mod_module_files = "warn"
+mutex_atomic = "warn"
+mutex_integer = "warn"
+needless_pass_by_ref_mut = "warn"
+nonminimal_bool = "warn"
+overly_complex_bool_expr = "warn"
+panic = "warn"
+partial_pub_fields = "warn"
+redundant_closure_for_method_calls = "warn"
+redundant_type_annotations = "warn"
+search_is_some = "warn"
+string_add = "warn"
+string_add_assign = "warn"
+string_lit_as_bytes = "warn"
+todo = "warn"
+trait_duplication_in_bounds = "warn"
+type_repetition_in_bounds = "warn"
+undocumented_unsafe_blocks = "warn"
+unimplemented = "warn"
+uninlined_format_args = "warn"
+unused_async = "warn"
+unused_result_ok = "warn"
+unwrap_used = "warn"
+upper_case_acronyms = "allow"
+use_self = "warn"
+useless_let_if_seq = "warn"
+wildcard_enum_match_arm = "warn"
+
+# The jobs build the crate once, so a short build counts more than a small file.
+[profile.release]
+panic = "abort"
+strip = true
