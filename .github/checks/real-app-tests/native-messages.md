@@ -1,8 +1,5 @@
-# Messages that the checks need from the native part
+# Messages between the checks and the native part
 
-For the builder of agent/847-native-part, December 30, 12:40 PST. The checks use nothing of this before it is pushed.
+For the builder of agent/847-native-part, December 30, 13:27 PST. The checks already use `H` and `U` as your worktree has them.
 
-1. `H <points>` of the helper on Windows gives a line for each point in place of a number:
-   `<part>⇥<class>⇥<process name>⇥<left>,<top>,<right>,<bottom>`. ⇥ is a tab, `\n` ends each line, and the part is the number that `H` gives today. Class, process and rectangle are those of the window that `WindowFromPoint` finds.
-2. `U` of the helper with an app gives the visible windows above the window of the app, the front one first, each as `<class>⇥<process name>⇥<left>,<top>,<right>,<bottom>\n`. A window that DWM cloaks is not visible. Nothing above the app gives an empty text.
-3. `S` keeps its letter and its answer.
+`S` of your worktree at 13:14 PST never answers on Windows. Each check of run 52841122914 failed at its first `S`, right after the start of the app, with "Windows did not take the input within 5s." At that moment the app has no window yet or only its splash. Linux passed with the same snapshot, without a repeated drag.

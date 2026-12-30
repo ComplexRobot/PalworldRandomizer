@@ -1,4 +1,4 @@
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import Path from "node:path";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
@@ -91,11 +91,12 @@ export class WindowsMachine implements IMachine {
     }
 
     /**
-     * Has Windows start a new Explorer. The old one can keep a popup open over the place where the apps open,
-     * which takes the clicks there. The new one has none. Windows starts it by itself once the old one ended.
+     * Starts a new Explorer. The old one can keep a popup open over the place where the apps open, which takes the
+     * clicks there. On the machines of GitHub, Windows starts no new one by itself.
      */
     private async RenewExplorer(): Promise<void> {
         spawnSync("taskkill", ["/F", "/IM", "explorer.exe"]);
+        spawn("explorer.exe", { detached: true, stdio: "ignore" }).unref();
         await LookFor("the desktop of a new Explorer", async () =>
             _desktopKinds.includes(await this.Source.Order("N", _restPoint)), () => "", Limits.Load);
     }

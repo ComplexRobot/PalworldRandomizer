@@ -1,5 +1,7 @@
 import { App } from "./App.ts";
+import type { CheckTry } from "./CheckTry.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
+import type { LateFailures } from "./LateFailures.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
@@ -21,6 +23,9 @@ interface IOpenApp {
 
     /** The window after the start. */
     readonly Start: string;
+
+    /** The tries of the checks that shared the app so far. What goes wrong in the app can come from each of them. */
+    readonly Tries: Set<CheckTry>;
 }
 
 /** What of the window has to be as it was at the start before another check gets the app, and what may cover it. */
@@ -64,8 +69,8 @@ export class SharedApp implements ISharedApp {
     /** Opens a stage for an app. */
     private readonly _openStage: () => Stage;
 
-    /** Takes what went wrong in the app between two checks. */
-    private readonly _takeProblem: (problem: string) => void;
+    /** Takes what went wrong in the app. */
+    private readonly _late: LateFailures;
 
     /** The app, or null while none runs. */
     private _app: IOpenApp | null = null;
@@ -77,9 +82,14 @@ export class SharedApp implements ISharedApp {
     private _startCount = 0;
 
     /** Starts no app yet. */
-    public constructor(openStage: () => Stage, takeProblem: (problem: string) => void) {
+    public constructor(openStage: () => Stage, late: LateFailures) {
         this._openStage = openStage;
-        this._takeProblem = takeProblem;
+        this._late = late;
+    }
+
+    /** Whether an app runs that the next check can share. */
+    public get IsOpen(): boolean {
+        return this._app !== null;
     }
 
     /** How often the app started. */
@@ -100,13 +110,14 @@ export class SharedApp implements ISharedApp {
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
-        this._app?.Stage.Problems(this._loggedErrors).forEach(this._takeProblem);
+        this.TakeProblems(this._loggedErrors);
 
         if (open === null || !await IsAsAtStart(open)) {
             await this.Close();
             return this.StartNew();
         }
 
+        this.NoteUse(open);
         const app = new App(open.Running);
         await LoadAnew(app, open);
 
@@ -119,20 +130,40 @@ export class SharedApp implements ISharedApp {
     }
 
     /**
-     * What went wrong in the app during a check, as Stage.Problems tells it. The log may hold these texts because of
-     * the check, and those of the check before, because the app can write an entry late.
+     * Looks what went wrong in the app since the last call, which is a failed try of each check that shared it. The log
+     * may hold these texts because of the last check, and those of the check before, because the app can write late.
      */
-    public Problems(loggedErrors: readonly string[] = []): readonly string[] {
+    public TakeProblems(loggedErrors: readonly string[] = []): void {
         const expected = [...this._loggedErrors, ...loggedErrors];
         this._loggedErrors = loggedErrors;
-        return this._app?.Stage.Problems(expected) ?? [];
+
+        if (this._app !== null) {
+            this.Add(this._app, this._app.Stage.Problems(expected));
+        }
     }
 
     /** ISharedApp. */
     public async Close(): Promise<void> {
-        const stage = this._app?.Stage;
+        const open = this._app;
         this._app = null;
-        (await stage?.Close(this._loggedErrors))?.forEach(this._takeProblem);
+
+        if (open !== null) {
+            this.Add(open, await open.Stage.Close(this._loggedErrors));
+        }
+    }
+
+    /** Makes each problem a failed try of the checks that shared the app. */
+    private Add(app: IOpenApp, problems: readonly string[]): void {
+        problems.forEach(problem => {
+            this._late.Add([...app.Tries], problem);
+        });
+    }
+
+    /** Notes that the check that runs now shares the app. */
+    private NoteUse(app: IOpenApp): void {
+        if (this._late.Current !== undefined) {
+            app.Tries.add(this._late.Current);
+        }
     }
 
     /** Starts the app. */
@@ -146,7 +177,9 @@ export class SharedApp implements ISharedApp {
             await running.Phase("UIShown");
             const app = new App(running);
             await WaitForUse(app, running);
-            this._app = { Running: running, User: user, Stage: stage, Start: await RestingState(running) };
+            this._app = { Running: running, User: user, Stage: stage, Start: await RestingState(running),
+                Tries: new Set() };
+            this.NoteUse(this._app);
             return app;
         } catch (error: unknown) {
             const history = stage.History;
