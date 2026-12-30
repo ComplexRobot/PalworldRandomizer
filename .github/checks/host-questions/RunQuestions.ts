@@ -10,9 +10,9 @@ import { BrowserNames } from "./BrowserName.ts";
 import { CompareAnswers } from "./CompareAnswers.ts";
 import { CompareKinds } from "./CompareKinds.ts";
 import { DesktopDriver } from "./DesktopDriver.ts";
-import { ExpectedEntries } from "./ExpectedEntries.ts";
 import type { HostReport } from "./HostReport.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
+import { KnownEntries } from "./KnownEntries.ts";
 import { LogProblem } from "./LogProblem.ts";
 import { QuestionFiles } from "./QuestionFiles.ts";
 import { QuestionTries } from "./QuestionTries.ts";
@@ -61,7 +61,7 @@ class QuestionRun {
             console.log(name);
             const { Report: report, Late: late, Entries: entries } = await this._driver.Ask(situation);
             const isWhole = typeof report !== "string";
-            const log = LogProblem(ExpectedEntries(this._driver.System, situation), entries, isWhole);
+            const log = LogProblem(KnownEntries(this._driver.System, situation), entries, isWhole);
             const problems = [...late, ...log === null ? [] : [log]];
             this._checks.push({
                 Name: `${name}: the end of the app and its error log`,

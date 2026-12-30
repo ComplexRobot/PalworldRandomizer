@@ -1,4 +1,5 @@
 import { IsDesktop, type MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
+import type { ILogEntries } from "./ILogEntries.ts";
 import type { Situation } from "./Situation.ts";
 
 /** What the log says about the end of the .NET program of the desktop app. */
@@ -29,6 +30,12 @@ const _entries: Readonly<Partial<Record<Situation, readonly string[]>>> = {
  */
 const _unopened: readonly (readonly string[])[] = [["NotAllowedError"], ["NotAllowedError"], ["NotFoundError"]];
 
+/**
+ * What the app logs when it removes the file of a .NET program that crashed before its first answer, and Windows still
+ * holds that file. The app then goes on, and its next start uses the file again.
+ */
+const _heldProgram: readonly string[] = ["The app cannot remove", "\\Program\\", "(os error 32)"];
+
 /** The entry that the host itself writes in the start, as the texts that it holds, or null when it writes none. */
 export function HostEntry(system: MadeUpSystem, situation: Situation): readonly string[] | null {
     if (situation === "Usual" && IsDesktop(system)) {
@@ -38,11 +45,14 @@ export function HostEntry(system: MadeUpSystem, situation: Situation): readonly 
     return _entries[situation] ?? null;
 }
 
-/** Each entry that the error log has to hold after the start, as the texts that it holds. */
-export function ExpectedEntries(system: MadeUpSystem, situation: Situation): readonly (readonly string[])[] {
+/** The entries of the error log after the start. */
+export function KnownEntries(system: MadeUpSystem, situation: Situation): ILogEntries {
     const entry = HostEntry(system, situation);
-    return [
-        ...situation === "Usual" ? LoggedTexts.map(text => [text]) : [],
-        ...situation === "Usual" && system === "Chromium" ? _unopened : [], ...entry === null ? [] : [entry],
-    ];
+    return {
+        Expected: [
+            ...situation === "Usual" ? LoggedTexts.map(text => [text]) : [],
+            ...situation === "Usual" && system === "Chromium" ? _unopened : [], ...entry === null ? [] : [entry],
+        ],
+        Possible: situation === "CrashingDotNet" && system === "Windows" ? [_heldProgram] : [],
+    };
 }
