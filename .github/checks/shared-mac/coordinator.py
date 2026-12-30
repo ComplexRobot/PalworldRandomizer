@@ -2,17 +2,16 @@
 import time
 from collections.abc import Mapping, Set
 
-from board import NOT_NEEDED, RESULTS, Board, ended_macs, with_ended
+from board import RESULTS, Board, ended_macs, with_ended
 from checks import print_warning
 from commands import FAULTS
 from coordinator_history import CoordinatorHistory
 from coordinator_hub import CoordinatorHub
-from coordinator_merges import CoordinatorMerges
 from mac_run import MacRun
 from mark import Mark
 from pull_request import PullRequest
 from result import SCRIPT_ENDED
-from status import PENDING, SUCCESS, Status
+from status import PENDING, Status
 from tests_state import TestsState
 
 # The seconds between two looks at GitHub. A look takes two requests of the 1,000 that GitHub gives the tokens of all
@@ -32,16 +31,16 @@ LOST_SECONDS = 1800
 # taking one Mac right after the other.
 ENDED_SECONDS = 300
 
+# The start of the text with which an earlier coordinator turned a head green that no Mac had tested.
+NEVER_TESTED = "Not needed: "
+
 
 # Works through the hub. All that it must know after its end stands in the statuses.
 class Coordinator:
-    # Takes the hub, the history and the merges of the heads and the ID of the coordinator's own run. Knows no run yet
-    # that has a machine or is about to end.
-    def __init__(self, hub: CoordinatorHub, history: CoordinatorHistory, merges: CoordinatorMerges, run: int) -> None:
+    # Takes the hub and the history of the heads. Knows no run yet that has a machine or is about to end.
+    def __init__(self, hub: CoordinatorHub, history: CoordinatorHistory) -> None:
         self._hub = hub
         self._history = history
-        self._merges = merges
-        self._address = f"{hub.run_url}/{run}"
         self._machines: set[int] = set()
         self._ending: set[int] = set()
 
@@ -68,7 +67,7 @@ class Coordinator:
         newest = {run.head: run for run in sorted(runs, key=lambda run: run.id)}
         heads = {each.head: each for each in self._hub.pull_requests()}
         seen = Board(heads, self._history.below(set(heads)))
-        board = self._hand_out(self._leave_out(self._update(seen, macs, newest), newest), macs)
+        board = self._hand_out(self._update(seen, macs, newest), macs)
         is_shown = self._show(seen, board)
         self._ask(board, newest)
         self._cancel(board, runs, newest)
@@ -97,17 +96,6 @@ class Coordinator:
 
         return board
 
-    # The board after each waiting head that needs no Mac got its result, whose address leads to the log of this run. A
-    # head still gets a Mac when a person or the coordinator, and not a Tests run, started its newest request.
-    def _leave_out(self, board: Board, newest: Mapping[str, MacRun]) -> Board:
-        undecided = [each for head, each in board.pull_requests.items() if each.status.mark is Mark.WAITING
-            and not (head in newest and newest[head].is_asked_for)]
-
-        for head in self._merges.unneeded(undecided):
-            board = board.with_status(head, Status(SUCCESS, NOT_NEEDED, self._address, Mark.PASSED))
-
-        return board
-
     # The board after each Mac without a head got the next one.
     def _hand_out(self, board: Board, macs: Set[int]) -> Board:
         busy = {each.status.run for each in board.pull_requests.values() if each.status.mark is Mark.TESTING}
@@ -121,18 +109,15 @@ class Coordinator:
 
         return board
 
-    # Shows each status that the board changed since the heads were seen. Shows a new decision that a head needs no Mac
-    # also when the last one was the same, so that its time is later than that of the request which caused it. Returns
-    # whether GitHub took them all. The next look finds the old status of the others and changes it again.
+    # Shows each status that the board changed since the heads were seen. Returns whether GitHub took them all. The next
+    # look finds the old status of the others and changes it again.
     def _show(self, seen: Board, board: Board) -> bool:
         is_shown = True
 
         for head, pull_request in board.pull_requests.items():
             status = board.shown(pull_request, self._hub.run_url)
-            old = seen.pull_requests[head].status
-            is_decided_anew = status.description == NOT_NEEDED and status.written != old.written
 
-            if status != old or is_decided_anew:
+            if status != seen.pull_requests[head].status:
                 try:
                     self._hub.show(head, status)
                 except FAULTS as failure:
@@ -221,12 +206,11 @@ def without_end(status: Status, address: str) -> Status:
     return Status(PENDING, with_ended("", ended_macs(status) + 1), address, Mark.LOST)
 
 
-# Whether the pull request with a result needs a new one: a person or the coordinator asked for a Mac since, it needed
-# none and any request started since, or it lacked something and its Tests run ended green since. A pull request can
-# need a Mac after its base changed, and closing and reopening it starts a Tests run, which brings such a request.
+# Whether the pull request with a result needs a new one: no Mac tested it, a person or the coordinator asked for a Mac
+# since, or it lacked something and its Tests run ended green since.
 def is_outdated(pull_request: PullRequest, request: MacRun | None) -> bool:
     written = pull_request.status.written
-    is_newer = request is not None and request.started > written
-    is_asked = is_newer and (request.is_asked_for or pull_request.status.description == NOT_NEEDED)
+    was_tested = not pull_request.status.description.startswith(NEVER_TESTED)
+    is_asked = request is not None and request.is_asked_for and request.started > written
     has_new_tests = pull_request.tests is TestsState.GREEN and pull_request.tests_changed > written
-    return is_asked or pull_request.status.mark is Mark.INCOMPLETE and has_new_tests
+    return not was_tested or is_asked or pull_request.status.mark is Mark.INCOMPLETE and has_new_tests

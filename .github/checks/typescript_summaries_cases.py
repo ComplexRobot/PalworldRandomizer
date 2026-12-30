@@ -1,17 +1,14 @@
 # Usage: python -B .github/checks/typescript_summaries_cases.py, with Node.js on the PATH.
 # Has the test runner of Node.js write the TAP summaries of test files that this script plants in a temporary folder,
 # and tests what typescript_summaries.py says about them and about folders without a summary.
-import contextlib
-import io
-import itertools
 import pathlib
 import subprocess
 import tempfile
 import unittest
 
-from file_kinds import RENDERER
+from file_kinds import CHECKS, RENDERER
 from text_files import ENCODING
-from typescript_summaries import FOLDER_GROUPS, problem, problems, test_files
+from typescript_summaries import problem, problems, test_files
 
 # A test file with a test, one with none and one whose test fails.
 FULL = 'import { test } from "node:test";\ntest("passes", () => {});'
@@ -20,9 +17,6 @@ FAILING = 'import { test } from "node:test";\ntest("fails", () => { throw new Er
 
 # The end of the TAP summary of one passed test.
 PASSED_SUMMARY = "# tests 1\n# fail 0\n"
-
-# A group of another job, whose name holds that of the group ui.
-OTHER_GROUP = "build"
 
 
 # The path of the file that the test runner gets for the test file: that of its bundle for a component test.
@@ -74,38 +68,32 @@ class SummaryCases(unittest.TestCase):
 
 
 # The cases of problems.
-class LeftOutCases(unittest.TestCase):
-    # What typescript_summaries.py says about the test files of the renderer when the choice left out the groups and
-    # OTHER_GROUP, and only the summaries with these names exist. Hides the count of tests that it prints for each
-    # summary, because a case asks for each combination of groups.
-    def problems_with(self, tests, left_out, summaries):
-        with tempfile.TemporaryDirectory() as summary_folder, contextlib.redirect_stdout(io.StringIO()):
+class FolderCases(unittest.TestCase):
+    # What typescript_summaries.py says about the test files when only the summaries with these names exist.
+    def problems_with(self, tests, summaries):
+        with tempfile.TemporaryDirectory() as summary_folder:
             for name in summaries:
                 pathlib.Path(summary_folder, f"{name}.tap").write_text(PASSED_SUMMARY, encoding=ENCODING)
 
-            files = test_files([f"{RENDERER}/{test}" for test in tests])
-            return problems(files, "".join(f"[{group}]" for group in (OTHER_GROUP, *left_out)), summary_folder)
+            return problems(test_files(tests), summary_folder)
 
-    # Whichever groups the choice left out, it passes when each other folder has a summary, and names each one that has
-    # none.
-    def test_each_combination_of_left_out_groups(self):
-        tests = [f"{folder}/First.test.ts" for folder in FOLDER_GROUPS]
+    # Each folder of the renderer and of the checks needs a summary for each kind of its tests.
+    def test_each_folder_and_kind_needs_a_summary(self):
+        tests = [f"{RENDERER}/UI/First.test.ts", f"{RENDERER}/UI/Inner/Second.test.tsx",
+            f"{CHECKS}/report/First.test.ts"]
+        summaries = ["UI.ts", "UI.tsx", "report.ts"]
+        places = [f"ts in {RENDERER}/UI", f"tsx in {RENDERER}/UI", f"ts in {CHECKS}/report"]
+        self.assertEqual([], self.problems_with(tests, summaries))
 
-        for choice in itertools.product((False, True), repeat=len(FOLDER_GROUPS)):
-            left_out = [*itertools.compress(FOLDER_GROUPS.values(), choice)]
+        for missing, place in zip(summaries, places):
+            with self.subTest(missing=missing):
+                self.assertEqual([f"The tests *.test.{place}: no step left a TAP summary of them"],
+                    self.problems_with(tests, [name for name in summaries if name != missing]))
 
-            with self.subTest(left_out=left_out):
-                needed = [folder for folder, group in FOLDER_GROUPS.items() if group not in left_out]
-                self.assertEqual([], self.problems_with(tests, left_out, [f"{folder}.ts" for folder in needed]))
-                self.assertEqual(sorted(f"The tests *.test.ts in {RENDERER}/{folder}: no step left a TAP summary of "
-                    "them" for folder in needed), self.problems_with(tests, left_out, []))
-
-    # The component tests of a folder need a summary of their own.
-    def test_each_kind_of_test_needs_a_summary(self):
-        tests = ["UI/First.test.ts", "UI/Second.test.tsx"]
-        self.assertEqual([], self.problems_with(tests, [], ["UI.ts", "UI.tsx"]))
-        self.assertEqual([f"The tests *.test.tsx in {RENDERER}/UI: no step left a TAP summary of them"],
-            self.problems_with(tests, [], ["UI.ts"]))
+    # No step runs a test file outside a folder, also when a folder has its name.
+    def test_a_test_file_in_no_folder_is_a_problem(self):
+        self.assertEqual([f"The tests *.test.ts in {RENDERER}: no step left a TAP summary of them"],
+            self.problems_with([f"{RENDERER}/UI.test.ts", f"{RENDERER}/UI/First.test.ts"], ["UI.ts"]))
 
 
 if __name__ == "__main__":
