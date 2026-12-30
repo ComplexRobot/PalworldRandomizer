@@ -2,18 +2,25 @@
 //! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
 //!   app.
 //! - I sends the steps of input.
-//! - S answers once the app has handled everything that came before.
+//! - S answers once the main thread of the app handled all input before it, and a window that the pointer could have
+//!   moved rests. It fails when that takes too long. The page can still have work to do.
+//!   It fails too while a file dialog has the keyboard, because macOS shows that in a process of its own, which takes
+//!   the keys. The chosen file in the state then tells that a key arrived.
 //! - F brings the app to the front.
 //! - H with a point of the screen gives the kind of the control there.
 //! - W gives the number of the process that runs the page.
 
-use crate::Driver::{Driver, Nothing};
+use crate::Answer::{Answer, Nothing};
+use crate::Clock::Repeat;
+use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::Mac::Control::Control;
 use crate::Mac::Input::Input;
-use crate::Mac::MacWindowState::MacWindowState;
+use crate::Mac::MacWindowState::{MacWindowState, PlacesOf};
+use crate::Mac::Marks::Marks;
 use crate::Order::Order;
+use crate::Probing::{self, Listen, LookPause, WaitForRest};
 use block2::RcBlock;
 use dispatch2::{DispatchQueue, MainThreadBound};
 use objc2::rc::Retained;
@@ -30,14 +37,16 @@ use objc2_foundation::{
 use objc2_web_kit::{WKContentWorld, WKWebView};
 use std::cell::{Cell, RefCell};
 use std::error::Error;
-use std::io::{self, BufReader};
 use std::os::unix::net::UnixStream;
 use std::ptr::NonNull;
 use std::sync::Arc;
-use std::thread;
+use std::time::Duration;
 
-/// The seconds between two looks at the windows. No single event tells of every change.
-const _lookPause: f64 = 0.004;
+/// The longest wait until the app knows of the last move of its window.
+const _moveLimit: Duration = Duration::from_secs(5);
+
+/// The longest wait for the kind of a control.
+const _kindLimit: Duration = Duration::from_secs(1);
 
 /// What the probe knows of the app. Only the main thread uses it, on which alone AppKit and WebKit run.
 pub(super) struct Probe {
@@ -66,7 +75,7 @@ fn AppWorld(thread: MainThreadMarker) -> Retained<WKContentWorld> {
 /// The script world that the probe and the driver share, which the app cannot see.
 pub(super) fn World(thread: MainThreadMarker) -> Retained<WKContentWorld> {
     // SAFETY: WebKit takes any name.
-    unsafe { WKContentWorld::worldWithName(ns_string!("probe"), thread) }
+    unsafe { WKContentWorld::worldWithName(&NSString::from_str(Probing::World), thread) }
 }
 
 impl Probe {
@@ -104,15 +113,22 @@ impl Probe {
 
         // SAFETY: The block stays on the main thread, whose loop alone gets the timer.
         unsafe {
-            let timer = NSTimer::timerWithTimeInterval_repeats_block(_lookPause, true, &look);
+            let timer = NSTimer::timerWithTimeInterval_repeats_block(LookPause.as_secs_f64(), true, &look);
             NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
         }
 
-        thread::spawn(move || {
-            if let Err(failure) = Listen(stream, &driver, &probe) {
-                eprintln!("The probe stopped: {failure}");
-            }
-        });
+        let marks = Marks::Hear()?;
+        let beside = Arc::clone(&probe);
+        Listen(
+            stream,
+            driver,
+            move || Ok((Input::New(), marks)),
+            move |tools, order| ObeyBeside(&beside, tools, order),
+            move |order| {
+                let probe = Arc::clone(&probe);
+                DispatchQueue::main().exec_async(move || probe.get_on_main(|probe| probe.Obey(&order)));
+            },
+        );
         Ok(())
     }
 
@@ -214,39 +230,58 @@ fn Hear(probe: &Held, name: &NSNotificationName, action: fn(&Probe)) {
     }
 }
 
-/// Takes the orders of the driver until it ends. The input goes out from here, so that the app handles one event while
-/// the next one comes, and all other orders go to the main thread.
-fn Listen(stream: UnixStream, driver: &Driver<UnixStream>, probe: &Held) -> io::Result<()> {
-    let mut input = Input::New();
-    let mut reader = BufReader::new(stream);
+/// Does an order that needs no main thread. S goes on to that thread once the app is done with the input. The main
+/// thread answers the accessibility interface, so H asks from here.
+fn ObeyBeside(probe: &Held, (input, marks): &mut (Input, Marks), order: &Order) -> Option<Answer> {
+    let done = match order.Letter {
+        'I' => InputStep::ReadAll(&order.Rest)
+            .map(|steps| input.Send(&steps))
+            .map_err(Into::into),
+        'S' => return Settle(probe, input, marks).err().map(Err),
+        'H' => return Some(KindAt(&order.Rest)),
+        _ => return None,
+    };
+    Some(done.map(|()| Nothing.to_owned()))
+}
 
-    while let Some(mut order) = Order::Read(&mut reader)? {
-        match order.Letter {
-            'I' => {
-                let sent = InputStep::ReadAll(&order.Rest).map(|steps| input.Send(&steps));
-                driver.Answer(order.Number, sent.map(|()| Nothing.to_owned()));
-                continue;
-            }
-            'H' => {
-                driver.Answer(order.Number, KindAt(&order.Rest).ok_or("The order names no point."));
-                continue;
-            }
-            'E' | 'A' => order.Rest = order.ReadScript(&mut reader)?,
-            _ => (),
+/// Returns once the app took all input before this call, and a window that the pointer could have moved rests. Gives an
+/// error when that takes too long. While the button is down, the window server can keep the mark from the app. The app
+/// then has the time in which the window rests to take what the server sent it.
+fn Settle(probe: &Held, input: &mut Input, marks: &Marks) -> Result<(), Box<dyn Error>> {
+    if input.IsOpen() {
+        if input.IsHeld() {
+            marks.WaitForServer(input)?;
+        } else {
+            marks.WaitForApp(input)?;
         }
 
-        let probe = Arc::clone(probe);
-        DispatchQueue::main().exec_async(move || probe.get_on_main(|probe| probe.Obey(&order)));
+        input.Close();
     }
 
-    Ok(())
+    if !input.TakeDrag() {
+        return Ok(());
+    }
+
+    // The window server moves a dragged window by itself, and the app learns of that later.
+    WaitForRest(|| {
+        Repeat(_moveLimit, || {
+            let places = probe.get_on_main(|probe| probe._view.window().map(|window| PlacesOf(&window)));
+            let isSame = places.is_none_or(|[server, app]| server == app);
+            isSame
+                .then_some(places)
+                .ok_or_else(|| format!("The window server and the app have the window at {places:?}.").into())
+        })
+    })
 }
 
 /// The kind of the control at the point of the screen, as its left and top with a comma between them. The accessibility
-/// interface alone knows the buttons that macOS shows over a window in full screen.
-fn KindAt(point: &str) -> Option<String> {
-    let (left, top) = point.split_once(',')?;
-    let control = Control::At(left.parse().ok()?, top.parse().ok()?);
-    let kind = control.and_then(|control| control.Text("AXSubrole"));
-    Some(kind.unwrap_or_else(|| "none".to_owned()))
+/// interface alone knows the buttons that macOS shows over a window in full screen. A program can leave it without an
+/// answer for a moment.
+fn KindAt(point: &str) -> Answer {
+    let (left, top) = point.split_once(',').ok_or("The order names no point.")?;
+    let (left, top) = (left.parse()?, top.parse()?);
+    let kind = Repeat(_kindLimit, || {
+        Control::At(left, top)?.map_or(Ok(None), |control| control.Text("AXSubrole"))
+    })?;
+    Ok(kind.unwrap_or_else(|| "none".to_owned()))
 }

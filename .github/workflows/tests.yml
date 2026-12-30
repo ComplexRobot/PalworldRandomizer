@@ -548,7 +548,8 @@ jobs:
         timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
-      - name: "Prepare: download the crates of the native part"
+      - &download-native-crates
+        name: "Prepare: download the crates of the native part"
         timeout-minutes: 5
         working-directory: *native-part
         run: cargo fetch --locked
@@ -580,6 +581,7 @@ jobs:
       - name: "Prepare: install the Rust targets of the other systems"
         timeout-minutes: 5
         run: rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
+      - *download-native-crates
       - name: Lint the native part for each system
         run: bash .github/checks/native_part_lint.sh
   text-checks:

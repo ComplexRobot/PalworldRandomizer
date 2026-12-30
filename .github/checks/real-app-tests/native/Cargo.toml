@@ -52,7 +52,9 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = [
     "NSView",
     "NSWindow",
     "block2",
+    "libc",
     "objc2-core-foundation",
+    "objc2-core-graphics",
 ] }
 objc2-application-services = { version = "0.3.2", default-features = false, features = [
     "std",
@@ -67,7 +69,9 @@ objc2-core-foundation = { version = "0.3.2", default-features = false, features 
     "CFArray",
     "CFBase",
     "CFCGTypes",
+    "CFMachPort",
     "CFNumber",
+    "CFRunLoop",
     "CFString",
 ] }
 objc2-core-graphics = { version = "0.3.2", default-features = false, features = [
@@ -76,6 +80,7 @@ objc2-core-graphics = { version = "0.3.2", default-features = false, features = 
     "CGEventSource",
     "CGEventTypes",
     "CGRemoteOperation",
+    "CGWindow",
 ] }
 objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "std",
@@ -90,6 +95,7 @@ objc2-foundation = { version = "0.3.2", default-features = false, features = [
     "NSString",
     "NSTimer",
     "NSURL",
+    "NSValue",
     "block2",
     "objc2-core-foundation",
 ] }
@@ -108,7 +114,9 @@ objc2-web-kit = { version = "0.3.2", default-features = false, features = [
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows = { version = "0.62.2", features = [
+    "Wdk_System_SystemInformation",
     "Win32_Devices_Display",
+    "Win32_Graphics_Dwm",
     "Win32_Graphics_Gdi",
     "Win32_Storage_FileSystem",
     "Win32_System_Com_StructuredStorage",
@@ -119,6 +127,7 @@ windows = { version = "0.62.2", features = [
     "Win32_System_SystemServices",
     "Win32_System_Threading",
     "Win32_System_Variant",
+    "Win32_System_WindowsProgramming",
     "Win32_UI_Accessibility",
     "Win32_UI_HiDpi",
     "Win32_UI_Input_KeyboardAndMouse",

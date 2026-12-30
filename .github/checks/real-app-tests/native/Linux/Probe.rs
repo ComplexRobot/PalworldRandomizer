@@ -2,18 +2,21 @@
 //! - E and A with a length and a script on the next lines run the script in the world of the probe, or in that of the
 //!   app.
 //! - I sends the steps of input.
-//! - S answers once the window manager and the app came to rest.
+//! - S answers once the window manager handled all input before it and moved a dragged window, and the main thread of
+//!   the app handled what it got until then. It fails when that takes too long. The page can still have work to do.
 //! - C with a path selects the file in the open dialog, and T with a name has it show the files of the type.
 //! - B with a label clicks the button of the open message.
 //! - M minimizes the window, and R brings it back.
 
-use crate::Driver::{Driver, Nothing};
+use crate::Answer::{Answer, Nothing};
+use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::Linux::AppWindow::AppWindow;
 use crate::Linux::Dialogs;
 use crate::Linux::Input::Input;
 use crate::Order::Order;
+use crate::Probing::{Listen, LookPause, ReadScript, World};
 use crate::WindowState::WindowState;
 use gdkx11::X11Window;
 use gtk::gio::Cancellable;
@@ -24,23 +27,14 @@ use std::cell::RefCell;
 use std::env::var_os;
 use std::error::Error;
 use std::ffi::OsStr;
-use std::fs::read_to_string;
-use std::io::BufReader;
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
-use std::thread;
-use std::time::Duration;
+use std::sync::atomic::AtomicBool;
 use webkit2gtk::{
     UserContentInjectedFrames, UserContentManagerExt as _, UserScript, UserScriptInjectionTime, WebView,
     WebViewExt as _,
 };
 use x11rb::errors::ReplyError;
-
-/// The script world that the probe and the driver share, which the app cannot see.
-const _world: &str = "probe";
-
-/// The time between two looks at the windows. No single event tells of each change.
-const _lookPause: Duration = Duration::from_millis(4);
 
 /// What the probe knows of the app. Only the main thread uses it, on which alone GTK and WebKitGTK run.
 pub(super) struct Probe {
@@ -58,23 +52,30 @@ impl Probe {
     /// Connects to the driver at the socket, and follows its orders and the windows from then on.
     pub(super) fn Start(socket: &OsStr) -> Result<Arc<ThreadGuard<Self>>, Box<dyn Error>> {
         let stream = UnixStream::connect(socket)?;
+        let isButtonDown = Arc::new(AtomicBool::new(false));
         let probe = Arc::new(ThreadGuard::new(Self {
             _driver: Arc::new(Driver::New(stream.try_clone()?)),
             _view: RefCell::new(None),
-            _window: AppWindow::Open()?,
+            _window: AppWindow::Open(Arc::clone(&isButtonDown))?,
             _told: RefCell::new(LastTold::New("State")),
         }));
         let (looking, listening) = (Arc::clone(&probe), Arc::clone(&probe));
         let driver = Arc::clone(&probe.get_ref()._driver);
-        timeout_add_local(_lookPause, move || {
+        timeout_add_local(LookPause, move || {
             looking.get_ref().Look();
             ControlFlow::Continue
         });
-        thread::spawn(move || {
-            if let Err(failure) = Listen(stream, &driver, &listening) {
-                eprintln!("The probe stopped: {failure}");
-            }
-        });
+        let isUnderMutter = var_os("PROBE_POINTER").is_some_and(|pointer| pointer == "mutter");
+        Listen(
+            stream,
+            driver,
+            move || Input::Open(isUnderMutter, isButtonDown),
+            ObeyBeside,
+            move |order| {
+                let probe = Arc::clone(&listening);
+                idle_add_once(move || probe.get_ref().Obey(&order));
+            },
+        );
         Ok(probe)
     }
 
@@ -84,10 +85,10 @@ impl Probe {
             return Ok(());
         }
 
-        let script = read_to_string(var_os("PROBE_SCRIPT").ok_or("The driver named no script.")?)?;
+        let script = ReadScript()?;
         let manager = view.user_content_manager().ok_or("The web view takes no script.")?;
         let (frames, time) = (UserContentInjectedFrames::TopFrame, UserScriptInjectionTime::Start);
-        manager.add_script(&UserScript::for_world(&script, frames, time, _world, &[], &[]));
+        manager.add_script(&UserScript::for_world(&script, frames, time, World, &[], &[]));
         self._view.replace(Some(view));
         Ok(())
     }
@@ -136,7 +137,7 @@ impl Probe {
     fn Obey(&self, order: &Order) {
         let button = Dialogs::MessageButton(&order.Rest);
         let done = match order.Letter {
-            'E' => return self.Evaluate(order, Some(_world)),
+            'E' => return self.Evaluate(order, Some(World)),
             'A' => return self.Evaluate(order, None),
             'S' => {
                 self.Look();
@@ -183,35 +184,16 @@ impl Probe {
     }
 }
 
-/// Takes the orders of the driver until it ends. The input goes out from here, so that the app handles one event while
-/// the next one comes, and all other orders go to the main thread.
-fn Listen(
-    stream: UnixStream,
-    driver: &Driver<UnixStream>,
-    probe: &Arc<ThreadGuard<Probe>>,
-) -> Result<(), Box<dyn Error>> {
-    let mut input = Input::Open(var_os("PROBE_POINTER").is_some_and(|pointer| pointer == "mutter"))?;
-    let mut reader = BufReader::new(stream);
-
-    while let Some(mut order) = Order::Read(&mut reader)? {
-        match order.Letter {
-            'I' => {
-                let sent = InputStep::ReadAll(&order.Rest)
-                    .map_err(Into::into)
-                    .and_then(|steps| input.Send(&steps));
-                driver.Answer(order.Number, sent.map(|()| Nothing.to_owned()));
-                continue;
-            }
-            'E' | 'A' => order.Rest = order.ReadScript(&mut reader)?,
-            'S' => input.MeetManager()?,
-            _ => (),
-        }
-
-        let probe = Arc::clone(probe);
-        idle_add_once(move || probe.get_ref().Obey(&order));
-    }
-
-    Ok(())
+/// Does an order that needs no main thread. S goes on to that thread once the window manager is done.
+fn ObeyBeside(input: &mut Input, order: &Order) -> Option<Answer> {
+    let done = match order.Letter {
+        'I' => InputStep::ReadAll(&order.Rest)
+            .map_err(Into::into)
+            .and_then(|steps| input.Send(&steps)),
+        'S' => return input.Settle().err().map(Err),
+        _ => return None,
+    };
+    Some(done.map(|()| Nothing.to_owned()))
 }
 
 /// Selects the file in the open dialog.

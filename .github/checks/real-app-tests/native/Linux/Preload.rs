@@ -2,6 +2,7 @@
 //! library before theirs. They start the probe in the app.
 
 use crate::Linux::Probe::Probe;
+use crate::Probing::{SocketVariable, World};
 use gtk::ffi::GtkDialog;
 use gtk::gdk::Display;
 use gtk::glib::thread_guard::ThreadGuard;
@@ -15,13 +16,10 @@ use std::mem::transmute_copy;
 use std::ptr::NonNull;
 use std::sync::Arc;
 use webkit2gtk::WebView;
-use webkit2gtk::ffi::{WebKitURIRequest, WebKitWebView};
+use webkit2gtk::ffi::WebKitWebView;
 
 /// The probe as the display of GTK holds it. The display lives as long as the app, and only the main thread uses it.
 type Held = Arc<ThreadGuard<Probe>>;
-
-/// The name by which the display holds the probe.
-const _key: &str = "probe";
 
 /// Has the system call the function when it loads the library.
 #[used]
@@ -45,18 +43,6 @@ unsafe extern "C" fn LoadAddress(view: *mut WebKitWebView, address: *const c_cha
     unsafe {
         Attach(from_glib_none(view));
         Following::<Next>(c"webkit_web_view_load_uri")(view, address);
-    }
-}
-
-/// Attaches the probe to the view that gets the request.
-#[unsafe(export_name = "webkit_web_view_load_request")]
-unsafe extern "C" fn LoadRequest(view: *mut WebKitWebView, request: *mut WebKitURIRequest) {
-    type Next = unsafe extern "C" fn(*mut WebKitWebView, *mut WebKitURIRequest);
-
-    // SAFETY: The app hands over a view that lives, and the type is that of the function with the name.
-    unsafe {
-        Attach(from_glib_none(view));
-        Following::<Next>(c"webkit_web_view_load_request")(view, request);
     }
 }
 
@@ -94,13 +80,13 @@ fn Attach(view: WebView) {
 
 /// The probe, which starts at the first call, or none without a driver.
 fn Provide() -> Result<Option<Held>, Box<dyn Error>> {
-    let Some(socket) = var_os("PROBE_SOCKET") else {
+    let Some(socket) = var_os(SocketVariable) else {
         return Ok(None);
     };
     gtk::init()?;
     let display = Display::default().ok_or("GTK has no display.")?;
-    // SAFETY: Only the code below puts a value there, and it has this type.
-    let held = unsafe { display.data::<Held>(_key).map(|held| NonNull::as_ref(&held).clone()) };
+    // SAFETY: Only the code below puts a value of this name there, and it has this type.
+    let held = unsafe { display.data::<Held>(World).map(|held| NonNull::as_ref(&held).clone()) };
 
     if held.is_some() {
         return Ok(held);
@@ -110,7 +96,7 @@ fn Provide() -> Result<Option<Held>, Box<dyn Error>> {
 
     // SAFETY: Nothing reads the value with another type.
     unsafe {
-        display.set_data(_key, Arc::clone(&probe));
+        display.set_data(World, Arc::clone(&probe));
     }
 
     Ok(Some(probe))
