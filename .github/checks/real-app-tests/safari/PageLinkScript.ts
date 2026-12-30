@@ -16,6 +16,7 @@ function ConnectPage(address: string): void {
     const reader: IJsonReader<IPageScript> = JSON;
     const runner: IScriptRunner = globalThis;
     const link = new EventSource(address);
+    let isLeaving = false;
 
     /** Sends the message, also while the page goes away. */
     function Tell(message: IPageMessage): void {
@@ -25,6 +26,16 @@ function ConnectPage(address: string): void {
         });
     }
 
+    /** Tells the driver of the error. A page that goes away breaks its downloads off, and nobody sees those errors. */
+    function TellFault(fault: string): void {
+        if (!isLeaving) {
+            Tell({ Fault: fault });
+        }
+    }
+
+    addEventListener("beforeunload", () => {
+        isLeaving = true;
+    });
     link.addEventListener("message", ({ data }: MessageEvent<string>) => {
         const { Id: id, Body: body } = reader.parse(data);
         runner.eval(`(async () => {${body}\n})()`).then(value => {
@@ -34,16 +45,16 @@ function ConnectPage(address: string): void {
         });
     });
     addEventListener("error", event => {
-        Tell({ Fault: event.message });
+        TellFault(event.message);
     });
     addEventListener("unhandledrejection", event => {
-        Tell({ Fault: String(event.reason) });
+        TellFault(String(event.reason));
     });
     const { error: log } = console;
 
     /** Logs the error and tells the driver of it. */
     console.error = (...values: readonly unknown[]): void => {
-        Tell({ Fault: values.map(String).join(" ") });
+        TellFault(values.map(String).join(" "));
         log(...values);
     };
 }

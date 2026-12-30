@@ -73,8 +73,8 @@ export class SafariRunner {
     }
 
     /**
-     * Fails the part when a page told an error since the last look that its check does not expect. A page of the check
-     * before can tell one until the first page of this check opens.
+     * Fails the part when a page told an error since the last look. A page of the check before can tell one until the
+     * first page of this check opens.
      */
     private NoteFaults(check: ISafariCheck | undefined): void {
         const faults = this._machine.Link.Faults.slice(this._faultCount);
@@ -82,11 +82,7 @@ export class SafariRunner {
 
         for (const { Page: page, Text: text } of faults) {
             const source = page > this._lastPage ? check : this._before;
-
-            if (!(source?.ExpectedErrors ?? []).some(error => error.test(text))) {
-                this._late.Add(source?.Name ?? "The start of Safari",
-                    `The page told an error that the check does not expect:\n${text}`);
-            }
+            this._late.Add(source?.Name ?? "The start of Safari", `The page told an error:\n${text}`);
         }
 
         this._before = check;
