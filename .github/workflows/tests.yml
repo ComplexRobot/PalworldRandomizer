@@ -529,6 +529,10 @@ jobs:
       - *download-native-crates
       - name: Lint the native part for each system
         run: bash .github/checks/native_part_lint.sh
+      # They need the Rust target of another system, which this job has.
+      - name: Unused private Rust names passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/rust_unused_cases.sh python3
   text-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20

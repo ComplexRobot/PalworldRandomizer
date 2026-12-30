@@ -2,6 +2,7 @@
 
 use crate::Clock::Repeat;
 use crate::Linux::XServer::XServer;
+use crate::MouseButton::MouseButton;
 use gtk::gio::{
     BusType, Cancellable, DBusCallFlags, DBusConnection, DBusSignalFlags, SignalSubscription, bus_get_sync,
 };
@@ -14,8 +15,6 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
-use x11rb::errors::ReplyError;
-use x11rb::protocol::xproto::ConnectionExt as _;
 
 /// The name of Mutter's interface for remote desktops.
 const _interface: &str = "org.gnome.Mutter.RemoteDesktop";
@@ -41,6 +40,15 @@ const _busItself: (&str, &str, &str) = ("org.freedesktop.DBus", "/org/freedeskto
 
 /// Takes a name on the bus from the program that has it, and leaves it to the next one that wants it.
 const _shareName: u32 = 3;
+
+/// The number of the left button on Linux.
+const _leftCode: i32 = 0x110;
+
+/// That of the right button.
+const _rightCode: i32 = 0x111;
+
+/// That of the middle button.
+const _middleCode: i32 = 0x112;
 
 /// The number of the key Pause on Linux. It marks a place among the input.
 const _markKey: u32 = 119;
@@ -146,7 +154,7 @@ impl MutterPointer {
         if self._held > 0_i32 {
             self.MoveBy(left - self._left, top - self._top)?;
         } else {
-            if PlaceNow(server)? == (left, top) {
+            if server.PointerPlace()? == (left, top) {
                 self.MoveFromCorner(server, (left - 1).abs(), top)?;
             }
 
@@ -157,12 +165,12 @@ impl MutterPointer {
         Ok(())
     }
 
-    /// Presses the button, or releases it. Linux has numbers of its own for the buttons.
-    pub(super) fn Press(&mut self, button: u8, isDown: bool) -> Result<(), GlibError> {
-        let code: i32 = match button {
-            1 => 0x110,
-            2 => 0x112,
-            _ => 0x111,
+    /// Presses the button, or releases it.
+    pub(super) fn Press(&mut self, button: MouseButton, isDown: bool) -> Result<(), GlibError> {
+        let code = match button {
+            MouseButton::Left => _leftCode,
+            MouseButton::Middle => _middleCode,
+            MouseButton::Right => _rightCode,
         };
         self._held += if isDown { 1_i32 } else { -1_i32 };
         self._isMet = false;
@@ -241,7 +249,7 @@ impl MutterPointer {
 
             sleep(_lookPause);
 
-            if PlaceNow(server)? == (left, top) {
+            if server.PointerPlace()? == (left, top) {
                 return Ok(());
             }
         }
@@ -249,7 +257,7 @@ impl MutterPointer {
         Err(format!("Mutter does not move the pointer to {left}, {top}.").into())
     }
 
-    /// Moves the pointer by the distance, because the interface takes no place.
+    /// Moves the pointer by the distance, because the interface takes a place only on a recorded screen.
     fn MoveBy(&self, right: i32, down: i32) -> Result<(), GlibError> {
         let way = (f64::from(right), f64::from(down)).to_variant();
         self.Call(_session, "NotifyPointerMotionRelative", Some(&way))?;
@@ -281,10 +289,4 @@ impl MutterPointer {
             Cancellable::NONE,
         )
     }
-}
-
-/// Where the X server has the pointer.
-fn PlaceNow(server: &XServer) -> Result<(i32, i32), ReplyError> {
-    let place = server.Connection.query_pointer(server.Root)?.reply()?;
-    Ok((place.root_x.into(), place.root_y.into()))
 }

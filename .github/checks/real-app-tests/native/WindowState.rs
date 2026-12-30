@@ -3,7 +3,8 @@
 use crate::Dialog::Dialog;
 use serde::Serialize;
 
-/// The windows of the app now, in the pixels of the screen, with the names of IWindowState.ts.
+/// The windows of the app now, with the names of IWindowState.ts. The numbers are those by which the input places the
+/// pointer: pixels on Linux and Windows, and points on macOS.
 #[derive(Default, PartialEq, Serialize)]
 pub(crate) struct WindowState {
     /// The distance of the inside of the window from the left side of the screen.
@@ -24,7 +25,8 @@ pub(crate) struct WindowState {
     pub IsMaximized: bool,
     /// Whether the window is minimized.
     pub IsMinimized: bool,
-    /// Whether a program holds the mouse, so that a press reaches that program alone.
+    /// Whether a press can go to another window than the one below the pointer: a button is down, the window moves with
+    /// the pointer, or on Linux a program holds the mouse.
     pub IsMouseHeld: bool,
     /// Whether the system moves or sizes the window with the pointer, or none where the system does not tell that.
     pub IsDragged: Option<bool>,

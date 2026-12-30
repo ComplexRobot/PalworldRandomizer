@@ -5,16 +5,25 @@ use crate::InputStep::InputStep;
 use crate::Linux::MutterPointer::MutterPointer;
 use crate::Linux::WindowManager::WindowManager;
 use crate::Linux::XServer::XServer;
+use crate::MouseButton::MouseButton;
 use std::error::Error;
 use std::sync::Arc;
 use std::sync::atomic::AtomicBool;
-use x11rb::connection::Connection as _;
 use x11rb::protocol::xproto::{
-    BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, ConnectionExt as _, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keysym,
-    MOTION_NOTIFY_EVENT,
+    BUTTON_PRESS_EVENT, BUTTON_RELEASE_EVENT, KEY_PRESS_EVENT, KEY_RELEASE_EVENT, Keysym, MOTION_NOTIFY_EVENT,
 };
-use x11rb::protocol::xtest::ConnectionExt as _;
-use x11rb::wrapper::ConnectionExt as _;
+
+/// The place of an event that has none.
+const _noPlace: (i16, i16) = (0, 0);
+
+/// The number of the button in the X server.
+fn NumberOf(button: MouseButton) -> u8 {
+    match button {
+        MouseButton::Left => 1,
+        MouseButton::Middle => 2,
+        MouseButton::Right => 3,
+    }
+}
 
 /// Sends input. The keys go through XTEST, which the X server handles as those of its own keyboard. So does the pointer
 /// under xfwm4. Under Mutter, it goes through Mutter, which knows of no button that XTEST presses in Xwayland, and so
@@ -33,19 +42,16 @@ pub(super) struct Input {
 }
 
 impl Input {
-    /// Connects to the X server, and to Mutter when it manages the windows. Lets no program hold up the input. The value
-    /// tells the main thread whether a button of Mutter's pointer is down.
+    /// Connects to the X server, and to Mutter when it manages the windows. Lets no program hold up the input. The
+    /// value tells the main thread whether a button of Mutter's pointer is down.
     pub(super) fn Open(isUnderMutter: bool, isButtonDown: Arc<AtomicBool>) -> Result<Self, Box<dyn Error>> {
         let server = XServer::Open()?;
-        server.Connection.xtest_grab_control(true)?;
+        server.PassGrabs()?;
         // The keyboard that Mutter gets here can change the keys that the X server has.
         let mutter = isUnderMutter.then(|| MutterPointer::Open(isButtonDown)).transpose()?;
-        let setup = server.Connection.setup();
-        let (firstCode, count) = (setup.min_keycode, setup.max_keycode - setup.min_keycode + 1);
-        let mapping = server.Connection.get_keyboard_mapping(firstCode, count)?.reply()?;
-        let keys = mapping.keysyms.chunks(mapping.keysyms_per_keycode.into());
+        let (firstCode, keys) = server.Keys()?;
         Ok(Self {
-            _keys: keys.map(<[Keysym]>::to_vec).collect(),
+            _keys: keys,
             _manager: WindowManager::New(&server)?,
             _mutter: mutter,
             _firstCode: firstCode,
@@ -63,46 +69,52 @@ impl Input {
             self._manager.WaitForRest(&self._server)?;
         }
 
-        self._server.Connection.sync()?;
+        self._server.Sync()?;
         Ok(())
     }
 
     /// Sends the steps, one right after the other, and returns once the X server took the keys, and Mutter a release of
     /// its pointer. Mutter handles a move with a pressed button later.
     pub(super) fn Send(&mut self, steps: &[InputStep]) -> Result<(), Box<dyn Error>> {
-        for &step in steps {
-            match step {
-                InputStep::Move(left, top) => self.Move(left as i32, top as i32)?,
-                InputStep::Button(button, isDown) => self.Press(button, isDown)?,
-                InputStep::Key(key, isDown) => {
-                    let event = if isDown { KEY_PRESS_EVENT } else { KEY_RELEASE_EVENT };
-                    self.Fake(event, self.CodeOf(key)?, (0, 0))?;
-                }
-                InputStep::Pause(time) => {
-                    self._server.Connection.flush()?;
-                    Clock::Wait(time);
-                }
-            }
-        }
+        steps.iter().try_for_each(|&step| self.Do(step))?;
 
         if let Some(pointer) = self._mutter.as_mut().filter(|pointer| pointer.IsReleasing()) {
             pointer.Meet()?;
         }
 
-        self._server.Connection.sync()?;
+        self._server.Sync()?;
         Ok(())
+    }
+
+    /// Does the step.
+    fn Do(&mut self, step: InputStep) -> Result<(), Box<dyn Error>> {
+        match step {
+            InputStep::Move(left, top) => self.Move(left as i32, top as i32),
+            InputStep::Button(button, isDown) => self.Press(button, isDown),
+            InputStep::Key(key, isDown) => {
+                let event = if isDown { KEY_PRESS_EVENT } else { KEY_RELEASE_EVENT };
+                Ok(self._server.Fake(event, self.CodeOf(key)?, _noPlace)?)
+            }
+            InputStep::Pause(time) => {
+                self._server.Flush()?;
+                Clock::Wait(time);
+                Ok(())
+            }
+        }
     }
 
     /// Moves the pointer to the point of the screen.
     fn Move(&mut self, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
         match &mut self._mutter {
             Some(pointer) => pointer.Move(&self._server, left, top),
-            None => self.Fake(MOTION_NOTIFY_EVENT, 0, (left.try_into()?, top.try_into()?)),
+            None => Ok(self
+                ._server
+                .Fake(MOTION_NOTIFY_EVENT, 0, (left.try_into()?, top.try_into()?))?),
         }
     }
 
     /// Presses the button, or releases it.
-    fn Press(&mut self, button: u8, isDown: bool) -> Result<(), Box<dyn Error>> {
+    fn Press(&mut self, button: MouseButton, isDown: bool) -> Result<(), Box<dyn Error>> {
         if isDown {
             // A press that comes while xfwm4 still handles the last one gets lost.
             self._manager.Meet(&self._server)?;
@@ -112,23 +124,12 @@ impl Input {
             return Ok(pointer.Press(button, isDown)?);
         }
 
-        self.Fake(
-            if isDown {
-                BUTTON_PRESS_EVENT
-            } else {
-                BUTTON_RELEASE_EVENT
-            },
-            button,
-            (0, 0),
-        )
-    }
-
-    /// Sends the event with its button or key, or with its place.
-    fn Fake(&self, event: u8, detail: u8, (left, top): (i16, i16)) -> Result<(), Box<dyn Error>> {
-        self._server
-            .Connection
-            .xtest_fake_input(event, detail, 0, self._server.Root, left, top, 0)?;
-        Ok(())
+        let event = if isDown {
+            BUTTON_PRESS_EVENT
+        } else {
+            BUTTON_RELEASE_EVENT
+        };
+        Ok(self._server.Fake(event, NumberOf(button), _noPlace)?)
     }
 
     /// The code of the key that gives the letter with the fewest modifiers.

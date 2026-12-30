@@ -6,9 +6,7 @@ use std::error::Error;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use x11rb::errors::ReplyError;
-use x11rb::properties::WmSizeHints;
-use x11rb::protocol::xproto::{ConnectionExt as _, CreateWindowAux, EventMask, GrabMode, GrabStatus, MapState};
-use x11rb::{CURRENT_TIME, NONE};
+use x11rb::protocol::xproto::CreateWindowAux;
 
 /// Asks the X server about the window. The main thread of the app does that, over a connection of its own.
 pub(super) struct AppWindow {
@@ -48,34 +46,22 @@ impl AppWindow {
 
     /// The state of the window now, without what only GTK knows.
     pub(super) fn State(&self, window: u32) -> Result<WindowState, ReplyError> {
-        let server = &self._server.Connection;
-        let attributes = server.get_window_attributes(window)?;
-        let states = self._server.Property(window, self._states)?;
-        let active = self._server.Property(self._server.Root, self._active)?;
-        let (left, top, width, height) = self._server.PlaceOf(window)?;
+        let server = &self._server;
+        let states = server.Property(window, self._states)?;
+        let active = server.WindowInFront(self._active)?;
+        let (left, top, width, height) = server.PlaceOf(window)?;
         Ok(WindowState {
             Left: left.into(),
             Top: top.into(),
             Width: width.into(),
             Height: height.into(),
-            IsVisible: attributes.reply()?.map_state == MapState::VIEWABLE,
-            IsActive: active.first() == Some(&window),
+            IsVisible: server.IsShown(window)?,
+            IsActive: active == Some(window),
             IsMaximized: self._maximized.iter().all(|state| states.contains(state)),
             IsMinimized: states.contains(&self._minimized),
-            IsMouseHeld: self._isButtonDown.load(Ordering::Relaxed) || self.IsMouseGrabbed()?,
-            LeastSize: WmSizeHints::get_normal_hints(server, window)?
-                .reply()?
-                .and_then(|hints| hints.min_size),
+            IsMouseHeld: self._isButtonDown.load(Ordering::Relaxed) || server.IsMouseGrabbed(self._hidden)?,
+            LeastSize: server.LeastSize(window)?,
             ..WindowState::default()
         })
-    }
-
-    /// Whether a program of the X server holds the mouse, so that a press goes to that program alone. The X server
-    /// never gives the mouse to a window that does not show, and says so only while no program holds it.
-    fn IsMouseGrabbed(&self) -> Result<bool, ReplyError> {
-        let (mask, mode) = (EventMask::NO_EVENT, GrabMode::ASYNC);
-        let server = &self._server.Connection;
-        let answer = server.grab_pointer(false, self._hidden, mask, mode, mode, NONE, NONE, CURRENT_TIME)?;
-        Ok(answer.reply()?.status != GrabStatus::NOT_VIEWABLE)
     }
 }

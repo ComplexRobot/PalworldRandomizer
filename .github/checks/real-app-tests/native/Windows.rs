@@ -3,10 +3,13 @@
 mod AppWindows;
 mod Dialogs;
 mod DragSource;
+mod HeldFile;
 pub mod Helper;
+mod HelperOrder;
 mod Input;
 mod Machine;
 mod Process;
 mod Relative;
 mod Rest;
+mod Text;
 mod Window;

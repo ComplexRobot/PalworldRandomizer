@@ -1,23 +1,28 @@
 //! The windows of the app, as Windows tells other programs of them.
 
+use crate::Clock::Repeat;
+use crate::Dialog::{NoButton, NoFileDialog};
 use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::WindowState::WindowState;
-use crate::Windows::Process::Process;
+use crate::Windows::Process::{Process, WebView};
+use crate::Windows::Text::TextIn;
 use crate::Windows::Window::{
-    Ask, ChildOf, Describe, IsShown, KindOf, PlaceOf, ProcessOf, TextIn, ThreadOf, TopWindows, WindowsAbove, WindowsIn,
+    Ask, ChildOf, Describe, InputStateOf, IsInFront, IsShown, KindOf, PlaceOf, ProcessOf, TopWindows, WindowsAbove,
+    WindowsIn,
 };
 use crate::Windows::{Dialogs, DragSource, Input, Rest};
 use std::error;
 use std::io::{self, Error, Stdout};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GUI_INMOVESIZE, GUITHREADINFO, GW_OWNER, GetClientRect, GetForegroundWindow, GetGUIThreadInfo, GetWindow,
-    GetWindowTextW, IsIconic, IsZoomed, SC_RESTORE, SW_MINIMIZE, SetForegroundWindow, ShowWindowAsync, WM_SYSCOMMAND,
+    GUI_INMOVESIZE, GW_OWNER, GetClientRect, GetWindow, GetWindowTextW, IsIconic, IsZoomed, SC_RESTORE, SW_MINIMIZE,
+    SetForegroundWindow, ShowWindowAsync, WM_SYSCOMMAND,
 };
 
 /// The kind of the window in which Tao, the window library of the app, takes the messages of its threads. It counts as
@@ -30,11 +35,17 @@ const _dialogKind: &str = "#32770";
 /// The start of the kind of the windows in which WebView2 draws the lists of its pages.
 const _listKind: &str = "Chrome_WidgetWin_";
 
-/// The program of WebView2.
-const _webView: &str = "msedgewebview2.exe";
-
 /// The number of a key that does nothing.
 const _nothing: u32 = 135;
+
+/// The longest wait for the text of a message.
+const _textLimit: Duration = Duration::from_secs(1);
+
+/// The most letters of the title that count.
+const _titleLimit: usize = 256;
+
+/// The longest wait until Windows lets the window come to the front.
+const _frontLimit: Duration = Duration::from_secs(1);
 
 /// The most milliseconds of the wait until the window is back.
 const _restoreWait: u32 = 5000;
@@ -91,17 +102,33 @@ impl AppWindows {
         Ok(())
     }
 
-    /// The first open dialog or message.
-    pub(super) fn OpenDialog(&self) -> Option<HWND> {
-        self.Find().Dialogs.first().copied()
+    /// Puts the path into the open dialog for a file, and tells the state after it.
+    pub(super) fn SelectFile(&self, path: &str) -> Result<(), Box<dyn error::Error>> {
+        let done = Dialogs::SelectFile(self.OpenDialog().ok_or(NoFileDialog)?, path);
+        self.Look();
+        done
+    }
+
+    /// Has the open dialog show the files of the type with the name.
+    pub(super) fn ChooseType(&self, name: &str) -> Result<(), Box<dyn error::Error>> {
+        Dialogs::ChooseType(self.OpenDialog().ok_or(NoFileDialog)?, name)
+    }
+
+    /// Clicks the button with the label in the open message.
+    pub(super) fn ClickButton(&self, label: &str) -> Result<(), Box<dyn error::Error>> {
+        Dialogs::ClickButton(self.OpenDialog().ok_or(NoButton)?, label)
+    }
+
+    /// What the open message says, or nothing while none is open. One that opens or closes at this moment gives an
+    /// error for a part that is gone, so this asks again.
+    pub(super) fn MessageText(&self) -> windows::core::Result<String> {
+        let text = Repeat(_textLimit, || self.OpenDialog().map(Dialogs::MessageText).transpose());
+        Ok(text?.unwrap_or_default())
     }
 
     /// The windows of all programs that show above that of the app, the front one first, each on a line.
     pub(super) fn Above(&self) -> io::Result<String> {
-        let window = self
-            .Find()
-            .Window
-            .ok_or_else(|| Error::other("The app shows no window."))?;
+        let window = self.Window()?;
         let above = WindowsAbove(window)?.into_iter();
         Ok(above.map(|other| format!("{}\n", Describe(other))).collect())
     }
@@ -109,26 +136,22 @@ impl AppWindows {
     /// Brings the window to the front. Windows lets a program do that when an input that this one sent was the last of
     /// the system, so a key that does nothing goes first.
     pub(super) fn BringToFront(&self) -> io::Result<()> {
-        Input::Send(&[InputStep::Key(_nothing, true), InputStep::Key(_nothing, false)])?;
-        // SAFETY: The function takes a window that is gone.
-        let isMoved = self
-            .Find()
-            .Window
-            .is_none_or(|window| unsafe { SetForegroundWindow(window) }.as_bool());
+        Repeat(_frontLimit, || {
+            let window = self.Window()?;
+            Input::Send(&[InputStep::Key(_nothing, true), InputStep::Key(_nothing, false)])?;
 
-        if !isMoved {
-            eprintln!("Windows leaves the app behind another window.");
-        }
+            // SAFETY: The function takes a window that is gone.
+            if unsafe { SetForegroundWindow(window) }.as_bool() {
+                return Ok(());
+            }
 
-        Ok(())
+            Err(Error::other("Windows leaves the app behind another window."))
+        })
     }
 
     /// Minimizes the window.
     pub(super) fn Minimize(&self) -> io::Result<()> {
-        let window = self
-            .Find()
-            .Window
-            .ok_or_else(|| Error::other("The app shows no window."))?;
+        let window = self.Window()?;
 
         // SAFETY: The function takes a window that is gone.
         if unsafe { ShowWindowAsync(window, SW_MINIMIZE) }.as_bool() {
@@ -140,10 +163,7 @@ impl AppWindows {
 
     /// Brings the minimized window back.
     pub(super) fn Restore(&self) -> io::Result<()> {
-        let window = self
-            .Find()
-            .Window
-            .ok_or_else(|| Error::other("The app shows no window."))?;
+        let window = self.Window()?;
         Ask(window, WM_SYSCOMMAND, SC_RESTORE as usize, 0, _restoreWait);
 
         if IsInFront(window) {
@@ -151,6 +171,17 @@ impl AppWindows {
         }
 
         self.BringToFront()
+    }
+
+    /// The first open dialog or message.
+    fn OpenDialog(&self) -> Option<HWND> {
+        self.Find().Dialogs.first().copied()
+    }
+
+    /// The window with the page.
+    fn Window(&self) -> io::Result<HWND> {
+        let window = self.Find().Window;
+        window.ok_or_else(|| Error::other("The app shows no window."))
     }
 
     /// The windows of the app now.
@@ -185,16 +216,10 @@ fn HasOwner(window: HWND) -> bool {
     unsafe { GetWindow(window, GW_OWNER) }.is_ok()
 }
 
-/// Whether the window is in front.
-fn IsInFront(window: HWND) -> bool {
-    // SAFETY: The function only looks up a window.
-    window == unsafe { GetForegroundWindow() }
-}
-
 /// Whether the window of the process is a list or a menu of a web view.
 fn IsList(window: HWND, process: u32) -> bool {
     let program = Process::Open(process).and_then(|process| process.ProgramPath());
-    program.is_ok_and(|program| program.ends_with(_webView))
+    program.is_ok_and(|program| program.ends_with(WebView))
         && PlaceOf(window).is_some_and(|place| place.right > place.left && place.bottom > place.top)
 }
 
@@ -217,25 +242,20 @@ fn StateOf(found: Found) -> WindowState {
 fn StateOfWindow(window: HWND) -> WindowState {
     let mut inside = RECT::default();
     let mut corner = POINT::default();
-    let mut title = [0; 256];
-    let mut info = GUITHREADINFO {
-        cbSize: size_of::<GUITHREADINFO>() as u32,
-        ..GUITHREADINFO::default()
-    };
+    let mut title = [0; _titleLimit];
 
     // SAFETY: The functions write into the variables alone.
     let (isKnown, length, isMaximized, isMinimized) = unsafe {
-        let isKnown = GetClientRect(window, &raw mut inside).is_ok()
-            && ClientToScreen(window, &raw mut corner).as_bool()
-            && GetGUIThreadInfo(ThreadOf(window), &raw mut info).is_ok();
+        let isKnown =
+            GetClientRect(window, &raw mut inside).is_ok() && ClientToScreen(window, &raw mut corner).as_bool();
         let length = GetWindowTextW(window, &mut title);
         (isKnown, length, IsZoomed(window).as_bool(), IsIconic(window).as_bool())
     };
 
     // A window that ended during these questions counts as none.
-    if !isKnown {
+    let Some(input) = InputStateOf(window).filter(|_| isKnown) else {
         return WindowState::default();
-    }
+    };
 
     // The web view fills the window once the splash is gone.
     let page = ChildOf(window, "WRY_WEBVIEW").and_then(PlaceOf);
@@ -253,7 +273,7 @@ fn StateOfWindow(window: HWND) -> WindowState {
         IsActive: IsInFront(window),
         IsMaximized: isMaximized,
         IsMinimized: isMinimized,
-        IsDragged: Some(info.flags.contains(GUI_INMOVESIZE)),
+        IsDragged: Some(input.flags.contains(GUI_INMOVESIZE)),
         IsPageInPlace: isPageInPlace,
         ..WindowState::default()
     }

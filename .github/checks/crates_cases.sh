@@ -1,11 +1,13 @@
 # Usage: bash .github/checks/crates_cases.sh, after the steps of the job that run cargo-shear, cargo-deny and
 # crate_faults.sh on the clean tree. Runs each of them as its step does once for each of its cases below, in
-# PalworldRandomizer.Desktop with the case planted, undoes the case with git and keeps each run's log apart:
+# PalworldRandomizer.Desktop or the native part with the case planted, undoes the case with git and keeps each run's log
+# apart:
 # - for cargo-shear, a crate that no Rust file names fails, and one that only code for another system names passes;
 # - for the licenses of cargo-deny, a crate under GPL-2.0-only fails, which the AGPL-3.0 of the project does not allow,
 #   and one under GPL-2.0-only or MIT passes;
 # - for crate_faults.sh, a crate with a known fault passes with a warning, a list behind a port of this computer on
-#   which nothing listens passes with a warning too, and a repository that holds no list fails.
+#   which nothing listens passes with a warning too, and a repository that holds no list fails. The native part of the
+#   real-app tests shows that the script names the lock file of the package in whose folder it runs.
 # A case prints each of its lines exactly once. Prints each run's log and each case that did not end as it must, and
 # exits 1 when there was one.
 set -uo pipefail
@@ -71,6 +73,14 @@ run_planted_case "List of known faults out of reach" pass planted \
 set_fault_list https://github.com/RustSec/rustsec
 run_planted_case "Repository without a list of known faults" fail planted \
     "::error::cargo-deny could not compare the crates with the list of known faults."
+
+cd ../.github/checks/real-app-tests/native
+planted=(Cargo.toml Cargo.lock)
+check_command=(bash ../../crate_faults.sh)
+place="${place/PalworldRandomizer.Desktop/.github/checks/real-app-tests/native}"
+add_crate "$faulty@=$faulty_version"
+run_planted_case "Crate with a known fault in a second package" pass planted "$compared" \
+    "::warning $place::$faulty $faulty_version, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
 
 end_cases "cases of cargo-shear, cargo-deny and crate_faults.sh" \
     "Every case of cargo-shear, cargo-deny and crate_faults.sh passed or failed as it must, with each line once."

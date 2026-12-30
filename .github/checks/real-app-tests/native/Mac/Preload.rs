@@ -2,7 +2,7 @@
 //! others and never takes the keys.
 
 use crate::Mac::Probe::{Probe, World};
-use crate::Probing::{ReadScript, SocketVariable};
+use crate::Probing::{ReadScript, Report, SocketVariable};
 use block2::RcBlock;
 use objc2::ffi::imp_implementationWithBlock;
 use objc2::rc::Retained;
@@ -35,9 +35,7 @@ extern "C" fn Load() {
 
     let stream = var_os(SocketVariable).map(UnixStream::connect);
 
-    if let Some(Err(failure)) = stream.map(|stream| Prepare(stream?)) {
-        eprintln!("The probe does not work: {failure}");
-    }
+    Report(stream.map_or(Ok(()), |stream| Prepare(stream?)));
 }
 
 /// Stands before the methods of the system that the probe needs.
@@ -73,12 +71,8 @@ fn FollowFirstView(stream: UnixStream) -> Result<(), Box<dyn Error>> {
             // SAFETY: The method gives a view or null.
             let page = unsafe { Retained::retain(made) };
 
-            let started = page.zip(stream.take()).map(|(page, stream)| Probe::Start(page, stream));
-
-            if let Some(Err(failure)) = started {
-                eprintln!("The probe does not work: {failure}");
-            }
-
+            let started = page.zip(stream.take());
+            Report(started.map_or(Ok(()), |(page, stream)| Probe::Start(page, stream)));
             made
         },
     );

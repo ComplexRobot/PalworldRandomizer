@@ -19,7 +19,7 @@ use objc2_app_kit::{
 use objc2_foundation::{NSArray, NSNotification, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, NSURL};
 use std::cell::{Cell, RefCell};
 use std::error::Error;
-use std::io::stdin;
+use std::io::{self, stdin};
 use std::sync::Arc;
 use std::thread;
 
@@ -62,7 +62,7 @@ define_class!(
         #[unsafe(method(mouseDown:))]
         fn MouseDown(&self, event: &NSEvent) {
             if let Err(failure) = self.Drag(event) {
-                eprintln!("The window of the drags does not work: {failure}");
+                SourceWord::Report(&failure);
             }
         }
     }
@@ -122,20 +122,17 @@ impl SourceView {
     }
 
     /// Shows the window with the offer of the line, or hides it. A drag that still goes on ends first.
-    fn Obey(&self, line: &str) {
-        let offer = match DragOffer::ReadOrder(line) {
-            Ok(offer) => offer,
-            Err(failure) => return eprintln!("{failure}"),
-        };
+    fn Obey(&self, line: &str) -> Result<(), Box<dyn Error>> {
         let state = self.ivars();
-        state.Offer.replace(offer);
+        state.Offer.replace(DragOffer::ReadOrder(line)?);
 
-        if state.IsDragging.get() {
-            state.IsStopped.set(true);
-            Input::New().Send(&[InputStep::Key(_escape, true), InputStep::Key(_escape, false)]);
-        } else {
+        if !state.IsDragging.get() {
             self.Place();
+            return Ok(());
         }
+
+        state.IsStopped.set(true);
+        Input::New().Send(&[InputStep::Key(_escape, true), InputStep::Key(_escape, false)])
     }
 
     /// Hides the window, and shows it again when it has an offer.
@@ -144,7 +141,7 @@ impl SourceView {
         let (offer, window) = (state.Offer.borrow(), self.window());
         let screen = NSScreen::screens(self.mtm()).firstObject();
         let Some((window, screen)) = window.zip(screen) else {
-            return eprintln!("The window of the drags has no screen.");
+            return SourceWord::Report(&"It has no screen.");
         };
         window.orderOut(None);
         state.IsAwaited.set(offer.is_some());
@@ -207,8 +204,20 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let window = Arc::new(MainThreadBound::new(MakeWindow(thread), thread));
     thread::spawn(move || {
-        let lines = stdin().lines().map_while(Result::ok);
-        lines.for_each(|line| window.get_on_main(|(_, view)| view.Obey(&line)));
+        let taken = stdin().lines().try_for_each(|line| {
+            let line = line?;
+            window.get_on_main(|(_, view)| {
+                if let Err(failure) = view.Obey(&line) {
+                    SourceWord::Report(&failure);
+                }
+            });
+            io::Result::Ok(())
+        });
+
+        if let Err(failure) = taken {
+            SourceWord::Report(&failure);
+        }
+
         run_on_main(|thread| NSApplication::sharedApplication(thread).terminate(None));
     });
     app.run();

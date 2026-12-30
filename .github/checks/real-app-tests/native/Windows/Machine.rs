@@ -1,25 +1,16 @@
-//! What belongs to the whole machine: the scale of the display, the contrast theme, and a held file.
+//! What belongs to the whole machine: the scale of the display and the contrast theme.
 
-use crate::Windows::Window::TextIn;
-use std::fs::{File, OpenOptions};
-use std::io::{self, Error, ErrorKind};
-use std::os::windows::fs::OpenOptionsExt as _;
-use std::path::Path;
-use std::time::{Duration, Instant};
 use windows::Win32::Devices::Display::{
     DISPLAYCONFIG_DEVICE_INFO_HEADER, DISPLAYCONFIG_DEVICE_INFO_TYPE, DISPLAYCONFIG_MODE_INFO, DISPLAYCONFIG_PATH_INFO,
     DisplayConfigGetDeviceInfo, DisplayConfigSetDeviceInfo, QDC_ONLY_ACTIVE_PATHS, QueryDisplayConfig,
 };
 use windows::Win32::Foundation::WIN32_ERROR;
-use windows::Win32::Storage::FileSystem::{
-    FILE_SHARE_READ, FILE_SHARE_WRITE, FindClose, FindFirstFileW, WIN32_FIND_DATAW,
-};
 use windows::Win32::UI::Accessibility::{HCF_AVAILABLE, HCF_HIGHCONTRASTON, HIGHCONTRASTW, HIGHCONTRASTW_FLAGS};
 use windows::Win32::UI::WindowsAndMessaging::{
     SPI_SETDRAGFULLWINDOWS, SPI_SETHIGHCONTRAST, SPIF_SENDCHANGE, SYSTEM_PARAMETERS_INFO_UPDATE_FLAGS,
     SystemParametersInfoW,
 };
-use windows::core::{HSTRING, PWSTR, Result};
+use windows::core::{PWSTR, Result};
 
 /// The packet through which the settings of Windows read the scale of a display. Microsoft documents neither this nor
 /// the next one.
@@ -33,9 +24,6 @@ const _pathLimit: usize = 8;
 
 /// The most modes of the displays.
 const _modeLimit: usize = 32;
-
-/// The longest wait for a file to hold.
-const _fileWait: Duration = Duration::from_secs(20);
 
 /// What Windows tells of the scale of a display.
 #[repr(C)]
@@ -133,43 +121,4 @@ pub(super) fn SetScaleOfDisplay(step: i32) -> Result<i32> {
 
     let [_, before, _] = present.Steps;
     Ok(before)
-}
-
-/// Opens the first file that the pattern finds, for which it waits, so that no program can rename or remove the file,
-/// and gives its name. The file has to last at the pattern only for a moment, so nothing waits between two looks.
-pub(super) fn HoldFile(pattern: &str) -> io::Result<(File, String)> {
-    let folder = Path::new(pattern).parent().unwrap_or(Path::new(""));
-    let wide = HSTRING::from(pattern);
-    let end = Instant::now() + _fileWait;
-
-    while Instant::now() < end {
-        let held = FirstFile(&wide).and_then(|name| {
-            let sharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
-            let file = OpenOptions::new()
-                .read(true)
-                .share_mode(sharing.0)
-                .open(folder.join(&name));
-            Some((file.ok()?, name))
-        });
-
-        if let Some(held) = held {
-            return Ok(held);
-        }
-    }
-
-    Err(Error::new(ErrorKind::NotFound, "No file to hold came."))
-}
-
-/// The name of the first file that the pattern finds.
-fn FirstFile(pattern: &HSTRING) -> Option<String> {
-    let mut found = WIN32_FIND_DATAW::default();
-
-    // SAFETY: The function writes into the variable alone, and the search ends right after it.
-    unsafe {
-        let search = FindFirstFileW(pattern, &raw mut found).ok()?;
-        FindClose(search).ok()?;
-    }
-
-    let length = found.cFileName.iter().position(|&letter| letter == 0)?;
-    Some(TextIn(&found.cFileName, length))
 }

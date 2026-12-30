@@ -1,13 +1,28 @@
 //! A process of any program.
 
-use crate::Windows::Window::TextIn;
+use crate::Windows::Text::TextIn;
 use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
-use windows::Win32::Foundation::{FILETIME, HANDLE, NTSTATUS, UNICODE_STRING};
+use windows::Win32::Foundation::{
+    ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, NTSTATUS, STATUS_ACCESS_DENIED,
+    STATUS_PARTIAL_COPY, STATUS_PROCESS_IS_TERMINATING, UNICODE_STRING,
+};
 use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
     PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess,
 };
-use windows::core::{PWSTR, Result, link};
+use windows::core::{HRESULT, PWSTR, Result, link};
+
+/// The program of WebView2.
+pub const WebView: &str = "msedgewebview2.exe";
+
+/// The failures of a question to a process that ended, that ends now, or that belongs to the system.
+const _outOfReach: [HRESULT; 5] = [
+    ERROR_INVALID_PARAMETER.to_hresult(),
+    ERROR_ACCESS_DENIED.to_hresult(),
+    STATUS_ACCESS_DENIED.to_hresult(),
+    STATUS_PROCESS_IS_TERMINATING.to_hresult(),
+    STATUS_PARTIAL_COPY.to_hresult(),
+];
 
 /// The most letters of the path of a program that count.
 const _pathLimit: usize = 1024;
@@ -36,6 +51,14 @@ pub(super) struct Process {
 }
 
 impl Process {
+    /// Asks the process of the number. Gives none for one that ended, that ends now, or that belongs to the system.
+    pub(super) fn Ask<Value>(number: u32, ask: impl FnOnce(&Self) -> Result<Value>) -> Result<Option<Value>> {
+        match Self::Open(number).and_then(|process| ask(&process)) {
+            Err(failure) if _outOfReach.contains(&failure.code()) => Ok(None),
+            answer => answer.map(Some),
+        }
+    }
+
     /// Opens the process of the number to look at it.
     pub(super) fn Open(number: u32) -> Result<Self> {
         Self::OpenFor(number, PROCESS_QUERY_LIMITED_INFORMATION)

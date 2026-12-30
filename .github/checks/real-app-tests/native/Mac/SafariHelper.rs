@@ -1,8 +1,5 @@
 //! The program beside Safari, which sends input, places the window and watches the dialog for a file, because no page
-//! can do that. It takes these orders and tells each change of the watched dialog, or null for none:
-//! - I sends the steps of input.
-//! - W with a left, a top, a width and a height places the window in front.
-//! - D with 1 watches the dialog from now on, and with 0 no longer.
+//! can do that. It tells each change of the watched dialog, or null for none.
 
 use crate::Answer::Nothing;
 use crate::Clock::Repeat;
@@ -12,6 +9,7 @@ use crate::LastTold::LastTold;
 use crate::Mac::Control::Control;
 use crate::Mac::Input::Input;
 use crate::Mac::SafariDialog::SafariDialog;
+use crate::Mac::SafariOrder::SafariOrder;
 use crate::Order::Order;
 use objc2_application_services::{AXValue, AXValueType};
 use objc2_core_foundation::{CGPoint, CGSize};
@@ -24,6 +22,12 @@ use std::time::Duration;
 
 /// The longest wait for a window of Safari, which has none for a moment after its start.
 const _windowLimit: Duration = Duration::from_secs(10);
+
+/// The attribute with the window that has the keys.
+const _focusedWindow: &str = "AXFocusedWindow";
+
+/// The role of a dialog over a window.
+const _sheet: &str = "AXSheet";
 
 /// The time between two looks at the dialog. The system tells no event when it takes a file or its button wakes up.
 const _lookPause: Duration = Duration::from_millis(10);
@@ -38,17 +42,14 @@ pub fn Run(process: i32) -> Result<(), Box<dyn Error>> {
     let mut input = Input::New();
     let mut reader = stdin().lock();
 
-    while let Some(order) = Order::Read(&mut reader)? {
-        let done = match order.Letter {
-            'I' => InputStep::ReadAll(&order.Rest)
-                .map(|steps| input.Send(&steps))
-                .map_err(Into::into),
-            'W' => Place(&safari, &order.Rest),
-            'D' => {
+    while let Some(order) = Order::<SafariOrder>::Read(&mut reader)? {
+        let done = match order.Kind {
+            SafariOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),
+            SafariOrder::PlaceWindow => Place(&safari, &order.Rest),
+            SafariOrder::WatchDialog => {
                 *isWatched.lock().unwrap_or_else(PoisonError::into_inner) = order.Rest == "1";
                 Ok(())
             }
-            _ => Err("The program beside Safari does not know this order.".into()),
         };
         driver.Answer(order.Number, done.map(|()| Nothing.to_owned()));
     }
@@ -58,11 +59,12 @@ pub fn Run(process: i32) -> Result<(), Box<dyn Error>> {
 
 /// The window of Safari in front.
 fn FrontWindow(safari: &Control) -> Result<Control, Box<dyn Error>> {
-    let window = safari.Part("AXFocusedWindow")?;
+    let window = safari.Part(_focusedWindow)?;
     Ok(window.ok_or("Safari has no window in front.")?)
 }
 
-/// Gives the window in front the place once Safari has one, as its left, top, width and height with a space between them.
+/// Gives the window in front the place once Safari has one, as its left, top, width and height with a space between
+/// them.
 fn Place(safari: &Control, place: &str) -> Result<(), Box<dyn Error>> {
     let numbers = place.split(' ').map(str::parse).collect::<Result<Vec<f64>, _>>()?;
     let &[left, top, width, height] = numbers.as_slice() else {
@@ -121,12 +123,12 @@ fn Report(failure: Option<String>, last: &mut Option<String>) {
 fn Describe(safari: &Control, known: &mut Option<Control>) -> Result<Option<SafariDialog>, Box<dyn Error>> {
     // A look that fails looks for the button again.
     let button = known.take();
-    let sheet = match safari.Part("AXFocusedWindow")? {
-        Some(window) if window.IsOfRole("AXSheet")? => window,
+    let sheet = match safari.Part(_focusedWindow)? {
+        Some(window) if window.IsOfRole(_sheet)? => window,
         _ => return Ok(None),
     };
     let isOverSheet = match sheet.Part("AXParent")? {
-        Some(parent) => parent.IsOfRole("AXSheet")?,
+        Some(parent) => parent.IsOfRole(_sheet)?,
         None => false,
     };
 
@@ -150,7 +152,7 @@ fn Describe(safari: &Control, known: &mut Option<Control>) -> Result<Option<Safa
 
 /// The button of the dialog that takes the file, which can lie in a group of the dialog.
 fn TakingButton(dialog: &Control) -> Result<Option<Control>, Box<dyn Error>> {
-    dialog.FindIn("AXChildren", |part| {
+    dialog.FindPart(|part| {
         if part.Text("AXIdentifier")?.as_deref() == Some("OKButton") {
             return Ok(Some(part));
         }
@@ -171,7 +173,5 @@ fn ChosenFile(safari: &Control) -> Result<Option<String>, Box<dyn Error>> {
     let Some(entry) = list.Parts("AXSelectedChildren")?.into_iter().next() else {
         return Ok(None);
     };
-    entry.FindIn("AXChildren", |part| {
-        Ok(part.Text("AXValue")?.filter(|name| name.contains('.')))
-    })
+    entry.FindPart(|part| Ok(part.Text("AXValue")?.filter(|name| name.contains('.'))))
 }

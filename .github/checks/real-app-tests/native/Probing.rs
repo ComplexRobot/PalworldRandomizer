@@ -1,13 +1,15 @@
 //! What the probes of Linux and macOS have in common.
 
 use crate::Answer::Answer;
+use crate::Clock::LookPause;
 use crate::Driver::Driver;
 use crate::Order::Order;
+use crate::ProbeOrder::ProbeOrder;
 use std::env::var_os;
 use std::error::Error;
 use std::fmt::Debug;
 use std::fs::read_to_string;
-use std::io::BufReader;
+use std::io::{BufReader, Read as _};
 use std::os::unix::net::UnixStream;
 use std::sync::Arc;
 use std::thread::{sleep, spawn};
@@ -19,17 +21,18 @@ pub const SocketVariable: &str = "PROBE_SOCKET";
 /// The script world that the probe and the driver share, which the app cannot see.
 pub const World: &str = "probe";
 
-/// The time between two looks at the windows. No single event tells of each change.
-pub const LookPause: Duration = Duration::from_millis(4);
-
 /// How long something stays the same until it rests: more than two frames of a screen.
 const _restTime: Duration = Duration::from_millis(40);
 
 /// The longest wait until something rests.
 const _restLimit: Duration = Duration::from_secs(5);
 
-/// The time between two looks at it.
-const _restPause: Duration = Duration::from_millis(4);
+/// Writes into the log of the driver why the probe does not work. It goes on, because the app has to run without it.
+pub(crate) fn Report(result: Result<(), Box<dyn Error>>) {
+    if let Err(failure) = result {
+        eprintln!("The probe does not work: {failure}");
+    }
+}
 
 /// The script of the driver, which each page gets in the world of the probe.
 pub(crate) fn ReadScript() -> Result<String, Box<dyn Error>> {
@@ -47,7 +50,7 @@ pub(crate) fn WaitForRest<Place: PartialEq + Debug>(
     let mut start = Instant::now();
 
     while start.elapsed() < _restTime {
-        sleep(_restPause);
+        sleep(LookPause);
         let place = look()?;
 
         if place != last {
@@ -70,13 +73,11 @@ pub(crate) fn Listen<Tools>(
     stream: UnixStream,
     driver: Arc<Driver<UnixStream>>,
     prepare: impl FnOnce() -> Result<Tools, Box<dyn Error>> + Send + 'static,
-    obey: impl Fn(&mut Tools, &Order) -> Option<Answer> + Send + 'static,
-    hand: impl Fn(Order) + Send + 'static,
+    obey: impl Fn(&mut Tools, &Order<ProbeOrder>) -> Option<Answer> + Send + 'static,
+    hand: impl Fn(Order<ProbeOrder>) + Send + 'static,
 ) {
     spawn(move || {
-        if let Err(failure) = prepare().and_then(|tools| Follow(stream, &driver, tools, obey, hand)) {
-            eprintln!("The probe stopped: {failure}");
-        }
+        Report(prepare().and_then(|tools| Follow(stream, &driver, tools, obey, hand)));
     });
 }
 
@@ -85,15 +86,16 @@ fn Follow<Tools>(
     stream: UnixStream,
     driver: &Driver<UnixStream>,
     mut tools: Tools,
-    obey: impl Fn(&mut Tools, &Order) -> Option<Answer>,
-    hand: impl Fn(Order),
+    obey: impl Fn(&mut Tools, &Order<ProbeOrder>) -> Option<Answer>,
+    hand: impl Fn(Order<ProbeOrder>),
 ) -> Result<(), Box<dyn Error>> {
     let mut reader = BufReader::new(stream);
 
-    while let Some(mut order) = Order::Read(&mut reader)? {
-        // These two orders name the length of a script, which follows them.
-        if matches!(order.Letter, 'E' | 'A') {
-            order.Rest = order.ReadScript(&mut reader)?;
+    while let Some(mut order) = Order::<ProbeOrder>::Read(&mut reader)? {
+        if matches!(order.Kind, ProbeOrder::Evaluate | ProbeOrder::EvaluateInApp) {
+            let mut script = vec![0; order.Rest.parse()?];
+            reader.read_exact(&mut script)?;
+            order.Rest = String::from_utf8(script)?;
         }
 
         if let Some(answer) = obey(&mut tools, &order) {

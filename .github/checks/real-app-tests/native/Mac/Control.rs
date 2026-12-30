@@ -77,6 +77,14 @@ impl Control {
         found.transpose()
     }
 
+    /// The first thing that the function finds at one of the parts right inside the control.
+    pub(super) fn FindPart<Value>(
+        &self,
+        find: impl Fn(Self) -> Result<Option<Value>, Box<dyn Error>>,
+    ) -> Result<Option<Value>, Box<dyn Error>> {
+        self.FindIn("AXChildren", find)
+    }
+
     /// Presses the button.
     pub(super) fn Press(&self) -> Result<(), Box<dyn Error>> {
         // SAFETY: The system answers with an error for a control that is no button.
