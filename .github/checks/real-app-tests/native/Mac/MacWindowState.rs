@@ -80,8 +80,22 @@ pub(super) fn PlacesOf(window: &NSWindow) -> [Option<(i32, i32)>; 2] {
     [ServerPlaceOf(window), app]
 }
 
+/// Whether the window server shows the window. AppKit in the program is ahead of the server.
+pub(super) fn IsOnScreen(window: &NSWindow) -> bool {
+    let shown = ServerEntryOf(window).and_then(|entry| entry.objectForKey(ns_string!("kCGWindowIsOnscreen")));
+    shown.is_some_and(|shown| shown.downcast::<NSNumber>().is_ok_and(|shown| shown.as_bool()))
+}
+
 /// The corner of the window by the window server.
 fn ServerPlaceOf(window: &NSWindow) -> Option<(i32, i32)> {
+    let place = ServerEntryOf(window)?.objectForKey(ns_string!("kCGWindowBounds"))?;
+    let place = place.downcast::<NSDictionary>().ok()?;
+    let read = |name: &NSString| Some(place.objectForKey(name)?.downcast::<NSNumber>().ok()?.as_f64() as i32);
+    Some((read(ns_string!("X"))?, read(ns_string!("Y"))?))
+}
+
+/// What the window server knows of the window.
+fn ServerEntryOf(window: &NSWindow) -> Option<Retained<NSDictionary<NSString, AnyObject>>> {
     let number = window.windowNumber().try_into().ok()?;
     let list = CGWindowListCopyWindowInfo(CGWindowListOption::OptionIncludingWindow, number)?;
     // SAFETY: An array of Core Foundation is one of Foundation too, and this one holds a dictionary for each window.
@@ -90,10 +104,7 @@ fn ServerPlaceOf(window: &NSWindow) -> Option<(i32, i32)> {
         let list = CFRetained::into_raw(list).as_ptr();
         Retained::from_raw(list.cast::<NSArray<NSDictionary<NSString, AnyObject>>>())
     }?;
-    let place = list.firstObject()?.objectForKey(ns_string!("kCGWindowBounds"))?;
-    let place = place.downcast::<NSDictionary>().ok()?;
-    let read = |name: &NSString| Some(place.objectForKey(name)?.downcast::<NSNumber>().ok()?.as_f64() as i32);
-    Some((read(ns_string!("X"))?, read(ns_string!("Y"))?))
+    list.firstObject()
 }
 
 /// The upper left corner of the frame. The driver counts from the top of the screen, and AppKit from its bottom.
