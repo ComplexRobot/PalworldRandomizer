@@ -45,7 +45,8 @@ export abstract class ConnectedApp extends RunningApp {
             // The app leads a group of its own, in which its processes stay when it ends before them.
             process.kill(-id, "SIGKILL");
         } catch (error: unknown) {
-            if (!(error instanceof Error && "code" in error && error.code === "ESRCH")) {
+            // macOS refuses the signal to a group whose last process ended and is not gone yet.
+            if (!(error instanceof Error && "code" in error && (error.code === "ESRCH" || error.code === "EPERM"))) {
                 throw error;
             }
         }
