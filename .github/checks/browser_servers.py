@@ -4,11 +4,8 @@ import functools
 import os
 import threading
 
-from browser_reported_app import ReportedApp
-from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
-from browsers.publication_handler import PublicationHandler
+from browsers.publication_handler import DOTNET_SCRIPT, WORKER_PATH, PublicationHandler
 from browsers.publication_server import PUBLICATION, PublicationServer
-from browsers.reporting_handler import WORKER_PATH
 
 # The folder of the files of .NET, and the pattern of the names of those in WebAssembly. They are the assemblies and one
 # other file, whose name starts with NATIVE_FILE.
@@ -101,8 +98,7 @@ class _HeldDotnetServer(PublicationServer):
 # idle_worker sends IDLE_WORKER in its place, held_dotnet_at_start and held_dotnet_with_files hold back the script that
 # starts .NET, the one for the case of the start and the other for that of the game files, held_assembly holds back the
 # last assembly that a page asks for, refused_dotnet answers 404 for the script that starts .NET and refused_assembly
-# for ASSEMBLY, and refused_ui holds a server for each of UI_FILES that does so for that file. reported is a
-# ReportedApp.
+# for ASSEMBLY, and refused_ui holds a server for each of UI_FILES that does so for that file.
 class Servers:
     # Starts the servers.
     def __init__(self):
@@ -116,10 +112,9 @@ class Servers:
         [assembly] = FRAMEWORK.glob(f"{ASSEMBLY}.{WASM_FILES}")
         self.refused_assembly = PublicationServer(PUBLICATION, frozenset({assembly.name}))
         self.refused_ui = {name: PublicationServer(PUBLICATION, frozenset({name})) for name in UI_FILES}
-        self.reported = ReportedApp()
         self.all = (self.app, self.without_worker, self.idle_worker, self.held_dotnet_at_start,
             self.held_dotnet_with_files, self.held_assembly, self.refused_dotnet, self.refused_assembly,
-            self.reported.server, *self.refused_ui.values())
+            *self.refused_ui.values())
 
     # Sends every file of .NET also from the servers that hold one back.
     def release_dotnet(self):

@@ -16,6 +16,3 @@ LOAD_WITH_DOTNET_SECONDS = 60
 # For Setup to say that the game data is loaded, or for .NET to refuse a file, which both can begin with the start of
 # .NET. The limit only ends a hang.
 LOAD_SECONDS = DOTNET_SECONDS + LOAD_WITH_DOTNET_SECONDS
-
-# For the page or the browser to show or to report what a step brings about.
-STEP_SECONDS = 20

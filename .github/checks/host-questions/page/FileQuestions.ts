@@ -124,7 +124,7 @@ function KeepQuestions(): readonly IQuestion[] {
     ];
 }
 
-/** The questions about the dialogs. Only the hand of a user chooses a file whose handle Chromium gives the page. */
+/** The questions about the dialogs. */
 function DialogQuestions(): readonly IQuestion[] {
     return [
         ...[FileNames.Other, null].map(planned => AboutFiles(`the ordinary dialog with ${planned ?? "no choice"}`,
@@ -147,6 +147,20 @@ function DialogQuestions(): readonly IQuestion[] {
         }),
         AboutFiles("the first dialog with no choice", async (files, { Hand: hand }) =>
             await hand.Do({ Kind: "PlanDialog", File: null }) ? NameOf(await files.Choose("Archive", false)) : null),
+        AboutFiles("the first dialog with a file that Chromium remembers", async (files, asked) => {
+            // The other browsers have the ordinary dialog alone, and no program chooses a file in one of the system.
+            if (files.AskPermission === null) {
+                return null;
+            }
+
+            await asked.Files.At(FileNames.Other);
+            await asked.Hand.Do({ Kind: "PickDropped", File: FileNames.Other });
+            const before = await files.ReadKept("Archive");
+            const file = await files.Choose("Archive", false);
+            const isKept = file !== null && await files.Keep("Archive", file);
+            await files.Keep("Archive", before);
+            return [NameOf(file), await ObstacleOf(files, file), isKept];
+        }),
     ];
 }
 

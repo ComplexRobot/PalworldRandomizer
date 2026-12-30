@@ -4,8 +4,10 @@ import Assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
+import { ControlsOf } from "../driver/ControlsOf.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
+import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab,
@@ -59,7 +61,7 @@ export const FileChecks: readonly ICheck[] = [
             const { Types: types } = await OpenDialog(app, DiskName("Archive"));
             Assert.equal(types[0], _archiveType, "the first type of files in the dialog");
             Assert.equal(types.length, 2, `the types ${types.join(", ")}`);
-            await app.System.ChooseType(types[1] ?? "");
+            await ControlsOf(app.System).ChooseType(types[1] ?? "");
             await app.Window("the other type", state => state.Dialogs[0]?.Types[0] === types[1]);
             await ChooseFile(app, stage.OtherFile());
             await WaitForStatus(app, "is damaged or not the game's archive.");
@@ -80,7 +82,7 @@ export const FileChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             await PressSetupButton(app);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            user.PutGameFile("Archive", stage.MadeUpFile(MadeUpFiles.LaterArchive));
             await TestAgain(app);
             await WaitForToast(app, `The game now has the version ${LaterVersion}.`);
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
@@ -93,11 +95,11 @@ export const FileChecks: readonly ICheck[] = [
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_old.usmap"));
             await TestAgain(app);
             await WaitForToast(app, `${DiskName("Mappings")} looks out of date`);
-            user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
+            user.PutGameFile("Mappings", stage.MadeUpFile(MadeUpFiles.Mappings));
             user.PutGameFile("Archive", stage.MadeUpFile("archive_without_cages.pak"));
             await TestAgain(app);
             await WaitForToast(app, "The game data could not be loaded");
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            user.PutGameFile("Archive", stage.MadeUpFile(MadeUpFiles.LaterArchive));
             await TestAgain(app);
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },
@@ -118,7 +120,7 @@ export const FileChecks: readonly ICheck[] = [
             running.Kill();
             await running.End();
             Assert.deepEqual(user.Settings(SettingsName), user.GamePaths, "the settings after that start");
-            user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
+            user.PutGameFile("Mappings", stage.MadeUpFile(MadeUpFiles.Mappings));
             const next = await stage.Start(user);
             await next.Until("the New Tab page", () => probe.All("[role=tabpanel] .search-box").length === 1);
         },
@@ -126,6 +128,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "A file from another program goes into the box under the pointer at each size of the page, or nowhere",
         Kind: "Input",
+        IsForMac: true,
         LoggedErrors: [RefusedFiles],
 
         /** Drops a file beside the boxes and on each of them. */
@@ -148,6 +151,7 @@ export const FileChecks: readonly ICheck[] = [
     {
         Name: "The keys with which a browser reloads, prints and searches a page do nothing",
         Kind: "Input",
+        IsForMac: true,
 
         /** Presses the keys and goes on typing. */
         async Run(stage) {
@@ -161,12 +165,15 @@ export const FileChecks: readonly ICheck[] = [
             await app.Type("two");
             await WaitForText(app, "two");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 2, "the tabs");
-            Assert.equal(app.System.State.Dialogs.length, 0, "the open dialogs");
+            // The dialog for printing takes the keys from the window. macOS does not list it among those for files.
+            await app.Window("the window with the keys and without a dialog", state => state.IsActive
+                && state.Dialogs.length === 0);
         },
     },
     {
         Name: "Cut, copied and pasted text goes through the clipboard of the system",
         Kind: "Input",
+        IsForMac: true,
 
         /** Uses the clipboard with the keys. */
         async Run(stage) {

@@ -2,7 +2,9 @@
 
 use crate::Clock;
 use crate::InputStep::InputStep;
+use crate::Mac::TakenEvent::{MarkKey, TakenEvent};
 use crate::MouseButton::MouseButton;
+use objc2_app_kit::{NSPasteboard, NSPasteboardNameDrag};
 use objc2_core_foundation::{CFRetained, CGPoint};
 use objc2_core_graphics::{
     CGEvent, CGEventField, CGEventFlags, CGEventSource, CGEventSourceStateID, CGEventTapLocation, CGEventType,
@@ -39,9 +41,6 @@ const _option: u32 = 58;
 /// The key Control.
 const _control: u32 = 59;
 
-/// The key F20, with which the app does nothing. Its release marks a place among the input.
-const _markKey: u16 = 90;
-
 /// Sends input where that of a mouse and a keyboard enters the system.
 pub(super) struct Input {
     /// The source of the events.
@@ -54,12 +53,15 @@ pub(super) struct Input {
     _lastPress: Option<Press>,
     /// The modifiers that are down, which each event tells too.
     _modifiers: CGEventFlags,
-    /// Whether input went out that the app may not have taken yet.
-    _isOpen: bool,
-    /// Whether the pointer moved with the pressed button and `TakeDrag` did not tell that after the release yet.
+    /// The number and the place of each event since the last press, release or key, or since the app took all input.
+    /// The app can get only moves in a row as one.
+    _sent: Vec<(i64, CGPoint)>,
+    /// Whether the pointer moved with the pressed button and `NoteRest` did not come after the release yet.
     _isDrag: bool,
-    /// The number of the last mark.
-    _mark: i64,
+    /// The number of the last event.
+    _number: i64,
+    /// The count of the pasteboard of the drags at the last press.
+    _dragCount: isize,
 }
 
 impl Input {
@@ -73,9 +75,10 @@ impl Input {
             _isHeld: false,
             _lastPress: None,
             _modifiers: CGEventFlags::empty(),
-            _isOpen: false,
+            _sent: Vec::new(),
             _isDrag: false,
-            _mark: 0,
+            _number: 0,
+            _dragCount: 0,
         }
     }
 
@@ -95,52 +98,66 @@ impl Input {
                 return Ok(());
             }
         };
-        self._isOpen = true;
+
+        if !matches!(step, InputStep::Move(..)) {
+            self._sent.clear();
+        }
+
         self.Post(&*event.ok_or("The system makes no event for the input.")?);
+        self._sent.push((self._number, self._point));
         Ok(())
     }
 
     /// Whether the app may still have to take some of the input.
     pub(super) fn IsOpen(&self) -> bool {
-        self._isOpen
+        !self._sent.is_empty()
     }
 
     /// Notes that the app took all input.
     pub(super) fn Close(&mut self) {
-        self._isOpen = false;
+        self._sent.clear();
     }
 
     /// Sends a mark the same way as the input, and gives its number, which is greater than those before.
     pub(super) fn Mark(&mut self) -> Result<i64, Box<dyn Error>> {
-        let event = CGEvent::new_keyboard_event(self._source.as_deref(), _markKey, false);
-        let event = event.ok_or("The system makes no event for a mark.")?;
-        self._mark += 1;
-        CGEvent::set_integer_value_field(Some(&event), CGEventField::EventSourceUserData, self._mark);
-        self.Post(&event);
-        Ok(self._mark)
+        let event = CGEvent::new_keyboard_event(self._source.as_deref(), MarkKey, false);
+        self.Post(&*event.ok_or("The system makes no event for a mark.")?);
+        Ok(self._number)
     }
 
-    /// The number of the mark that the event is, or none for any other event.
-    pub(super) fn MarkOf(event: &CGEvent) -> Option<i64> {
-        let key = CGEvent::integer_value_field(Some(event), CGEventField::KeyboardEventKeycode);
-        let mark = CGEvent::integer_value_field(Some(event), CGEventField::EventSourceUserData);
-        (key == i64::from(_markKey) && mark > 0).then_some(mark)
+    /// Whether the app took the last input when it took this event, also one that holds several moves. A move back to
+    /// an earlier place since the last press or `Close` can look the same as that one, so it then does not count.
+    pub(super) fn IsLast(&self, event: &TakenEvent) -> bool {
+        let Some((last, before)) = self._sent.split_last() else {
+            return true;
+        };
+        let isSame = |sent: &&(i64, CGPoint)| sent.1 == last.1;
+        // Moves to the place where the pointer already is change nothing.
+        let earlier = before.iter().rev().skip_while(isSame).find(isSame).map(|sent| sent.0);
+        let earlier = earlier.unwrap_or(before.first().unwrap_or(last).0 - 1);
+        event.Number >= last.0 || (!event.IsMark && event.Point == last.1 && event.Number > earlier)
     }
 
-    /// Whether the button is down.
-    pub(super) fn IsHeld(&self) -> bool {
-        self._isHeld
+    /// Whether the button holds a file or a text that the system carries. The system then keeps every event from the
+    /// apps, and only the pasteboard of the drags tells of it.
+    pub(super) fn IsFileDragged(&self) -> bool {
+        self._isHeld && DragCount() != self._dragCount
     }
 
-    /// Whether the pointer can have moved a window since the last call that came after a release.
-    pub(super) fn TakeDrag(&mut self) -> bool {
-        let isDrag = self._isDrag;
+    /// Whether the pointer can still move a window, or has done so since the last `NoteRest`.
+    pub(super) fn IsDrag(&self) -> bool {
+        self._isDrag
+    }
+
+    /// Notes that a window rests after the input so far.
+    pub(super) fn NoteRest(&mut self) {
         self._isDrag &= self._isHeld;
-        isDrag
     }
 
-    /// Sends the event where that of a real device enters the system.
-    fn Post(&self, event: &CGEvent) {
+    /// Sends the event with the next number where that of a real device enters the system.
+    fn Post(&mut self, event: &CGEvent) {
+        self._number += 1;
+        CGEvent::set_integer_value_field(Some(event), CGEventField::EventSourceUserData, self._number);
         CGEvent::set_flags(Some(event), self._modifiers);
         CGEvent::post(CGEventTapLocation::HIDEventTap, Some(event));
     }
@@ -162,6 +179,7 @@ impl Input {
 
         if isDown {
             self.CountPress();
+            self._dragCount = DragCount();
         }
 
         let count = self._lastPress.as_ref().map_or(1, |press| press.Count);
@@ -200,6 +218,12 @@ impl Input {
     fn MouseEvent(&self, kind: CGEventType) -> Option<CFRetained<CGEvent>> {
         CGEvent::new_mouse_event(self._source.as_deref(), kind, self._point, CGMouseButton::Left)
     }
+}
+
+/// The number of the drags of a file or a text that the system carried so far.
+fn DragCount() -> isize {
+    // SAFETY: AppKit has the name from its start on.
+    NSPasteboard::pasteboardWithName(unsafe { NSPasteboardNameDrag }).changeCount()
 }
 
 /// The modifier that the key of the code is, or an empty one for any other key.

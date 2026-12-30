@@ -1,12 +1,12 @@
 //! What happens when the system loads the library into the app. With PROBE_BEHIND, the app stays behind the windows of
 //! others and never takes the keys.
 
+use crate::Mac::Method::Replace;
 use crate::Mac::Probe::{Probe, World};
 use crate::Probing::{ReadScript, Report, SocketVariable};
 use block2::RcBlock;
-use objc2::ffi::imp_implementationWithBlock;
 use objc2::rc::Retained;
-use objc2::runtime::{AnyClass, AnyObject, Bool, Imp, Sel};
+use objc2::runtime::{AnyObject, Bool, Imp, Sel};
 use objc2::{ClassType as _, MainThreadOnly as _, sel};
 use objc2_app_kit::{NSApplication, NSWindow};
 use objc2_core_foundation::CGRect;
@@ -115,23 +115,4 @@ fn StayBehind() -> Result<(), Box<dyn Error>> {
         Replace(NSApplication::class(), sel!(activate), &activate)?;
         Replace(NSWindow::class(), sel!(makeKeyAndOrderFront:), &show)
     }
-}
-
-/// Has the method of the selector do nothing but what the block does. The block has to take the object and what the
-/// method takes, and to give what the method gives.
-unsafe fn Replace<Action: ?Sized>(
-    class: &AnyClass,
-    selector: Sel,
-    block: &RcBlock<Action>,
-) -> Result<(), Box<dyn Error>> {
-    let method = class
-        .instance_method(selector)
-        .ok_or_else(|| format!("{class} has no method {selector}."))?;
-
-    // SAFETY: The caller hands over a block of these types. The system keeps a copy of it.
-    unsafe {
-        method.set_implementation(imp_implementationWithBlock(RcBlock::as_ptr(block).cast()));
-    }
-
-    Ok(())
 }

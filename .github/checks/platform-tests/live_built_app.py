@@ -1,6 +1,6 @@
 # Live tests of the desktop app as Visual Studio starts it: the .NET program that DESKTOP_APP names, in the folder of a
-# build, which opens the window and does its work for the page of that window. They run on Windows and need psutil and
-# comtypes from PyPI.
+# build, which opens the window and does its work for the page of that window. They run on Windows and need psutil from
+# PyPI.
 import unittest
 
 import psutil
@@ -18,9 +18,12 @@ from driver.processes import end_processes
 from driver.synchronizer import wait_until
 from windows import win32
 from windows.shown_windows import shown_windows
-from windows.windows_app_process import MESSAGE_WINDOW_CLASS
 
 HOST = "PalworldRandomizer.exe"
+
+# The class of the window in which Tao, the window library of the desktop host, takes the messages of its threads. The
+# system counts it as visible, but it is transparent and off the taskbar.
+MESSAGE_WINDOW_CLASS = "Tao Thread Event Target"
 
 # The seconds after which the run counts as stuck.
 RUN_SECONDS = 300

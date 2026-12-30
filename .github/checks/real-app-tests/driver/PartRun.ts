@@ -1,25 +1,16 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import type { IPartReport } from "../../test-report/IPartReport.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
-import { CheckRunner } from "./CheckRunner.ts";
-import type { ICheck } from "./ICheck.ts";
-import type { IMachine } from "./IMachine.ts";
+import type { IClosable } from "./IClosable.ts";
 import { InWords } from "./InWords.ts";
+import type { IPartPlan } from "./IPartPlan.ts";
+import type { IPartRunner } from "./IPartRunner.ts";
 import type { LateFailures } from "./LateFailures.ts";
 
-/** The most starts of the app for the first tries of a part. Each takes one to three seconds. */
-const _startLimit = 40;
-
 /** One run of a part, which opens the machine and runs the checks there. Its report can come before its end. */
-export class PartRun {
-    /** Opens the machine. */
-    private readonly _open: () => Promise<IMachine>;
-
-    /** The folder with the made-up files of the game. */
-    private readonly _madeUpFiles: string;
-
-    /** The checks. */
-    private readonly _checks: readonly ICheck[];
+export class PartRun<Machine extends IClosable, Check> {
+    /** The checks, and what opens the machine and runs them there. */
+    private readonly _plan: IPartPlan<Machine, Check>;
 
     /** Takes what fails after a check or beside it. */
     private readonly _late: LateFailures;
@@ -28,20 +19,17 @@ export class PartRun {
     private readonly _openings: (string | null)[] = [];
 
     /** The machine, once it is open. */
-    private _machine: IMachine | null = null;
+    private _machine: Machine | null = null;
 
     /** What runs the checks, once the machine is open. */
-    private _runner: CheckRunner | null = null;
+    private _runner: IPartRunner<Check> | null = null;
 
     /** Whether nothing else starts. */
     private _isOver = false;
 
     /** Opens no machine yet. */
-    public constructor(open: () => Promise<IMachine>, madeUpFiles: string, checks: readonly ICheck[],
-        late: LateFailures) {
-        this._open = open;
-        this._madeUpFiles = madeUpFiles;
-        this._checks = checks;
+    public constructor(plan: IPartPlan<Machine, Check>, late: LateFailures) {
+        this._plan = plan;
         this._late = late;
     }
 
@@ -52,8 +40,8 @@ export class PartRun {
         }
 
         if (this._machine !== null && !this._isOver) {
-            this._runner = new CheckRunner(this._machine, this._madeUpFiles, this._late);
-            await this._runner.Run(this._checks);
+            this._runner = this._plan.RunnerOn(this._machine, this._late);
+            await this._runner.Run(this._plan.Checks);
         }
     }
 
@@ -72,7 +60,7 @@ export class PartRun {
             Part: part,
             Checks: [...isOpen ? [] : [opening], ...this._runner?.Results ?? [], ...this._late.Take()],
             Starts: this._runner?.StartCount ?? 0,
-            StartLimit: _startLimit,
+            StartLimit: this._plan.StartLimit,
             RepeatedInputs: repeats.length,
             Notes: [...repeats, ...this._machine?.Notes ?? []],
         };
@@ -86,7 +74,7 @@ export class PartRun {
     /** Opens the machine, or notes why it did not open. */
     private async TryToOpen(): Promise<void> {
         try {
-            this._machine = await this._open();
+            this._machine = await this._plan.Open();
             this._openings.push(null);
         } catch (error: unknown) {
             const problem = InWords(error);

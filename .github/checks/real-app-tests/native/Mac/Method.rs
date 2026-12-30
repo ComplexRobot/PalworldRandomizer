@@ -1,0 +1,25 @@
+//! The change of a method of the system.
+
+use block2::RcBlock;
+use objc2::ffi::imp_implementationWithBlock;
+use objc2::runtime::{AnyClass, Sel};
+use std::error::Error;
+
+/// Has the method of the selector do nothing but what the block does. The block has to take the object and what the
+/// method takes, and to give what the method gives.
+pub(super) unsafe fn Replace<Action: ?Sized>(
+    class: &AnyClass,
+    selector: Sel,
+    block: &RcBlock<Action>,
+) -> Result<(), Box<dyn Error>> {
+    let method = class
+        .instance_method(selector)
+        .ok_or_else(|| format!("{class} has no method {selector}."))?;
+
+    // SAFETY: The caller hands over a block of these types. The system keeps a copy of it.
+    unsafe {
+        method.set_implementation(imp_implementationWithBlock(RcBlock::as_ptr(block).cast()));
+    }
+
+    Ok(())
+}

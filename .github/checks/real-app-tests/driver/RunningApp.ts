@@ -1,28 +1,19 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import type { IDesktopSystem } from "./IDesktopSystem.ts";
 import type { InputStep } from "./InputStep.ts";
-import type { IProbeLine } from "./IProbeLine.ts";
-import type { ISystem } from "./ISystem.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
+import { Listeners } from "./Listeners.ts";
+import { OpenOrders } from "./OpenOrders.ts";
 import type { PhaseName } from "./PhaseName.ts";
 import { ProbeOrder } from "./ProbeOrder.ts";
 import { ReadProbeLine } from "./ReadProbeLine.ts";
+import { ReadWindowState } from "./ReadWindowState.ts";
 import { StateInWords } from "./StateInWords.ts";
+import { WaitForChange } from "./WaitForChange.ts";
 import { Within } from "./Waits.ts";
-
-/** An order that waits for its answer. */
-interface IOpenOrder {
-    /** The letter of the order. */
-    readonly Kind: string;
-
-    /** Takes the answer. */
-    readonly Resolve: (value: string) => void;
-
-    /** Takes the failure. */
-    readonly Reject: (error: Error) => void;
-}
 
 /** The state of an app whose probe told none yet. */
 const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: false, IsActive: false,
@@ -42,12 +33,21 @@ const _historyLengths = { BeforePress: 8, FromPress: 14, Last: 6 } as const;
 const _phaseLine = /^Phase (\w+) \d+$/;
 
 /** An app that runs, with the probe that tells of its windows, takes the input and asks its page. */
-export abstract class RunningApp implements ISystem {
+export abstract class RunningApp implements IDesktopSystem {
     /** ISystem. */
     public abstract readonly Modifier: string;
 
     /** ISystem. */
+    public abstract readonly HearsDragsLate: boolean;
+
+    /** IDesktopSystem. */
     public abstract readonly MoveError: number;
+
+    /** IDesktopSystem. */
+    public abstract readonly DragPause: number;
+
+    /** IDesktopSystem. */
+    public abstract readonly TitleBarShift: number;
 
     /** The process of the app. */
     public readonly Process: ChildProcess;
@@ -68,13 +68,10 @@ export abstract class RunningApp implements ISystem {
     private readonly _start = performance.now();
 
     /** What to call after each change of the state and each line of the app. */
-    private readonly _listeners = new Set<() => void>();
+    private readonly _listeners = new Listeners();
 
-    /** The orders without an answer, by their numbers. */
-    private readonly _orders = new Map<number, IOpenOrder>();
-
-    /** The number of the last order. */
-    private _number = 0;
+    /** The orders without an answer. */
+    private readonly _orders = new OpenOrders();
 
     /** The state that the probe told last. */
     private _state = _noWindow;
@@ -85,16 +82,22 @@ export abstract class RunningApp implements ISystem {
         this.Ended = new Promise(resolve => {
             process.once("exit", resolve);
         });
-        this.Ended.then(() => {
-            this.CloseOrders();
-        }).catch(console.error);
+        process.once("exit", () => {
+            this._orders.End(new Error(`the app ${this.EndInWords()} and wrote ${this.Output}`));
+            this._listeners.Tell();
+        });
         this.Hear(process.stdout);
         this.Hear(process.stderr);
     }
 
-    /** ISystem. */
+    /** IDesktopSystem. */
     public get State(): IWindowState {
         return this._state;
+    }
+
+    /** ISystem. */
+    public get StateText(): string {
+        return StateInWords(this.State);
     }
 
     /** Whether the process of the app ended. */
@@ -102,7 +105,7 @@ export abstract class RunningApp implements ISystem {
         return this.Process.exitCode !== null || this.Process.signalCode !== null;
     }
 
-    /** The last states and inputs. */
+    /** IDesktopSystem. */
     public get History(): string {
         const { BeforePress: before, FromPress: after, Last: last } = _historyLengths;
         const press = this._history.findLastIndex(entry => entry.includes(" d1"));
@@ -121,7 +124,7 @@ export abstract class RunningApp implements ISystem {
     /** ISystem. */
     public abstract Evaluate(script: string): Promise<string>;
 
-    /** ISystem. */
+    /** IDesktopSystem. */
     public abstract EvaluateInApp(script: string): Promise<string>;
 
     /** The processes that the app and its own processes started, with their names. */
@@ -148,11 +151,16 @@ export abstract class RunningApp implements ISystem {
     /** Hands the text to the probe. */
     protected abstract Send(text: string): void;
 
-    /** ISystem. */
+    /** ISystem. The input can end the app before the probe answers, which is no failure of the input. */
     public async Input(steps: readonly InputStep[]): Promise<void> {
         const orders = steps.map(step => this.OrderOf(step)).join(" ");
         this.Note(`input ${orders}`);
-        await this.Order(ProbeOrder.SendInput, `${orders}\n`);
+        const { HasEnded: hadEnded } = this;
+        await this.Order(ProbeOrder.SendInput, `${orders}\n`).catch((error: unknown) => {
+            if (hadEnded || !this.HasEnded) {
+                throw error;
+            }
+        });
     }
 
     /** ISystem. */
@@ -161,44 +169,8 @@ export abstract class RunningApp implements ISystem {
     }
 
     /** ISystem. */
-    public async Select(path: string): Promise<void> {
-        await this.Order(ProbeOrder.SelectFile, `${path}\n`);
-    }
-
-    /** ISystem. */
-    public async ChooseType(name: string): Promise<void> {
-        await this.Order(ProbeOrder.ChooseType, `${name}\n`);
-    }
-
-    /** ISystem. */
-    public async ClickMessageButton(label: string): Promise<void> {
-        const labels = this.State.Dialogs.flatMap(dialog => dialog.Buttons);
-        // A mark stands before the letter that the keyboard takes, another one on Linux than on Windows.
-        const found = labels.find(shown => shown.replaceAll(/[_&]/gu, "") === label);
-
-        if (found === undefined) {
-            throw new Error(`No open message has the button ${label}. It has ${JSON.stringify(labels)}.`);
-        }
-
-        await this.Order(ProbeOrder.ClickButton, `${found}\n`);
-    }
-
-    /** ISystem. */
-    public async Minimize(): Promise<void> {
-        await this.Order(ProbeOrder.Minimize, "\n");
-    }
-
-    /** ISystem. */
-    public async Restore(): Promise<void> {
-        await this.Order(ProbeOrder.Restore, "\n");
-    }
-
-    /** ISystem. */
     public Follow(listener: () => void): () => void {
-        this._listeners.add(listener);
-        return () => {
-            this._listeners.delete(listener);
-        };
+        return this._listeners.Follow(listener);
     }
 
     /** Ends the app at once with all that it started, also an app that it started in its place. */
@@ -213,6 +185,21 @@ export abstract class RunningApp implements ISystem {
         return Within(Limits.Load, "the end of the app", this.Ended);
     }
 
+    /** The processes that the system started for the app, which Family leaves out. Only macOS has one. */
+    public ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+        return Promise.resolve([]);
+    }
+
+    /** Counts the requests of the page to the app from now on, where EndRequests needs that. */
+    public WatchRequests(): Promise<void> {
+        return Promise.resolve();
+    }
+
+    /** Returns once the page can go away without harm to the app. */
+    public EndRequests(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** How often the app told so far that the phase ended. */
     public PhaseCount(name: PhaseName): number {
         return this.Output.split("\n").filter(line => _phaseLine.exec(line)?.[1] === name).length;
@@ -220,72 +207,45 @@ export abstract class RunningApp implements ISystem {
 
     /** Waits until the app told for the time of the count that the phase ended. Fails when the app ends before. */
     public async Phase(name: PhaseName, count = 1, limit: number = Limits.Load): Promise<void> {
-        const { promise, resolve, reject } = Promise.withResolvers<null>();
-
-        /** Looks at the output. */
-        const look = (): void => {
+        await WaitForChange(this, limit, () => {
             if (this.PhaseCount(name) >= count) {
-                resolve(null);
+                return true;
             }
-        };
-        const stop = this.Follow(look);
-        look();
-        this.Ended.then(() => {
-            reject(new Error(`the app ${this.EndInWords()}`));
-        }).catch(reject);
 
-        try {
-            await Within(limit, "the end of the phase", promise);
-        } catch (error: unknown) {
-            throw new Error(`the phase ${name} for the time ${String(count)}: the app wrote ${this.Output}`,
-                { cause: error });
-        } finally {
-            stop();
-        }
+            if (this.HasEnded) {
+                throw new Error(`the app ${this.EndInWords()} before the phase ${name}, and wrote ${this.Output}`);
+            }
+
+            return false;
+        }, () => [`the phase ${name} for the time ${String(count)}: not within ${String(limit)} ms. The app wrote`,
+            this.Output].join(" "));
     }
 
     /** Sends the order of the letter, and gives its answer. */
     protected Order(kind: string, rest: string): Promise<string> {
-        this._number++;
-        const { promise, resolve, reject } = Promise.withResolvers<string>();
-        this._orders.set(this._number, { Kind: kind, Resolve: resolve, Reject: reject });
-        this.Send(`${kind} ${String(this._number)} ${rest}`);
-        // A script in the page has a limit of its own.
-        return _scriptKinds.includes(kind) ? promise : Within(Limits.Load, `the answer to the order ${kind}`, promise);
+        const answer = this._orders.Add(number => {
+            this.Send(`${kind} ${String(number)} ${rest}`);
+        });
+        // App limits the scripts in the page, some of which wait for something.
+        return _scriptKinds.includes(kind) ? answer : Within(Limits.Load, `the answer to the order ${kind}`, answer);
+    }
+
+    /** The state of the windows in the value. */
+    protected ReadState(value: unknown): IWindowState {
+        return ReadWindowState(value);
     }
 
     /** Takes a line of the probe. */
     protected Take(text: string): void {
-        const line = ReadProbeLine(text);
+        const line = ReadProbeLine(text, value => this.ReadState(value));
 
         if (line.State !== undefined) {
             this._state = line.State;
             this.Note(`window ${StateInWords(line.State)}`);
-            this.Tell();
+            this._listeners.Tell();
         } else if (line.Id !== undefined) {
-            const order = this._orders.get(line.Id);
-            this._orders.delete(line.Id);
-            this.Answer(order, line);
+            this._orders.Take({ ...line, Id: line.Id });
         }
-    }
-
-    /** Hands the answer in the line to the order. */
-    private Answer(order: IOpenOrder | undefined, line: IProbeLine): void {
-        if (line.Error === undefined) {
-            order?.Resolve(line.Value ?? "null");
-        } else {
-            order?.Reject(new Error(line.Error));
-        }
-    }
-
-    /** Fails each open order once the app ended. Input can end the app before the probe answers, so that passes. */
-    private CloseOrders(): void {
-        this._orders.forEach(order => {
-            this.Answer(order, order.Kind === ProbeOrder.SendInput ? {}
-                : { Error: `the app ${this.EndInWords()} and wrote ${this.Output}` });
-        });
-        this._orders.clear();
-        this.Tell();
     }
 
     /** Keeps each line of the stream. */
@@ -296,7 +256,7 @@ export abstract class RunningApp implements ISystem {
 
         createInterface(stream).on("line", line => {
             this.Output += `${line}\n`;
-            this.Tell();
+            this._listeners.Tell();
         });
     }
 
@@ -309,12 +269,5 @@ export abstract class RunningApp implements ISystem {
     /** Adds the entry to the history. */
     private Note(entry: string): void {
         this._history.push(`${String(Math.round(performance.now() - this._start))} ${entry}`);
-    }
-
-    /** Calls the listeners. */
-    private Tell(): void {
-        this._listeners.forEach(listener => {
-            listener();
-        });
     }
 }

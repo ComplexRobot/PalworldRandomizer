@@ -1,14 +1,3 @@
-from collections.abc import Iterator
-
-from driver.control import Control
-
-# The name of the section about the game files on Setup, and that of its button that tests the files again.
-GAME_FILES_SECTION = "Game files"
-TEST_AGAIN = "Test again"
-
-# How the name of the button starts that opens the first dialog for a file, before the name of the file.
-CHOOSE = "Choose file"
-
 # What the section says while .NET is still to come, once it did not start or ended, during a loading, and once the data
 # of a game of the version is loaded.
 WAITING = "Waiting for .NET, which tests the files."
@@ -24,8 +13,6 @@ EMPTY_TEXT = "The app needs {0} to read the game data. Choose the file in its bo
 # What Setup says about a file that the system does not let the app read.
 UNOPENED = "The app is not allowed to read {0}, or another program blocks it. Close the game, or choose a copy."
 
-# What Setup says below the box of a file that the browser does not remember.
-UNKEPT_NOTE = "The app cannot remember {0}. Choose the file again the next time you open the app."
 
 # The title of the message about files that passed, and of the one about files that did not.
 PASSED_TITLE = "The game files work"
@@ -52,25 +39,3 @@ LOADING_FAILED = "Both files passed, but the loading failed. Choose Test again o
 VERSION_TITLE = "The game has a new version"
 VERSION_TEXT = "The game now has the version {0}."
 MAPPINGS_ADVICE = " A new version can need a new Mappings.usmap."
-
-
-# The names of the controls in the section about the game files, among which is what the section says. None while the
-# window does not show Setup.
-def setup_texts(root: Control) -> list[str]:
-    return [control.name for control in section_controls(root, GAME_FILES_SECTION)]
-
-
-# The names of the controls outside of that section, among which are the texts of the messages.
-def other_texts(root: Control) -> list[str]:
-    in_section = {id(control) for control in section_controls(root, GAME_FILES_SECTION)}
-    return [control.name for control in root.walk() if id(control) not in in_section]
-
-
-# Whether each text stands in one of the names.
-def holds_each(names: list[str], texts: tuple[str, ...]) -> bool:
-    return all(any(text in name for name in names) for text in texts)
-
-
-# The controls in the section of the name on Setup, none while the section does not show.
-def section_controls(root: Control, section: str) -> Iterator[Control]:
-    return (held for control in root.walk() if control.name == section for held in control.walk())

@@ -48,7 +48,7 @@ export const CoveredAnswers: Readonly<Partial<Record<string, readonly MadeUpSyst
     "GameFiles.Check gives Obstacle Changed, Error an error": ["Firefox"],
     "GameFiles.Check gives Obstacle Unopened, Error an error": Browsers,
     "GameFiles.Check gives null": EverySystem,
-    "GameFiles.Choose gives a file": ["Firefox", "Safari"],
+    "GameFiles.Choose gives a file": Browsers,
     "GameFiles.Choose gives null": Browsers,
     "GameFiles.ChooseUnkept gives a file": ["Chromium"],
     "GameFiles.ChooseUnkept gives null": ["Chromium"],

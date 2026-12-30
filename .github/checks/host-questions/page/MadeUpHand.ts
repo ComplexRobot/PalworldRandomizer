@@ -134,6 +134,7 @@ export class MadeUpHand implements IHand {
             case "Leave":
                 drags.Leave();
                 break;
+            case "PickDropped":
             case "PlanDialog":
                 dialogs.Plan(deed.File === null ? null : `${_folder}${deed.File}`);
                 break;

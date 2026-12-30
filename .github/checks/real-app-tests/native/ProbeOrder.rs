@@ -20,12 +20,12 @@ pub(crate) enum ProbeOrder {
     /// On Linux the app may still have to take the last move of the pointer, because GTK can hold that back until the
     /// next frame of the window.
     ///
-    /// On macOS the app took all input only while the button is up. While it is down, the order waits until the window
-    /// server took the input, and until a moved window rests, but the app may still have to take the last input. It
-    /// then waits without a limit while the main thread hangs.
+    /// On macOS, nothing tells during the drag of a file or a text when the app heard of the last move. The order then
+    /// waits until the window server has it, and gives the app 40 milliseconds more.
     ///
-    /// On macOS it also fails while a file dialog has the keyboard, because macOS shows that in a process of its own,
-    /// which takes the keys. The chosen file in the state then tells that a key arrived.
+    /// On macOS, a file dialog lies in a process of its own. While one has the keyboard, the order fails when the last
+    /// input went to the dialog, as each key does. The chosen file in the state then tells that a key arrived. The
+    /// order passes when the app itself took the last input, such as a move over its window.
     #[serde(rename = "S")]
     Settle,
     /// Selects the file of the path in the open dialog.

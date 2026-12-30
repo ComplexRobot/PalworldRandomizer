@@ -234,6 +234,11 @@ class PageProbe implements IPageProbe {
     }
 
     /** IPageProbe. */
+    public FirstTabLeft(): number {
+        return Math.min(...this.All(".strip-entry").map(entry => entry.getBoundingClientRect().left));
+    }
+
+    /** IPageProbe. */
     public Toasts(): readonly string[] {
         return this.All(".toast").map(toast => [...toast.querySelectorAll(".toast-title, .toast-text")].map(TextOf)
             .join(": "));

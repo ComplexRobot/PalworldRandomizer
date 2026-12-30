@@ -234,6 +234,7 @@ export class DesktopStart {
             case "Drop":
             case "Leave":
             case "PlanDialog":
+            case "PickDropped":
                 throw new Error(`The driver of the desktop app cannot do ${deed.Kind}.`);
         }
     }

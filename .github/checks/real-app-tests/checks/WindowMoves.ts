@@ -43,7 +43,7 @@ export const QuickParts: readonly number[] = [0.25, 0.5, 0.75, 1];
  * How far a fast drag goes beyond its quick steps. Mutter leaves the window where it is when the pointer comes back to
  * the point at which Mutter took the drag over, which is one of these steps.
  */
-const _beyond = 3;
+export const Overshoot = 3;
 
 /** Where the window is. */
 export function PlaceOf(state: IWindowState): WindowPlace {
@@ -111,6 +111,13 @@ export class WindowMoves {
         Assert.ok(this.IsNear(state, place), `${text}, but ${StateInWords(state)}`);
         // The app takes the next press by the size of its page.
         await this._app.WaitForScale(this._app.Scale);
+    }
+
+    /** Clicks the empty strip twice, the second time once the page took the first click. */
+    public async DoubleClickStrip(): Promise<void> {
+        await this._app.ClickAt(await this.EmptyStrip());
+        await this._app.Until("the first click", () => probe.Heard.some(event => event.Type === "mouseup"));
+        await this._app.Input({ Down: 1 }, { Up: 1 });
     }
 
     /**
@@ -203,6 +210,13 @@ export class WindowMoves {
     /** Presses the point and moves on by the way in quick steps, with the button held at the end. */
     private async DragFast([left, top]: Point, [right, down]: Point): Promise<void> {
         await this._app.Press([left, top]);
+
+        const { DragPause: pause } = this._app.System;
+
+        if (pause > 0) {
+            await this._app.Input({ Pause: pause });
+        }
+
         await this._app.Input(...QuickParts.flatMap((part): readonly InputStep[] =>
             [{ Pause: 4 }, { Move: [Math.round(left + right * part), Math.round(top + down * part)] }]));
         // Windows tells that it took over. A move in that moment can leave the window beside the pointer.
@@ -221,7 +235,7 @@ export class WindowMoves {
         await this.DragFast([left, top], [distance, distance]);
 
         try {
-            for (const way of [distance + 2 * _beyond, distance + _beyond]) {
+            for (const way of [distance + 2 * Overshoot, distance + Overshoot]) {
                 const goal = Moved(place, [way, way]);
                 await this.MoveUntil(`${what}: the window at ${goal.join(", ")}`, [left + way, top + way], _dragLimit,
                     state => this.IsNear(state, goal));
@@ -237,7 +251,7 @@ export class WindowMoves {
             await this._app.Input({ Up: 1 });
         }
 
-        await this.IsAt(what, Moved(place, [distance + _beyond, distance + _beyond]));
+        await this.IsAt(what, Moved(place, [distance + Overshoot, distance + Overshoot]));
         return true;
     }
 

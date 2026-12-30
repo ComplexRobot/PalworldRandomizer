@@ -26,4 +26,13 @@ export const ProbeOrder = {
 
     /** Brings the minimized window back. */
     Restore: "R",
+
+    /** Brings the app to the front. */
+    BringToFront: "F",
+
+    /** Tells the kind of the control at a point of the screen. */
+    TellKind: "H",
+
+    /** Tells the number of the process that runs the page. */
+    TellPageProcess: "W",
 } as const;

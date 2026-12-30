@@ -3,6 +3,7 @@ import { createInterface } from "node:readline";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IProbeLine } from "../driver/IProbeLine.ts";
 import { ReadProbeLine } from "../driver/ReadProbeLine.ts";
+import { ReadWindowState } from "../driver/ReadWindowState.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { HelperOrder } from "./HelperOrder.ts";
 import { LogLostHelper } from "./LogLostHelper.ts";
@@ -83,7 +84,7 @@ export class WindowsHelper implements IDragSource {
 
     /** Takes a line of the program. */
     private Take(text: string): void {
-        const line = ReadProbeLine(text);
+        const line = ReadProbeLine(text, ReadWindowState);
 
         if (line.Source !== undefined) {
             this._words.add(line.Source);

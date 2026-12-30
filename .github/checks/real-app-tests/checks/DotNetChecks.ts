@@ -23,6 +23,9 @@ const _installLimit = 80_000;
 /** The most milliseconds in which the page may answer nothing while the app installs .NET. */
 const _turnLimit = 1000;
 
+/** The milliseconds between an answer of the page and the next question to it. */
+const _askPause = 4;
+
 /** Variables with which each request for the internet fails at once, because nothing listens on the port. */
 const _offline: Readonly<Record<string, string>> = { HTTPS_PROXY: "http://127.0.0.1:9" };
 
@@ -68,37 +71,59 @@ async function WaitForInstallation(running: RunningApp, user: UserData): Promise
     }, () => running.Output, _installLimit);
 }
 
-/** Has the page measure from now on how long it answers nothing at most, and gives what tells the result. */
-async function MeasureTurns(app: App): Promise<() => Promise<number>> {
-    await app.Page(() => {
-        let last = performance.now();
-        document.documentElement.dataset.longestTurn = "0";
-        setInterval(() => {
-            const now = performance.now();
-            const { dataset } = document.documentElement;
-            dataset.longestTurn = String(Math.max(Number(dataset.longestTurn), now - last));
-            last = now;
-        }, 4);
+/**
+ * Does the act, asks the page again and again meanwhile, and gives the longest time in milliseconds that an answer
+ * took. The page cannot measure this itself, because WebKit holds back the timers of a window that another one covers.
+ */
+async function LongestTurnDuring(app: App, act: () => Promise<void>): Promise<number> {
+    let isOver = false;
+
+    /** Asks until the act is over. */
+    async function Ask(): Promise<number> {
+        let longest = 0;
+
+        while (!isOver) {
+            const start = performance.now();
+            await app.Page(() => null);
+            longest = Math.max(longest, performance.now() - start);
+            await new Promise(resolve => {
+                setTimeout(resolve, _askPause);
+            });
+        }
+
+        return longest;
+    }
+
+    // On Windows, the first question opens the connection to the page.
+    await app.Page(() => null);
+    const acted = act().finally(() => {
+        isOver = true;
     });
-    return () => app.Page(() => Number(document.documentElement.dataset.longestTurn));
+    const longest = Ask();
+    await Promise.allSettled([acted, longest]);
+    await acted;
+    return longest;
 }
 
 /** The checks of the .NET that the app installs, uses, updates and repairs. */
 export const DotNetChecks: readonly ICheck[] = [
     {
         Name: "The app installs .NET when the computer has none, and answers the user meanwhile",
-        Kind: "Apart",
+        Kind: "Alone",
+        IsForMac: true,
 
         /** Follows the installation to its end. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user, WithoutComputerDotNet(user));
             const app = await stage.Use(running);
-            const longestTurn = await MeasureTurns(app);
-            const told = WaitForToast(app, ".NET is installed", _installLimit);
-            await WaitForInstallation(running, user);
-            await told;
-            const turn = await longestTurn();
+            await PressInPage(app, ".strip-end button:last-child");
+            await app.UntilFor(Limits.Load, "the share of the download on Setup", () =>
+                probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
+            const turn = await LongestTurnDuring(app, async () => {
+                await Promise.all([WaitForToast(app, ".NET is installed", _installLimit),
+                    WaitForInstallation(running, user)]);
+            });
             Assert.ok(turn < _turnLimit, `the page answered nothing for ${String(Math.round(turn))} ms`);
             await WaitForOnly(user, "the installed .NET", () => true);
             Assert.equal(user.ErrorLog, "", "the error log");

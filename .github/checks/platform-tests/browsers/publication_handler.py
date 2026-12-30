@@ -8,6 +8,10 @@ from browsers.planted_files import PLANT_PAGE, PLANT_PATH
 # The path that the publication is served under.
 SUBPATH = "/PalworldRandomizer/"
 
+# The path in the publication of the script of the app's service worker, and the name of the script that starts .NET.
+WORKER_PATH = "/IsolationWorker.js"
+DOTNET_SCRIPT = "dotnet.js"
+
 
 # Answers a request for a file of the publication or for PLANT_PATH under SUBPATH, and with 404 for every other path and
 # for the file names it refuses. Keeps the path of every request in paths.

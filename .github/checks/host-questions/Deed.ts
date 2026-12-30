@@ -34,6 +34,12 @@ export type Deed = {
     /** The file. */
     readonly File: string | null;
 } | {
+    /** The user chooses the file, which was dropped last, in the next dialog whose files Chromium remembers. */
+    readonly Kind: "PickDropped";
+
+    /** The file. */
+    readonly File: string;
+} | {
     /** The system refuses the icon of the Pal from now on. */
     readonly Kind: "LockIcon";
 } | {
@@ -54,6 +60,8 @@ export function CanDo(system: MadeUpSystem, deed: Deed): boolean {
             return !isBrowser;
         case "PlanDialog":
             return isBrowser;
+        case "PickDropped":
+            return system === "Chromium";
         case "Drag":
         case "Drop":
             // Without a user, only Chromium gets a folder in a drop.

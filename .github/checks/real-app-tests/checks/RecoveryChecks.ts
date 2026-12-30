@@ -6,6 +6,7 @@ import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs
 import Path from "node:path";
 import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import { App } from "../driver/App.ts";
+import { ControlsOf } from "../driver/ControlsOf.ts";
 import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IDialog } from "../driver/IDialog.ts";
@@ -63,7 +64,7 @@ function CountOf(text: string, part: string): number {
 /** Clicks Restart, and waits until the app ended and another one shows its page. */
 async function Restart(app: RunningApp): Promise<void> {
     const count = app.PhaseCount("UIShown");
-    await app.ClickMessageButton("Restart");
+    await ControlsOf(app).ClickMessageButton("Restart");
     Assert.equal(await app.End(), 0, "the exit code of the app");
     await LookFor("the page of the new app", () => app.PhaseCount("UIShown") === count + 1, () => app.Output,
         Limits.Load);
@@ -104,7 +105,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await Promise.all(pages.map(id => running.Hold(id, true)));
             await Message(running);
             await Promise.all(pages.map(id => running.Hold(id, false)));
-            await running.ClickMessageButton("Wait");
+            await ControlsOf(running).ClickMessageButton("Wait");
             await app.Window("no message", state => state.Dialogs.length === 0);
             await app.Until("the page", () => probe.All("[role=tab]").length === 1);
             Assert.equal(CountOf(user.ErrorLog, _noAnswer), 1, "entries of the error log");
@@ -202,7 +203,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await Message(running);
             const text = (await running.MessageText()).replaceAll(/\s+/gu, " ");
             Assert.ok(text.includes(_notStarted), text);
-            await running.ClickMessageButton("OK");
+            await ControlsOf(running).ClickMessageButton("OK");
             Assert.equal(await running.End(), 1, "the exit code");
             Assert.ok(running.Output.includes(_notStarted), running.Output);
         },
@@ -235,13 +236,14 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "A killed app leaves no process behind",
         Kind: "Apart",
+        IsForMac: true,
 
         /** Ends the process of the app alone. */
         async Run(stage) {
             const running = await stage.Launch(stage.NewUserWithFiles());
             await running.Phase("AppAnswered");
             await ProcessesOf(running, DotNetProgram);
-            const family = await running.Family();
+            const family = [...await running.Family(), ...await running.ProcessesOfSystem()];
             running.Process.kill("SIGKILL");
             await running.End();
             await LookFor("the end of all processes", () => family.every(({ Id: id }) => !running.IsRunning(id)),

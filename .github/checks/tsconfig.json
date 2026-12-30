@@ -9,11 +9,18 @@
             "@tauri-apps/api/*": ["../../PalworldRandomizer.DomRenderer/node_modules/@tauri-apps/api/*.d.ts"],
             "@tauri-apps/plugin-*":
                 ["../../PalworldRandomizer.DomRenderer/node_modules/@tauri-apps/plugin-*/dist-js/index.d.ts"],
-            "playwright-core": ["../../PalworldRandomizer.DomRenderer/node_modules/playwright-core/index.d.ts"]
+            "Texts": ["../../PalworldRandomizer.DomRenderer/UI/Texts/Texts.ts"],
+            "UIStart": ["../../PalworldRandomizer.DomRenderer/UI/Host/UIStart.d.ts"],
+            "playwright-core": ["../../PalworldRandomizer.DomRenderer/node_modules/playwright-core/index.d.ts"],
+            "yaml": ["../../PalworldRandomizer.DomRenderer/node_modules/yaml/dist/index.d.ts"]
         }
     },
     "include": [
-        "**/*.ts", "../../PalworldRandomizer.DomRenderer/TestRunner/GlobalJsdom.d.ts",
+        "**/*.ts",
+        "../../PalworldRandomizer.DomRenderer/Browser/StartUI.d.ts",
+        "../../PalworldRandomizer.DomRenderer/TestRunner/GlobalJsdom.d.ts",
+        "../../PalworldRandomizer.DomRenderer/UI/Randomizer/SettingsFile.d.ts",
         "../../PalworldRandomizer.DomRenderer/UI/Texts/LanguageFile.d.ts"
-    ]
+    ],
+    "exclude": ["**/node_modules"]
 }

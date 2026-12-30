@@ -18,9 +18,9 @@ from browser_phone import UPRIGHT_SIZE
 from browser_starts import FULL_ERROR, NOT_STARTED_TOAST
 from browser_strip_layout import SETTINGS_BUTTON
 from browsers.database_requests import RESULT_OF
-from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
 from browsers.loaded_game_data import ICON_DATABASE, ICON_NAMES, ICON_PART, ready
 from browsers.planted_files import PLANTED_FILES
+from browsers.publication_handler import DOTNET_SCRIPT
 from browsers.script_constants import constant
 from browsers.settings_key import SETTINGS_KEY
 from browsers.start_limits import DOTNET_SECONDS, LOAD_SECONDS

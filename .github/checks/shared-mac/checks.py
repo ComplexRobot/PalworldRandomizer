@@ -16,5 +16,6 @@ print_warning = report.print_warning
 APP_STATE = step_notes.APP_STATE
 BASE_APP = step_notes.BASE_APP
 NOTES_FILE = step_notes.NOTES_FILE
+SUMMARY_FILE = step_notes.SUMMARY_FILE
 Note = step_notes.Note
 noted_steps = step_notes.noted_steps

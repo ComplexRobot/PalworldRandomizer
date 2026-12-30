@@ -3,7 +3,7 @@
 # chooses and drops files there, and the browser remembers them for the next visit where it can. Headless Chromium asks
 # for no permission after a reload, as a browser that the user allowed to read the files on every visit. DevTools can
 # choose no file in the dialog whose files the browser can remember, so that dialog ends here as after a cancel or in a
-# folder that the browser refuses. browsers/file_checks.py uses the dialogs and the question of the installed browsers.
+# folder that the browser refuses.
 import contextlib
 import json
 import tempfile
@@ -22,9 +22,9 @@ from browser_text_size import SHOWN_TOASTS
 from browsers.planted_files import KEPT_NAMES, PLANTED_FILES
 from browsers.refused_folder import REFUSED_FOLDER
 from browsers.written_files import write_files
-from cases.geometry import bottom, overlaps, right
-from desktop.least_window import START_SIZE
+from desktop.start_window import START_SIZE
 from desktop.setup_texts import EMPTY_TEXT, EMPTY_TITLE
+from driver.geometry import bottom, overlaps, right
 from driver.rectangle import Rectangle
 
 ARCHIVE, MAPPINGS = PLANTED_FILES.values()

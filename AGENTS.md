@@ -5,12 +5,13 @@
 - Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
     Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
     script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
+- A test is for something that a user must be able to do. A small fault gets an issue instead of a test.
 - Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
     `PalworldRandomizer.DomRenderer`, `.github/checks/csharp-tests/`, or `.github/checks/rust-tests/`. A test in a
-    browser or in the real app needs a comment that says why a test of the logic cannot show the fault. The tests in
-    headless Chromium are the `browser_*.py` files in `.github/checks/`. Those of the real app on Windows and Linux are
-    in `.github/checks/real-app-tests/`, and those of the real app on macOS and in the real browsers in
-    `.github/checks/platform-tests/`. A test of what a host answers to the interface is a question in
+    browser or in the real app needs a comment that says why a test of the logic cannot show the fault. The tests of the
+    interface in Chromium, Firefox and WebKit are in `.github/checks/interface-tests/`, and those of the browser app in
+    headless Chromium are the `browser_*.py` files in `.github/checks/`. Those of the real app and in Safari are in
+    `.github/checks/real-app-tests/`. A test of what a host answers to the interface is a question in
     `.github/checks/host-questions/`, which the real hosts and the made-up one in `.github/checks/made-up-host/` get.
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
 - Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine

@@ -2,6 +2,7 @@
 // run on Linux, so they cannot show that the .NET program permits the removal.
 import { rmSync } from "node:fs";
 import type { ICheck } from "../driver/ICheck.ts";
+import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
 import { GameVersion, LaterVersion, LoadedStatus, PressSetupButton, TestAgain, WaitForStatus } from "./PageSteps.ts";
 
@@ -29,7 +30,7 @@ export const ArchiveChecks: readonly ICheck[] = [
             await app.Settled();
             await WaitForStatus(app, _loading);
             rmSync(user.GamePaths.Archive);
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            user.PutGameFile("Archive", stage.MadeUpFile(MadeUpFiles.LaterArchive));
             await Promise.all(programs.map(id => running.Hold(id, false)));
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await TestAgain(app);

@@ -1,19 +1,8 @@
 import type { IDialog } from "./IDialog.ts";
+import type { IPagePlace } from "./IPagePlace.ts";
 
-/** What the system tells of the windows of the app, in the pixels of the screen. */
-export interface IWindowState {
-    /** The distance of the inside of the window from the left side of the screen. */
-    readonly Left: number;
-
-    /** The distance from the top of the screen. */
-    readonly Top: number;
-
-    /** The width of the inside of the window. */
-    readonly Width: number;
-
-    /** The height. */
-    readonly Height: number;
-
+/** What the system tells of the windows of the app. The page fills the inside of the window. */
+export interface IWindowState extends IPagePlace {
     /** The title of the window. */
     readonly Title: string;
 

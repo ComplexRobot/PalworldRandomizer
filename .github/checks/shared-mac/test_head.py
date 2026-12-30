@@ -2,9 +2,9 @@
 # Actions in the environment.
 # Waits for the next head, merges it into its base branch and runs the Mac tests of that checkout, which get neither the
 # token nor the files of GitHub Actions. Ends the tests with every process of their group after TEST_MINUTES, and as
-# soon as the coordinator takes the head back. Writes the result to RESULT, and the output with the result above it to
-# the log. Without a head it leaves out the rest of the job. Otherwise it sets the outputs of desktop_crates.sh, those
-# of base_app_download.sh and these:
+# soon as the coordinator takes the head back. Writes the result to RESULT. Writes to the log the result, the summary of
+# the tests, which names each check that failed or needed a retry, and the output. Without a head it leaves out the rest
+# of the job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
@@ -25,7 +25,8 @@ from pathlib import Path
 import folders
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
-from checks import APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, Note, noted_steps, print_warning
+from checks import APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, SUMMARY_FILE, Note, noted_steps, \
+    print_warning
 from commands import FAULTS
 from github_hub import DOWNLOAD_SECONDS, GitHubHub
 from handover import end_work, set_output
@@ -173,6 +174,13 @@ def environment() -> dict[str, str]:
         "RUNNER_TEMP": str(folders.TEMP), "PYTHONUTF8": "1"}
 
 
+# The start of the log of the test with the title: its result, and what the tests wrote into their summary.
+def log_start(title: str, mark: Mark, description: str) -> str:
+    summary = folders.TEMP / SUMMARY_FILE
+    told = summary.read_text(encoding=ENCODING, errors="replace") if summary.exists() else ""
+    return f"Checks on macOS of {title}\n{mark.value}: {description}\n\n{told}"
+
+
 # Prints what the output holds past the place up to which it was read.
 def copy(output) -> None:
     sys.stdout.buffer.write(output.read())
@@ -210,9 +218,9 @@ def test(hub: MacHub, pull_request: PullRequest) -> None:
     mark, description = HeadTest(hub, pull_request, log).run()
     folders.RESULT.write_text(write_result(mark, description, is_late()), encoding=ENCODING)
     set_output("mark", mark.value)
-    summary = f"Checks on macOS of {title}\n{mark.value}: {description}\n\n"
-    log.write_bytes(summary.encode() + log.read_bytes())
-    print(summary, flush=True)
+    start = log_start(title, mark, description)
+    log.write_bytes(start.encode() + log.read_bytes())
+    print(start, flush=True)
 
 
 # Waits for the next head, and tests it if one comes.

@@ -8,7 +8,7 @@ import tempfile
 import time
 
 from browser_devtools_error import DevToolsError
-from browsers.browser_programs import CHROME_PREFERENCES_FILE
+from browsers.blocked_storage import CHROME_PREFERENCES_FILE
 
 # The folder of the job for the files that a run writes.
 TEMP = os.environ["RUNNER_TEMP"]

@@ -52,11 +52,13 @@ function HasGameFiles(user: UserData): boolean {
 
 /** Loads the page again for a user who chose the files of the game. A page with other files opens Setup. */
 async function LoadAnew(app: App, { Running: running, User: user }: IOpenApp): Promise<void> {
+    await running.EndRequests();
     user.KeepSettings(SettingsName, user.GamePaths);
     const [shows, answers] = [running.PhaseCount("UIShown"), running.PhaseCount("AppAnswered")];
     await running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
     await running.Phase("UIShown", shows + 1);
     await WaitForUse(app, running, answers + 1);
+    await running.WatchRequests();
 }
 
 /**
@@ -175,6 +177,7 @@ export class SharedApp implements ISharedApp {
             await running.Phase("UIShown");
             const app = new App(running);
             await WaitForUse(app, running);
+            await running.WatchRequests();
             this._app = { Running: running, User: user, Stage: stage, Start: await RestingState(running),
                 Tries: new Set() };
             this.NoteUse(this._app);

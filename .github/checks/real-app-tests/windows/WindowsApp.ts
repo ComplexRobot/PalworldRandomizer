@@ -8,6 +8,7 @@ import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { WindowControls } from "../driver/WindowControls.ts";
 import { BrowserPage } from "./BrowserPage.ts";
 import { EndFailedStart } from "./EndFailedStart.ts";
 import { HelperOrder } from "./HelperOrder.ts";
@@ -26,6 +27,18 @@ export class WindowsApp extends RunningApp {
     public readonly Modifier = "Control";
 
     /** ISystem. */
+    public readonly HearsDragsLate = false;
+
+    /** What works the dialogs and the window of the app without input. */
+    public readonly Controls = new WindowControls((kind, rest) => this.Order(kind, rest), () => this.State);
+
+    /** IDesktopSystem. */
+    public readonly DragPause = 0;
+
+    /** IDesktopSystem. */
+    public readonly TitleBarShift = 0;
+
+    /** IDesktopSystem. */
     public readonly MoveError = 0;
 
     /** The program of native/Windows/Helper.rs for this app. */
@@ -90,7 +103,7 @@ export class WindowsApp extends RunningApp {
         return (await this.Page()).Evaluate(script, false);
     }
 
-    /** ISystem. */
+    /** IDesktopSystem. */
     public async EvaluateInApp(script: string): Promise<string> {
         return (await this.Page()).Evaluate(script, true);
     }

@@ -28,6 +28,7 @@ function ReadDeed(fields: MessageFields): Deed {
             return { Kind: kind, File: ValueOf(fields, "File", IsText), Access: ValueOf(fields, "Access", IsAccess) };
         case "Replace":
         case "Remove":
+        case "PickDropped":
             return { Kind: kind, File: ValueOf(fields, "File", IsText) };
         case "Drag":
         case "Drop":

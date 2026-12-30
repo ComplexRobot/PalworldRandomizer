@@ -5,7 +5,7 @@ import type { IDialog } from "./IDialog.ts";
 import type { IWindowState } from "./IWindowState.ts";
 
 /** Whether the value is true or false. */
-function IsYesOrNo(value: unknown): value is boolean {
+export function IsYesOrNo(value: unknown): value is boolean {
     return typeof value === "boolean";
 }
 
@@ -24,8 +24,8 @@ function IsTextList(value: unknown): value is readonly string[] {
     return IsList(value) && value.every(IsText);
 }
 
-/** Whether the value is a width and a height. */
-function IsSize(value: unknown): value is readonly [number, number] {
+/** Whether the value is a pair of numbers. */
+export function IsPair(value: unknown): value is readonly [number, number] {
     return IsList(value) && value.length === 2 && value.every(IsNumber);
 }
 
@@ -50,7 +50,7 @@ export function ReadWindowState(value: unknown): IWindowState {
         IsActive: ValueOf(fields, "IsActive", IsYesOrNo), IsMaximized: ValueOf(fields, "IsMaximized", IsYesOrNo),
         IsMinimized: ValueOf(fields, "IsMinimized", IsYesOrNo), IsMouseHeld: ValueOf(fields, "IsMouseHeld", IsYesOrNo),
         IsDragged: ValueOf(fields, "IsDragged", IsYesNoOrNull),
-        ..."LeastSize" in fields ? { LeastSize: ValueOf(fields, "LeastSize", IsSize) } : {},
+        ..."LeastSize" in fields ? { LeastSize: ValueOf(fields, "LeastSize", IsPair) } : {},
         IsPageInPlace: ValueOf(fields, "IsPageInPlace", IsYesOrNo), PopUpCount: ValueOf(fields, "PopUpCount", IsNumber),
         Dialogs: ValueOf(fields, "Dialogs", IsList).map(ReadDialog),
     };

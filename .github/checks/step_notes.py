@@ -8,6 +8,9 @@ from text_files import ENCODING
 # The file in RUNNER_TEMP that holds the notes.
 NOTES_FILE = "system-checks.txt"
 
+# The file in RUNNER_TEMP for what the tests write into the summary of a run, such as the checks that needed a retry.
+SUMMARY_FILE = "system-checks-summary.txt"
+
 # The folder in the checkout with the app that the start is compared with.
 BASE_APP = ".build/base-app"
 

@@ -7,6 +7,7 @@ import { ErrorEntries } from "./ErrorEntries.ts";
 import type { IQuestionStart } from "./IQuestionStart.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
+import { PickDropped, ReplacePicker } from "./PickDropped.ts";
 import { PointerPlace } from "./PointerPlace.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
 import { ReadMessage } from "./ReadMessage.ts";
@@ -92,6 +93,7 @@ export class PageVisit {
         await this._page.addInitScript(start => {
             Reflect.set(window, "QuestionStart", start);
         }, this._start);
+        await ReplacePicker(this._page);
         await this._page.exposeFunction("SendToDriver", (message: unknown) => this.AnswerTo(ReadMessage(message)));
     }
 
@@ -146,6 +148,9 @@ export class PageVisit {
                 // A page opens a dialog only after a click.
                 this._plans.push(deed.File);
                 await this._page.mouse.click(PointerPlace.Left, PointerPlace.Top);
+                break;
+            case "PickDropped":
+                await PickDropped(this._page);
                 break;
             case "SetAccess":
             case "LockIcon":

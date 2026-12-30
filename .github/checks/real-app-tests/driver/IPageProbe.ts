@@ -66,6 +66,9 @@ export interface IPageProbe {
     /** Each tab with a star at the selected one, then the word in the search box of each page from the left. */
     Pages(): string;
 
+    /** The distance of the first tab from the left side of the page, in the pixels of the page. */
+    FirstTabLeft(): number;
+
     /** The title and the text of each toast. */
     Toasts(): readonly string[];
 

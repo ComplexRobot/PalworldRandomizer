@@ -40,6 +40,12 @@ class StepCases(unittest.TestCase):
             "started\tNeeds the one before", "failed\tNeeds the one before", "started\tDownload",
             "unavailable\tDownload"], notes)
 
+    # A step that takes longer than its minutes ends and fails, and the next one runs.
+    def test_a_step_that_hangs_fails(self) -> None:
+        failed, notes = self.run_steps(("Hangs", "exec sleep 987", {"minutes": 0.005}), ("Next", "exit 0", {}))
+        self.assertEqual(["Hangs"], failed)
+        self.assertEqual(["started\tHangs", "failed\tHangs", "started\tNext", "passed\tNext"], notes)
+
     # A run without any step fails, and names the part and the system.
     def test_a_part_or_a_system_without_a_step_fails(self) -> None:
         for system, part in (("macOS", "unknown"), ("Mac", "desktop")):

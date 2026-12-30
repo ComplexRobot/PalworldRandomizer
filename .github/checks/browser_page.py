@@ -9,7 +9,6 @@ import os
 from browser_chromium import TEMP
 from browser_devtools_error import DevToolsError
 from driver.clock import Clock
-from driver.point import Point
 from driver.rectangle import Rectangle
 from driver.step_failure import StepFailure
 from driver.synchronizer import wait_until
@@ -29,41 +28,15 @@ EMPTY_PAGE = "about:blank"
 # How many pixels of its screen a phone draws for one CSS pixel, across and down.
 PHONE_SCALE = 2
 
-# The code and the text of each key that the cases press, and the modifier flags of the Alt key, the Control key and the
-# Shift key.
-KEYS = {"Tab": (9, ""), "Enter": (13, "\r"), "Escape": (27, ""), "Space": (32, " "), "ArrowLeft": (37, ""),
-    "ArrowRight": (39, ""), "ArrowDown": (40, ""), "Delete": (46, ""), "PageUp": (33, ""), "PageDown": (34, ""),
-    "Digit1": (49, ""), "KeyT": (84, ""), "KeyW": (87, ""), "F10": (121, ""), "ArrowUp": (38, ""), "End": (35, ""),
-    "Home": (36, "")}
-ALT = 1
-CONTROL = 2
-SHIFT = 8
-
 # The flag of the operation with which another program lets a page take its files.
 COPY_OPERATION = 1
 
 # The buttons of the mouse, each with its name and its flag among the buttons that are down.
 LEFT_BUTTON = ("left", 1)
-RIGHT_BUTTON = ("right", 2)
-
-# How far the wheel turns to reach the end of what scrolls, in CSS pixels: down, or up with a minus.
-WHEEL_DISTANCE = 10000
-
-# In how many steps a finger moves, the seconds between two of them, and those that the finger then rests, so that the
-# window scrolls no further once it lifts.
-FINGER_MOVES = 10
-MOVE_SECONDS = 0.03
-REST_SECONDS = 0.3
-
-# How far a finger moves up to scroll an element, as a fraction of the height of the element.
-SWIPE_SHARE = 1 / 3
 
 # Lets performance.getEntriesByType('resource') list each file that a document loads. By default the list holds 250, and
 # the browser leaves out every later one. The number is the largest that the browser takes.
 LIST_EVERY_FILE = "performance.setResourceTimingBufferSize(0xFFFFFFFF)"
-
-# The font size of the root element, which is the text size of the browser.
-ROOT_SIZE = "getComputedStyle(document.documentElement).fontSize"
 
 # Ends once Chromium has drawn what the page shows now. Until then a press on a new menu also reaches a scrollbar below
 # it, faster than any user can press.
@@ -87,12 +60,6 @@ AREA_IN_REACH = f"""(element => {{
 # The expression on one line, for a message.
 def on_one_line(expression):
     return " ".join(expression.split())
-
-
-# Scrolls the element into the window, as a user first does with what is out of sight, and returns its expression.
-def shown(page, element):
-    page.value(f"{element}.scrollIntoView({{ block: 'nearest' }})")
-    return element
 
 
 # Whether the event of Chromium says that a page wrote the text to the console.
@@ -158,24 +125,6 @@ class Page:
     # areas only as the browser draws the next picture, so until then a control can stand where a click misses it.
     def _wait_for_places(self):
         self.wait_for(NEXT_DRAWN, True)
-
-    # Sets the text size of the browser in CSS pixels, as its settings do, and waits until the parts of the page have
-    # their places.
-    def set_text_size(self, pixels):
-        self.send("Page.setFontSizes", {"fontSizes": {"standard": pixels}})
-        self.wait_for(ROOT_SIZE, f"{pixels}px")
-        self._wait_for_places()
-
-    # Makes the page act as if it had the focus of the system, also while another page has it.
-    def emulate_focus(self):
-        self.send("Emulation.setFocusEmulationEnabled", {"enabled": True})
-
-    # Gives the page a contrast theme, which replaces its colors, or takes the theme away, and waits until the parts of
-    # the page have their places.
-    def emulate_contrast_theme(self, is_on):
-        features = [{"name": "forced-colors", "value": "active"}] if is_on else []
-        self.send("Emulation.setEmulatedMedia", {"features": features})
-        self._wait_for_places()
 
     # Makes the page act as on a touch screen inside the with block, which a phone does all the time.
     @contextlib.contextmanager
@@ -253,39 +202,16 @@ class Page:
         self.press(point, button)
         self.release(point, button)
 
-    # Clicks the point with the left button and, after the seconds, once more as the second click of a double-click.
-    def double_click(self, point, seconds):
-        name, flag = LEFT_BUTTON
-        self.click(point)
-        self._clock.sleep(seconds)
-        self._send_mouse("mousePressed", point, name, flag, 2)
-        self._send_mouse("mouseReleased", point, name, 0, 2)
-
-    # Moves the mouse to the point with no button down.
-    def hover(self, point):
-        self._send_mouse("mouseMoved", point, "none", 0, 0)
-
     # Moves the mouse to the point and presses the button there.
     def press(self, point, button=LEFT_BUTTON):
         name, flag = button
         self._send_mouse("mouseMoved", point, name, 0, 1)
         self._send_mouse("mousePressed", point, name, flag, 1)
 
-    # Moves the mouse to the point with the left button down.
-    def drag(self, point):
-        name, flag = LEFT_BUTTON
-        self._send_mouse("mouseMoved", point, name, flag, 1)
-
     # Releases the button at the point.
     def release(self, point, button=LEFT_BUTTON):
         name, _ = button
         self._send_mouse("mouseReleased", point, name, 0, 1)
-
-    # Presses the left button at the start, moves the mouse to the end and releases the button there.
-    def drag_by_mouse(self, start, end):
-        self.press(start)
-        self.drag(end)
-        self.release(end)
 
     # Drags the files to the point and drops them there, as from a window of another program.
     def drop_files(self, point, *files):
@@ -308,51 +234,15 @@ class Page:
         dialog = self._chromium.events_of("Page.fileChooserOpened", self._session)[-1]
         self.send("DOM.setFileInputFiles", {"files": [str(file)], "backendNodeId": dialog["backendNodeId"]})
 
-    # Turns the wheel at the point by the pixels.
-    def turn_wheel(self, point, pixels):
-        self.send("Input.dispatchMouseEvent",
-            {"type": "mouseWheel", "x": point.left, "y": point.top, "deltaX": 0, "deltaY": pixels})
-
     # Taps the point with a finger.
     def tap(self, point):
         with self.touch_screen():
             self.put_finger(point)
             self._send_touch("touchEnd")
 
-    # Taps the one point with a finger and, after the seconds, the other one.
-    def tap_twice(self, first, second, seconds):
-        self.tap(first)
-        self._clock.sleep(seconds)
-        self.tap(second)
-
-    # Puts a finger on the start, moves it to the end, rests it there and lifts it.
-    def drag_by_finger(self, start, end):
-        with self.touch_screen():
-            self.put_finger(start)
-            self.move_finger(start, end)
-            self.lift_finger()
-
-    # Scrolls the element that the expression gives by a finger that moves up from its middle.
-    def swipe_up(self, element):
-        area = self.area_of(element)
-        self.drag_by_finger(area.center, Point(area.center.left, area.center.top - area.height * SWIPE_SHARE))
-
     # Puts a finger on the point of a touch screen.
     def put_finger(self, point):
         self._send_touch("touchStart", point)
-
-    # Moves the finger from the start, where it is, to the end in FINGER_MOVES steps.
-    def move_finger(self, start, end):
-        for step in range(1, FINGER_MOVES + 1):
-            self._clock.sleep(MOVE_SECONDS)
-            share = step / FINGER_MOVES
-            self._send_touch("touchMove", Point(start.left + (end.left - start.left) * share,
-                start.top + (end.top - start.top) * share))
-
-    # Lets the finger rest where it is and lifts it.
-    def lift_finger(self):
-        self._clock.sleep(REST_SECONDS)
-        self._send_touch("touchEnd")
 
     # Sends the event of a touch screen with the finger at each of the points, none once it lifts.
     def _send_touch(self, kind, *points):
@@ -364,19 +254,6 @@ class Page:
         self.send("Input.dispatchMouseEvent", {"type": kind, "x": point.left, "y": point.top, "button": button,
             "buttons": down, "clickCount": clicks})
 
-    # Presses and releases the key of KEYS with the modifier flags. Chromium opens a menu only on a raw key down, which
-    # it takes for each key without a text.
-    def press_key(self, key, modifiers=0):
-        code, text = KEYS[key]
-        event = {"key": " " if key == "Space" else key, "code": key, "windowsVirtualKeyCode": code,
-            "modifiers": modifiers}
-        self.send("Input.dispatchKeyEvent", {**event, "type": "keyDown" if text else "rawKeyDown", "text": text})
-        self.send("Input.dispatchKeyEvent", {**event, "type": "keyUp"})
-
-    # Types the text into the element with the keyboard focus.
-    def type_text(self, text):
-        self.send("Input.insertText", {"text": text})
-
     # Saves a picture of the page to the folder SCREENSHOTS under the name, with hyphens in the place of its spaces.
     def save_screenshot(self, name):
         data = self.send("Page.captureScreenshot", {"format": "png"})["data"]
@@ -384,11 +261,6 @@ class Page:
 
         with open(os.path.join(SCREENSHOTS, f"{name.replace(' ', '-')}.png"), "wb") as file:
             file.write(base64.b64decode(data))
-
-    # The nodes of the accessibility tree that have one of the roles.
-    def nodes_of(self, *roles):
-        return [node for node in self.send("Accessibility.getFullAXTree")["nodes"]
-            if node.get("role", {}).get("value") in roles]
 
     # The text of each message of the page in the console with the type, such as warning.
     def messages(self, message_type):

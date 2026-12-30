@@ -13,7 +13,7 @@ import folders
 import test_head
 from case_tools import runs
 from checkout import Conflict
-from checks import NOTES_FILE, Note
+from checks import NOTES_FILE, SUMMARY_FILE, Note
 from mark import Mark
 from pull_request import PullRequest
 from status import Status
@@ -122,6 +122,14 @@ class HeadCases(unittest.TestCase):
         mark, description = self.result()
         self.assertIs(Mark.INCOMPLETE, mark)
         self.assertIn("system_checks.py is missing", description)
+
+    # The log starts with the result and with what the tests wrote into their summary, if they got so far.
+    def test_the_log_starts_with_the_result_and_the_summary(self) -> None:
+        self.assertEqual("Checks on macOS of #1\nlost: No Mac\n\n", test_head.log_start("#1", Mark.LOST, "No Mac"))
+        folders.TEMP.mkdir()
+        (folders.TEMP / SUMMARY_FILE).write_text("### Real app\n\n- A retried check\n\n")
+        self.assertEqual("Checks on macOS of #1\npassed: Passed\n\n### Real app\n\n- A retried check\n\n",
+            test_head.log_start("#1", Mark.PASSED, "Passed"))
 
     # The status of the head was written anew during the test, which ends without a result.
     def test_a_test_ends_when_the_head_was_taken_back(self) -> None:

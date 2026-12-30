@@ -10,4 +10,10 @@ export interface IAppStart {
 
     /** Whether the start asks for a window that does not show, as a shortcut of Windows can. */
     readonly IsHidden: boolean;
+
+    /**
+     * Whether the check looks if the app opens in front by itself, so that the driver on macOS does not bring it there.
+     * Windows gives the front only to a program that the input of the user started, so the driver there always has to.
+     */
+    readonly MustOpenInFront: boolean;
 }

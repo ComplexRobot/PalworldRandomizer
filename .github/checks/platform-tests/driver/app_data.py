@@ -6,23 +6,15 @@ from driver.systems import MAC, WINDOWS
 
 APP_FOLDER = "Palworld-Randomizer"
 
-# The folder of the settings in the folder of the app, and the files in it: that with the settings of the app and that
-# with those of the randomizer.
+# The folder of the settings in the folder of the app, and the file in it with the settings of the app.
 CONFIG_FOLDER = "Config"
 SETTINGS_FILE = "Setup.json"
-RANDOMIZER_FILE = "RandomizerSettings.json"
 
 # The folder with which the browser app starts the key of every settings file in the local storage of its page.
 SETTINGS_FOLDER = f"{APP_FOLDER}/{CONFIG_FOLDER}/"
 
 # The title of the app, which its window and its page have.
 APP_TITLE = "Palworld Randomizer"
-
-# The name of the button that closes a toast.
-CLOSE_MESSAGE = "Close notification"
-
-# The version of .NET that the app needs.
-DOTNET_VERSION = "11.0"
 
 
 # The folder in which the desktop app keeps its data: in LOCALAPPDATA on Windows, in Library/Application Support on
@@ -45,18 +37,3 @@ def error_log_path() -> Path:
 # The file in which the desktop app keeps its settings, among them the paths of the game files.
 def settings_path() -> Path:
     return app_data_folder() / CONFIG_FOLDER / SETTINGS_FILE
-
-
-# The folder in which the app keeps the icons of the game as PNG files.
-def images_folder() -> Path:
-    return app_data_folder() / "Images"
-
-
-# The folder in which the app keeps its .NET program, in a folder for each version of the app.
-def program_folder() -> Path:
-    return app_data_folder() / "Program"
-
-
-# The folder in which the app keeps each .NET that it installs, by its version.
-def dotnet_folder() -> Path:
-    return app_data_folder() / "DotNet"

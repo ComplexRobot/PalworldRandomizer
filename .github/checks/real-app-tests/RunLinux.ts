@@ -2,7 +2,7 @@
 // Runs a part of the checks of the real app on Linux, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take. The part dotnet takes about 70,
 // because the app waits a minute for a page that hangs at the start.
-import { chmodSync, mkdtempSync } from "node:fs";
+import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";
@@ -47,8 +47,6 @@ async function RunLinux(folder = "", tools = "", part = ""): Promise<void> {
     }
 
     const program = Path.resolve(folder, "PalworldRandomizer");
-    // An artifact of GitHub loses the right to run.
-    chmodSync(program, 0o755);
     const sessions = mkdtempSync(Path.join(tmpdir(), "sessions-"));
     const paths = { Program: program, Tools: Path.resolve(tools), Sessions: sessions };
     await RunPart(`Real app on Linux, ${part}`, () => LinuxMachine.Open(paths, chosen.Manager), tools, chosen.Checks);

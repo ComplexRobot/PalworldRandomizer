@@ -57,6 +57,10 @@ run_case "A fast first mirror" pass "" "" mutter \
     "apt-get install --yes --download-only $common mutter xwayland from azure" \
     "apt-get install --yes --no-download $common mutter xwayland from azure"
 
+run_case "Given packages alone" pass "" "" --only \
+    "apt-get install --yes --download-only --no-install-recommends xwayland from azure" \
+    "apt-get install --yes --no-download --no-install-recommends xwayland from azure"
+
 run_case "A first mirror that sends the packages slowly" pass install azure mutter \
     "Ended install from azure after 90 seconds" \
     "::warning::The packages did not arrive within 90 seconds, so the next mirror follows azure" \

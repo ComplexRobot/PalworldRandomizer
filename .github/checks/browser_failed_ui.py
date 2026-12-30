@@ -1,7 +1,7 @@
 # The checks of a start in which a file of the UI does not load, for browser_subpath.py.
 from browser_app import START_SECONDS, check_logged
 from browser_servers import HOST_SCRIPT
-from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
+from browsers.publication_handler import DOTNET_SCRIPT
 from driver.app_data import APP_TITLE
 
 # The lines of text that the open splash shows, or nothing once it has closed.

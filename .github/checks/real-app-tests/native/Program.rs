@@ -3,7 +3,7 @@
 #[cfg(target_os = "linux")]
 use crate::Linux::DragSource;
 #[cfg(target_os = "macos")]
-use crate::Mac::{DragSource, NetworkAlert, SafariHelper};
+use crate::Mac::{DragSource, SafariHelper, SystemAlert};
 #[cfg(target_os = "windows")]
 use crate::Windows::Helper;
 #[cfg(target_os = "macos")]
@@ -17,8 +17,9 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
 }
 
 /// Refuses the alerts about local networks when it gets the word "alerts" and the number of the process that shows
-/// them. Helps the driver with Safari until the driver ends when it gets the number of its process alone. Shows the
-/// window from which the driver drags without any argument.
+/// them. With a text and the title of a button behind them, presses that button on the alerts with the text. Helps the
+/// driver with Safari until the driver ends when it gets the number of its process alone. Shows the window from which
+/// the driver drags without any argument.
 #[cfg(target_os = "macos")]
 pub fn Run() -> Result<(), Box<dyn Error>> {
     let values = args().skip(1).collect::<Vec<_>>();
@@ -26,7 +27,8 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     match values.as_slice() {
         [] => DragSource::Run(),
         [safari] => SafariHelper::Run(safari.parse()?),
-        [_, alerts, ..] => NetworkAlert::Refuse(alerts.parse()?),
+        [_, alerts, text, title] => SystemAlert::Press(alerts.parse()?, text, title),
+        [_, alerts, ..] => SystemAlert::Refuse(alerts.parse()?),
     }
 }
 

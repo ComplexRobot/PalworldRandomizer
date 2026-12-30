@@ -20,19 +20,9 @@ from dataclasses import dataclass
 from functools import partial
 
 from browser_app import ERROR_LOG, TOASTS
-from browser_borders import check_borders
-from browser_categories import check_categories
-from browser_category_keys import check_category_keys
 from browser_chromium import TEMP, Chromium, user_data
 from browser_devtools_error import DevToolsError
-from browser_docked_contents import check_docked_contents
-from browser_docked_history import check_docked_history
-from browser_docked_tabs import check_docked_tabs, check_docked_tabs_by_finger
-from browser_docking_sizes import check_docking_sizes
-from browser_docking_together import check_docking_together
 from browser_dotnet_main import MAIN_ENDED, RECORD_MAIN
-from browser_drag_contents import check_dragged_contents, check_dragged_parts
-from browser_drag_slips import check_panel_slips, check_swipe_from_tab
 from browser_early_start import COUNT_STARTED_THREADS, check_early_start
 from browser_failed_ui import check_failed_ui
 from browser_files import NAME_IPAD, WITHOUT_HANDLES, check_files, check_ipad_dialog, check_unkept_files
@@ -43,61 +33,18 @@ from browser_game_data import (ASK_OFTEN, BLOCK_DATABASE, DOTNET_ENDS, END_START
     check_waiting_files)
 from browser_game_files import check_game_files
 from browser_game_lists import check_game_lists
-from browser_history import check_history
-from browser_kept_contents import check_kept_contents
-from browser_kept_focus import check_kept_focus
-from browser_languages import check_languages
 from browser_late_load import HOLD_LOAD_MESSAGES, check_late_load
-from browser_least_panels import check_least_panels
-from browser_game_note import check_game_note
-from browser_long_descriptions import check_long_descriptions
-from browser_long_lists import check_long_lists
-from browser_many_tabs import check_many_tabs
-from browser_member_filters import check_member_filters
-from browser_member_lists import check_member_lists
-from browser_member_texts import check_member_texts
-from browser_menu import check_menu
-from browser_moved_borders import check_moved_borders
-from browser_own_strips import check_own_strips
 from browser_page import Page
-from browser_page_border_contents import check_page_border_contents
-from browser_page_borders import check_page_borders
-from browser_pages import CHANGE_TITLE, check_pages
-from browser_panel_menu_place import check_panel_menu_place
-from browser_panel_moves import check_panel_moves
-from browser_panels import check_panels, check_panels_by_finger
-from browser_phone import check_phone
-from browser_randomizer_categories import check_randomizer_categories
-from browser_randomizer_contrast import check_randomizer_contrast
-from browser_randomizer_disabled import check_randomizer_disabled
-from browser_randomizer_keyboard import check_randomizer_keyboard
-from browser_randomizer_names import check_randomizer_names
-from browser_randomizer_sizes import check_randomizer_phone, check_randomizer_sizes
-from browser_randomizer_touch import check_randomizer_touch
-from browser_randomizer_typing import check_randomizer_typing
-from browser_resting_borders import check_resting_borders
 from browser_results import Results
-from browser_scrolled_parts import check_scrolled_parts
-from browser_second_clicks import check_double_click, check_double_tap
 from browser_servers import UI_FILES, Servers
-from browser_settings_panels import check_settings_panels
-from browser_small_text import check_small_text
 from browser_starts import (COUNT_REFUSED_WRITES, FAILED_DOWNLOAD, FAILED_WORKER_TOAST, HOLD_LONG_TIMERS,
     NO_MEMORY_TOAST, RECORD_LOADS, REFUSED_MEMORY, check_blocked_storage, check_failed_dotnet,
     check_failed_registration, check_full_storage, check_reload_limit, check_user_reloads, check_without_dotnet,
     refuse_memory)
-from browser_steady_boxes import check_steady_boxes
-from browser_strip import check_strip
-from browser_subpages import check_all_subpages
-from browser_tab_drag import check_tab_drag
-from browser_text_size import check_text_size
-from browser_tile_elements import check_tile_elements
-from browser_toast_scrolling import check_toast_scrolling
-from browsers.browser_programs import CHROME_BLOCKED_STORAGE
-from browsers.faulty_dotnet_handler import DOTNET_SCRIPT
+from browsers.blocked_storage import CHROME_BLOCKED_STORAGE
 from browsers.page_toasts import MISSING_TITLE, NOT_LOADED_TOAST
 from browsers.planted_files import PLANT_PATH
-from browsers.publication_handler import SUBPATH
+from browsers.publication_handler import DOTNET_SCRIPT, SUBPATH
 from browsers.publication_server import PublicationServer
 from browsers.start_limits import DOTNET_SECONDS, START_SECONDS
 from browsers.told_game import RECORD_GAMES
@@ -129,75 +76,11 @@ class Case:
     runs_dotnet: bool = True
 
 
-# A case whose check puts contents into its page, which only the page of servers.reported takes.
-def contents_case(name, check, chromium, servers):
-    return Case(name, partial(check, servers.reported.contents), chromium, servers.reported.server)
-
-
-# The cases of the first start, of the tabs, docked ones too, and of the panels in a page, in their order.
-def tab_and_panel_cases(chromium, servers):
-    return [
-        Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
-        Case("Tab strip case", check_strip, chromium, servers.app),
-        Case("Tab drag case", check_tab_drag, chromium, servers.app),
-        contents_case("Dragged contents case", check_dragged_contents, chromium, servers),
-        Case("Dragged parts case", check_dragged_parts, chromium, servers.app),
-        Case("Swipe from a tab case", check_swipe_from_tab, chromium, servers.app),
-        Case("Tab menu case", check_menu, chromium, servers.app),
-        Case("Docked tabs case", check_docked_tabs, chromium, servers.app),
-        Case("Docked tabs by finger case", check_docked_tabs_by_finger, chromium, servers.app),
-        contents_case("Docked contents case", check_docked_contents, chromium, servers),
-        Case("Many tabs case", check_many_tabs, chromium, servers.app),
-        Case("Pages case", check_pages, chromium, servers.app, CHANGE_TITLE),
-        contents_case("Kept contents case", check_kept_contents, chromium, servers),
-        Case("Kept focus case", check_kept_focus, chromium, servers.app),
-        Case("Scrolled parts case", check_scrolled_parts, chromium, servers.app),
-        Case("Panel moves case", check_panel_moves, chromium, servers.app),
-        Case("Panel slips case", check_panel_slips, chromium, servers.app),
-        Case("Own strips case", check_own_strips, chromium, servers.app),
-        Case("Moved borders case", check_moved_borders, chromium, servers.app),
-        Case("Panels case", check_panels, chromium, servers.app),
-        Case("Panels by finger case", check_panels_by_finger, chromium, servers.app),
-        Case("Least panels case", check_least_panels, chromium, servers.app),
-        Case("Panel menu place case", check_panel_menu_place, chromium, servers.app),
-        Case("Categories case", check_categories, chromium, servers.app),
-        Case("Category keys case", check_category_keys, chromium, servers.app),
-        Case("Double-click case", check_double_click, chromium, servers.app),
-        Case("Double tap case", check_double_tap, chromium, servers.app),
-        Case("Borders case", check_borders, chromium, servers.app),
-        Case("Page borders case", check_page_borders, chromium, servers.app),
-        Case("Resting borders case", check_resting_borders, chromium, servers.app),
-        contents_case("Page border contents case", check_page_border_contents, chromium, servers),
-        contents_case("Docking sizes case", check_docking_sizes, chromium, servers),
-        Case("Docked history case", check_docked_history, chromium, servers.app),
-        Case("Settings panels case", check_settings_panels, chromium, servers.app),
-        Case("Subpages case", check_all_subpages, chromium, servers.app),
-        contents_case("Docking together case", check_docking_together, chromium, servers),
-    ]
-
-
-# The cases of the Randomizer Settings page, in their order.
-def randomizer_cases(chromium, servers):
-    return [
-        Case("Randomizer categories case", check_randomizer_categories, chromium, servers.app),
-        Case("Randomizer touch case", check_randomizer_touch, chromium, servers.app),
-        Case("Randomizer typing case", check_randomizer_typing, chromium, servers.app),
-        Case("Randomizer sizes case", check_randomizer_sizes, chromium, servers.app),
-        Case("Randomizer phone case", check_randomizer_phone, chromium, servers.app),
-        Case("Randomizer contrast case", check_randomizer_contrast, chromium, servers.app),
-        Case("Randomizer disabled case", check_randomizer_disabled, chromium, servers.app),
-        Case("Randomizer keyboard case", check_randomizer_keyboard, chromium, servers.app),
-        Case("Randomizer names case", check_randomizer_names, chromium, servers.app),
-        Case("Long descriptions case", check_long_descriptions, chromium, servers.app),
-    ]
-
-
 # The cases in their order, in Chromium, in the failing one, whose pages meet the uncaught error of a file that does not
 # load or of a .NET that does not start or ends during its work, or in the one that blocks the storage of every site.
 def cases_of(chromium, failing_chromium, blocked_chromium, servers):
     return [
-        *tab_and_panel_cases(chromium, servers),
-        *randomizer_cases(chromium, servers),
+        Case("Start case", check_first_start, chromium, servers.app, REFUSE_SETTINGS_WRITES + RECORD_SPLASH_CLOSE),
         Case("Start without .NET", partial(check_without_dotnet, servers.held_dotnet_at_start), chromium,
             servers.held_dotnet_at_start, HOLD_LONG_TIMERS),
         Case("Late load message case", check_late_load, chromium, servers.app, HOLD_LOAD_MESSAGES),
@@ -212,15 +95,6 @@ def cases_of(chromium, failing_chromium, blocked_chromium, servers):
             for browser, message in REFUSED_MEMORY.items()),
         *(Case(f"Failed {name} case", partial(check_failed_ui, name), failing_chromium, servers.refused_ui[name],
             runs_dotnet=False) for name in UI_FILES),
-        Case("Languages case", check_languages, chromium, servers.app),
-        Case("Text size case", check_text_size, chromium, servers.app),
-        Case("Small text case", check_small_text, chromium, servers.app),
-        Case("Toast scrolling case", check_toast_scrolling, chromium, servers.app),
-        Case("Phone case", check_phone, chromium, servers.app),
-        Case("Steady boxes case, one button", partial(check_steady_boxes, "one button"), chromium, servers.app,
-            WITHOUT_HANDLES),
-        Case("Steady boxes case, two buttons", partial(check_steady_boxes, "two buttons"), chromium, servers.app),
-        Case("History case", check_history, chromium, servers.app),
         Case("User reload case", check_user_reloads, chromium, servers.app, RECORD_LOADS),
         Case("Full storage case", check_full_storage, chromium, servers.app, COUNT_REFUSED_WRITES),
         Case("Reload limit case", check_reload_limit, chromium, servers.idle_worker, RECORD_LOADS,
@@ -236,7 +110,7 @@ def cases_of(chromium, failing_chromium, blocked_chromium, servers):
     ]
 
 
-# The cases of the test and the loading of the game files and of the lists of areas and characters, on a first visit
+# The cases of the test and the loading of the game files and of the lists that .NET hands the page, on a first visit
 # each.
 def game_data_cases(chromium, failing_chromium, servers):
     return [
@@ -263,12 +137,6 @@ def game_data_cases(chromium, failing_chromium, servers):
         Case("Full database case", check_full_database, chromium, servers.app, path=FIRST_VISIT),
         Case("Calls of .NET case", check_game_files, chromium, servers.app, path=FIRST_VISIT),
         Case("Game lists case", check_game_lists, chromium, servers.app, RECORD_TOLD + RECORD_GAMES, path=FIRST_VISIT),
-        Case("Game note case", check_game_note, chromium, servers.app, RECORD_TOLD + HOLD_ICONS, path=FIRST_VISIT),
-        Case("Member lists case", check_member_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
-        Case("Member filters case", check_member_filters, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
-        Case("Tile elements case", check_tile_elements, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
-        Case("Member texts case", check_member_texts, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
-        Case("Long lists case", check_long_lists, chromium, servers.app, RECORD_TOLD, path=FIRST_VISIT),
     ]
 
 

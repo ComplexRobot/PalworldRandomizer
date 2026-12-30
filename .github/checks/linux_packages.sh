@@ -1,7 +1,8 @@
-# Usage: bash .github/checks/linux_packages.sh <mirror list> <package>...
+# Usage: bash .github/checks/linux_packages.sh <mirror list> [--only] <package>...
 # Installs the packages of Ubuntu on a GitHub runner, with those that every job with a desktop session needs: the tools
-# of the session with xfwm4, the libraries of the driver and the build tools of PyGObject. The mirror list is the file
-# from which apt takes its mirrors, one on each line, the first choice first.
+# of the session with xfwm4, the libraries of the driver and the build tools of PyGObject. With --only, installs the
+# given packages alone, without those that they recommend. The mirror list is the file from which apt takes its mirrors,
+# one on each line, the first choice first.
 # The Azure mirror sends the packages at under 100 kB/s at times, which takes up to 48 minutes for what takes 4 seconds
 # at its usual speed. apt leaves a mirror that sends nothing for 15 seconds, but never one that is slow. So the
 # download gets limit seconds from each mirror. When it does not end in that time or fails, the script takes the mirror
@@ -11,8 +12,14 @@
 # the steps of tests.yml that call it need a time limit above that.
 set -euo pipefail
 mirrors="$1"
-packages=(x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev
-    python3-dev "${@:2}")
+
+if [ "$2" = --only ]; then
+    packages=(--no-install-recommends "${@:3}")
+else
+    packages=(x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev
+        python3-dev "${@:2}")
+fi
+
 limit=90
 install_limit=300
 kill_after=10

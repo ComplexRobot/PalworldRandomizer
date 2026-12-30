@@ -1,6 +1,4 @@
-import { createRequire } from "node:module";
 import Path from "node:path";
-import type * as playwrightCore from "playwright-core";
 import { ErrorText } from "../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import type { BrowserName } from "./BrowserName.ts";
@@ -8,8 +6,9 @@ import { BundleQuestions } from "./BundleQuestions.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
 import type { IQuestionStart } from "./IQuestionStart.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
+import { LoadPackage } from "./LoadPackage.ts";
 import { PageVisit } from "./PageVisit.ts";
-import { BrowserPageFolder, RendererFolder, WorkFolder } from "./Paths.ts";
+import { BrowserPageFolder, WorkFolder } from "./Paths.ts";
 import { PublishedPage } from "./PublishedPage.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
@@ -21,13 +20,6 @@ const _startLimit = 30_000;
 
 /** The folder of the profile, which the browser keeps from one visit to the next. */
 const _profile = Path.join(WorkFolder, "profile");
-
-/** Loads the driver of the browsers from the packages of the renderer, whose lock file holds its version. */
-function LoadPlaywright(): typeof playwrightCore {
-    const load: (name: "playwright-core") => typeof playwrightCore =
-        createRequire(Path.join(RendererFolder, "package.json"));
-    return load("playwright-core");
-}
 
 /** Where the host of the browser runs. */
 export function BrowserSystem(name: BrowserName): MadeUpSystem {
@@ -100,7 +92,7 @@ export class BrowserDriver implements IHostDriver {
     private async Visit(situation: IQuestionStart["Situation"]): Promise<IStartOutcome> {
         this._server.Serve(situation === "VisitBefore" ? "Usual" : situation);
         // The small Chromium without a window gives a page each permission, so this is the whole one.
-        const browser = await LoadPlaywright()[this._name].launchPersistentContext(_profile,
+        const browser = await LoadPackage("playwright-core")[this._name].launchPersistentContext(_profile,
             { timeout: _startLimit, ...this._name === "chromium" ? { channel: "chromium" } : {} });
         const start = { System: BrowserSystem(this._name), Situation: situation, Folder: "" };
         let outcome: IStartOutcome | null = null;

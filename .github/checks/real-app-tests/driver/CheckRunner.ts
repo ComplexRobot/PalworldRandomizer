@@ -1,12 +1,12 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
-import { MostTries } from "../../test-report/MostTries.ts";
-import { CheckTry } from "./CheckTry.ts";
+import type { CheckTry } from "./CheckTry.ts";
 import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
 import type { LateFailures } from "./LateFailures.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
+import { TriesOfChecks } from "./TriesOfChecks.ts";
 import { Within } from "./Waits.ts";
 
 /** The most milliseconds that a try of a check may take. */
@@ -14,6 +14,9 @@ const _checkLimit = 90_000;
 
 /** How many checks without input run at once. */
 const _togetherCount = 4;
+
+/** The kinds of checks whose apps get no input. */
+const _kindsWithoutInput: readonly ICheck["Kind"][] = ["Apart", "Alone"];
 
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
 export class CheckRunner {
@@ -27,7 +30,7 @@ export class CheckRunner {
     private readonly _late: LateFailures;
 
     /** The tries of each check so far. */
-    private readonly _tries = new Map<ICheck, CheckTry[]>();
+    private _tries = new TriesOfChecks<ICheck>([]);
 
     /** The number of starts of the app for the first tries. */
     private _startCount = 0;
@@ -57,8 +60,7 @@ export class CheckRunner {
 
     /** The tries of each check so far. */
     public get Results(): readonly ICheckResult[] {
-        return [...this._tries].map(([check, tries]) =>
-            ({ Name: check.Name, Tries: tries.map(attempt => attempt.Result) }));
+        return this._tries.Results;
     }
 
     /** Starts no other try from now on. */
@@ -69,9 +71,9 @@ export class CheckRunner {
     /** Runs the checks until each one passed or has no try left. */
     public async Run(checks: readonly ICheck[]): Promise<void> {
         const start = performance.now();
-        checks.forEach(check => this._tries.set(check, []));
+        this._tries = new TriesOfChecks(checks);
         const apart = checks.filter(check => check.Kind === "Apart");
-        const withInput = checks.filter(check => check.Kind !== "Apart");
+        const withInput = checks.filter(check => !_kindsWithoutInput.includes(check.Kind));
 
         if (this._machine.HidesApps) {
             await Promise.all([this.RunTogether(apart), this.RunInTurn(withInput)]);
@@ -80,29 +82,19 @@ export class CheckRunner {
             await this.RunInTurn(withInput);
         }
 
+        await this.RunTogether(checks.filter(check => check.Kind === "Alone"), 1);
+
         console.log(`The first tries took ${String(Math.round(performance.now() - start))} ms.`);
 
-        // A late failure can still spoil the try of a check that passed.
-        for (let failed = this.CheckToRepeat; failed !== undefined; failed = this.CheckToRepeat) {
+        for (let failed = this._tries.ToRepeat; failed !== undefined && !this._isOver; failed = this._tries.ToRepeat) {
             await this.RunAlone(failed);
         }
     }
 
-    /** The first check whose last try failed and which may run again, or undefined. */
-    private get CheckToRepeat(): ICheck | undefined {
-        if (this._isOver) {
-            return undefined;
-        }
-
-        const [check] = [...this._tries].find(([, tries]) =>
-            tries.length < MostTries && tries.at(-1)?.Outcome !== null) ?? [];
-        return check;
-    }
-
-    /** Runs the checks without input, some at once. */
-    private async RunTogether(checks: readonly ICheck[]): Promise<void> {
+    /** Runs the checks without input, as many at once as the count says. */
+    private async RunTogether(checks: readonly ICheck[], count: number = _togetherCount): Promise<void> {
         const left = checks.values();
-        await Promise.all(Array.from({ length: _togetherCount }, async () => {
+        await Promise.all(Array.from({ length: count }, async () => {
             for (const check of left) {
                 if (this._isOver) {
                     return;
@@ -143,7 +135,7 @@ export class CheckRunner {
      */
     private async RunAlone(check: ICheck): Promise<void> {
         const shared = this.NewShared();
-        const stage = check.Kind === "Apart" ? new Stage(this._machine, this._madeUpFiles, true)
+        const stage = _kindsWithoutInput.includes(check.Kind) ? new Stage(this._machine, this._madeUpFiles, true)
             : new Stage(this._machine, this._madeUpFiles, false, shared);
         const attempt = await this.Try(check, stage, shared);
 
@@ -179,8 +171,7 @@ export class CheckRunner {
      * failure of the check makes a failed try too, after which the check runs again.
      */
     private async Try(check: ICheck, stage: Stage, shared?: SharedApp): Promise<CheckTry> {
-        const attempt = new CheckTry(check.Name);
-        this._tries.get(check)?.push(attempt);
+        const attempt = this._tries.Begin(check);
         const start = performance.now();
         const failure = await Within(_checkLimit, "the whole check", this._late.Follow(attempt, () =>
             check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
@@ -193,7 +184,7 @@ export class CheckRunner {
 
         const time = Math.round(performance.now() - start);
 
-        if (check.Kind !== "Apart") {
+        if (!_kindsWithoutInput.includes(check.Kind)) {
             await this._machine.Rest().catch((error: unknown) => {
                 this._late.Add([attempt], InWords(error));
             });

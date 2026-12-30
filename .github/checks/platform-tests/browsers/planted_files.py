@@ -1,8 +1,7 @@
 # The game files that the browser remembers for the app before it starts, so that a case starts as on a later visit of a
 # user who chose both files. They are made-up files that pass the test of the app, in the private file system of the
 # site, whose handles need no permission, and the database of the app holds them like the handles of files that a user
-# chose. Safari stores no handle, so its database holds the files themselves, to which FILE_AS_HANDLE gives what the app
-# uses of a handle. The settings of the app hold the version of the game, which the app saves once it loaded the files.
+# chose. The settings of the app hold the version of the game, which the app saves once it loaded the files.
 import base64
 import json
 from pathlib import Path
@@ -26,9 +25,6 @@ ENCODED_CONTENTS = {key: base64.b64encode(content).decode() for key, content in 
 
 # The settings of the app after a visit that loaded the files.
 SETTINGS = json.dumps({VERSION_NAME: GAME_VERSION})
-
-# The tag that lets the app read a file like one that the browser remembers by its handle.
-FILE_AS_HANDLE = b"<script>File.prototype.getFile = function () { return Promise.resolve(this); };</script>"
 
 # The script of the app that keeps the handles, whose constants name the database, its version and its part for them.
 HANDLES_SCRIPT = Path("PalworldRandomizer.DomRenderer/Browser/KeptHandles.ts").read_text(encoding="utf-8")

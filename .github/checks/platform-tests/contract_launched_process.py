@@ -8,9 +8,9 @@ from unittest import mock
 from driver.driver_error import DriverError
 from driver.launched_process import LaunchedProcess
 from fakes.sleeping_program import SLEEP
-from macos.text_checks import TEXT_CHECKS_OFF
 
 PRINT_ARGUMENTS = "import sys; print(sys.argv[1:])"
+ARGUMENTS = ("--first", "a second one")
 LIMIT_SECONDS = 60
 
 
@@ -18,13 +18,13 @@ LIMIT_SECONDS = 60
 class LaunchedProcessTests(unittest.TestCase):
     # The process receives the arguments in their order, and its output is empty before the start.
     def test_the_process_receives_its_arguments(self) -> None:
-        process = LaunchedProcess(Path(sys.executable), ("-c", PRINT_ARGUMENTS, *TEXT_CHECKS_OFF))
+        process = LaunchedProcess(Path(sys.executable), ("-c", PRINT_ARGUMENTS, *ARGUMENTS))
         self.assertEqual("", process.output())
         process.start()
         self.addCleanup(process.stop)
 
         self.assertEqual(0, process.wait(LIMIT_SECONDS))
-        self.assertEqual(f"{list(TEXT_CHECKS_OFF)}", process.output().strip())
+        self.assertEqual(f"{list(ARGUMENTS)}", process.output().strip())
 
     # A fault: the executable is missing or cannot be started. The start fails as every call of a driver does.
     def test_an_executable_that_does_not_start_fails_as_a_driver_does(self) -> None:
