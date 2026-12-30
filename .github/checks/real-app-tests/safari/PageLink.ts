@@ -43,6 +43,11 @@ export class PageLink {
         return ServerAddress(this._server);
     }
 
+    /** Whether a page is there. */
+    public get HasPage(): boolean {
+        return this._page !== null;
+    }
+
     /** How many pages connected so far. */
     public get PageCount(): number {
         return this._pageCount;
@@ -60,12 +65,16 @@ export class PageLink {
         });
     }
 
-    /** Runs the body of an async function in the page and gives its answer. */
+    /** Runs the body of an async function in the page and gives its answer. Fails while no page is there. */
     public Evaluate(body: string): Promise<string> {
+        if (this._page === null) {
+            return Promise.reject(new Error(PageGone));
+        }
+
         const script: IPageScript = { Id: ++this._number, Body: body };
         const answer = Promise.withResolvers<string>();
         this._open.set(script.Id, answer);
-        this._page?.write(`data: ${JSON.stringify(script)}\n\n`);
+        this._page.write(`data: ${JSON.stringify(script)}\n\n`);
         return answer.promise;
     }
 
@@ -98,17 +107,28 @@ export class PageLink {
         this.Take(message);
     }
 
-    /** Sends the scripts to the new page from now on. The page before took its open scripts along. */
+    /** Sends the scripts to the new page from now on. */
     private Welcome(response: ServerResponse): void {
         response.writeHead(200, { "Content-Type": "text/event-stream", "Cache-Control": "no-store" });
         response.flushHeaders();
         this._page = response;
         this._pageCount++;
+        this.EndScripts();
+        response.on("close", () => {
+            if (this._page === response) {
+                this._page = null;
+                this.EndScripts();
+            }
+        });
+        this.Tell();
+    }
+
+    /** Fails the scripts without an answer, which the page took along when it went away. */
+    private EndScripts(): void {
         this._open.forEach(answer => {
             answer.reject(new Error(PageGone));
         });
         this._open.clear();
-        this.Tell();
     }
 
     /** Takes the message of a page. */

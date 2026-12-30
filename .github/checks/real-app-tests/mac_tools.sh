@@ -1,7 +1,7 @@
 # Usage: bash .github/checks/real-app-tests/mac_tools.sh <folder with the files of native_part.sh>
 # Gets a new Mac of GitHub ready for the tests: names the folder of its .NET to the later steps, refuses the alert about
 # local networks, which would lie over the app, makes the icons in the Dock small, and on an Intel Mac switches off the
-# programs of macOS that crash there. Fails when one of these has no effect within wait_seconds.
+# programs of macOS that crash there and opens Safari once. Fails when one of these has no effect within wait_seconds.
 set -euo pipefail
 tools=$1
 wait_seconds=30
@@ -44,6 +44,11 @@ is_gone() {
 # The app finds the .NET of a Mac of GitHub only through this variable.
 echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
 
+# Passes when no program has the name.
+is_closed() {
+    ! pgrep -x "$1" > /dev/null
+}
+
 # An artifact of GitHub loses the right to run.
 chmod +x "$tools"/{DragSource,SafariHelper}
 
@@ -67,4 +72,13 @@ if [[ $(uname -m) == x86_64 ]]; then
         launchctl bootout "$service" || echo "launchctl did not switch off $program at once."
         wait_until "The end of $program" is_gone "$service"
     done
+
+    # The first start of Safari on a new Mac takes up to 40 seconds, and each later one a second.
+    port=8847
+    answer='HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 20\r\n\r\n<title>Ready</title>'
+    printf "$answer" | nc -l 127.0.0.1 "$port" > /dev/null &
+    open -a Safari "http://127.0.0.1:$port"
+    wait $!
+    killall Safari
+    wait_until "The end of Safari" is_closed Safari
 fi

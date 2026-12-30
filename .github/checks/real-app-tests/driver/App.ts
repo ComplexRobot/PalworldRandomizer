@@ -62,8 +62,11 @@ export class App {
     public async UntilFor<Result, Values extends readonly unknown[]>(limit: number, what: string,
         look: (...values: Values) => Result, ...values: Values): Promise<NonNullable<Result>> {
         const reader: IJsonReader<IWaitAnswer<Result>> = JSON;
-        const answer = reader.parse(await this.System.Evaluate(`const look = ${look.toString()};
-            return await probe.Until(() => look(...${JSON.stringify(values)}), ${String(limit)})`));
+        const script = `const look = ${look.toString()};
+            return await probe.Until(() => look(...${JSON.stringify(values)}), ${String(limit)})`;
+        const answer = reader.parse(await this.System.Evaluate(script).catch((error: unknown) => {
+            throw new Error(what, { cause: error });
+        }));
 
         if (answer.Value === undefined || answer.Value === null) {
             throw new Error(`${what} ${JSON.stringify(values)}: not within ${String(limit)} ms. ${answer.Failed ?? ""} `

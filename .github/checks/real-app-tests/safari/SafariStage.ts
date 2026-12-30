@@ -19,7 +19,9 @@ declare const probe: IPageProbe;
 
 /** Ignores that a page went away, which a script that leaves the page can hear before its answer. */
 function IgnoreEndOfPage(error: unknown): void {
-    if (!(error instanceof Error) || error.message !== PageGone) {
+    const reason = error instanceof Error && error.cause !== undefined ? error.cause : error;
+
+    if (!(reason instanceof Error) || reason.message !== PageGone) {
         throw error;
     }
 }
@@ -87,21 +89,9 @@ export class SafariStage {
     public async Load(act: () => Promise<unknown>): Promise<void> {
         const { Link: link } = this._machine;
         const before = link.PageCount;
-        const { promise: loaded, resolve } = Promise.withResolvers<null>();
-        const stop = link.Follow(() => {
-            if (link.PageCount > before) {
-                resolve(null);
-            }
-        });
         this._pageCount++;
-
-        try {
-            await act().catch(IgnoreEndOfPage);
-            await Within(Limits.Load, "a new page", loaded);
-        } finally {
-            stop();
-        }
-
+        await act().catch(IgnoreEndOfPage);
+        await this.WaitForPage(() => link.PageCount > before);
         await this.WaitForApp();
     }
 
@@ -118,6 +108,27 @@ export class SafariStage {
         rmSync(this._folder, { recursive: true });
     }
 
+    /** Waits until the link to the pages passes the test. */
+    private async WaitForPage(test: () => boolean): Promise<void> {
+        const { Link: link } = this._machine;
+        const { promise: loaded, resolve } = Promise.withResolvers<null>();
+
+        /** Looks at the link. */
+        const look = (): void => {
+            if (test()) {
+                resolve(null);
+            }
+        };
+        const stop = link.Follow(look);
+        look();
+
+        try {
+            await Within(Limits.Load, "a new page", loaded);
+        } finally {
+            stop();
+        }
+    }
+
     /**
      * Waits until the page is isolated and shows the app. The first page of an address loads itself once more, when its
      * service worker is there.
@@ -126,6 +137,7 @@ export class SafariStage {
         let isThere = false;
 
         while (!isThere) {
+            await this.WaitForPage(() => this._machine.Link.HasPage);
             isThere = await this.App.UntilFor(Limits.Load, "the isolated app", () => crossOriginIsolated
                 && document.querySelector(".splash-close") !== null && probe.All("[role=tab]").length > 0)
                 .catch((error: unknown) => {
