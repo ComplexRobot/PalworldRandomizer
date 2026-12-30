@@ -6,6 +6,9 @@ import { Pause, Until } from "./Waiting.ts";
 /** The milliseconds after which one of these answers is late. */
 const _limit = 5000;
 
+/** The most milliseconds of the wait for the reports about blocked code. */
+const _mostWait = 3000;
+
 /** The milliseconds in which the web view can still report code that it blocked. */
 const _lateReports = 200;
 
@@ -94,7 +97,8 @@ export function PageQuestions(): readonly IQuestion[] {
                 const licenses = await fetch(_licenses);
                 PlantCode();
                 const isRefused = RefusesEval();
-                await Until(() => (notes?.Blocked.length ?? 0) >= _blocked.length);
+                // Ends in time for an answer that shows what the policy blocked when a report stays out.
+                await Promise.race([Until(() => (notes?.Blocked.length ?? 0) >= _blocked.length), Pause(_mostWait)]);
                 await Pause(_lateReports);
                 return {
                     Blocked: notes?.Blocked, RefusesEval: isRefused, Ran: document.documentElement.dataset.ran ?? null,
