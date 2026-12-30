@@ -15,7 +15,7 @@ import type { ICheck } from "./driver/ICheck.ts";
 import { RunPart } from "./driver/RunPart.ts";
 import { WindowsMachine } from "./windows/WindowsMachine.ts";
 
-/** The checks of each part, which take about the same time. */
+/** The checks of each part. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
     ["window", [...ArchiveChecks, ...StartChecks, ...WindowChecks]],
     ["system", WindowsChecks],

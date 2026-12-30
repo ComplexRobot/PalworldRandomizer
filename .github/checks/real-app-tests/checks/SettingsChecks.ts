@@ -1,6 +1,10 @@
+// The files lie on a real disk, which the app writes until its process ends or is killed. A test of the logic keeps
+// them in memory, so it cannot show what a new process finds.
 import Assert from "node:assert/strict";
 import { mkdirSync, renameSync, rmdirSync } from "node:fs";
 import Path from "node:path";
+import { RandomizerSettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Randomizer/RandomizerFiles.ts";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -12,7 +16,7 @@ import { OpenSetup, OpenTab, PressInPage, WaitForToast } from "./PageSteps.ts";
 declare const probe: IPageProbe;
 
 /** The names of the settings files. */
-const _files = { Setup: "Setup.json", Randomizer: "RandomizerSettings.json" } as const;
+const _files = { Setup: SettingsName, Randomizer: RandomizerSettingsName } as const;
 
 /** The labels of settings of the randomizer. */
 const _labels = { Seed: "Random Seed: Seed", Lock: "Random Seed: Lock Seed",

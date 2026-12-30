@@ -1,3 +1,5 @@
+// The content policy of the released app is in force only in its own web view. The page of a test has another one, so a
+// test of the logic cannot show what the policy blocks.
 import Assert from "node:assert/strict";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";

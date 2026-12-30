@@ -1,18 +1,20 @@
+// X11, the window managers and WebKitGTK paste the marked text, scale the display and keep the panels free. A test of
+// the logic has none of them.
 import Assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { closeSync, constants, openSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "../driver/App.ts";
+import { HasCode } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { StartSize } from "../driver/WindowSizes.ts";
 import { LinuxApp } from "../linux/LinuxApp.ts";
 import { DropOn } from "./DroppedFile.ts";
 import { OpenTab, WaitForText } from "./PageSteps.ts";
-
-/** The size of the window at a start, where the screen has the room. */
-const _usualSize = [1000, 700] as const;
 
 /** The rows that a panel at the bottom takes, which leave less than the usual height. */
 const _panelRows = 160;
@@ -22,6 +24,7 @@ declare const probe: IPageProbe;
 
 /** Waits in the page until it draws no more, at most for a second. */
 const _restOfFrames = `const end = performance.now() + 1000;
+
     for (let isDrawn = true; isDrawn && performance.now() < end;) {
         isDrawn = await new Promise(resolve => {
             requestAnimationFrame(() => { resolve(true); });
@@ -34,8 +37,12 @@ const _restOfFrames = `const end = performance.now() + 1000;
 function WritingEnd(pipe: string): number | null {
     try {
         return openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK);
-    } catch {
-        return null;
+    } catch (error: unknown) {
+        if (HasCode(error, "ENXIO")) {
+            return null;
+        }
+
+        throw error;
     }
 }
 
@@ -87,7 +94,7 @@ export const LinuxChecks: readonly ICheck[] = [
         /** Holds the settings back, which the page needs to show anything, until WebKitGTK draws it no more. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            const settings = Path.join(user.AppFolder, "Config", "Setup.json");
+            const settings = Path.join(user.AppFolder, "Config", SettingsName);
             const text = readFileSync(settings, "utf8");
             rmSync(settings);
             execFileSync("mkfifo", [settings], { timeout: Limits.Step });
@@ -123,8 +130,8 @@ export const LinuxChecks: readonly ICheck[] = [
             const app = await stage.Start(stage.NewUserWithFiles());
             const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
             const wide = await app.Page(() => screen.width);
-            Assert.ok(free < _usualSize[1], `a free height of ${String(free)}`);
-            Assert.deepEqual([left, top, width, height], [(wide - _usualSize[0]) / 2, 0, _usualSize[0], free],
+            Assert.ok(free < StartSize[1], `a free height of ${String(free)}`);
+            Assert.deepEqual([left, top, width, height], [(wide - StartSize[0]) / 2, 0, StartSize[0], free],
                 "the window");
         },
     },

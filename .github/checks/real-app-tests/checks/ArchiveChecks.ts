@@ -1,3 +1,5 @@
+// Only Windows itself can refuse another program a file that the .NET program reads. A test of the logic reads no file
+// that another program can replace.
 import { rmSync } from "node:fs";
 import type { ICheck } from "../driver/ICheck.ts";
 import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";

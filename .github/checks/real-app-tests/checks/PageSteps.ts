@@ -114,3 +114,8 @@ export async function TestAgain(app: App): Promise<void> {
     await CloseToasts(app);
     await PressInPage(app, ".files-status button", "Test again");
 }
+
+/** The width and the height of the screen that the panels of the system leave free, in pixels. */
+export function FreeScreen(app: App): Promise<readonly [number, number]> {
+    return app.Page(() => [screen.availWidth * devicePixelRatio, screen.availHeight * devicePixelRatio] as const);
+}

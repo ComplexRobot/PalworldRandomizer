@@ -2,9 +2,11 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { readFileSync, rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
+import { HasCode } from "../driver/HasCode.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor, Within } from "../driver/Waits.ts";
 
@@ -47,7 +49,7 @@ function ReadProcess<Result>(read: () => Result, gone: Result): Result {
     try {
         return read();
     } catch (error: unknown) {
-        if (error instanceof Error && "code" in error && (error.code === "ENOENT" || error.code === "ESRCH")) {
+        if (HasCode(error, "ENOENT", "ESRCH")) {
             return gone;
         }
 
@@ -120,12 +122,12 @@ export class LinuxApp extends RunningApp {
 
     /** ISystem. */
     public Evaluate(script: string): Promise<string> {
-        return this.Order("E", `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.Evaluate, `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
     /** ISystem. */
     public EvaluateInApp(script: string): Promise<string> {
-        return this.Order("A", `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.EvaluateInApp, `${String(Buffer.byteLength(script))}\n${script}`);
     }
 
     /** RunningApp. */

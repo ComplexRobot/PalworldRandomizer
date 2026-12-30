@@ -1,28 +1,16 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
-import type { IJsonReader } from "./IJsonReader.ts";
 import type { InputStep } from "./InputStep.ts";
+import type { IProbeLine } from "./IProbeLine.ts";
 import type { ISystem } from "./ISystem.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
+import type { PhaseName } from "./PhaseName.ts";
+import { ProbeOrder } from "./ProbeOrder.ts";
+import { ReadProbeLine } from "./ReadProbeLine.ts";
 import { StateInWords } from "./StateInWords.ts";
 import { Within } from "./Waits.ts";
-
-/** A line of the probe: a new state of the windows, or the answer to the order with the number. */
-interface IProbeLine {
-    /** The state. */
-    readonly State?: IWindowState;
-
-    /** The number of the order. */
-    readonly Id?: number;
-
-    /** The answer. */
-    readonly Value?: string;
-
-    /** Why the order failed. */
-    readonly Error?: string;
-}
 
 /** An order that waits for its answer. */
 interface IOpenOrder {
@@ -44,11 +32,8 @@ const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "
 /** How many of the last characters that the app wrote the text of a failure shows. */
 const _outputLength = 1500;
 
-/** The letters of the orders that run a script. */
-const _scriptKinds: readonly string[] = ["E", "A"];
-
-/** The letter of an order with input. */
-const _inputKind = "I";
+/** The orders that run a script. */
+const _scriptKinds: readonly string[] = [ProbeOrder.Evaluate, ProbeOrder.EvaluateInApp];
 
 /** How many states and inputs around the last press the text of a failure shows, and how many of the last ones. */
 const _historyLengths = { BeforePress: 8, FromPress: 14, Last: 6 } as const;
@@ -112,6 +97,11 @@ export abstract class RunningApp implements ISystem {
         return this._state;
     }
 
+    /** Whether the process of the app ended. */
+    public get HasEnded(): boolean {
+        return this.Process.exitCode !== null || this.Process.signalCode !== null;
+    }
+
     /** The last states and inputs. */
     public get History(): string {
         const { BeforePress: before, FromPress: after, Last: last } = _historyLengths;
@@ -124,10 +114,8 @@ export abstract class RunningApp implements ISystem {
 
     /** What was wrong with the end of an app that ended although nobody asked it to, or null. */
     public get EndProblem(): string | null {
-        const { exitCode: code, signalCode: signal } = this.Process;
-        const isOver = code !== null || signal !== null;
-        return isOver && !this._isEndExpected ? `the app ${this.EndInWords()} by itself and wrote: ${this.Output}`
-            : null;
+        return this.HasEnded && !this._isEndExpected
+            ? `the app ${this.EndInWords()} by itself and wrote: ${this.Output}` : null;
     }
 
     /** ISystem. */
@@ -164,22 +152,22 @@ export abstract class RunningApp implements ISystem {
     public async Input(steps: readonly InputStep[]): Promise<void> {
         const orders = steps.map(step => this.OrderOf(step)).join(" ");
         this.Note(`input ${orders}`);
-        await this.Order(_inputKind, `${orders}\n`);
+        await this.Order(ProbeOrder.SendInput, `${orders}\n`);
     }
 
     /** ISystem. */
     public async Settle(): Promise<void> {
-        await this.Order("S", "\n");
+        await this.Order(ProbeOrder.Settle, "\n");
     }
 
     /** ISystem. */
     public async Select(path: string): Promise<void> {
-        await this.Order("C", `${path}\n`);
+        await this.Order(ProbeOrder.SelectFile, `${path}\n`);
     }
 
     /** ISystem. */
     public async ChooseType(name: string): Promise<void> {
-        await this.Order("T", `${name}\n`);
+        await this.Order(ProbeOrder.ChooseType, `${name}\n`);
     }
 
     /** ISystem. */
@@ -192,17 +180,17 @@ export abstract class RunningApp implements ISystem {
             throw new Error(`No open message has the button ${label}. It has ${JSON.stringify(labels)}.`);
         }
 
-        await this.Order("B", `${found}\n`);
+        await this.Order(ProbeOrder.ClickButton, `${found}\n`);
     }
 
     /** ISystem. */
     public async Minimize(): Promise<void> {
-        await this.Order("M", "\n");
+        await this.Order(ProbeOrder.Minimize, "\n");
     }
 
     /** ISystem. */
     public async Restore(): Promise<void> {
-        await this.Order("R", "\n");
+        await this.Order(ProbeOrder.Restore, "\n");
     }
 
     /** ISystem. */
@@ -226,12 +214,12 @@ export abstract class RunningApp implements ISystem {
     }
 
     /** How often the app told so far that the phase ended. */
-    public PhaseCount(name: string): number {
+    public PhaseCount(name: PhaseName): number {
         return this.Output.split("\n").filter(line => _phaseLine.exec(line)?.[1] === name).length;
     }
 
     /** Waits until the app told for the time of the count that the phase ended. Fails when the app ends before. */
-    public async Phase(name: string, count = 1, limit: number = Limits.Load): Promise<void> {
+    public async Phase(name: PhaseName, count = 1, limit: number = Limits.Load): Promise<void> {
         const { promise, resolve, reject } = Promise.withResolvers<null>();
 
         /** Looks at the output. */
@@ -268,8 +256,7 @@ export abstract class RunningApp implements ISystem {
 
     /** Takes a line of the probe. */
     protected Take(text: string): void {
-        const reader: IJsonReader<IProbeLine> = JSON;
-        const line = reader.parse(text);
+        const line = ReadProbeLine(text);
 
         if (line.State !== undefined) {
             this._state = line.State;
@@ -294,7 +281,7 @@ export abstract class RunningApp implements ISystem {
     /** Fails each open order once the app ended. Input can end the app before the probe answers, so that passes. */
     private CloseOrders(): void {
         this._orders.forEach(order => {
-            this.Answer(order, order.Kind === _inputKind ? {}
+            this.Answer(order, order.Kind === ProbeOrder.SendInput ? {}
                 : { Error: `the app ${this.EndInWords()} and wrote ${this.Output}` });
         });
         this._orders.clear();
@@ -316,7 +303,7 @@ export abstract class RunningApp implements ISystem {
     /** How the app ended, if it did. */
     private EndInWords(): string {
         const { exitCode: code, signalCode: signal } = this.Process;
-        return code === null && signal === null ? "still runs" : `ended with ${String(code ?? signal)}`;
+        return this.HasEnded ? `ended with ${String(code ?? signal)}` : "still runs";
     }
 
     /** Adds the entry to the history. */

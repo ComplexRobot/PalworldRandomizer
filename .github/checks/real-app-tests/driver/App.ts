@@ -3,6 +3,7 @@ import type { InputStep } from "./InputStep.ts";
 import type { IPageProbe } from "./IPageProbe.ts";
 import type { ISystem } from "./ISystem.ts";
 import type { IWindowState } from "./IWindowState.ts";
+import { LateError } from "./LateError.ts";
 import { Limits } from "./Limits.ts";
 import { StateInWords } from "./StateInWords.ts";
 import { ChordSteps, TypingSteps } from "./TypedText.ts";
@@ -86,7 +87,7 @@ export class App {
         };
         const stop = this.System.Follow(look);
         const timer = setTimeout(() => {
-            reject(new Error(`${what}: not within ${String(limit)} ms. The window is ${this.WindowInWords()}`));
+            reject(new LateError(`${what}: not within ${String(limit)} ms. The window is ${this.WindowInWords()}`));
         }, limit);
         look();
         return promise.finally(() => {

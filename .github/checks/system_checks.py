@@ -179,7 +179,7 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
-        Step("Install SciPy, psutil, Tree-sitter, Pillow, and PyGObject on Linux or comtypes on Windows, from PyPI",
+        Step("Install SciPy, psutil and Tree-sitter, and on macOS Pillow, from PyPI",
             [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
         *publish_steps(system),

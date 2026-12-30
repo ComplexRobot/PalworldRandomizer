@@ -101,9 +101,13 @@ export class CheckRunner {
 
     /** Runs the checks without input, some at once. */
     private async RunTogether(checks: readonly ICheck[]): Promise<void> {
-        const left = checks.values().filter(() => !this._isOver);
+        const left = checks.values();
         await Promise.all(Array.from({ length: _togetherCount }, async () => {
             for (const check of left) {
+                if (this._isOver) {
+                    return;
+                }
+
                 const stage = new Stage(this._machine, this._madeUpFiles, true);
                 await this.Try(check, stage);
                 this._startCount += stage.StartCount;
@@ -115,7 +119,11 @@ export class CheckRunner {
     private async RunInTurn(checks: readonly ICheck[]): Promise<void> {
         const shared = this.NewShared();
 
-        for (const check of checks.values().filter(() => !this._isOver)) {
+        for (const check of checks) {
+            if (this._isOver) {
+                break;
+            }
+
             const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
             const attempt = await this.Try(check, stage, shared);
             this._startCount += stage.StartCount;

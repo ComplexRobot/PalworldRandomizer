@@ -4,9 +4,10 @@ import Path from "node:path";
 import { Readable } from "node:stream";
 import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
+import type { WindowManager } from "./WindowManager.ts";
 
-/** What manages the windows of a screen: one of the two window managers, or nothing for apps that get no input. */
-type WindowManager = "xfwm4" | "Mutter" | "None";
+/** What manages the windows of a screen, which is nothing for apps that get no input. */
+type ScreenManager = WindowManager | "None";
 
 /** The size of each screen. */
 const _size = "1280x800";
@@ -30,7 +31,7 @@ export class LinuxScreen {
     public readonly Environment: NodeJS.ProcessEnv;
 
     /** What manages the windows. */
-    private readonly _manager: WindowManager;
+    private readonly _manager: ScreenManager;
 
     /** The folder with the settings and the sockets of the session. */
     private readonly _folder: string;
@@ -42,7 +43,7 @@ export class LinuxScreen {
     private _output = "";
 
     /** Keeps the window manager and makes the folder of the session in the given one. */
-    private constructor(manager: WindowManager, folder: string) {
+    private constructor(manager: ScreenManager, folder: string) {
         this._manager = manager;
         this._folder = mkdtempSync(Path.join(folder, "screen-"));
         this.Environment = { ...process.env, GDK_BACKEND: "x11", NO_AT_BRIDGE: "1", XDG_CONFIG_HOME: this._folder,
@@ -50,7 +51,7 @@ export class LinuxScreen {
     }
 
     /** Opens a screen with the window manager, whose session keeps its files in the folder. */
-    public static async Open(manager: WindowManager, folder: string): Promise<LinuxScreen> {
+    public static async Open(manager: ScreenManager, folder: string): Promise<LinuxScreen> {
         const screen = new LinuxScreen(manager, folder);
 
         try {

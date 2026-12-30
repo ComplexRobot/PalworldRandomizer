@@ -1,10 +1,8 @@
 import { createHash } from "node:crypto";
 import { copyFileSync, cpSync, existsSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import type { UserData } from "../driver/UserData.ts";
-
-/** The version of .NET that the app needs, without its patch. */
-const _version = "11.0";
 
 /** The folders of the .NET that the computer has, by the names that Node.js gives the systems. */
 const _computerFolders: ReadonlyMap<string, string> = new Map([["darwin", "/usr/local/share/dotnet"],
@@ -21,17 +19,17 @@ const _mark = "complete.txt";
 
 /** The folder in which the app keeps the .NET that it installs. */
 function DotNetFolder(user: UserData): string {
-    return Path.join(user.AppFolder, "DotNet", _version);
+    return Path.join(user.AppFolder, "DotNet", DotNetVersion);
 }
 
 /** Copies the newest .NET of the computer into the folder, under the name of the given patch or of its own. */
 export function CopyDotNet(folder: string, patch: string | null = null): void {
     const from = process.env.DOTNET_ROOT ?? _computerFolders.get(process.platform) ?? "";
-    const newest = readdirSync(Path.join(from, _runtimes)).filter(name => name.startsWith(`${_version}.`))
+    const newest = readdirSync(Path.join(from, _runtimes)).filter(name => name.startsWith(`${DotNetVersion}.`))
         .toSorted((one, other) => one.localeCompare(other, "en", { numeric: true })).at(-1);
 
     if (newest === undefined) {
-        throw new Error(`The folder ${from} holds no .NET ${_version}.`);
+        throw new Error(`The folder ${from} holds no .NET ${DotNetVersion}.`);
     }
 
     [_runtimes, Path.join("host", "fxr")].forEach(part => {

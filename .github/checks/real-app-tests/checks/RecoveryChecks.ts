@@ -1,7 +1,11 @@
+// Each check ends, stops or blocks a real process or folder. A test of the logic has one process, so it cannot show
+// that the host notices a page that hangs, brings a new app up and leaves nothing behind.
 import Assert from "node:assert/strict";
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import { App } from "../driver/App.ts";
+import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IDialog } from "../driver/IDialog.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -170,8 +174,12 @@ export const RecoveryChecks: readonly ICheck[] = [
                 try {
                     writeFileSync(Path.join(folder, version, name), "");
                     return true;
-                } catch {
-                    return false;
+                } catch (error: unknown) {
+                    if (HasCode(error, ...HeldCodes)) {
+                        return false;
+                    }
+
+                    throw error;
                 }
             });
             await stage.Launch(user);
@@ -207,7 +215,7 @@ export const RecoveryChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             mkdirSync(Path.join(user.AppFolder, "DotNet"));
-            writeFileSync(Path.join(user.AppFolder, "DotNet", "11.0"), "");
+            writeFileSync(Path.join(user.AppFolder, "DotNet", DotNetVersion), "");
             const running = await stage.Launch(user);
             await running.Phase("SplashShown");
             running.Process.stdout?.destroy();

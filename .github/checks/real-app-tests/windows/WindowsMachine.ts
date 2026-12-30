@@ -3,9 +3,11 @@ import Path from "node:path";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { Limits } from "../driver/Limits.ts";
+import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { EndFailedStart } from "./EndFailedStart.ts";
+import { HelperOrder } from "./HelperOrder.ts";
 import { WindowsApp } from "./WindowsApp.ts";
 import { WindowsHelper } from "./WindowsHelper.ts";
 
@@ -41,7 +43,7 @@ export class WindowsMachine implements IMachine {
     /** The program of native/Windows/Helper.rs. */
     private readonly _helper: string;
 
-    /** Starts the helper with the window of the drags from the folder that windows_tools.sh filled. */
+    /** Starts the helper with the window of the drags from the folder that tools.sh filled. */
     public constructor(program: string, tools: string) {
         this._program = program;
         this._helper = Path.join(tools, "Helper.exe");
@@ -53,15 +55,15 @@ export class WindowsMachine implements IMachine {
         // The old helper can hang or have ended, so nothing asks it for anything.
         this.Source.Close();
         this.Source = new WindowsHelper(this._helper);
-        await this.Source.Order("I", _release);
+        await this.Source.Order(ProbeOrder.SendInput, _release);
         await this.Rest();
-        await this.Source.Order("G", "0");
-        await this.Source.Order("V", "0");
+        await this.Source.Order(HelperOrder.SetScale, "0");
+        await this.Source.Order(HelperOrder.SetContrast, "0");
     }
 
     /** IMachine. */
     public async Rest(): Promise<void> {
-        await this.Source.Order("I", _rest);
+        await this.Source.Order(ProbeOrder.SendInput, _rest);
     }
 
     /** IMachine. */
@@ -117,6 +119,6 @@ export class WindowsMachine implements IMachine {
             `(Start-Process explorer.exe -PassThru).WaitForInputIdle(${String(Limits.Step)})`],
         { timeout: Limits.Load });
         await LookFor("the desktop of a new Explorer", async () =>
-            _desktopKinds.includes(await this.Source.Order("N", _restPoint)), () => "", Limits.Load);
+            _desktopKinds.includes(await this.Source.Order(HelperOrder.TellKind, _restPoint)), () => "", Limits.Load);
     }
 }

@@ -1,6 +1,9 @@
+// The app downloads .NET from Microsoft, writes it to the disk and starts its program on it. A test of the logic makes
+// up all three, so it cannot show that the files of Microsoft and those on the disk really run.
 import Assert from "node:assert/strict";
-import { chmodSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -38,7 +41,7 @@ const _damaged = " is damaged: ";
 const _programEnded = "The .NET program of the app ";
 
 /** Microsoft's page with .NET. */
-const _downloadPage = "https://dotnet.microsoft.com/download/dotnet/11.0";
+const _downloadPage = `https://dotnet.microsoft.com/download/dotnet/${DotNetVersion}`;
 
 /** The variables that hide the .NET of the computer from the app, whose own folder for it is then empty. */
 function WithoutComputerDotNet(user: UserData): Readonly<Record<string, string>> {
@@ -124,7 +127,7 @@ export const DotNetChecks: readonly ICheck[] = [
         /** Starts twice with a .NET that has the name of an old patch. */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
-            InstallDotNet(user, "older", "11.0.0");
+            InstallDotNet(user, "older", `${DotNetVersion}.0`);
             const variables = WithoutComputerDotNet(user);
             const running = await stage.Launch(user, variables);
             await running.Phase("AppAnswered");
@@ -195,13 +198,8 @@ export const DotNetChecks: readonly ICheck[] = [
 
             if (process.platform === "linux") {
                 await PressInPage(app, ".toast button", "Open download page");
-                await LookFor(`the opened page ${_downloadPage}`, () => {
-                    try {
-                        return readFileSync(opened, "utf8").trim() === _downloadPage;
-                    } catch {
-                        return false;
-                    }
-                });
+                await LookFor(`the opened page ${_downloadPage}`, () =>
+                    existsSync(opened) && readFileSync(opened, "utf8").trim() === _downloadPage);
             }
 
             await PressInPage(app, ".close-toast");

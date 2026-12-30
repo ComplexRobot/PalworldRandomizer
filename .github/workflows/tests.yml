@@ -170,12 +170,12 @@ jobs:
         with:
           fetch-depth: 2
       # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
-      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK and PyGObject"
+      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK"
         timeout-minutes: &linux-packages-minutes 16
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
         env:
-          LINUX_PACKAGES: libwebkit2gtk-4.1-dev python3-gi python3-venv
+          LINUX_PACKAGES: libwebkit2gtk-4.1-dev python3-venv
       - name: "Prepare: download the crates that an earlier run compiled"
         id: crates
         continue-on-error: true

@@ -16,6 +16,7 @@ import { WindowChecks } from "./checks/WindowChecks.ts";
 import type { ICheck } from "./driver/ICheck.ts";
 import { RunPart } from "./driver/RunPart.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
+import type { WindowManager } from "./linux/WindowManager.ts";
 
 /** The checks beside those of .NET and the settings. */
 const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...PageChecks, ...FileChecks,
@@ -30,7 +31,7 @@ function HasInput(check: ICheck): boolean {
  * The checks of each part, with its window manager. Both window managers run every check that gets input. The others
  * run once.
  */
-const _parts: ReadonlyMap<string, Readonly<{ Manager: "Mutter" | "xfwm4"; Checks: readonly ICheck[] }>> = new Map([
+const _parts: ReadonlyMap<string, Readonly<{ Manager: WindowManager; Checks: readonly ICheck[] }>> = new Map([
     ["xfwm4", { Manager: "xfwm4", Checks: [..._checks, ...SettingsChecks.filter(HasInput)] }],
     ["Mutter", { Manager: "Mutter", Checks: [..._checks, ...SettingsChecks].filter(HasInput) }],
     ["dotnet", { Manager: "xfwm4", Checks: [...LongChecks, ...DotNetChecks,

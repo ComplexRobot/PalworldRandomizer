@@ -1,3 +1,4 @@
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "./App.ts";
 import type { CheckTry } from "./CheckTry.ts";
 import type { ISharedApp } from "./ISharedApp.ts";
@@ -6,9 +7,6 @@ import type { RunningApp } from "./RunningApp.ts";
 import type { Stage } from "./Stage.ts";
 import type { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
-
-/** The settings file with the files of the game. */
-const _setupFile = "Setup.json";
 
 /** The app with the stage on which it runs and the window that it had at its start. */
 interface IOpenApp {
@@ -38,7 +36,7 @@ async function RestingState(app: RunningApp): Promise<string> {
 
 /** Whether the app runs and has the window that it had at its start. */
 async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
-    if (app.Running.Process.exitCode !== null || app.Running.Process.signalCode !== null) {
+    if (app.Running.HasEnded) {
         return false;
     }
 
@@ -48,13 +46,13 @@ async function IsAsAtStart(app: IOpenApp): Promise<boolean> {
 
 /** Whether the settings of the user name the files of the game that the user chose at first. */
 function HasGameFiles(user: UserData): boolean {
-    const settings = user.Settings(_setupFile);
+    const settings = user.Settings(SettingsName);
     return Object.entries(user.GamePaths).every(([name, path]) => settings[name] === path);
 }
 
 /** Loads the page again for a user who chose the files of the game. A page with other files opens Setup. */
 async function LoadAnew(app: App, { Running: running, User: user }: IOpenApp): Promise<void> {
-    user.KeepSettings(_setupFile, user.GamePaths);
+    user.KeepSettings(SettingsName, user.GamePaths);
     const [shows, answers] = [running.PhaseCount("UIShown"), running.PhaseCount("AppAnswered")];
     await running.Evaluate("setTimeout(() => { location.reload(); }); return '';");
     await running.Phase("UIShown", shows + 1);

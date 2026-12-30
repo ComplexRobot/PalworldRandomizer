@@ -2,6 +2,7 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Path from "node:path";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "./App.ts";
 import type { IDragSource } from "./IDragSource.ts";
 import type { IMachine } from "./IMachine.ts";
@@ -72,7 +73,7 @@ export class Stage {
 
     /** The windows of other programs that cover the apps of the check, for the text of a failure. */
     public async WindowsAbove(): Promise<string> {
-        const above = await Promise.all(this._apps.filter(app => app.Process.exitCode === null).map(app =>
+        const above = await Promise.all(this._apps.filter(app => !app.HasEnded).map(app =>
             app.WindowsAbove().catch((error: unknown) => `not known: ${InWords(error)}`)));
         return above.join("");
     }
@@ -115,7 +116,7 @@ export class Stage {
      */
     public NewUserWithFiles(): UserData {
         const user = this.NewUser("Spiele für 游戏");
-        user.KeepSettings("Setup.json", user.GamePaths);
+        user.KeepSettings(SettingsName, user.GamePaths);
         return user;
     }
 

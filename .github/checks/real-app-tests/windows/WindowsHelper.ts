@@ -1,24 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { IDragSource } from "../driver/IDragSource.ts";
-import type { IJsonReader } from "../driver/IJsonReader.ts";
+import type { IProbeLine } from "../driver/IProbeLine.ts";
+import { ReadProbeLine } from "../driver/ReadProbeLine.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { HasNoReader } from "./HasNoReader.ts";
-
-/** A line of the helper that belongs to no app: the word of the window of the drags, or the answer to an order. */
-interface IHelperLine {
-    /** The word. */
-    readonly Source?: string;
-
-    /** The number of the order. */
-    readonly Id?: number;
-
-    /** The answer. */
-    readonly Value?: string;
-
-    /** Why the order failed. */
-    readonly Error?: string;
-}
+import { HelperOrder } from "./HelperOrder.ts";
 
 /** The place of the window of the drags, in the corner that the window of the app leaves free. */
 const _place = { Left: 1, Top: 1, Size: 60 } as const;
@@ -38,7 +25,7 @@ export class WindowsHelper implements IDragSource {
     private readonly _words = new Set<string>();
 
     /** The answers so far, by the numbers of their orders. */
-    private readonly _answers = new Map<number, IHelperLine>();
+    private readonly _answers = new Map<number, IProbeLine>();
 
     /** The number of the last order. */
     private _number = 0;
@@ -46,7 +33,6 @@ export class WindowsHelper implements IDragSource {
     /** Starts the program. */
     public constructor(program: string) {
         this._process = spawn(program, [], { stdio: ["pipe", "pipe", "inherit"] });
-
         this._process.stdin?.on("error", HasNoReader);
 
         if (this._process.stdout !== null) {
@@ -73,7 +59,7 @@ export class WindowsHelper implements IDragSource {
     public async Show(value: Parameters<IDragSource["Show"]>[0]): Promise<readonly [number, number]> {
         const { Left: left, Top: top, Size: size } = _place;
         const offer = "File" in value ? `file ${value.File}` : `text ${value.Text}`;
-        this._process.stdin?.write(`D ${_unread} ${[left, top, size].join(" ")} ${offer}\n`);
+        this._process.stdin?.write(`${HelperOrder.ShowSource} ${_unread} ${[left, top, size].join(" ")} ${offer}\n`);
         await this.Hear("ready");
         return [left + size / 2, top + size / 2];
     }
@@ -86,7 +72,7 @@ export class WindowsHelper implements IDragSource {
     /** IDragSource. */
     public async End(): Promise<void> {
         await this.Hear("ended");
-        this._process.stdin?.write(`D ${_unread} 0 0 0 text none\n`);
+        this._process.stdin?.write(`${HelperOrder.ShowSource} ${_unread} 0 0 0 text none\n`);
         await this.Hear("hidden");
     }
 
@@ -97,8 +83,7 @@ export class WindowsHelper implements IDragSource {
 
     /** Takes a line of the program. */
     private Take(text: string): void {
-        const reader: IJsonReader<IHelperLine> = JSON;
-        const line = reader.parse(text);
+        const line = ReadProbeLine(text);
 
         if (line.Source !== undefined) {
             this._words.add(line.Source);
@@ -108,7 +93,7 @@ export class WindowsHelper implements IDragSource {
     }
 
     /** The answer in place of one that cannot come because the program ended, or null while it runs. */
-    private EndLine(): IHelperLine | null {
+    private EndLine(): IProbeLine | null {
         const { exitCode: code, signalCode: signal } = this._process;
         return code === null && signal === null ? null
             : { Error: `The helper of the machine ended with ${String(code ?? signal)}.` };

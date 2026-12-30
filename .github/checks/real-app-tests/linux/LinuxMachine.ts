@@ -7,13 +7,14 @@ import type { RunningApp } from "../driver/RunningApp.ts";
 import { LinuxApp } from "./LinuxApp.ts";
 import { LinuxDragSource } from "./LinuxDragSource.ts";
 import { LinuxScreen } from "./LinuxScreen.ts";
+import type { WindowManager } from "./WindowManager.ts";
 
 /** What the checks on Linux use, by its path. */
 interface ILinuxPaths {
     /** The program of the app. */
     readonly Program: string;
 
-    /** The folder with what linux_tools.sh compiled. */
+    /** The folder that tools.sh filled. */
     readonly Tools: string;
 
     /** An empty folder for the sessions. */
@@ -38,7 +39,7 @@ export class LinuxMachine implements IMachine {
     private readonly _apart: LinuxScreen;
 
     /** What manages the windows of the screen. */
-    private readonly _manager: "xfwm4" | "Mutter";
+    private readonly _manager: WindowManager;
 
     /** The paths. */
     private readonly _paths: ILinuxPaths;
@@ -50,7 +51,7 @@ export class LinuxMachine implements IMachine {
     private _count = 0;
 
     /** Takes the screens. */
-    private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, manager: "xfwm4" | "Mutter") {
+    private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, manager: WindowManager) {
         this._paths = paths;
         this._screen = screen;
         this._apart = apart;
@@ -61,7 +62,7 @@ export class LinuxMachine implements IMachine {
     }
 
     /** Opens the screens, or none of them when one does not open. */
-    public static async Open(paths: ILinuxPaths, manager: "xfwm4" | "Mutter"): Promise<LinuxMachine> {
+    public static async Open(paths: ILinuxPaths, manager: WindowManager): Promise<LinuxMachine> {
         const apart = await LinuxScreen.Open("None", paths.Sessions);
 
         try {

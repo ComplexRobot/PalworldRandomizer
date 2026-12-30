@@ -1,9 +1,11 @@
+// The dialogs, the drags of other programs, the clipboard and the paths on the disk belong to the system. A test of the
+// logic makes up what they give, so it cannot show that the page, the host and the .NET program understand it.
 import Assert from "node:assert/strict";
 import { rmSync } from "node:fs";
-import type { App } from "../driver/App.ts";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
-import { GameFileNames } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab,
@@ -40,10 +42,10 @@ export const FileChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             await app.Until("the messages of a new user", () => probe.Toasts().length === 2);
             await CloseToasts(app);
-            await OpenDialog(app, GameFileNames.Archive);
+            await OpenDialog(app, DiskName("Archive"));
             await ChooseFile(app, archive);
             await WaitForFiles(app, archive, "");
-            await OpenDialog(app, GameFileNames.Mappings);
+            await OpenDialog(app, DiskName("Mappings"));
             // The host answers the page during the dialog, or it would offer a restart after a while.
             await app.System.EvaluateInApp(
                 "return String(await __TAURI_INTERNALS__.invoke('plugin:window|is_maximized', { label: 'main' }))");
@@ -52,16 +54,16 @@ export const FileChecks: readonly ICheck[] = [
             await ChooseFile(app, mappings);
             await WaitForFiles(app, archive, mappings);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            await LookFor("the version in the settings", () => user.Settings("Setup.json").GameVersion === GameVersion);
+            await LookFor("the version in the settings", () => user.Settings(SettingsName).GameVersion === GameVersion);
             await CloseToasts(app);
-            const { Types: types } = await OpenDialog(app, GameFileNames.Archive);
+            const { Types: types } = await OpenDialog(app, DiskName("Archive"));
             Assert.equal(types[0], _archiveType, "the first type of files in the dialog");
             Assert.equal(types.length, 2, `the types ${types.join(", ")}`);
             await app.System.ChooseType(types[1] ?? "");
             await app.Window("the other type", state => state.Dialogs[0]?.Types[0] === types[1]);
             await ChooseFile(app, stage.OtherFile());
             await WaitForStatus(app, "is damaged or not the game's archive.");
-            await OpenDialog(app, GameFileNames.Mappings);
+            await OpenDialog(app, DiskName("Mappings"));
             await app.Keys("Escape");
             await WaitForNoDialog(app);
             await WaitForFiles(app, stage.OtherFile(), mappings);
@@ -84,13 +86,13 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_damaged.usmap"));
             await TestAgain(app);
-            await WaitForStatus(app, `${GameFileNames.Mappings} is damaged or no mapping file.`);
+            await WaitForStatus(app, `${DiskName("Mappings")} is damaged or no mapping file.`);
             await WaitForToast(app, "The game files did not pass the test");
             await LookFor("the refusal in the error log", () =>
                 user.ErrorLog.includes(_refusal));
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings_old.usmap"));
             await TestAgain(app);
-            await WaitForToast(app, `${GameFileNames.Mappings} looks out of date`);
+            await WaitForToast(app, `${DiskName("Mappings")} looks out of date`);
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
             user.PutGameFile("Archive", stage.MadeUpFile("archive_without_cages.pak"));
             await TestAgain(app);
@@ -112,10 +114,10 @@ export const FileChecks: readonly ICheck[] = [
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
             await WaitForFiles(app, archive, mappings);
-            await WaitForToast(app, `${GameFileNames.Mappings} is not at its place anymore`);
+            await WaitForToast(app, `${DiskName("Mappings")} is not at its place anymore`);
             running.Kill();
             await running.End();
-            Assert.deepEqual(user.Settings("Setup.json"), user.GamePaths, "the settings after that start");
+            Assert.deepEqual(user.Settings(SettingsName), user.GamePaths, "the settings after that start");
             user.PutGameFile("Mappings", stage.MadeUpFile("mappings.usmap"));
             const next = await stage.Start(user);
             await next.Until("the New Tab page", () => probe.All("[role=tabpanel] .search-box").length === 1);
