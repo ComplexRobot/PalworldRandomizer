@@ -1,0 +1,21 @@
+import type { IAppStart } from "./IAppStart.ts";
+import type { IDragSource } from "./IDragSource.ts";
+import type { RunningApp } from "./RunningApp.ts";
+
+/** A system with a screen, on which the checks start the app. */
+export interface IMachine {
+    /** The window of another program. */
+    readonly Source: IDragSource;
+
+    /** Whether an app that StartApart starts leaves the keys and the screen to the one of Start. */
+    readonly HidesApps: boolean;
+
+    /** Makes the screen as new after a check that failed, which can leave a drag or a dialog of the system behind. */
+    Renew(): Promise<void>;
+
+    /** Starts an app that gets input, and returns once its probe answers. */
+    Start(start: IAppStart): Promise<RunningApp>;
+
+    /** Starts an app that gets no input, and returns once its probe answers. */
+    StartApart(start: IAppStart): Promise<RunningApp>;
+}

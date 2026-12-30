@@ -1,49 +1,45 @@
 # Usage: python -B .github/checks/typescript_summaries.py, in the job typescript-tests of tests.yml after each step that
 # runs TypeScript tests.
-# Fails unless every folder of PalworldRandomizer.DomRenderer that holds test files has a TAP summary for each kind of
-# them, *.test.ts and *.test.tsx, and each summary counts at least one test, no failed one and no file without a test.
-# LEFT_OUT holds every group that the choice of the tests left out, each in brackets, also one of another job. The
-# folder of such a group needs no summary.
-# typescript_tests.sh and typescript_rules.sh write the summaries to <folder>.<ts or tsx>.tap in the runner's temporary
-# folder, so a summary is missing when one of them ended in success before its tests ran. The folders come from the test
-# files that git tracks. Prints the count of tests of each summary that passes.
+# Fails unless every folder of PalworldRandomizer.DomRenderer and of .github/checks that holds test files has a TAP
+# summary for each kind of them, *.test.ts and *.test.tsx, and each summary counts at least one test, no failed one and
+# no file without a test.
+# typescript_tests.sh, typescript_rules.sh and typescript_checks.sh write the summaries to <folder>.<ts or tsx>.tap in
+# the runner's temporary folder, so a summary is missing when one of them ended in success before its tests ran, and
+# when no step runs the tests of a folder. The folders come from the test files that git tracks. Prints the count of
+# tests of each summary that passes.
 import itertools
 import operator
 import os
 import pathlib
 import re
 
-from file_kinds import RENDERER
+from file_kinds import CHECKS, RENDERER
 from git_command import git
 from report import fail, fail_on_any
 from text_files import ENCODING, NUL
 
-# The path of a test file of the renderer: its path in the renderer, its first folder and its kind. A test file in no
-# folder would count for the folder of its own name, as UI.test.ts for UI, so test_groups_cases.py fails on it.
-TEST_FILE = re.compile(rf"{re.escape(RENDERER)}/(([^/]+?)(?:/.*)?\.test\.(tsx?))")
+# The path of a test file: the renderer or the folder of the checks, its path in there and its kind.
+TEST_FILE = re.compile(rf"({re.escape(RENDERER)}|{re.escape(CHECKS)})/(.+\.test\.(tsx?))")
 
 # The name of a passed test at the top level of a TAP summary.
 PASSED = re.compile(r"^ok \d+ - (.*)$", re.MULTILINE)
 
-# The group in TestGroups.gitattributes of the tests in each folder. test_groups_cases.py fails when a folder with test
-# files is not among them.
-FOLDER_GROUPS = {
-    "Lint": "typescript-rules",
-    "Notices": "license-notices",
-    "PageReports": "page-reports",
-    "RendererTests": "renderer-tests",
-    "Tauri": "host-scripts",
-    "UI": "ui",
-}
-
-# The folder and the kind of a test file, of the three parts that TEST_FILE finds.
-FOLDER_AND_KIND = operator.itemgetter(1, 2)
+# The folder and the kind of a test file, of the three values that folder_path_and_kind gives.
+FOLDER_AND_KIND = operator.itemgetter(0, 2)
 
 
-# The test files among the paths of the repo, by their folder and kind, each as its path in the renderer.
+# The first folder of the test file in the renderer or the checks, its path in there and its kind, from what TEST_FILE
+# found. A test file that lies in no folder there gets the renderer or the checks itself, for which no step leaves a
+# summary.
+def folder_path_and_kind(match):
+    root, path, kind = match.groups()
+    return "/".join([root, *path.split("/")[:-1][:1]]), path, kind
+
+
+# The test files among the paths of the repo, by their folder and kind, each as its path in the renderer or the checks.
 def test_files(paths):
-    tests = sorted((match.groups() for match in map(TEST_FILE.fullmatch, paths) if match), key=FOLDER_AND_KIND)
-    return {place: [path for path, _, _ in files] for place, files in itertools.groupby(tests, FOLDER_AND_KIND)}
+    tests = sorted(map(folder_path_and_kind, filter(None, map(TEST_FILE.fullmatch, paths))), key=FOLDER_AND_KIND)
+    return {place: [path for _, path, _ in files] for place, files in itertools.groupby(tests, FOLDER_AND_KIND)}
 
 
 # The number that the TAP summary gives at its end under the name, or None when it gives none.
@@ -81,24 +77,22 @@ def problem(path, files):
     return None
 
 
-# What is wrong with the summaries that lie in summary_folder: one for the test files of each folder and kind, but for a
-# folder whose group is left out.
-def problems(files, left_out, summary_folder):
-    needed = {place: paths for place, paths in files.items() if f"[{FOLDER_GROUPS[place[0]]}]" not in left_out}
-    found = {(folder, kind): problem(pathlib.Path(summary_folder, f"{folder}.{kind}.tap"), paths)
-        for (folder, kind), paths in needed.items()}
-    return [f"The tests *.test.{kind} in {RENDERER}/{folder}: {wrong}"
+# What is wrong with the summaries that lie in summary_folder: one for the test files of each folder and kind.
+def problems(files, summary_folder):
+    found = {(folder, kind): problem(pathlib.Path(summary_folder, f"{pathlib.PurePosixPath(folder).name}.{kind}.tap"),
+        paths) for (folder, kind), paths in files.items()}
+    return [f"The tests *.test.{kind} in {folder}: {wrong}"
         for (folder, kind), wrong in found.items() if wrong]
 
 
 # Judges the summaries in the runner's temporary folder.
 def main():
-    files = test_files(git("ls-files", "-z", "--", RENDERER).decode(ENCODING).split(NUL))
+    files = test_files(git("ls-files", "-z").decode(ENCODING).split(NUL))
 
     if not files:
-        fail(f"No TypeScript test file found in {RENDERER}")
+        fail(f"No TypeScript test file found in {RENDERER} and {CHECKS}")
 
-    fail_on_any(problems(files, os.environ["LEFT_OUT"], os.environ["RUNNER_TEMP"]),
+    fail_on_any(problems(files, os.environ["RUNNER_TEMP"]),
         "folders and kinds of TypeScript tests that did not run or did not pass", "Read the step of each folder.")
 
 

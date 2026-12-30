@@ -1,0 +1,173 @@
+import { type ChildProcess, spawn } from "node:child_process";
+import { createInterface } from "node:readline";
+import type { IAppStart } from "../driver/IAppStart.ts";
+import type { InputStep } from "../driver/InputStep.ts";
+import { Limits } from "../driver/Limits.ts";
+import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { ReadPageScript } from "../driver/ReadPageScript.ts";
+import { RunningApp } from "../driver/RunningApp.ts";
+import { LookFor } from "../driver/Waits.ts";
+import { BrowserPage } from "./BrowserPage.ts";
+import { PageAddress } from "./PageAddress.ts";
+
+/** The number that Windows gives each key that is no letter or digit. */
+const _virtualKeys: ReadonlyMap<string, number> = new Map([["Control", 0x11], ["Shift", 0x10], ["Alt", 0x12],
+    ["Tab", 0x09], ["Enter", 0x0D], ["Escape", 0x1B], ["Home", 0x24], ["End", 0x23], ["Left", 0x25], ["Up", 0x26],
+    ["Right", 0x27], ["Down", 0x28], ["Backspace", 0x08], ["F5", 0x74], [" ", 0x20], ["-", 0xBD], ["=", 0xBB],
+    [";", 0xBA], ["/", 0xBF], ["\\", 0xDC], [".", 0xBE], [",", 0xBC]]);
+
+/** The app on Windows, with a helper beside it and the protocol of the browser to its page. */
+export class WindowsApp extends RunningApp {
+    /** ISystem. */
+    public readonly Modifier = "Control";
+
+    /** ISystem. */
+    public readonly MoveError = 0;
+
+    /** The program of Helper.c for this app. */
+    private readonly _helper: ChildProcess;
+
+    /** What the app got at its start. */
+    private readonly _given: IAppStart;
+
+    /** The time of the start, in milliseconds since 1970. */
+    private readonly _startTime: number;
+
+    /** The page, once somebody asked for it. */
+    private _page: Promise<BrowserPage> | null = null;
+
+    /** Listens to the app and to its helper. */
+    private constructor(app: ChildProcess, helper: ChildProcess, start: IAppStart, startTime: number) {
+        super(app);
+        this._helper = helper;
+        this._given = start;
+        this._startTime = startTime;
+
+        if (helper.stdout !== null) {
+            createInterface(helper.stdout).on("line", line => {
+                this.Take(line);
+            });
+        }
+    }
+
+    /** Starts the app, and returns once the helper tells of its windows. */
+    public static async Start(program: string, helper: string, start: IAppStart): Promise<WindowsApp> {
+        const startTime = Date.now();
+        const { User: user, Variables: variables } = start;
+        // Windows finds the folder for the data of the app by the folder of the user.
+        const running = spawn(program, [], { windowsHide: start.IsHidden, stdio: ["ignore", "pipe", "pipe"],
+            env: { ...process.env, USERPROFILE: user.Home, LOCALAPPDATA: user.AllApps, ...variables } });
+        const app = new WindowsApp(running, spawn(helper, [], { stdio: ["pipe", "pipe", "inherit"] }), start,
+            startTime);
+        await app.Order("W", `${String(running.pid)}\n`);
+        await app.Settle();
+        return app;
+    }
+
+    /** ISystem. */
+    public async Evaluate(script: string): Promise<string> {
+        return (await this.Page()).Evaluate(script, false);
+    }
+
+    /** ISystem. */
+    public async EvaluateInApp(script: string): Promise<string> {
+        return (await this.Page()).Evaluate(script, true);
+    }
+
+    /** Brings the window to the front, where Windows can leave another program at the start. */
+    public async BringToFront(): Promise<void> {
+        await this.Order("F", "\n");
+    }
+
+    /** What Windows finds at each point of the screen, by the numbers that windows give to their parts. */
+    public async PartsAt(points: readonly (readonly [number, number])[]): Promise<readonly number[]> {
+        const answer = await this.Order("H", `${points.map(point => point.join(",")).join(" ")}\n`);
+        return answer.trim().split(" ").map(Number);
+    }
+
+    /** The kind of the window at the point of the screen. */
+    public KindAt(point: readonly [number, number]): Promise<string> {
+        return this.Order("N", `${point.join(",")}\n`);
+    }
+
+    /** Sets the scale of the display, in steps from the one that Windows recommends. */
+    public async SetDisplayScale(step: number): Promise<void> {
+        await this.Order("G", `${String(step)}\n`);
+    }
+
+    /** Turns the contrast theme of Windows on or off. */
+    public async SetContrast(isOn: boolean): Promise<void> {
+        await this.Order("V", `${String(Number(isOn))}\n`);
+    }
+
+    /** Opens the file that the pattern finds as soon as it exists, so that no program can rename or remove it. */
+    public async HoldFile(pattern: string): Promise<void> {
+        await this.Order("O", `${pattern}\n`);
+    }
+
+    /** Closes that file. */
+    public async LetGoOfFile(): Promise<void> {
+        await this.Order("X", "\n");
+    }
+
+    /** RunningApp. */
+    public async Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+        const answer = await this.Order("P", "\n");
+        return answer.split(";").filter(entry => entry !== "").map(entry => {
+            const [id, ...name] = entry.split(" ");
+            return { Id: Number(id), Name: name.join(" ") };
+        });
+    }
+
+    /** RunningApp. A message of Windows tells its text only through the interface for screen readers. */
+    public MessageText(): Promise<string> {
+        return LookFor("the text of the message", async () => {
+            const text = await this.Order("Q", "\n");
+            return text === "" ? null : text;
+        });
+    }
+
+    /** RunningApp. */
+    public IsRunning(id: number): boolean {
+        try {
+            return process.kill(id, 0);
+        } catch {
+            return false;
+        }
+    }
+
+    /** RunningApp. */
+    public async Hold(id: number, isHeld: boolean): Promise<void> {
+        await this.Order(isHeld ? "Z" : "Y", `${String(id)}\n`);
+    }
+
+    /** RunningApp. */
+    public Kill(): void {
+        this._page?.then(page => {
+            page.Close();
+        }, () => null);
+        this._helper.stdin?.end("K 0\n");
+    }
+
+    /** RunningApp. */
+    protected OrderOf(step: InputStep): string {
+        return OrderOfStep(step, key => _virtualKeys.get(key) ?? key.toUpperCase().charCodeAt(0));
+    }
+
+    /** RunningApp. */
+    protected Send(text: string): void {
+        this._helper.stdin?.write(text);
+    }
+
+    /** The page, once it answers. The first web view on a new machine has taken more than 20 seconds. */
+    private Page(): Promise<BrowserPage> {
+        this._page ??= LookFor("the page of the app", () => {
+            if (this.Process.exitCode !== null) {
+                throw new Error(`The app ended before its page opened, and wrote ${this.Output}`);
+            }
+
+            return PageAddress(this._given.User, this._startTime);
+        }, () => this.Output, 2 * Limits.Load).then(address => BrowserPage.Open(address, ReadPageScript()));
+        return this._page;
+    }
+}
