@@ -1,7 +1,7 @@
 # The settings of ls-lint for the names of all files and folders, as CODING_STANDARDS.md asks for them: PascalCase, but
 # snake_case for Python and shell scripts and Python packages, and kebab-case for GitHub workflows and for folders
-# outside the projects PalworldRandomizer.*. The names of C# files are left to the rule one-type-per-file and those of
-# TypeScript files to the lint.
+# outside the projects, which are PalworldRandomizer.* and the native part of the real-app tests. The names of C# files
+# are left to the rule one-type-per-file and those of TypeScript files to the lint.
 #
 # A key that starts with a dot is an extension, .dir stands for the folders and a lone dot for a file without an
 # extension. ls-lint judges a file by the entry of the nearest folder alone and by the most exact extension in it, and
@@ -70,6 +70,14 @@ ls:
     .github/checks/platform-tests/*:
         <<: *files
         .dir: *snake_case
+    # The Rust package, whose folders have the names of its modules.
+    .github/checks/real-app-tests/native:
+        <<: *files
+        .dir: regex:(?:native|[A-Z][A-Za-z0-9]*)
+    .github/checks/real-app-tests/native/.cargo:
+        <<: *files
+        .dir: regex:\.cargo
+        .toml: regex:config
     PalworldRandomizer.*:
         <<: *files
         .dir: regex:(?:PalworldRandomizer\.)?[A-Z][A-Za-z0-9]*

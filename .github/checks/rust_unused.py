@@ -1,10 +1,11 @@
-# Usage: python -B .github/checks/rust_unused.py <package> <target folder>, with the packages of rust_syntax.py from
-# PyPI on the PYTHONPATH.
+# Usage: python -B .github/checks/rust_unused.py <package> <target folder> [target], with the packages of
+# rust_syntax.py from PyPI on the PYTHONPATH. The target is the system for which Cargo checks the package, by default
+# the one that the check runs on.
 # Fails when nothing uses a private field, constant or static of the Rust package in the folder. These names start with
 # an underscore, and the Rust compiler reports no unused name that does. So the check copies the package to a folder
 # beside it, where the relative paths of the package still lead to the same files, puts PREFIX before each such name in
 # the Rust files of the copy and has Cargo check the copy, whose settings fail on a warning. The compiler then reports
-# each of these names that nothing uses, on the system that the check runs on.
+# each of these names that nothing uses on that system.
 #
 # Tree-sitter finds the declared names and each place that holds one: an identifier, those in the arguments of a macro
 # included, or a word of a string, because a format string such as "{_name}" reads a constant. Another string that
@@ -55,7 +56,8 @@ def rename(file, names):
 
 # Has Cargo check the copy of the package, and exits with 1 when it reports a name that nothing uses.
 def main():
-    package, target = (pathlib.Path(argument).resolve() for argument in sys.argv[1:])
+    package, target = (pathlib.Path(argument).resolve() for argument in sys.argv[1:3])
+    system = [f"--target={name}" for name in sys.argv[3:]]
 
     with tempfile.TemporaryDirectory(dir=package.parent, prefix=f"{package.name}.") as copy:
         shutil.copytree(package, copy, dirs_exist_ok=True)
@@ -68,7 +70,7 @@ def main():
         for file in files:
             rename(file, names)
         print(f"{len(names)} private names in {len(files)} Rust files checked.", flush=True)
-        check = subprocess.run(["cargo", "check", "--release", "--locked", "--target-dir", target], cwd=copy)
+        check = subprocess.run(["cargo", "check", "--release", "--locked", "--target-dir", target, *system], cwd=copy)
 
     if check.returncode:
         fail(f"Cargo rejects the copy of {package.name}, in which {PREFIX}_name stands for each private _name. Delete "

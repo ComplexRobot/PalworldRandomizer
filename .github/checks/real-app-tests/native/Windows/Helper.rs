@@ -1,0 +1,186 @@
+//! The program beside the app. It also has a window from which the driver drags. The driver reaches the page by itself,
+//! over the protocol of the browser.
+
+use crate::Answer::{Answer, Nothing};
+use crate::Clock::LookPause;
+use crate::DragOffer::DragOffer;
+use crate::Driver::Driver;
+use crate::InputStep::InputStep;
+use crate::Order::Order;
+use crate::Point::ReadPoint;
+use crate::Windows::AppWindows::AppWindows;
+use crate::Windows::DragSource::DragSource;
+use crate::Windows::HelperOrder::HelperOrder;
+use crate::Windows::Process::Process;
+use crate::Windows::Relative::{FamilyOf, Relative};
+use crate::Windows::Window::{Ask, Describe, KindOf, WindowAt};
+use crate::Windows::{HeldFile, Input, Machine};
+use std::error::Error;
+use std::fs::File;
+use std::io::{Stdout, stdin, stdout};
+use std::sync::Arc;
+use std::thread;
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+use windows::Win32::UI::WindowsAndMessaging::WM_NCHITTEST;
+
+/// The most milliseconds of the wait for a window that tells its part at a point.
+const _partWait: u32 = 1000;
+
+/// The bits of half of a value that a message carries.
+const _half: i32 = 0xFFFF;
+
+/// The number of those bits.
+const _halfBits: i32 = 16;
+
+/// The app of the helper.
+struct App {
+    /// Its number.
+    pub Number: u32,
+    /// Its process, which stays open, so that no other one gets the number.
+    pub Process: Process,
+    /// Its windows.
+    pub Windows: Arc<AppWindows>,
+}
+
+impl App {
+    /// The app and the processes that it started.
+    fn Family(&self) -> windows::core::Result<Vec<Relative>> {
+        FamilyOf(self.Number, &self.Process)
+    }
+}
+
+/// What the helper has at hand.
+struct Helper {
+    /// The connection to the driver.
+    _driver: Arc<Driver<Stdout>>,
+    /// The app, once the driver named it.
+    _app: Option<App>,
+    /// The window of the drags, once the driver asked for it.
+    _source: Option<DragSource>,
+    /// The file that no program can rename or remove.
+    _heldFile: Option<File>,
+}
+
+/// Follows the orders of the driver until it ends.
+pub fn Run() -> Result<(), Box<dyn Error>> {
+    // SAFETY: The program has no window yet, whose scale the call could change.
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
+    }
+
+    Machine::ShowWindowsInDrags()?;
+    let mut helper = Helper {
+        _driver: Arc::new(Driver::New(stdout())),
+        _app: None,
+        _source: None,
+        _heldFile: None,
+    };
+    let mut reader = stdin().lock();
+
+    while let Some(order) = Order::<HelperOrder>::Read(&mut reader)? {
+        let answer = helper.Obey(&order);
+        helper._driver.Answer(order.Number, answer);
+    }
+
+    Ok(())
+}
+
+impl Helper {
+    /// Does what the order asks for.
+    fn Obey(&mut self, order: &Order<HelperOrder>) -> Answer {
+        let rest = order.Rest.as_str();
+
+        match order.Kind {
+            HelperOrder::Watch => self.Watch(rest.parse()?)?,
+            HelperOrder::SendInput => Input::Send(&InputStep::ReadAll(rest)?)?,
+            HelperOrder::ShowSource => self.ShowSource(rest)?,
+            HelperOrder::HoldFile => {
+                let (file, name) = HeldFile::HoldFile(rest)?;
+                self._heldFile = Some(file);
+                return Ok(name);
+            }
+            HelperOrder::ReleaseFile => self._heldFile = None,
+            HelperOrder::SetContrast => Machine::SetContrast(rest == "1")?,
+            HelperOrder::SetScale => return Ok(Machine::SetScaleOfDisplay(rest.parse()?)?.to_string()),
+            HelperOrder::StopProcess => Process::Hold(rest.parse()?, true)?,
+            HelperOrder::ContinueProcess => Process::Hold(rest.parse()?, false)?,
+            HelperOrder::TellParts => return PartsAt(rest),
+            HelperOrder::TellKind => return Ok(KindOf(WindowAt(ReadPoint(rest)?))),
+            HelperOrder::ListProcesses => {
+                let family = self.App()?.Family()?;
+                return Ok(family
+                    .iter()
+                    .skip(1)
+                    .map(Relative::Describe)
+                    .collect::<Result<_, _>>()?);
+            }
+            // One of the processes can have ended by itself meanwhile.
+            HelperOrder::EndProcesses => self.App()?.Family()?.iter().for_each(|relative| {
+                Process::End(relative.Number).unwrap_or_default();
+            }),
+            HelperOrder::Settle => self.App()?.Windows.Settle()?,
+            HelperOrder::SelectFile => self.App()?.Windows.SelectFile(rest)?,
+            HelperOrder::ChooseType => self.App()?.Windows.ChooseType(rest)?,
+            HelperOrder::ClickButton => self.App()?.Windows.ClickButton(rest)?,
+            HelperOrder::ReadMessage => return Ok(self.App()?.Windows.MessageText()?),
+            HelperOrder::ListAbove => return Ok(self.App()?.Windows.Above()?),
+            HelperOrder::Minimize => self.App()?.Windows.Minimize()?,
+            HelperOrder::Restore => self.App()?.Windows.Restore()?,
+            HelperOrder::BringToFront => self.App()?.Windows.BringToFront()?,
+        }
+
+        Ok(Nothing.to_owned())
+    }
+
+    /// The app that the driver named.
+    fn App(&self) -> Result<&App, Box<dyn Error>> {
+        Ok(self._app.as_ref().ok_or("The driver named no app.")?)
+    }
+
+    /// Tells the driver of the windows of the process from now on.
+    fn Watch(&mut self, process: u32) -> Result<(), Box<dyn Error>> {
+        let windows = Arc::new(AppWindows::New(process, Arc::clone(&self._driver)));
+        let looking = Arc::clone(&windows);
+        self._app = Some(App {
+            Number: process,
+            Process: Process::Open(process)?,
+            Windows: windows,
+        });
+        thread::spawn(move || {
+            loop {
+                if let Err(failure) = looking.Look() {
+                    eprintln!("The helper cannot look at the windows: {failure}");
+                }
+
+                thread::sleep(LookPause);
+            }
+        });
+        Ok(())
+    }
+
+    /// Shows the window of the drags with the offer, or hides it.
+    fn ShowSource(&mut self, offer: &str) -> Result<(), Box<dyn Error>> {
+        let offer = DragOffer::Read(offer)?;
+        let source = match self._source.take() {
+            Some(source) => source,
+            None => DragSource::Start(Arc::clone(&self._driver))?,
+        };
+        self._source.insert(source).Show(offer)
+    }
+}
+
+/// The windows at the points, each on a line: the part there, by the code that the window gives to Windows, and what
+/// the window is.
+fn PartsAt(points: &str) -> Answer {
+    points
+        .split_whitespace()
+        .map(|text| {
+            let (left, top) = ReadPoint(text)?;
+            let place = (top & _half) << _halfBits | (left & _half);
+            let window = WindowAt((left, top));
+            let part = Ask(window, WM_NCHITTEST, 0, place as isize, _partWait);
+            let part = part.ok_or_else(|| format!("The window at {text} tells nothing: {}", Describe(window)))? as i32;
+            Ok(format!("{part}\t{}\n", Describe(window)))
+        })
+        .collect()
+}

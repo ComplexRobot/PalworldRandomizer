@@ -93,8 +93,7 @@ def publish_steps(system: str) -> list[Step]:
     ]
 
 
-# The steps that check the Rust code of the app, and the cases of one of these checks, with the variable of the Python
-# packages.
+# The steps that check the Rust code of the app, with the variable of the Python packages.
 def rust_steps(packages: dict[str, str]) -> list[Step]:
     return [
         Step("Rust lint", ["cargo", "clippy", "--release", "--locked", "--target-dir", f"../{RUST_TARGET}"],
@@ -102,8 +101,6 @@ def rust_steps(packages: dict[str, str]) -> list[Step]:
         Step("Unused private Rust names",
             [PYTHON, "-B", f"{CHECKS}/rust_unused.py", DESKTOP_HOST, RUST_TARGET], needs_all=True,
             environment=packages),
-        Step("Unused private Rust names passing and failing cases", [BASH, f"{CHECKS}/rust_unused_cases.sh", PYTHON],
-            systems=(LINUX,), environment=packages),
     ]
 
 

@@ -2,6 +2,7 @@
 RENDERER = "PalworldRandomizer.DomRenderer"
 DESKTOP_HOST = "PalworldRandomizer.Desktop"
 CHECKS = ".github/checks"
+NATIVE_PART = f"{CHECKS}/real-app-tests/native"
 NPM_LOCKFILE = f"{RENDERER}/package-lock.json"
 LICENSE = "LICENSE"
 CSHARP = (".cs",)

@@ -18,8 +18,8 @@ indent_size = 2
 [PalworldRandomizer.DomRenderer/package-lock.json]
 max_line_length = off
 
-# The lockfile that Cargo writes for PalworldRandomizer.Desktop, whose indentation no check judges
-[PalworldRandomizer.Desktop/Cargo.lock]
+# The lockfiles that Cargo writes, whose indentation no check judges
+[Cargo.lock]
 indent_style = unset
 indent_size = unset
 

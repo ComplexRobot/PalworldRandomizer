@@ -3,16 +3,18 @@
 # once for each case, as planted_cases.py runs them. Most cases add code to the end of RUST_FILE. A failing case names
 # each line that a rule reports, and a report of another line fails it. The code is only parsed, so it calls functions
 # that do not exist.
+import rust_modules
 import rust_rules
-from file_kinds import DESKTOP_HOST
+from file_kinds import CHECKS, DESKTOP_HOST, NATIVE_PART, RUST
 from planted_cases import RUST_FILE, Case, clean_tree, planted_code, python_command, replace, run_cases
 from report import at_line
-from text_files import read
+from text_files import files_of, read
 
 SYSTEM_DISK = f"{DESKTOP_HOST}/SystemDisk.rs"
 DISK = f"{DESKTOP_HOST}/IDisk.rs"
 SPLASH = f"{DESKTOP_HOST}/ISplash.rs"
 MAIN = f"{DESKTOP_HOST}/main.rs"
+RUST_TESTS = f"{CHECKS}/rust-tests"
 DISK_USE = "use crate::IDisk::IDisk;"
 STD_USE = "use std::error::Error;"
 
@@ -502,7 +504,15 @@ def at_code(path, code, text):
     return at_line(path, number, text)
 
 
-# The cases of the cycles between modules, in which SystemDisk.rs depends on IDisk.rs and main.rs on both.
+# The case of a crate whose root ROOTS of rust_modules.py does not name, with a report of each of its files.
+def outside_case():
+    paths = [path for path in files_of("Rust", RUST) if path.startswith(f"{RUST_TESTS}/")]
+    return Case("Rust files outside of each crate", False, [replace(rust_modules.__file__, '"HostTests.rs", ', "")],
+        [at_line(path, 1, "neither its folder nor one above it holds the root of a crate") for path in paths])
+
+
+# The cases of the cycles between modules, in which SystemDisk.rs depends on IDisk.rs and main.rs on both. In the tests
+# of the desktop host, ProgramFileTests.rs depends on MadeUpDisk.rs, and that on IDisk.rs in the folder of the host.
 def cycle_cases():
     disk_line = at_code(SYSTEM_DISK, DISK_USE, "SystemDisk depends on IDisk")
     return [
@@ -517,6 +527,17 @@ def cycle_cases():
         planted("A module in a cycle with the root of its crate", "fn Planted() {\n    Show(crate::OpenWindow);\n}",
             {2: "SystemDisk depends on crate"}, SYSTEM_DISK,
             [at_code(MAIN, "SystemDisk::SystemDisk", "crate depends on SystemDisk")]),
+        planted("Two modules in a cycle in a crate deeper in the repo",
+            "fn Planted() {\n    Show(crate::LastTold::LastTold);\n}", {2: "Driver depends on LastTold"},
+            f"{NATIVE_PART}/Driver.rs", [at_code(f"{NATIVE_PART}/LastTold.rs", "use crate::Driver::Driver;",
+                "LastTold depends on Driver")]),
+        planted("Two modules in a cycle in the tests of the desktop host",
+            "fn Planted() {\n    Show(crate::ProgramFileTests::Find);\n}",
+            {2: "MadeUpDisk depends on ProgramFileTests"}, f"{RUST_TESTS}/MadeUpDisk.rs",
+            [at_code(f"{RUST_TESTS}/ProgramFileTests.rs", "use crate::MadeUpDisk::MadeUpDisk;",
+                "ProgramFileTests depends on MadeUpDisk")]),
+        planted("A root that names a module, which names one from the folder of another crate",
+            "fn Planted() {\n    Show(crate::MadeUpDisk::MadeUpDisk);\n}", {}, f"{RUST_TESTS}/HostTests.rs"),
     ]
 
 
@@ -529,6 +550,7 @@ def cases():
         *[planted(name, code, reports) for name, (code, reports) in FAULTS.items()],
         Case("An empty line between two uses", False, [replace(SYSTEM_DISK, STD_USE, f"\n{STD_USE}")],
             [at_line(SYSTEM_DISK, std_line + 1, "use apart from the use above it")]),
+        outside_case(),
         *cycle_cases(),
     ]
 

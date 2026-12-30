@@ -65,6 +65,8 @@ RULES = [
         "Bind a name to each element, as in let (first, second) = pair."),
     Rule(in_each(rust_bindings.named_closure), "named closures that read no variable around them",
         "Write a function."),
+    Rule(rust_modules.outside_crate, "Rust files outside of each crate",
+        "Name the file at the root of their crate in ROOTS of rust_modules.py."),
     Rule(rust_modules.module_cycle, "dependencies in a cycle of modules",
         "Move what both modules need into a module that depends on neither."),
 ]

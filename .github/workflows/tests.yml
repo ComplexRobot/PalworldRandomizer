@@ -507,9 +507,83 @@ jobs:
         if: ${{ !cancelled() }}
         working-directory: PalworldRandomizer.Desktop
         run: bash ../.github/checks/crate_faults.sh
+      - name: Unused crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: &native-part .github/checks/real-app-tests/native
+        run: cargo shear --locked --deny-warnings
+      - name: Licenses of the crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: *native-part
+        run: cargo deny --locked --config ../../../../PalworldRandomizer.Desktop/deny.toml check licenses
+      - name: Known faults of the crates of the native part
+        if: ${{ !cancelled() }}
+        working-directory: *native-part
+        run: bash ../../crate_faults.sh
       - name: Rust crates passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/crates_cases.sh
+  native-part:
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    name: Native part of the real-app tests on ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+          - name: Linux
+            os: ubuntu-latest
+          # An Intel Mac, on which Safari is tested. Its files do not go into the desktop app, which runs only on a Mac
+          # with an Apple chip.
+          - name: macOS
+            os: macos-26-intel
+    steps:
+      - *checkout
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - &download-native-crates
+        name: "Prepare: download the crates of the native part"
+        timeout-minutes: 5
+        working-directory: *native-part
+        run: cargo fetch --locked
+      - name: Compile the native part
+        run: bash .github/checks/real-app-tests/native_part.sh .build/native-part
+      - name: Upload the native part for the tests
+        uses: actions/upload-artifact@v7
+        with:
+          name: native-part-${{ runner.os }}
+          path: .build/native-part
+          if-no-files-found: error
+          retention-days: 7
+  native-part-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    name: Rust lint of the native part
+    env:
+      PYTHONPATH: ${{ github.workspace }}/.build/python-packages
+    steps:
+      - *checkout
+      - name: "Prepare: install the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
+      - name: "Prepare: install the Python packages from PyPI"
+        timeout-minutes: 5
+        run: python3 -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        env:
+          PACKAGES: tree-sitter tree-sitter-rust
+      - name: "Prepare: install the Rust targets of the other systems"
+        timeout-minutes: 5
+        run: rustup target add aarch64-apple-darwin x86_64-pc-windows-msvc
+      - *download-native-crates
+      - name: Lint the native part for each system
+        run: bash .github/checks/native_part_lint.sh
+      # They need the Rust target of another system, which this job has.
+      - name: Unused private Rust names passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/rust_unused_cases.sh python3
   text-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -1,12 +1,16 @@
-# Usage: bash .github/checks/rust_unused_cases.sh <Python>, with Tree-sitter and its grammar of Rust on the PYTHONPATH.
-# Runs rust_unused.py once for each case below, on a Rust package of the case's own under $RUNNER_TEMP/rust-unused-cases
-# that needs no crate and has the Cargo settings of the desktop host, and keeps each run's log apart:
+# Usage: bash .github/checks/rust_unused_cases.sh <Python>, with Tree-sitter and its grammar of Rust on the PYTHONPATH
+# and the Rust target in windows below. Runs rust_unused.py once for each case below, on a Rust package of the case's
+# own under $RUNNER_TEMP/rust-unused-cases that needs no crate and has the Cargo settings of the desktop host, and keeps
+# each run's log apart:
 # - a constant, a static, an associated constant and a field that nothing uses fail, each with its line once, although
 #   another type has a field of the same name that the code reads;
-# - private names that only the arguments of a macro, a format string or a pattern use pass.
+# - private names that only the arguments of a macro, a format string or a pattern use pass;
+# - with Windows as the target, a constant that only its code uses passes, and one that only Linux uses fails.
 # Prints each run's log and each case that did not end as it must, and exits 1 when there was one.
 set -uo pipefail
 python="$1"
+windows=x86_64-pc-windows-msvc
+target=()
 cases_folder="$RUNNER_TEMP/rust-unused-cases"
 checked=rust_unused.py
 rm -rf "$cases_folder"
@@ -32,7 +36,7 @@ non_snake_case = "allow"
 non_upper_case_globals = "allow"
 MANIFEST
     cargo generate-lockfile --offline --manifest-path "$package/Cargo.toml"
-    check_command=("$python" -B .github/checks/rust_unused.py "$package" "$cases_folder/target")
+    check_command=("$python" -B .github/checks/rust_unused.py "$package" "$cases_folder/target" "${target[@]}")
     judge_run "$name" "$expected" "$@"
 }
 
@@ -77,6 +81,20 @@ fn main() {
     let sum = Sum { _left: _start, _right: 2 };
     let Sum { _left: left, .. } = sum;
     println!("{_label} {{}} {left:>_width$} {}", sum._right);
+}
+RUST
+
+target=("$windows")
+run_case "Private names on another system" fail "2 private names in 1 Rust files checked." \
+    'warning: constant `private_onLinux` is never used' <<'RUST'
+const _onLinux: u32 = 1;
+const _onWindows: u32 = 2;
+
+fn main() {
+    #[cfg(target_os = "linux")]
+    println!("{_onLinux}");
+    #[cfg(windows)]
+    println!("{_onWindows}");
 }
 RUST
 
