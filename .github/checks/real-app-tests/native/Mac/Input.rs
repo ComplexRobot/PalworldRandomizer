@@ -39,7 +39,7 @@ const _option: u32 = 58;
 /// The key Control.
 const _control: u32 = 59;
 
-/// A key that no keyboard of a Mac has and no program knows. Its release marks a place among the input.
+/// The key F20, with which the app does nothing. Its release marks a place among the input.
 const _markKey: u16 = 90;
 
 /// Sends input where that of a mouse and a keyboard enters the system.

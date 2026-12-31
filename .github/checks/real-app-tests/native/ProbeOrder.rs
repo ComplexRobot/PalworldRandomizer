@@ -15,9 +15,14 @@ pub(crate) enum ProbeOrder {
     #[serde(rename = "I")]
     SendInput,
     /// Waits until the main thread of the app handled all input before it, and a window that the pointer could have
-    /// moved rests. Fails when that takes too long. The page can still have work to do. On macOS it fails too while a
-    /// file dialog has the keyboard, because macOS shows that in a process of its own, which takes the keys. The chosen
-    /// file in the state then tells that a key arrived.
+    /// moved rests. Fails when that takes too long. The page can still have work to do.
+    ///
+    /// On macOS this holds only while the button is up. While it is down, the order waits until the window server took
+    /// the input, and until a moved window rests, but the app may still have to take the last input. It then waits
+    /// without a limit while the main thread hangs.
+    ///
+    /// On macOS it also fails while a file dialog has the keyboard, because macOS shows that in a process of its own,
+    /// which takes the keys. The chosen file in the state then tells that a key arrived.
     #[serde(rename = "S")]
     Settle,
     /// Selects the file of the path in the open dialog.
