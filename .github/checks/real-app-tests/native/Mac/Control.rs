@@ -41,6 +41,11 @@ impl Control {
         Ok(self.Read::<CFString>(name)?.map(|text| text.to_string()))
     }
 
+    /// The text that the control shows as its value.
+    pub(super) fn Value(&self) -> Result<Option<String>, Box<dyn Error>> {
+        self.Text("AXValue")
+    }
+
     /// Whether the attribute is true.
     pub(super) fn IsTrue(&self, name: &str) -> Result<bool, Box<dyn Error>> {
         Ok(self.Read::<CFBoolean>(name)?.is_some_and(|value| value.as_bool()))

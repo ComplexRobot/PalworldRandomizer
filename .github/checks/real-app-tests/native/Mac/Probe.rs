@@ -1,13 +1,14 @@
 //! The probe in the app on macOS.
 
 use crate::Answer::{Answer, Nothing};
-use crate::Clock::{LookPause, Repeat};
+use crate::Clock::Repeat;
 use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::Mac::Control::Control;
 use crate::Mac::Input::Input;
 use crate::Mac::MacWindowState::{MacWindowState, PlacesOf};
+use crate::Mac::MainTimer::RepeatOnMain;
 use crate::Mac::Marks::Marks;
 use crate::Order::Order;
 use crate::Point::ReadPoint;
@@ -23,8 +24,7 @@ use objc2_app_kit::{
     NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification,
 };
 use objc2_foundation::{
-    NSError, NSNotification, NSNotificationCenter, NSNotificationName, NSRunLoop, NSRunLoopCommonModes, NSString,
-    NSTimer, ns_string,
+    NSError, NSNotification, NSNotificationCenter, NSNotificationName, NSString, ns_string,
 };
 use objc2_web_kit::{WKContentWorld, WKWebView};
 use std::cell::{Cell, RefCell};
@@ -101,14 +101,7 @@ impl Probe {
         Hear(&probe, entered, |probe| probe._isFullScreen.set(true));
         Hear(&probe, left, |probe| probe._isFullScreen.set(false));
         let looking = Arc::clone(&probe);
-        let look = RcBlock::new(move |_: NonNull<NSTimer>| looking.get_on_main(Self::Look));
-
-        // SAFETY: The block stays on the main thread, whose loop alone gets the timer.
-        unsafe {
-            let timer = NSTimer::timerWithTimeInterval_repeats_block(LookPause.as_secs_f64(), true, &look);
-            NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
-        }
-
+        RepeatOnMain(move || looking.get_on_main(Self::Look));
         let marks = Marks::Hear()?;
         let beside = Arc::clone(&probe);
         Listen(

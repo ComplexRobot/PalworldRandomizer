@@ -2,11 +2,11 @@
 //! `DragOffer` on each line, also during a drag, which then ends without an effect, and tells the words of
 //! `SourceWord`. An order that comes before the word of the last one takes its place.
 
-use crate::Clock::LookPause;
 use crate::DragOffer::DragOffer;
 use crate::InputStep::InputStep;
 use crate::Mac::Input::Input;
 use crate::Mac::MacWindowState::{IsOnScreen, PlacesOf};
+use crate::Mac::MainTimer::RepeatOnMain;
 use crate::SourceWord::SourceWord;
 use block2::RcBlock;
 use dispatch2::{MainThreadBound, run_on_main};
@@ -18,13 +18,10 @@ use objc2_app_kit::{
     NSDraggingItem, NSDraggingSession, NSDraggingSource, NSEvent, NSFloatingWindowLevel, NSImage, NSPanel,
     NSPasteboardWriting, NSRectFill, NSScreen, NSView, NSWindowOcclusionState, NSWindowStyleMask,
 };
-use objc2_foundation::{
-    NSArray, NSObjectProtocol, NSPoint, NSRect, NSRunLoop, NSRunLoopCommonModes, NSSize, NSString, NSTimer, NSURL,
-};
+use objc2_foundation::{NSArray, NSObjectProtocol, NSPoint, NSRect, NSSize, NSString, NSURL};
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::io::{self, stdin};
-use std::ptr::NonNull;
 use std::sync::Arc;
 use std::thread;
 
@@ -208,14 +205,7 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     app.setActivationPolicy(NSApplicationActivationPolicy::Accessory);
     let window = Arc::new(MainThreadBound::new(MakeWindow(thread), thread));
     let looking = Arc::clone(&window);
-    let look = RcBlock::new(move |_: NonNull<NSTimer>| looking.get_on_main(|(_, view)| view.Look()));
-
-    // SAFETY: The block stays on the main thread, whose loop alone gets the timer.
-    unsafe {
-        let timer = NSTimer::timerWithTimeInterval_repeats_block(LookPause.as_secs_f64(), true, &look);
-        NSRunLoop::mainRunLoop().addTimer_forMode(&timer, NSRunLoopCommonModes);
-    }
-
+    RepeatOnMain(move || looking.get_on_main(|(_, view)| view.Look()));
     thread::spawn(move || {
         let taken = stdin().lines().try_for_each(|line| {
             let line = line?;

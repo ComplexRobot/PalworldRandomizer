@@ -173,5 +173,5 @@ fn ChosenFile(safari: &Control) -> Result<Option<String>, Box<dyn Error>> {
     let Some(entry) = list.Parts("AXSelectedChildren")?.into_iter().next() else {
         return Ok(None);
     };
-    entry.FindPart(|part| Ok(part.Text("AXValue")?.filter(|name| name.contains('.'))))
+    entry.FindPart(|part| Ok(part.Value()?.filter(|name| name.contains('.'))))
 }

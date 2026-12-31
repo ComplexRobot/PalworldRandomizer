@@ -20,26 +20,26 @@ const _limit: Duration = Duration::from_secs(10);
 const _lookPause: Duration = Duration::from_millis(100);
 
 /// Presses Don't Allow on each such alert of the process that shows the alerts of macOS, until none is left. Passes
-/// without an alert, and fails when macOS does not tell in time whether one shows.
+/// without an alert, and when the process ended, which it does after its last alert at times. Fails when a process that
+/// runs does not tell in time whether an alert shows.
 pub fn Refuse(process: i32) -> Result<(), Box<dyn Error>> {
     let program = Control::OfProcess(process);
     let start = Instant::now();
 
     loop {
-        let refused = RefuseOne(&program);
-
-        if matches!(refused, Ok(false)) {
-            return Ok(());
-        }
-
-        // The process ends after its last alert at times.
-        if refused.is_err() && NSRunningApplication::runningApplicationWithProcessIdentifier(process).is_none() {
-            return Ok(());
-        }
+        let reason = match RefuseOne(&program) {
+            Ok(false) => return Ok(()),
+            // AppKit knows this process as long as it runs.
+            Err(failure) if NSRunningApplication::runningApplicationWithProcessIdentifier(process).is_none() => {
+                println!("No alert is left, because the process {process} of the alerts ended. {failure}");
+                return Ok(());
+            }
+            Ok(true) => "The alert about local networks stays on the screen.".into(),
+            Err(failure) => failure,
+        };
 
         if start.elapsed() > _limit {
-            refused?;
-            return Err("The alert about local networks stays on the screen.".into());
+            return Err(reason);
         }
 
         sleep(_lookPause);
@@ -65,6 +65,6 @@ fn RefuseOne(program: &Control) -> Result<bool, Box<dyn Error>> {
 
 /// Whether the window holds the text of the alert.
 fn IsAlert(window: &Control) -> Result<bool, Box<dyn Error>> {
-    let text = window.FindPart(|part| Ok(part.Text("AXValue")?.filter(|text| text.contains(_alertText))))?;
+    let text = window.FindPart(|part| Ok(part.Value()?.filter(|text| text.contains(_alertText))))?;
     Ok(text.is_some())
 }
