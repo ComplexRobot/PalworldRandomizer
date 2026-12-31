@@ -140,7 +140,10 @@ export class CheckRunner {
         const attempt = await this.Try(check, stage, shared);
 
         if (attempt.Outcome === null && shared.IsOpen) {
-            await shared.NewPage().catch((error: unknown) => {
+            // The page can open a new app, whose errors belong to this try too.
+            await this._late.Follow(attempt, async () => {
+                await shared.NewPage();
+            }).catch((error: unknown) => {
                 this._late.Add([attempt], `no new page after it: ${InWords(error)}`);
             });
         }

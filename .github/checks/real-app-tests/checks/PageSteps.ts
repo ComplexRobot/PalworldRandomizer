@@ -22,10 +22,13 @@ export const GameVersion = "1.2.3.4";
 /** The version of the game in the later made-up archive. */
 export const LaterVersion = "1.2.4.5";
 
+/** The button of the first row that shows Setup. */
+const _setupButton = ".strip-end button:last-child";
+
 /** Shows Setup, which has the files and the form of dates. */
 export async function OpenSetup(app: App): Promise<void> {
     if (await app.Page(() => probe.All("[data-game-file]").length) === 0) {
-        await app.Click(".strip-end button:last-child");
+        await app.Click(_setupButton);
         await app.Until("Setup", () => probe.All("[data-game-file]").length > 0);
     }
 }
@@ -137,4 +140,9 @@ export async function TestAgain(app: App): Promise<void> {
 /** The width and the height of the screen that the panels of the system leave free, in pixels. */
 export function FreeScreen(app: App): Promise<readonly [number, number]> {
     return app.Page(() => [screen.availWidth * devicePixelRatio, screen.availHeight * devicePixelRatio] as const);
+}
+
+/** Shows Setup with a script, for an app that gets no input. */
+export function PressSetupButton(app: App): Promise<void> {
+    return PressInPage(app, _setupButton);
 }

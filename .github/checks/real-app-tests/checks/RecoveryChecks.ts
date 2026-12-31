@@ -1,5 +1,6 @@
-// Each check ends, stops or blocks a real process or folder. A test of the logic has one process, so it cannot show
-// that the host notices a page that hangs, brings a new app up and leaves nothing behind.
+// Each check ends, stops or blocks a real process or folder. The tests of the logic start the .NET program, but none of
+// them has the host or the web view, so they cannot show that the host notices a page that hangs, brings a new app up
+// and leaves nothing behind.
 import Assert from "node:assert/strict";
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import Path from "node:path";
@@ -14,7 +15,7 @@ import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
-import { GameVersion, LoadedStatus, PressInPage, WaitForStatus, WaitForToast } from "./PageSteps.ts";
+import { GameVersion, LoadedStatus, PressSetupButton, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -223,7 +224,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             running.Process.stderr?.destroy();
             const app = new App(running);
             await app.Window("the page over the splash", state => state.IsPageInPlace, Limits.Load);
-            await PressInPage(app, ".strip-end button:last-child");
+            await PressSetupButton(app);
             // The version comes from the .NET program, which so has to run on the .NET of the computer.
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await LookFor("both errors in the error log", () =>

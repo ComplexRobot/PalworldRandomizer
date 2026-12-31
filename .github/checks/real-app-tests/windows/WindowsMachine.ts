@@ -34,8 +34,8 @@ export class WindowsMachine implements IMachine {
     /** IMachine. WebView2 opens on no other desktop than that of the user, so nothing can hide an app. */
     public readonly HidesApps = false;
 
-    /** IMachine. */
-    public readonly Notes: string[] = [];
+    /** What Notes gives. */
+    private readonly _notes: string[] = [];
 
     /** The program of the app. */
     private readonly _program: string;
@@ -48,6 +48,11 @@ export class WindowsMachine implements IMachine {
         this._program = program;
         this._helper = Path.join(tools, "Helper.exe");
         this.Source = new WindowsHelper(this._helper);
+    }
+
+    /** IMachine. */
+    public get Notes(): readonly string[] {
+        return this._notes;
     }
 
     /** IMachine. */
@@ -98,7 +103,7 @@ export class WindowsMachine implements IMachine {
         if (_popupKinds.some(kind => above.includes(kind))) {
             const note = `The driver replaced the Explorer of Windows, which covered the app: ${above}`;
             console.log(note);
-            this.Notes.push(note);
+            this._notes.push(note);
             await this.RenewExplorer();
         }
 

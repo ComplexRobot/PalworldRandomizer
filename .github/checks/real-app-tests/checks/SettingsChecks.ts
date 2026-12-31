@@ -3,6 +3,7 @@
 import Assert from "node:assert/strict";
 import { mkdirSync, renameSync, rmdirSync } from "node:fs";
 import Path from "node:path";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { RandomizerSettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Randomizer/RandomizerFiles.ts";
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import type { App } from "../driver/App.ts";
@@ -142,7 +143,7 @@ export const SettingsChecks: readonly ICheck[] = [
             user.KeepSettings(_files.Setup, "{");
             const app = await stage.Start(user);
             await WaitForToast(app, "Settings could not be read");
-            await WaitForToast(app, "Pal-Windows.pak is missing");
+            await WaitForToast(app, `${DiskName("Archive")} is missing`);
             await LookFor("the error in the error log", () =>
                 user.ErrorLog.includes(`${_files.Setup} could not be read.`));
             Assert.equal(user.RawSettings(_files.Setup), "{", "the damaged file");

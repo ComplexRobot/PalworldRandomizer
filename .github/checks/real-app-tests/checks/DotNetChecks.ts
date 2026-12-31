@@ -12,7 +12,7 @@ import type { RunningApp } from "../driver/RunningApp.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { CopyDotNet, InstallDotNet, InstalledDotNets, LibraryIn } from "./DotNetFiles.ts";
-import { GameVersion, LoadedStatus, PressInPage, WaitForStatus, WaitForToast } from "./PageSteps.ts";
+import { GameVersion, LoadedStatus, PressInPage, PressSetupButton, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
@@ -190,13 +190,21 @@ export const DotNetChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             truncateSync(LibraryIn(InstallDotNet(user, "damaged"), _emptyLibrary));
-            const app = await stage.Start(user, WithoutComputerDotNet(user));
-            await LookFor("the damage in the error log", () => user.ErrorLog.includes(`${_emptyLibrary} changed.`),
-                () => user.ErrorLog, Limits.Load);
-            await PressInPage(app, ".strip-end button:last-child");
-            await app.UntilFor(_installLimit, "the installation with the share of its download on Setup", () =>
+            const running = await stage.Launch(user, WithoutComputerDotNet(user));
+            const app = await stage.Use(running);
+            await PressSetupButton(app);
+            // Setup shows the share only during the download, which can end before the driver sees the error log.
+            const share = app.UntilFor(_installLimit, "the installation with the share of its download on Setup", () =>
                 probe.All(".dotnet-title").length > 0
                 && probe.All(".setup-section progress").some(bar => bar.hasAttribute("value")));
+            const end = running.Phase("AppAnswered", 1, _installLimit).then(async () => {
+                // The page answers this after it told the share, when it showed one.
+                await app.Page(() => null);
+                throw new Error("the new .NET ran before Setup showed the share of its download");
+            });
+            await Promise.race([share, end]);
+            await LookFor("the damage in the error log", () => user.ErrorLog.includes(`${_emptyLibrary} changed.`),
+                () => user.ErrorLog, Limits.Load);
         },
     },
     {
@@ -228,7 +236,7 @@ export const DotNetChecks: readonly ICheck[] = [
             }
 
             await PressInPage(app, ".close-toast");
-            await PressInPage(app, ".strip-end button:last-child");
+            await PressSetupButton(app);
             await WaitForStatus(app, "Waiting for .NET, which tests the files.");
             CopyDotNet(variables.DOTNET_ROOT ?? "");
             await PressInPage(app, ".setup-section button", "Try again");

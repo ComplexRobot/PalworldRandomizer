@@ -1,9 +1,9 @@
-// Only Windows itself can refuse another program a file that the .NET program reads. A test of the logic reads no file
-// that another program can replace.
+// Only Windows refuses to remove a file that a program reads. The tests of the logic that load an archive from the disk
+// run on Linux, so they cannot show that the .NET program permits the removal.
 import { rmSync } from "node:fs";
 import type { ICheck } from "../driver/ICheck.ts";
 import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
-import { GameVersion, LaterVersion, LoadedStatus, PressInPage, TestAgain, WaitForStatus } from "./PageSteps.ts";
+import { GameVersion, LaterVersion, LoadedStatus, PressSetupButton, TestAgain, WaitForStatus } from "./PageSteps.ts";
 
 /** What Setup says while the app loads the files. */
 const _loading = "Loading the game data.";
@@ -20,7 +20,7 @@ export const ArchiveChecks: readonly ICheck[] = [
             user.PutGameFile("Archive", stage.MadeUpFile("archive_many_pals.pak"));
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
-            await PressInPage(app, ".strip-end button:last-child");
+            await PressSetupButton(app);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             const programs = await ProcessesOf(running, DotNetProgram);
             await TestAgain(app);

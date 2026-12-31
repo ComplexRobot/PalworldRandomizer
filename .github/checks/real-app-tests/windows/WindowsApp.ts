@@ -11,8 +11,8 @@ import { LookFor } from "../driver/Waits.ts";
 import { WindowControls } from "../driver/WindowControls.ts";
 import { BrowserPage } from "./BrowserPage.ts";
 import { EndFailedStart } from "./EndFailedStart.ts";
-import { HasNoReader } from "./HasNoReader.ts";
 import { HelperOrder } from "./HelperOrder.ts";
+import { LogLostHelper } from "./LogLostHelper.ts";
 import { PageAddress } from "./PageAddress.ts";
 
 /** The number that Windows gives each key that is no letter or digit. */
@@ -62,7 +62,7 @@ export class WindowsApp extends RunningApp {
         this._helper = helper;
         this._given = start;
         this._startTime = startTime;
-        helper.stdin?.on("error", HasNoReader);
+        helper.stdin?.on("error", LogLostHelper);
         const { promise, reject } = Promise.withResolvers<never>();
         this._helperEnd = promise;
         // Only an order that waits then has to fail.

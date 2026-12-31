@@ -5,8 +5,8 @@ import type { IProbeLine } from "../driver/IProbeLine.ts";
 import { ReadProbeLine } from "../driver/ReadProbeLine.ts";
 import { ReadWindowState } from "../driver/ReadWindowState.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { HasNoReader } from "./HasNoReader.ts";
 import { HelperOrder } from "./HelperOrder.ts";
+import { LogLostHelper } from "./LogLostHelper.ts";
 
 /** The place of the window of the drags, in the corner that the window of the app leaves free. */
 const _place = { Left: 1, Top: 1, Size: 60 } as const;
@@ -34,7 +34,7 @@ export class WindowsHelper implements IDragSource {
     /** Starts the program. */
     public constructor(program: string) {
         this._process = spawn(program, [], { stdio: ["pipe", "pipe", "inherit"] });
-        this._process.stdin?.on("error", HasNoReader);
+        this._process.stdin?.on("error", LogLostHelper);
 
         if (this._process.stdout !== null) {
             createInterface(this._process.stdout).on("line", text => {

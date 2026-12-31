@@ -11,7 +11,7 @@ import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
 import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab,
-    PressInPage, TestAgain, WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText,
+    PressSetupButton, TestAgain, WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText,
     WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -80,7 +80,7 @@ export const FileChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const app = await stage.Start(user);
-            await PressInPage(app, ".strip-end button:last-child");
+            await PressSetupButton(app);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
             await TestAgain(app);

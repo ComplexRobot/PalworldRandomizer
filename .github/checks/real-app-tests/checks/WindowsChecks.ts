@@ -3,6 +3,7 @@
 import Assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
@@ -39,7 +40,7 @@ const _largeDisplay = { Step: 1, Scale: 1.25 } as const;
 const _largeText = 1.5;
 
 /** A file on a server that does not answer. Windows looks for such a server for about 21 seconds. */
-const _unansweredFile = "\\\\192.0.2.1\\share\\Pal-Windows.pak";
+const _unansweredFile = `\\\\192.0.2.1\\share\\${DiskName("Archive")}`;
 
 /** The file of the .NET program that the app writes at its first start. */
 const _programFile = "PalworldRandomizer.AppProcess.exe";
@@ -203,7 +204,7 @@ export const WindowsChecks: readonly ICheck[] = [
             user.KeepSettings(SettingsName, { ...user.GamePaths, Archive: _unansweredFile });
             const app = await stage.Start(user);
             await OpenSetup(app);
-            await OpenDialog(app, "Pal-Windows.pak");
+            await OpenDialog(app, DiskName("Archive"));
             await app.Keys("Escape");
             await WaitForNoDialog(app);
         },
