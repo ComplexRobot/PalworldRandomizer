@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import type { IAppStart } from "../driver/IAppStart.ts";
@@ -74,9 +75,14 @@ export class MacMachine implements IMachine {
         return this.Open(start, true);
     }
 
-    /** IMachine. A failed check can leave the mouse pressed, and only an app can release it. */
+    /**
+     * IMachine. A failed check can leave the mouse pressed, and only an app can release it. It can also leave a message
+     * of the app, such as the one about a page that hangs. The program of macOS that shows it keeps it over every
+     * window when the app is killed.
+     */
     public Renew(): Promise<void> {
         this._mustRelease = true;
+        spawnSync("killall", ["-KILL", "UserNotificationCenter"]);
         this.Source.Renew();
         return Promise.resolve();
     }

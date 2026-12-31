@@ -1,9 +1,9 @@
 # Usage: bash .github/checks/real-app-tests/mac_tools.sh <folder with the files of native_part.sh>
 # Gets a Mac of GitHub ready for the tests, also one that has just tested another pull request and that clean_mac.py
 # cleaned: names the folder of its .NET to the later steps, refuses the alert about local networks that can lie over the
-# app, and makes the icons in the Dock small. On an Intel Mac, on which the tests in Safari run, it also switches off
-# the programs of macOS that crash there, and opens Safari once. Fails when the Dock stays as high as before, or when
-# one of the programs or Safari still runs after wait_seconds.
+# app, closes each message that an app left there, and makes the icons in the Dock small. On an Intel Mac, on which the
+# tests in Safari run, it also switches off the programs of macOS that crash there, and opens Safari once. Fails when
+# the Dock stays as high as before, or when one of the programs or Safari still runs after wait_seconds.
 set -euo pipefail
 tools=$1
 wait_seconds=30
@@ -53,6 +53,8 @@ echo "DOTNET_ROOT=$HOME/.dotnet" >> "$GITHUB_ENV"
 
 if alerts=$(pgrep -x UserNotificationCenter); then
     "$tools/DragSource" alerts "$alerts"
+    # It also shows the messages of an app, and keeps them when the app is killed. It may have ended by itself.
+    kill -KILL "$alerts" || true
 fi
 
 # A full Dock makes its icons smaller for each further one, so that the free area of the screen grows while an app
