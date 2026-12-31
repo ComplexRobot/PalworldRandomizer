@@ -36,7 +36,9 @@ const _firstSize: usize = 0x80000;
 
 /// Returns once the thread of each window waits for its next message. Gives an error when that takes too long.
 pub(super) fn WaitFor(windows: &[HWND]) -> Result<(), Box<dyn Error>> {
-    let threads: BTreeSet<_> = windows.iter().map(|&window| ThreadOf(window)).collect();
+    // A window that is gone gives the thread 0, and so do the threads that Windows runs when nothing else does.
+    let threads = windows.iter().map(|&window| ThreadOf(window));
+    let threads: BTreeSet<_> = threads.filter(|&thread| thread != 0).collect();
     let end = Instant::now() + _limit;
     let mut looks = 0;
     let isAnswering = |&window: &HWND| {

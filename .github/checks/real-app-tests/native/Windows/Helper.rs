@@ -148,7 +148,10 @@ impl Helper {
         });
         thread::spawn(move || {
             loop {
-                looking.Look();
+                if let Err(failure) = looking.Look() {
+                    eprintln!("The helper cannot look at the windows: {failure}");
+                }
+
                 thread::sleep(LookPause);
             }
         });

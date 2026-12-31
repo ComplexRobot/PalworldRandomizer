@@ -56,9 +56,12 @@ pub(super) fn ChildOf(window: HWND, kind: &str) -> Option<HWND> {
     unsafe { FindWindowExW(Some(window), None, &HSTRING::from(kind), PCWSTR::null()) }.ok()
 }
 
+/// The most letters that Windows takes for the name of a kind.
+const _kindLimit: usize = 256;
+
 /// The kind of the window, by the name that its program gave it.
 pub(super) fn KindOf(window: HWND) -> String {
-    let mut kind = [0; 256];
+    let mut kind = [0; _kindLimit];
     // SAFETY: The function writes into the variable alone, and gives 0 for a window that is gone.
     let length = unsafe { GetClassNameW(window, &mut kind) };
     TextIn(&kind, usize::try_from(length).unwrap_or_default())

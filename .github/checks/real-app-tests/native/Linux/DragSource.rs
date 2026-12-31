@@ -84,8 +84,10 @@ impl Source {
             own._drag.replace(Some(drag.clone()));
             AskManager(window.clone());
         });
-        window.connect_selection_received(|_, data, _| {
-            if data.length() > 0_i32 {
+        let own = Rc::clone(&source);
+        window.connect_selection_received(move |_, data, _| {
+            // The answer can come after an order that ended the drag.
+            if data.length() > 0_i32 && own._drag.borrow().is_some() {
                 SourceWord::TakenOver.Say();
             }
         });

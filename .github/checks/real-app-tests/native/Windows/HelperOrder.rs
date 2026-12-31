@@ -12,7 +12,7 @@ pub(super) enum HelperOrder {
     #[serde(rename = "I")]
     SendInput,
     /// Waits until the threads of the app and its web view handled all input before it. Fails when that takes too long.
-    /// The page can still have work to do.
+    /// The page can hear of the input later.
     #[serde(rename = "S")]
     Settle,
     /// Puts the path into the open dialog for a file.

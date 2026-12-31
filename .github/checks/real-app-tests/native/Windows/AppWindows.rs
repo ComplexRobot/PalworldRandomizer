@@ -82,47 +82,48 @@ impl AppWindows {
     }
 
     /// Tells the driver the state of the windows when it differs from the one told last.
-    pub(super) fn Look(&self) {
+    pub(super) fn Look(&self) -> windows::core::Result<()> {
         // Two threads look, and the later state has to come last.
         let mut told = self._told.lock().unwrap_or_else(PoisonError::into_inner);
-        told.Tell(&self._driver, StateOf(self.Find()));
+        told.Tell(&self._driver, StateOf(self.Find()?));
+        Ok(())
     }
 
     /// Waits until the app, its web view and the window of a drag took all input before this call, and tells the state
     /// after it. Gives an error when that takes too long.
     pub(super) fn Settle(&self) -> Result<(), Box<dyn error::Error>> {
-        let found = self.Find();
+        let found = self.Find()?;
         let shown = found.Window.into_iter().chain(found.Dialogs);
         let own = shown.flat_map(|window| [window].into_iter().chain(WindowsIn(window)));
         let sources = TopWindows()?
             .into_iter()
             .filter(|&window| KindOf(window) == DragSource::Kind);
         Rest::WaitFor(&own.chain(sources).collect::<Vec<_>>())?;
-        self.Look();
+        self.Look()?;
         Ok(())
     }
 
     /// Puts the path into the open dialog for a file, and tells the state after it.
     pub(super) fn SelectFile(&self, path: &str) -> Result<(), Box<dyn error::Error>> {
-        let done = Dialogs::SelectFile(self.OpenDialog().ok_or(NoFileDialog)?, path);
-        self.Look();
+        let done = Dialogs::SelectFile(self.OpenDialog()?.ok_or(NoFileDialog)?, path);
+        self.Look()?;
         done
     }
 
     /// Has the open dialog show the files of the type with the name.
     pub(super) fn ChooseType(&self, name: &str) -> Result<(), Box<dyn error::Error>> {
-        Dialogs::ChooseType(self.OpenDialog().ok_or(NoFileDialog)?, name)
+        Dialogs::ChooseType(self.OpenDialog()?.ok_or(NoFileDialog)?, name)
     }
 
     /// Clicks the button with the label in the open message.
     pub(super) fn ClickButton(&self, label: &str) -> Result<(), Box<dyn error::Error>> {
-        Dialogs::ClickButton(self.OpenDialog().ok_or(NoButton)?, label)
+        Dialogs::ClickButton(self.OpenDialog()?.ok_or(NoButton)?, label)
     }
 
     /// What the open message says, or nothing while none is open. One that opens or closes at this moment gives an
     /// error for a part that is gone, so this asks again.
     pub(super) fn MessageText(&self) -> windows::core::Result<String> {
-        let text = Repeat(_textLimit, || self.OpenDialog().map(Dialogs::MessageText).transpose());
+        let text = Repeat(_textLimit, || self.OpenDialog()?.map(Dialogs::MessageText).transpose());
         Ok(text?.unwrap_or_default())
     }
 
@@ -174,25 +175,24 @@ impl AppWindows {
     }
 
     /// The first open dialog or message.
-    fn OpenDialog(&self) -> Option<HWND> {
-        self.Find().Dialogs.first().copied()
+    fn OpenDialog(&self) -> windows::core::Result<Option<HWND>> {
+        Ok(self.Find()?.Dialogs.first().copied())
     }
 
     /// The window with the page.
     fn Window(&self) -> io::Result<HWND> {
-        let window = self.Find().Window;
+        let window = self.Find()?.Window;
         window.ok_or_else(|| Error::other("The app shows no window."))
     }
 
     /// The windows of the app now.
-    fn Find(&self) -> Found {
+    fn Find(&self) -> windows::core::Result<Found> {
         let mut found = Found::default();
-        let windows = TopWindows().unwrap_or_default();
-        windows
+        TopWindows()?
             .into_iter()
             .filter(|&window| IsShown(window))
             .for_each(|window| self.Sort(window, &mut found));
-        found
+        Ok(found)
     }
 
     /// Notes the window when it is one that counts.
