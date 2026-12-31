@@ -120,20 +120,31 @@ class PageProbe implements IPageProbe {
     /** The changes of the page. */
     private readonly _changes = new PageChanges();
 
+    /** What Pointer gives. */
+    private _pointer: IPageProbe["Pointer"] = null;
+
     /** Where the element of the last look at a spot was, and in which frame it came there. */
     private _spot: Readonly<{ Element: Element | null; Left: number; Top: number; Frame: number }> =
         { Element: null, Left: 0, Top: 0, Frame: 0 };
 
-    /** Listens to the content policy from now on. */
+    /** Listens to the content policy and the pointer from now on. */
     public constructor() {
         addEventListener("securitypolicyviolation", ({ effectiveDirective: directive, blockedURI: address }) => {
             this.Blocked.push(`${directive} ${address}`);
         });
+        addEventListener("pointermove", ({ clientX: left, clientY: top }) => {
+            this._pointer = { Left: left, Top: top };
+        }, { capture: true, passive: true });
     }
 
     /** IPageProbe. */
     public get Heard(): IPageProbe["Heard"] {
         return this._changes.Heard;
+    }
+
+    /** IPageProbe. */
+    public get Pointer(): IPageProbe["Pointer"] {
+        return this._pointer;
     }
 
     /** IPageProbe. */

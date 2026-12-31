@@ -91,7 +91,10 @@ export class App<System extends ISystem = IDesktopSystem> {
         return state;
     }
 
-    /** The state of the windows once everything so far had its effect. */
+    /**
+     * The state of the windows once the app took all input so far. On Linux the page can hear of the last move later,
+     * for which HeardMove waits.
+     */
     public async Settled(): Promise<System["State"]> {
         await this.System.Settle();
         return this.System.State;
@@ -115,6 +118,15 @@ export class App<System extends ISystem = IDesktopSystem> {
     public OnScreen(point: NonNullable<PagePoint>): ScreenPoint {
         const { Left: left, Top: top } = this.System.State;
         return [Math.round(left + point.Left * this.Scale), Math.round(top + point.Top * this.Scale)];
+    }
+
+    /** Waits until the page heard that the pointer moved to the point of the screen, where it was not before. */
+    public async HeardMove([left, top]: ScreenPoint): Promise<void> {
+        const { Left: windowLeft, Top: windowTop } = this.System.State;
+        await this.Until("the last move of the pointer on the page", (wantedLeft: number, wantedTop: number) =>
+            probe.Pointer !== null && Math.abs(probe.Pointer.Left - wantedLeft) <= 1
+            && Math.abs(probe.Pointer.Top - wantedTop) <= 1, (left - windowLeft) / this.Scale,
+        (top - windowTop) / this.Scale);
     }
 
     /**

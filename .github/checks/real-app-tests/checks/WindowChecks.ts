@@ -149,6 +149,9 @@ async function FillLeftHalf(app: App, moves: WindowMoves, [width, height]: reado
     }
 }
 
+/** How many pixels beside the middle of a tab the pointer ends, so that its last place is a new one. */
+const _aside = 5;
+
 /** The checks of the window that the window manager of the system has a part in. */
 export const WindowChecks: readonly ICheck[] = [
     {
@@ -314,6 +317,7 @@ export const WindowChecks: readonly ICheck[] = [
                 Math.round(fromLeft + (left + width / 2 - fromLeft) * part),
                 Math.round(fromTop + (middle - fromTop) * part),
             ] }]));
+            await app.HeardMove([Math.round(left + width / 2), middle]);
             Assert.deepEqual(PlaceOf(await app.Settled()), before, "the window during the drag of a tab");
             await app.Input({ Up: 1 });
             await app.Until("the first page back in the middle", () => probe.Pages() === "tab*, tab; one*");
@@ -343,8 +347,9 @@ export const WindowChecks: readonly ICheck[] = [
                 return now !== old && document.querySelector(".strip-entry[style]") === null ? now : null;
             }, before);
             const [first, last] = [await app.SpotAt("[role=tab]", 0), await app.SpotAt("[role=tab]", 1)];
-            await app.Input({ Move: last }, { Pause: 2 }, { Move: first }, { Pause: 2 }, { Move: last });
-            await app.Settled();
+            const end = [last[0] + _aside, last[1]] as const;
+            await app.Input({ Move: last }, { Pause: 2 }, { Move: first }, { Pause: 2 }, { Move: end });
+            await app.HeardMove(end);
             Assert.equal(await app.Page(() => probe.All("[role=tab]").map(tab => tab.id).join()), order,
                 "the tabs after moves without a button");
         },

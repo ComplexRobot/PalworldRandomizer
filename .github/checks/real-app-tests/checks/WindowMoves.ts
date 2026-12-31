@@ -131,12 +131,12 @@ export class WindowMoves {
         // The release follows the move at once, so that it is there before the app asks for the button.
         await this._app.Input({ Move: [left + distance, top + distance] }, { Up: 1 }, { Pause: 1 },
             { Move: [left + 40, top] });
-
-        if (way === 0) {
-            await this._app.Until("the release on the page", () => probe.Heard.some(event => event.Type === "mouseup"));
-        }
-
-        await this.IsAt(`a quick press by ${String(distance)}`, Moved(before, [way, way]));
+        const goal = Moved(before, [way, way]);
+        await this.IsAt(`a quick press by ${String(distance)}`, goal);
+        const last = [left + way + 45, top + way] as const;
+        await this._app.Input({ Move: last });
+        await this._app.HeardMove(last);
+        await this.IsAt(`a move after a quick press by ${String(distance)}`, goal);
     }
 
     /**

@@ -9,7 +9,7 @@ export const ProbeOrder = {
     /** Sends the steps of input. */
     SendInput: "I",
 
-    /** Waits until the app handled all input before it. */
+    /** Waits until the app handled all input before it. On Linux the last move of the pointer can come later. */
     Settle: "S",
 
     /** Selects the file of a path in the open dialog. */

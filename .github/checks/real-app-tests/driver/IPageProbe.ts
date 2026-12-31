@@ -30,6 +30,9 @@ export interface IPageProbe {
     /** The input that the page heard since the last press of the driver. */
     readonly Heard: IHeardEvent[];
 
+    /** Where the pointer was at the last move that the page heard, or null before the first. */
+    readonly Pointer: IPagePoint | null;
+
     /**
      * Looks again after each change of the page and each input until the test gives a value, for at most as many
      * milliseconds as the limit. Gives a text in JSON with the value, or with what the page shows then.

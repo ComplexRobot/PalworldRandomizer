@@ -81,7 +81,9 @@ export const LinuxChecks: readonly ICheck[] = [
             await app.Shortcut("a");
             await app.Input({ Move: await app.Spot("[role=tab][aria-selected=true]") }, { Down: 2 }, { Up: 2 });
             await app.Until("one tab", () => probe.All("[role=tab]").length === 1);
-            await app.Settled();
+            const box = await app.Spot(".search-box");
+            await app.Input({ Move: box });
+            await app.HeardMove(box);
             await WaitForText(app, "");
             await app.Type("two");
             await WaitForText(app, "two");
