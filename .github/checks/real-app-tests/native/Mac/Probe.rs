@@ -7,9 +7,9 @@ use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
 use crate::Mac::Control::Control;
 use crate::Mac::Input::Input;
+use crate::Mac::InputWatch::InputWatch;
 use crate::Mac::MacWindowState::{MacWindowState, PlacesOf};
 use crate::Mac::MainTimer::RepeatOnMain;
-use crate::Mac::Marks::Marks;
 use crate::Order::Order;
 use crate::Point::ReadPoint;
 use crate::ProbeOrder::ProbeOrder;
@@ -23,19 +23,21 @@ use objc2_app_kit::{
     NSApplication, NSMenuDidBeginTrackingNotification, NSMenuDidEndTrackingNotification,
     NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification,
 };
-use objc2_foundation::{
-    NSError, NSNotification, NSNotificationCenter, NSNotificationName, NSString, ns_string,
-};
+use objc2_foundation::{NSError, NSNotification, NSNotificationCenter, NSNotificationName, NSString, ns_string};
 use objc2_web_kit::{WKContentWorld, WKWebView};
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::os::unix::net::UnixStream;
 use std::ptr::NonNull;
 use std::sync::Arc;
+use std::sync::mpsc::channel;
 use std::time::Duration;
 
 /// The longest wait until the app knows of the last move of its window.
 const _moveLimit: Duration = Duration::from_secs(5);
+
+/// The longest wait for an answer of the main thread.
+const _askLimit: Duration = Duration::from_secs(5);
 
 /// The longest wait for the kind of a control.
 const _kindLimit: Duration = Duration::from_secs(1);
@@ -102,12 +104,11 @@ impl Probe {
         Hear(&probe, left, |probe| probe._isFullScreen.set(false));
         let looking = Arc::clone(&probe);
         RepeatOnMain(move || looking.get_on_main(Self::Look));
-        let marks = Marks::Hear()?;
         let beside = Arc::clone(&probe);
         Listen(
             stream,
             driver,
-            move || Ok((Input::New(), marks)),
+            move || Ok((Input::New(), InputWatch::Start()?)),
             move |tools, order| ObeyBeside(&beside, tools, order),
             move |order| {
                 let probe = Arc::clone(&probe);
@@ -131,10 +132,6 @@ impl Probe {
         let answer = match order.Kind {
             ProbeOrder::Evaluate => return self.Evaluate(order, &World(self._view.mtm())),
             ProbeOrder::EvaluateInApp => return self.Evaluate(order, &AppWorld(self._view.mtm())),
-            ProbeOrder::Settle => {
-                self.Look();
-                Nothing.to_owned()
-            }
             ProbeOrder::BringToFront => {
                 self.BringToFront();
                 Nothing.to_owned()
@@ -145,7 +142,7 @@ impl Probe {
                 process.to_string()
             }
             // The thread that reads the orders does these.
-            ProbeOrder::SendInput | ProbeOrder::TellKind => return,
+            ProbeOrder::SendInput | ProbeOrder::Settle | ProbeOrder::TellKind => return,
         };
         self._driver.Answer(order.Number, Ok::<_, &str>(answer));
     }
@@ -216,12 +213,12 @@ fn Hear(probe: &Held, name: &NSNotificationName, action: fn(&Probe)) {
     }
 }
 
-/// Does an order that needs no main thread. S goes on to that thread once the app is done with the input. The main
-/// thread answers the accessibility interface, so H asks from here.
-fn ObeyBeside(probe: &Held, (input, marks): &mut (Input, Marks), order: &Order<ProbeOrder>) -> Option<Answer> {
+/// Does an order that has to go on while the main thread is busy. That thread answers the accessibility interface, so H
+/// asks from here.
+fn ObeyBeside(probe: &Held, (input, watch): &mut (Input, InputWatch), order: &Order<ProbeOrder>) -> Option<Answer> {
     let done = match order.Kind {
         ProbeOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),
-        ProbeOrder::Settle => return Settle(probe, input, marks).err().map(Err),
+        ProbeOrder::Settle => Settle(probe, input, watch),
         ProbeOrder::TellKind => return Some(KindAt(&order.Rest)),
         ProbeOrder::Evaluate | ProbeOrder::EvaluateInApp | ProbeOrder::BringToFront | ProbeOrder::TellPageProcess => {
             return None;
@@ -230,34 +227,46 @@ fn ObeyBeside(probe: &Held, (input, marks): &mut (Input, Marks), order: &Order<P
     Some(done.map(|()| Nothing.to_owned()))
 }
 
-/// Returns once the app took all input before this call, and a window that the pointer could have moved rests. Gives an
-/// error when that takes too long. While the button is down, the window server can keep the mark from the app. The app
-/// then has the time in which the window rests to take what the server sent it.
-fn Settle(probe: &Held, input: &mut Input, marks: &Marks) -> Result<(), Box<dyn Error>> {
+/// Returns once the app took all input before this call and handled it on its main thread, a window that the pointer
+/// could have moved rests, and the driver knows the state. Gives an error when that takes too long.
+///
+/// During the drag of a file, nothing tells when the app heard of the last move. It then has the time in which the
+/// window rests.
+fn Settle(probe: &Held, input: &mut Input, watch: &InputWatch) -> Result<(), Box<dyn Error>> {
     if input.IsOpen() {
-        if input.IsHeld() {
-            marks.WaitForServer(input)?;
-        } else {
-            marks.WaitForApp(input)?;
-        }
-
+        watch.WaitFor(input)?;
         input.Close();
     }
 
-    if !input.TakeDrag() {
-        return Ok(());
+    if input.IsDrag() {
+        // The window server moves a dragged window by itself, and the app learns of that later.
+        WaitForRest(|| {
+            Repeat(_moveLimit, || {
+                let places = Ask(probe, |probe| probe._view.window().map(|window| PlacesOf(&window)))?;
+                let isSame = places.is_none_or(|[server, app]| server == app);
+                isSame
+                    .then_some(places)
+                    .ok_or_else(|| format!("The window server and the app have the window at {places:?}.").into())
+            })
+        })?;
+        input.NoteRest();
     }
 
-    // The window server moves a dragged window by itself, and the app learns of that later.
-    WaitForRest(|| {
-        Repeat(_moveLimit, || {
-            let places = probe.get_on_main(|probe| probe._view.window().map(|window| PlacesOf(&window)));
-            let isSame = places.is_none_or(|[server, app]| server == app);
-            isSame
-                .then_some(places)
-                .ok_or_else(|| format!("The window server and the app have the window at {places:?}.").into())
-        })
-    })
+    Ask(probe, Probe::Look)
+}
+
+/// The answer of the main thread, which first handles what it took before. Gives an error when that takes too long.
+fn Ask<Value: Send + 'static>(
+    probe: &Held,
+    question: impl FnOnce(&Probe) -> Value + Send + 'static,
+) -> Result<Value, Box<dyn Error>> {
+    let (sender, answer) = channel();
+    let probe = Arc::clone(probe);
+    // Nobody waits for an answer after the limit.
+    DispatchQueue::main().exec_async(move || sender.send(probe.get_on_main(question)).unwrap_or_default());
+    let answer = answer.recv_timeout(_askLimit);
+    Ok(answer
+        .map_err(|failure| format!("The main thread of the app did not answer within {_askLimit:?}: {failure}"))?)
 }
 
 /// The kind of the control at the point of the screen. The accessibility interface alone knows the buttons that macOS
