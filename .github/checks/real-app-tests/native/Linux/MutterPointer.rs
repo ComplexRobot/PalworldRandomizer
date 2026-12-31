@@ -92,6 +92,8 @@ pub(super) struct MutterPointer {
     _isButtonDown: Arc<AtomicBool>,
     /// Whether Mutter got no input since it handled the last mark.
     _isMet: bool,
+    /// Whether Mutter can still move a window because of the input that it handled.
+    _isMoving: bool,
     /// The number of marks that the probe sent.
     _sentCount: u32,
     /// The number of marks that Mutter handled.
@@ -128,6 +130,7 @@ impl MutterPointer {
             _held: 0,
             _isButtonDown: isButtonDown,
             _isMet: true,
+            _isMoving: false,
             _sentCount: 0,
             _handledCount: handledCount,
             _context: context,
@@ -144,8 +147,7 @@ impl MutterPointer {
     }
 
     /// Moves the pointer to the point of the screen. One that already stands there goes to the pixel beside it first,
-    /// because Mutter can take the moves to the corner and back as one that ends where it began, and then tells
-    /// Xwayland nothing.
+    /// because `MoveFromCorner` could otherwise return at its first look, before the pointer moved.
     pub(super) fn Move(&mut self, server: &XServer, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
         self._isMet = false;
 
@@ -187,19 +189,24 @@ impl MutterPointer {
     }
 
     /// Returns once Mutter handled all input before this call, and tells the main thread of a release. Gives whether
-    /// Mutter can still move a window because of that input, which it does only when it draws its next frame. Gives an
-    /// error when Mutter does not handle the input in time.
+    /// Mutter can still move a window because of that input, which it does only when it draws its next frame, until
+    /// `NoteRest` tells that the window rests. Gives an error when Mutter does not handle the input in time.
     pub(super) fn Meet(&mut self) -> Result<bool, Box<dyn Error>> {
-        let isHeld = self._held > 0_i32;
-
-        if self._isMet {
-            return Ok(false);
+        if !self._isMet {
+            self.SendMark()?;
+            self.WaitForMarks()?;
+            self._isMet = true;
+            let isHeld = self._held > 0_i32;
+            self._isMoving = isHeld;
+            self._isButtonDown.store(isHeld, Ordering::Relaxed);
         }
 
-        self.Mark()?;
-        self._isMet = true;
-        self._isButtonDown.store(isHeld, Ordering::Relaxed);
-        Ok(isHeld)
+        Ok(self._isMoving)
+    }
+
+    /// Notes that a window rests after the input that Mutter handled.
+    pub(super) fn NoteRest(&mut self) {
+        self._isMoving = false;
     }
 
     /// Has Mutter hand the key of the marks to the probe alone. Mutter allows that a moment after the probe has the
@@ -212,15 +219,19 @@ impl MutterPointer {
         Ok(())
     }
 
-    /// Presses and releases the key of the marks, and waits until Mutter handled it. Mutter takes all input from one
-    /// line, and gives the key to no window.
-    fn Mark(&mut self) -> Result<(), Box<dyn Error>> {
+    /// Presses and releases the key of the marks. Mutter takes all input from one line, and gives the key to no window.
+    fn SendMark(&mut self) -> Result<(), GlibError> {
         for isDown in [true, false] {
             let key = (_markKey, isDown).to_variant();
             self.Call(_session, "NotifyKeyboardKeycode", Some(&key))?;
         }
 
         self._sentCount += 1;
+        Ok(())
+    }
+
+    /// Waits until Mutter handled every mark.
+    fn WaitForMarks(&self) -> Result<(), Box<dyn Error>> {
         let end = Instant::now() + _markLimit;
 
         while self._handledCount.get() < self._sentCount {
@@ -237,11 +248,13 @@ impl MutterPointer {
     }
 
     /// Moves the pointer through the corner of the screen to the point until the X server has it there. Xwayland knows
-    /// a new pointer only after a moment.
-    fn MoveFromCorner(&self, server: &XServer, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
+    /// a new pointer only after a moment, and hears of it only over a window that Mutter shows. Mutter can take two
+    /// moves in a row as one, so a mark stands between them.
+    fn MoveFromCorner(&mut self, server: &XServer, left: i32, top: i32) -> Result<(), Box<dyn Error>> {
         for look in 0_i32.._lookLimit {
             if look % _looksOfMove == 0_i32 {
                 self.MoveBy(-_far, -_far)?;
+                self.SendMark()?;
                 self.MoveBy(left, top)?;
             }
 
@@ -252,7 +265,8 @@ impl MutterPointer {
             }
         }
 
-        Err(format!("Mutter does not move the pointer to {left}, {top}.").into())
+        let place = server.PointerPlace()?;
+        Err(format!("Mutter does not move the pointer to {left}, {top}. The X server has it at {place:?}.").into())
     }
 
     /// Moves the pointer by the distance, because the interface takes a place only on a recorded screen.

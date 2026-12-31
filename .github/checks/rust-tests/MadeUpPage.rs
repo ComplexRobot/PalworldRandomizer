@@ -1,11 +1,15 @@
 //! A page whose answers a test plans, on a clock that waits for nothing.
 
+use crate::AskedSide::AskedSide;
 use crate::IQuestion::IQuestion;
 use crate::IWatchedPage::IWatchedPage;
 use std::cell::{Cell, RefCell};
 use std::error::Error;
 use std::sync::mpsc::RecvTimeoutError;
 use std::time::Duration;
+
+/// A time in seconds at which the app stops listening, after the minute that a start can take.
+const _endAfterStart: u64 = 65;
 
 /// A page that the app watches from the start of the clock on, and the user in front of it.
 pub(crate) struct MadeUpPage {
@@ -18,11 +22,8 @@ pub(crate) struct MadeUpPage {
     /// Whether the user wants the app to start again.
     _wantsRestart: bool,
 
-    /// Whether the question to the user fails.
-    _isUserOutOfReach: bool,
-
-    /// Whether the question to the page fails.
-    _isPageOutOfReach: bool,
+    /// The side to which each question fails, or none.
+    _outOfReach: Option<AskedSide>,
 
     /// The present time.
     _now: Cell<Duration>,
@@ -44,8 +45,7 @@ impl MadeUpPage {
             _answers: RefCell::new(answers.into_iter().map(Duration::from_secs).collect()),
             _end: Duration::from_secs(end),
             _wantsRestart: wantsRestart,
-            _isUserOutOfReach: false,
-            _isPageOutOfReach: false,
+            _outOfReach: None,
             _now: Cell::new(Duration::ZERO),
             _asked: RefCell::default(),
             _told: RefCell::default(),
@@ -53,12 +53,11 @@ impl MadeUpPage {
         }
     }
 
-    /// A page that never answers, where the question to the user or the one to the page fails.
-    pub(crate) fn OutOfReach(isUserOutOfReach: bool, isPageOutOfReach: bool) -> Self {
+    /// A page that never answers, where each question to the side fails.
+    pub(crate) fn OutOfReach(side: AskedSide) -> Self {
         Self {
-            _isUserOutOfReach: isUserOutOfReach,
-            _isPageOutOfReach: isPageOutOfReach,
-            ..Self::New([], 65, false)
+            _outOfReach: Some(side),
+            ..Self::New([], _endAfterStart, false)
         }
     }
 
@@ -71,7 +70,7 @@ impl MadeUpPage {
 impl IWatchedPage for MadeUpPage {
     /// Notes the time, or fails as planned.
     fn Ask(&self) -> Result<(), Box<dyn Error>> {
-        if self._isPageOutOfReach {
+        if self._outOfReach == Some(AskedSide::Page) {
             return Err("the page is out of reach".into());
         }
 
@@ -112,7 +111,7 @@ impl IQuestion for MadeUpPage {
         assert!(text.contains("does not respond"));
         assert_eq!([yes, no], ["Restart", "Wait"]);
 
-        if self._isUserOutOfReach {
+        if self._outOfReach == Some(AskedSide::User) {
             return Err("the user is out of reach".into());
         }
 

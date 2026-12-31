@@ -18,7 +18,7 @@ pub(crate) enum ProbeOrder {
     /// moved rests. Fails when that takes too long. The page can hear of the input later.
     ///
     /// On Linux the app may still have to take the last move of the pointer, because GTK can hold that back until the
-    /// next frame of the window.
+    /// next frame of the window. There the order also fails when the probe cannot see the windows.
     ///
     /// On macOS, nothing tells during the drag of a file or a text when the app heard of the last move. The order then
     /// waits until the window server has it, and gives the app 40 milliseconds more.

@@ -3,6 +3,8 @@
 //! `SourceWord`.
 
 use crate::DragOffer::DragOffer;
+use crate::Linux::WindowManager::WindowManager;
+use crate::Linux::XServer::XServer;
 use crate::SourceWord::SourceWord;
 use gdkx11::X11Window;
 use gtk::ffi::gtk_widget_get_type;
@@ -33,12 +35,16 @@ struct Source {
     _offer: RefCell<Option<DragOffer>>,
     /// The drag that goes on and that no later order ended.
     _drag: RefCell<Option<DragContext>>,
+    /// The connection for the questions to the window manager.
+    _server: XServer,
+    /// The window manager.
+    _manager: RefCell<WindowManager>,
 }
 
 /// Shows and hides the window as the driver says, until it ends.
 pub fn Run() -> Result<(), Box<dyn Error>> {
     gtk::init()?;
-    let source = Arc::new(ThreadGuard::new(Source::New()));
+    let source = Arc::new(ThreadGuard::new(Source::New()?));
     StopWaiting()?;
     let listening = Arc::clone(&source);
     thread::spawn(move || {
@@ -67,16 +73,20 @@ fn Listen(source: &Arc<ThreadGuard<Rc<Source>>>) -> io::Result<()> {
 
 impl Source {
     /// Makes the window, whose drags copy.
-    fn New() -> Rc<Self> {
+    fn New() -> Result<Rc<Self>, Box<dyn Error>> {
+        let server = XServer::Open()?;
         let source = Rc::new(Self {
             _window: Window::new(WindowType::Popup),
             _offer: RefCell::default(),
             _drag: RefCell::default(),
+            _manager: RefCell::new(WindowManager::New(&server)?),
+            _server: server,
         });
         let window = &source._window;
         window.drag_source_set(ModifierType::BUTTON1_MASK, &[], DragAction::COPY);
-        window.connect_map_event(|_, _| {
-            SourceWord::Ready.Say();
+        let own = Rc::clone(&source);
+        window.connect_map_event(move |_, _| {
+            own.TellReady();
             Propagation::Proceed
         });
         let own = Rc::clone(&source);
@@ -112,7 +122,18 @@ impl Source {
                 own.Place();
             }
         });
-        source
+        Ok(source)
+    }
+
+    /// Says that the window is ready once the window manager knows that it shows, or reports why that failed. Mutter
+    /// hands each press to a window that it knows.
+    fn TellReady(&self) {
+        let met = self._manager.borrow_mut().Meet(&self._server);
+
+        match met {
+            Ok(()) => SourceWord::Ready.Say(),
+            Err(failure) => SourceWord::Report(&failure),
+        }
     }
 
     /// Shows the window with the offer of the line, or hides it. A drag that still goes on ends first.

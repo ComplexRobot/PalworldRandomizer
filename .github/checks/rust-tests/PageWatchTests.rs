@@ -1,5 +1,6 @@
 //! Tests of when the user reads that the app does not respond.
 
+use crate::AskedSide::AskedSide;
 use crate::MadeUpPage::MadeUpPage;
 use crate::PageWatch::Watch;
 use std::error::Error;
@@ -73,7 +74,7 @@ fn AUserWhoWantsItGetsANewStart() -> Result<(), Box<dyn Error>> {
 /// A message that cannot be shown ends the watch, and the host learns why.
 #[test]
 fn AMessageThatCannotBeShownEndsTheWatch() -> Result<(), Box<dyn Error>> {
-    let page = MadeUpPage::OutOfReach(true, false);
+    let page = MadeUpPage::OutOfReach(AskedSide::User);
     let failure = MessagesOf(&page).err().ok_or("The watch went on.")?;
     assert_eq!(failure.to_string(), "the user is out of reach");
     Ok(())
@@ -82,7 +83,7 @@ fn AMessageThatCannotBeShownEndsTheWatch() -> Result<(), Box<dyn Error>> {
 /// A page that cannot be asked ends the watch, and the host learns why.
 #[test]
 fn APageThatCannotBeAskedEndsTheWatch() -> Result<(), Box<dyn Error>> {
-    let page = MadeUpPage::OutOfReach(false, true);
+    let page = MadeUpPage::OutOfReach(AskedSide::Page);
     let failure = MessagesOf(&page).err().ok_or("The watch went on.")?;
     assert_eq!(failure.to_string(), "the page is out of reach");
     Ok(())

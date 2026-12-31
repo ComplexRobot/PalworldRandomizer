@@ -67,6 +67,7 @@ impl Input {
 
         if isMoving {
             self._manager.WaitForRest(&self._server)?;
+            self._mutter.iter_mut().for_each(MutterPointer::NoteRest);
         }
 
         self._server.Sync()?;

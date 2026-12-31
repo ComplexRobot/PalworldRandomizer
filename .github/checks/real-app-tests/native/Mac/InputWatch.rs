@@ -1,7 +1,7 @@
 //! Hears what becomes of the input of `Input`: which events the app takes, and which marks the window server does.
 
 use crate::Mac::Input::Input;
-use crate::Mac::Method::Replace;
+use crate::Mac::Method::{Find, Replace};
 use crate::Mac::TakenEvent::TakenEvent;
 use block2::RcBlock;
 use objc2::runtime::{Bool, Imp, Sel};
@@ -30,12 +30,15 @@ const _markPause: Duration = Duration::from_millis(100);
 type Take =
     unsafe extern "C-unwind" fn(*mut NSApplication, Sel, NSEventMask, *mut NSDate, *mut NSString, Bool) -> *mut NSEvent;
 
+/// Why nobody hears the window server, in a form that can go to another thread.
+type Failure = Box<dyn Error + Send + Sync>;
+
 /// Hears the events.
 pub(super) struct InputWatch {
     /// The events that the app took.
     _app: Receiver<TakenEvent>,
     /// The marks that the window server took, or why nobody hears them.
-    _server: Result<Receiver<i64>, Box<dyn Error>>,
+    _server: Result<Receiver<i64>, Failure>,
 }
 
 impl InputWatch {
@@ -95,9 +98,7 @@ impl InputWatch {
 /// takes it, and keeps the marks from the app.
 fn HearApp(sender: Sender<TakenEvent>) -> Result<(), Box<dyn Error>> {
     let selector = sel!(nextEventMatchingMask:untilDate:inMode:dequeue:);
-    let method = NSApplication::class()
-        .instance_method(selector)
-        .ok_or("AppKit takes its events in another way.")?;
+    let method = Find(NSApplication::class(), selector)?;
     // SAFETY: AppKit declares the method with these types.
     let next = unsafe { transmute::<Imp, Take>(method.implementation()) };
     let take = RcBlock::new(
@@ -138,21 +139,20 @@ fn HearApp(sender: Sender<TakenEvent>) -> Result<(), Box<dyn Error>> {
 }
 
 /// Gives each mark that the window server takes from now on. Gives an error when the server does not allow that.
-fn HearServer() -> Result<Receiver<i64>, Box<dyn Error>> {
+fn HearServer() -> Result<Receiver<i64>, Failure> {
     let ((sender, marks), (starter, start)) = (channel(), channel());
     thread::spawn(move || {
         if let Err(failure) = FollowServer(&sender, &starter) {
-            starter.send(Some(failure.to_string())).unwrap_or_default();
+            starter.send(Err(failure)).unwrap_or_default();
         }
     });
-    start
-        .recv_timeout(_limit)?
-        .map_or(Ok(marks), |failure| Err(failure.into()))
+    start.recv_timeout(_limit)??;
+    Ok(marks)
 }
 
-/// Hands the sender each mark that the window server takes, on this thread, until the app ends. Hands the starter
-/// nothing once that begins.
-fn FollowServer(sender: &Sender<i64>, starter: &Sender<Option<String>>) -> Result<(), Box<dyn Error>> {
+/// Hands the sender each mark that the window server takes, on this thread, until the app ends. Tells the starter
+/// once that begins.
+fn FollowServer(sender: &Sender<i64>, starter: &Sender<Result<(), Failure>>) -> Result<(), Failure> {
     /// Hands the mark over, if the event is one. The server ignores what the function gives.
     unsafe extern "C-unwind" fn Hear(
         _: CGEventTapProxy,
@@ -189,7 +189,7 @@ fn FollowServer(sender: &Sender<i64>, starter: &Sender<Option<String>>) -> Resul
     let threadLoop = CFRunLoop::current().ok_or("The thread that hears the window server has no loop.")?;
     // SAFETY: The system has the name from its start on.
     threadLoop.add_source(source.as_deref(), unsafe { kCFRunLoopCommonModes });
-    starter.send(None)?;
+    starter.send(Ok(()))?;
     CFRunLoop::run();
     Ok(())
 }

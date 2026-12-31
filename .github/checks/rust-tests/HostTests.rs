@@ -1,6 +1,7 @@
 //! The modules of the desktop host that need no window, with their tests. RustTests.ts puts the files of both into one
 //! folder.
 
+mod AskedSide;
 mod DialogFolder;
 mod DialogFolderTests;
 mod FileFault;

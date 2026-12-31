@@ -1,7 +1,7 @@
 //! What happens when the system loads the library into the app. With PROBE_BEHIND, the app stays behind the windows of
 //! others and never takes the keys.
 
-use crate::Mac::Method::Replace;
+use crate::Mac::Method::{Find, Replace};
 use crate::Mac::Probe::{Probe, World};
 use crate::Probing::{ReadScript, Report, SocketVariable};
 use block2::RcBlock;
@@ -51,9 +51,7 @@ fn Prepare(stream: UnixStream) -> Result<(), Box<dyn Error>> {
 /// follows the first one.
 fn FollowFirstView(stream: UnixStream) -> Result<(), Box<dyn Error>> {
     let selector = sel!(initWithFrame:configuration:);
-    let method = WKWebView::class()
-        .instance_method(selector)
-        .ok_or("WebKit makes its views in another way.")?;
+    let method = Find(WKWebView::class(), selector)?;
     // SAFETY: WebKit declares the method with these types.
     let next = unsafe { transmute::<Imp, Make>(method.implementation()) };
     let script = ReadScript()?;

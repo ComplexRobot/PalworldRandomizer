@@ -57,7 +57,12 @@ impl Probe {
         let (looking, listening) = (Arc::clone(&probe), Arc::clone(&probe));
         let driver = Arc::clone(&probe.get_ref()._driver);
         timeout_add_local(LookPause, move || {
-            looking.get_ref().Look();
+            match looking.get_ref().Look() {
+                // A window can end between two questions to the X server, and the next look then finds that.
+                Ok(()) | Err(ReplyError::X11Error(_)) => (),
+                Err(failure) => eprintln!("{}", NoSight(&failure)),
+            }
+
             ControlFlow::Continue
         });
         let isUnderMutter = var_os("PROBE_POINTER").is_some_and(|pointer| pointer == "mutter");
@@ -88,14 +93,12 @@ impl Probe {
         Ok(())
     }
 
-    /// Tells the driver the state of the windows when it differs from the one told last. A window can end between two
-    /// questions to the X server, and the next look then finds that.
-    fn Look(&self) {
-        match self.State() {
-            Ok(state) => self._told.borrow_mut().Tell(&self._driver, state),
-            Err(ReplyError::X11Error(_)) => (),
-            Err(failure) => eprintln!("The probe cannot see the window: {failure}"),
-        }
+    /// Tells the driver the state of the windows when it differs from the one told last. Gives an error when the X
+    /// server does not tell the state.
+    fn Look(&self) -> Result<(), ReplyError> {
+        let state = self.State()?;
+        self._told.borrow_mut().Tell(&self._driver, state);
+        Ok(())
     }
 
     /// The state of the windows now. An app that could not start has only a message.
@@ -134,10 +137,7 @@ impl Probe {
         let done = match order.Kind {
             ProbeOrder::Evaluate => return self.Evaluate(order, Some(World)),
             ProbeOrder::EvaluateInApp => return self.Evaluate(order, None),
-            ProbeOrder::Settle => {
-                self.Look();
-                Ok(())
-            }
+            ProbeOrder::Settle => self.Look().map_err(|failure| NoSight(&failure).into()),
             ProbeOrder::SelectFile => SelectFile(&order.Rest),
             ProbeOrder::ChooseType => ChooseType(&order.Rest),
             ProbeOrder::ClickButton => button.as_ref().map(|_| ()).ok_or_else(|| NoButton.into()),
@@ -176,6 +176,11 @@ impl Probe {
             driver.Answer(number, Err("The app opened no page."));
         }
     }
+}
+
+/// Says that the X server does not tell the state of the windows, and why.
+fn NoSight(failure: &ReplyError) -> String {
+    format!("The probe cannot see the window: {failure}")
 }
 
 /// Does an order that needs no main thread. S goes on to that thread once the window manager is done.
