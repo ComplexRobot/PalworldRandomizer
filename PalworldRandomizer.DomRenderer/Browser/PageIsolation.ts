@@ -1,9 +1,7 @@
 import { MillisecondsPerSecond } from "../Renderer/MillisecondsPerSecond.ts";
 import type { DotNetObstacle } from "../UI/Host/DotNetObstacle.js";
 import { IsolationError } from "./IsolationError.ts";
-
-/** The most times the page reloads to become cross-origin isolated before it gives up. */
-const _maximumReloads = 3;
+import { ReloadLimit } from "./ReloadLimit.ts";
 
 /** The address of the service worker that makes the page cross-origin isolated, relative to the page. */
 const _isolationWorkerUrl = "./IsolationWorker.js";
@@ -73,7 +71,7 @@ export async function ReloadIsolated(): Promise<void> {
 
     const reloads = ReloadCount();
 
-    if (reloads >= _maximumReloads) {
+    if (reloads >= ReloadLimit) {
         ForgetReloads();
         throw new IsolationError("NotIsolated",
             `The page reloaded ${String(reloads)} times and is still not cross-origin isolated.`);

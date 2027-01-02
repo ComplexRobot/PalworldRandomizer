@@ -1,7 +1,7 @@
+import type { AppToasts } from "./AppToasts.ts";
 import type { Clock } from "./Clock.ts";
 import type { ErrorLog } from "./ErrorLog.ts";
 import type { GameFolder } from "./GameFolder.ts";
-import type { Messages } from "./Messages.ts";
 import type { Publication } from "./Publication.ts";
 import type { Setup } from "./Setup.ts";
 import type { Visit } from "./Visit.ts";
@@ -18,7 +18,7 @@ export interface ITestWorld {
     readonly Setup: Setup;
 
     /** The toasts. */
-    readonly Messages: Messages;
+    readonly Toasts: AppToasts;
 
     /** The error log. */
     readonly Log: ErrorLog;

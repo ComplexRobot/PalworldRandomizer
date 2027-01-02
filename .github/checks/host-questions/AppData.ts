@@ -19,10 +19,18 @@ const _makingRights = "WD,AD";
 
 /** The folder above the data folder of the app. On Linux it is one of the questions, which a variable names. */
 function FindDataHome(): string {
-    const homes = new Map<NodeJS.Platform, string>([
-        ["win32", process.env.LOCALAPPDATA ?? ""], ["darwin", Path.join(homedir(), "Library/Application Support")],
-    ]);
-    return homes.get(process.platform) ?? Path.join(WorkFolder, "data");
+    if (process.platform !== "win32") {
+        return process.platform === "darwin" ? Path.join(homedir(), "Library/Application Support")
+            : Path.join(WorkFolder, "data");
+    }
+
+    const { LOCALAPPDATA: home } = process.env;
+
+    if (home === undefined) {
+        throw new Error("The variable LOCALAPPDATA does not name the folder above the data folder of the app.");
+    }
+
+    return home;
 }
 
 /** The folder above the data folder of the app. */

@@ -2,7 +2,7 @@ import type { Toast } from "./Toast.ts";
 import type { Visit } from "./Visit.ts";
 
 /** The toasts of the app. */
-export class Messages {
+export class AppToasts {
     /** The page. */
     private readonly _visit: Visit;
 
@@ -13,9 +13,7 @@ export class Messages {
 
     /** Waits until exactly these toasts show. */
     public async Show(step: string, toasts: readonly Toast[]): Promise<void> {
-        await this._visit.Shows(step, () => [...document.querySelectorAll(".toast")].map(
-            (toast): readonly [string, string] => [toast.querySelector(".toast-title")?.textContent ?? "",
-                toast.querySelector(".toast-text")?.textContent ?? ""]), toasts);
+        await this._visit.Shows(step, () => [...document.querySelectorAll(".toast")].map(window.ToastOf), toasts);
     }
 
     /** Requires that exactly these toasts came since the last look, also those that are gone, and forgets them. */
@@ -24,9 +22,9 @@ export class Messages {
         await this.Forget();
     }
 
-    /** Requires that this toast came last since the last look, whatever came before it, and forgets them. */
-    public async CameLast(step: string, toast: Toast): Promise<void> {
-        await this._visit.Shows(step, () => window.ToldTexts.Toasts.at(-1), toast);
+    /** Requires that these toasts came last since the last look, whatever came before them, and forgets them. */
+    public async CameLast(step: string, toasts: readonly Toast[]): Promise<void> {
+        await this._visit.Shows(step, count => window.ToldTexts.Toasts.slice(-count), toasts, toasts.length);
         await this.Forget();
     }
 

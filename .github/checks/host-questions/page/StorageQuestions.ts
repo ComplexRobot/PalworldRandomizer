@@ -14,7 +14,10 @@ const _limit = 2000;
 const _letters = "\u017B\u0131\u0307 \uAC70\uB300\uD55C \u{1F600}\r\n\u2028\"";
 
 /** The parts of the host that keep settings and save them. */
-type StorageName = "Settings" | "RandomizerSettings";
+const _parts = ["Settings", "RandomizerSettings"] as const;
+
+/** The name of one of these parts. */
+type StorageName = (typeof _parts)[number];
 
 /** The name of the file in which the desktop app keeps the settings. */
 const _files: Readonly<Record<StorageName, string>> =
@@ -56,15 +59,21 @@ function AboutChange(part: StorageName, name: string,
     });
 }
 
+/** Saves the text one. Gives what the save handed its function, once for each call of it. */
+async function HandedBySave(storage: ISettingsStorage): Promise<readonly (string | null)[]> {
+    const handed: (string | null)[] = [];
+    await storage.Change(text => {
+        handed.push(text);
+        return "one";
+    });
+    return handed;
+}
+
 /** What the settings do for the UI. */
 function KeptTextQuestions(part: StorageName): readonly IQuestion[] {
     return [
         AboutChange(part, "what a save hands its function and what it leaves", async (storage, before) => {
-            const handed: (string | null)[] = [];
-            await storage.Change(text => {
-                handed.push(text);
-                return "one";
-            });
+            const handed = await HandedBySave(storage);
             return [handed.length, handed[0] === before, await storage.Read()];
         }),
         AboutChange(part, "two saves at the same time", async storage => {
@@ -116,14 +125,7 @@ function RefusalQuestion(part: StorageName, access: FileAccess, name: string): I
 
 /** The question about the first save of all, for which no file is there. */
 export function FirstSaveQuestion(): IQuestion {
-    return AboutChange("Settings", "what the first save of all hands its function", async storage => {
-        const handed: (string | null)[] = [];
-        await storage.Change(text => {
-            handed.push(text);
-            return "one";
-        });
-        return handed;
-    });
+    return AboutChange("Settings", "what the first save of all hands its function", HandedBySave);
 }
 
 /** The questions about the settings files that a start finds, or does not find. */
@@ -142,7 +144,6 @@ export function FoundTextQuestions(): readonly IQuestion[] {
 
 /** The questions about the settings files of the host. */
 export function StorageQuestions(): readonly IQuestion[] {
-    const parts = ["Settings", "RandomizerSettings"] as const;
-    return parts.flatMap(part => [...KeptTextQuestions(part),
+    return _parts.flatMap(part => [...KeptTextQuestions(part),
         ..._refusals.map(([access, name]) => RefusalQuestion(part, access, name))]);
 }

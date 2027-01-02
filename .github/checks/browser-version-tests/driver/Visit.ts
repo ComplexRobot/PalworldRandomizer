@@ -2,6 +2,7 @@ import type { BrowserContext, CDPSession, FileChooser, Locator, Page } from "pla
 import { ErrorText } from "../../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import { Within } from "../../host-questions/Within.ts";
 import type { Details } from "../../test-report/Details.ts";
+import { PageNames } from "../page/PageNames.ts";
 import type { DragStep } from "./DragStep.ts";
 import { SortedJson } from "./SortedJson.ts";
 import { StepFailure } from "./StepFailure.ts";
@@ -15,14 +16,22 @@ const _quietFrames = 30;
 /** The milliseconds between two looks at the page. */
 const _lookMilliseconds = 10;
 
-/** The start of each line that the page change NoteLoads writes to the console, before whether the page is isolated. */
-const _loadMark = "test-load";
-
 /** The copy of files, by the number of the DevTools protocol. */
 const _copyOperation = 1;
 
 /** What Playwright says when the page went to another document during a look. */
 const _leftDocument = /context was destroyed|navigation|Cannot find context/i;
+
+/** The middle of the element in the window. Fails with the step when the page has no such element. */
+async function MiddleOf(step: string, element: Locator): Promise<Pick<DOMPointReadOnly, "x" | "y">> {
+    const box = await element.boundingBox();
+
+    if (box === null) {
+        throw new StepFailure(step, element.toString(), "no such element on the page");
+    }
+
+    return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+}
 
 /** The page of a test, on which the user visits the app: its documents, its input and the waits for a state. */
 export class Visit {
@@ -68,7 +77,7 @@ export class Visit {
         page.on("console", message => {
             const text = message.text();
 
-            if (text.startsWith(_loadMark)) {
+            if (text.startsWith(PageNames.LoadMark)) {
                 this._loads.push(text.endsWith("true"));
             } else if (["warning", "error"].includes(message.type())) {
                 this._console.push(text);
@@ -116,6 +125,11 @@ export class Visit {
 
     /** Whether a test can drop files on the page. */
     public get CanDrop(): boolean {
+        return this._session !== null;
+    }
+
+    /** Whether the browser remembers the files of a page until the next visit, which only Chromium does. */
+    public get RemembersFiles(): boolean {
         return this._session !== null;
     }
 
@@ -253,14 +267,8 @@ export class Visit {
     /** Taps the middle of the element with a finger, once it stands still and nothing covers it. */
     public async Tap(element: Locator): Promise<void> {
         await element.click({ trial: true });
-        const box = await element.boundingBox();
-
-        if (box === null) {
-            throw new StepFailure("tap", element.toString(), "no such element on the page");
-        }
-
         await this.Session.send("Input.dispatchTouchEvent",
-            { type: "touchStart", touchPoints: [{ x: box.x + box.width / 2, y: box.y + box.height / 2 }] });
+            { type: "touchStart", touchPoints: [await MiddleOf("tap", element)] });
         await this.Session.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] });
     }
 
@@ -280,18 +288,11 @@ export class Visit {
     /** Drags the files over the middle of the element, by these steps. Only Chromium lets a test do so. */
     public async Drag(selector: string, paths: readonly string[], ...steps: readonly DragStep[]): Promise<void> {
         this._lastStep = `drag files over ${selector} after: ${this._lastStep}`;
-        const box = await this.Page.locator(selector).first().boundingBox();
-
-        if (box === null) {
-            throw new StepFailure("drag files", selector, "no such element on the page");
-        }
+        const middle = await MiddleOf("drag files", this.Page.locator(selector).first());
 
         for (const type of steps) {
             await this.Session.send("Input.dispatchDragEvent", {
-                type,
-                x: box.x + box.width / 2,
-                y: box.y + box.height / 2,
-                data: { items: [], files: [...paths], dragOperationsMask: _copyOperation },
+                type, ...middle, data: { items: [], files: [...paths], dragOperationsMask: _copyOperation },
             });
         }
     }

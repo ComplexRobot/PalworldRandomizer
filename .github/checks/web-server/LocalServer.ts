@@ -1,3 +1,4 @@
+import { once } from "node:events";
 import { createServer, type RequestListener } from "node:http";
 
 /** A web server that only this machine reaches, on a port that the system chooses. */
@@ -10,11 +11,10 @@ export class LocalServer {
         this._server = createServer(listener);
     }
 
-    /** Starts to serve, and gives the address, which ends with a slash. */
+    /** Starts to serve, and gives the address, which ends with a slash. Fails when the server cannot listen. */
     public async Open(): Promise<string> {
-        await new Promise<void>(resolve => {
-            this._server.listen(0, "127.0.0.1", resolve);
-        });
+        this._server.listen(0, "127.0.0.1");
+        await once(this._server, "listening");
         const place = this._server.address();
 
         if (place === null || typeof place === "string") {

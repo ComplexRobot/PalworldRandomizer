@@ -33,8 +33,9 @@ const _desktopStarts = 6;
 const _browserStarts = 8;
 
 /**
- * The milliseconds after the start of this program from which the app does not start any more. system_checks.py ends
- * the step after ten minutes without a report, and the last start can take two of them when it hangs.
+ * The milliseconds after the start of this program from which the app does not start any more. The step ends without a
+ * report after ten minutes for the desktop app, by system_checks.py, and after 15 for a browser, by tests.yml. The last
+ * start can take two of them when it hangs.
  */
 const _lastStart = 420_000;
 
@@ -214,11 +215,30 @@ class QuestionRun {
     }
 }
 
+/** Starts the driver of the browser, or that of the desktop app without one. */
+async function NewDriver(browser: BrowserName | undefined, files: QuestionFiles): Promise<IHostDriver> {
+    return browser === undefined ? new DesktopDriver(files, new AppData())
+        : await BrowserDriver.Start(browser, files);
+}
+
+/**
+ * Lets the system read the files again after the error that kept the driver from its start, because no end of a driver
+ * does it then. Throws that error, together with the one that the files meet, if any.
+ */
+function UnlockAfter(error: unknown, files: QuestionFiles): never {
+    try {
+        files.Unlock();
+    } catch (refusal: unknown) {
+        throw new Error(`${ErrorText(error)}\nThe locked file stays locked: ${ErrorText(refusal)}`, { cause: error });
+    }
+
+    throw error;
+}
+
 /** Starts the driver with the files of the questions, which it needs until its end. */
 async function StartDriver(browser: BrowserName | undefined, python: string): Promise<IHostDriver> {
     const files = new QuestionFiles(python);
-    const driver = browser === undefined ? new DesktopDriver(files, new AppData())
-        : await BrowserDriver.Start(browser, files);
+    const driver = await NewDriver(browser, files).catch((error: unknown) => UnlockAfter(error, files));
     return {
         Ask: situation => driver.Ask(situation),
 

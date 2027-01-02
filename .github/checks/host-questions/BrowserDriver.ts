@@ -3,7 +3,7 @@ import type { BrowserContext } from "playwright-core";
 import { ErrorText } from "../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import type { BrowserName } from "./BrowserName.ts";
-import { BundleQuestions } from "./BundleQuestions.ts";
+import { BundleQuestions, QuestionScript } from "./BundleQuestions.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
 import type { IQuestionStart } from "./IQuestionStart.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
@@ -63,7 +63,7 @@ export class BrowserDriver implements IHostDriver {
 
     /** Starts the server. The browser version has to be published before. */
     public static async Start(name: BrowserName, files: QuestionFiles): Promise<BrowserDriver> {
-        const server = new PublishedPage(BrowserPageFolder, BundleQuestions(null, Path.join(WorkFolder, "scripts")));
+        const server = new PublishedPage(BrowserPageFolder, BundleQuestions(QuestionScript));
         return new BrowserDriver(name, server, await server.Start(), files);
     }
 

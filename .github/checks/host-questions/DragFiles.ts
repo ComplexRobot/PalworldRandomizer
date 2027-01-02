@@ -2,6 +2,9 @@ import type { Page } from "playwright-core";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import { PointerPlace } from "./PointerPlace.ts";
 
+/** The copy of files, by the number of the DevTools protocol. */
+const _copyOperation = 1;
+
 /** Has Chromium drag the files of the paths over the page as for a drag of the system. */
 async function DragInChromium(page: Page, files: readonly string[], isDrop: boolean): Promise<void> {
     const link = await page.context().newCDPSession(page);
@@ -9,7 +12,7 @@ async function DragInChromium(page: Page, files: readonly string[], isDrop: bool
     for (const type of ["dragEnter", "dragOver", isDrop ? "drop" : "dragCancel"] as const) {
         await link.send("Input.dispatchDragEvent", {
             type, x: PointerPlace.Left, y: PointerPlace.Top,
-            data: { items: [], files: [...files], dragOperationsMask: 1 },
+            data: { items: [], files: [...files], dragOperationsMask: _copyOperation },
         });
     }
 

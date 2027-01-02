@@ -25,7 +25,7 @@ export function HoldTimers(): void {
         return [...held].sort(([, one], [, other]) => one.Due - other.Due)[0];
     }
 
-    for (const name of ["setTimeout", "setInterval"] as const) {
+    (["setTimeout", "setInterval"] as const).forEach(name => {
         window.Wrap<typeof name, Parameters<Window[typeof name]>, number>(window, name, (start, given) => {
             const [act, every = 0] = given;
             const values: readonly unknown[] = given.slice(2);
@@ -47,12 +47,12 @@ export function HoldTimers(): void {
             });
             return lastId;
         });
-    }
+    });
 
-    for (const name of ["clearTimeout", "clearInterval"] as const) {
+    (["clearTimeout", "clearInterval"] as const).forEach(name => {
         window.Wrap<typeof name, [id: number | undefined], unknown>(window, name, (clear, [id]) =>
             held.delete(id) || clear(id));
-    }
+    });
 
     window.PassTime = milliseconds => {
         const until = now + milliseconds;

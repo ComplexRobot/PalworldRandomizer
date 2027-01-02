@@ -1,9 +1,8 @@
-import { Archive, Mappings } from "../driver/GameFolder.ts";
+import { ReloadLimit } from "../../../../PalworldRandomizer.DomRenderer/Browser/ReloadLimit.ts";
 import type { ITestWorld } from "../driver/ITestWorld.ts";
 import type { IVersionTest } from "../driver/IVersionTest.ts";
 import { Chromium } from "./Engines.ts";
-import { ReloadLimit } from "./ReloadLimit.ts";
-import { MadeUpError, MissingFile, Status, Toasts } from "./Texts.ts";
+import { MadeUpError, MissingFiles, Status, Toasts } from "./Texts.ts";
 
 /** Requires that the page runs without isolation, for the reason in the console and in the error log. */
 async function CheckReason({ Visit: visit, Log: log }: ITestWorld, reason: string): Promise<void> {
@@ -48,13 +47,13 @@ export const IsolationTests: readonly IVersionTest[] = [{
 
     /** Opens the app, which reloads itself up to its limit. */
     async Run(world) {
-        const { Visit: visit, Messages: messages } = world;
+        const { Visit: visit, Toasts: toasts } = world;
         await visit.Start();
-        await messages.Came("the toasts at the limit of the reloads",
-            [Toasts.NotIsolated, MissingFile(Archive), MissingFile(Mappings)]);
+        await toasts.Came("the toasts at the limit of the reloads", [Toasts.NotIsolated, ...MissingFiles]);
         await CheckReason(world,
             `The page reloaded ${String(ReloadLimit)} times and is still not cross-origin isolated.`);
-        visit.Holds("whether each load was isolated", visit.Loads, Array(ReloadLimit + 1).fill(false));
+        // One load and three reloads, written out because a wrong limit of the app would pass otherwise.
+        visit.Holds("whether each load was isolated", visit.Loads, [false, false, false, false]);
     },
 }, {
     Name: "The app runs without .NET and tells of it when the script of the service worker is missing",
@@ -63,11 +62,11 @@ export const IsolationTests: readonly IVersionTest[] = [{
 
     /** Opens the app, chooses files and meets an error. */
     async Run(world) {
-        const { Visit: visit, Setup: setup, Messages: messages, Log: log, Files: files } = world;
+        const { Visit: visit, Setup: setup, Toasts: toasts, Log: log, Files: files } = world;
         await visit.Start();
         await setup.GiveBoth(files);
         await setup.Says("Setup without a service worker", Status.Stopped);
-        await messages.Show("the toasts without a service worker", [Toasts.FailedWorker]);
+        await toasts.Show("the toasts without a service worker", [Toasts.FailedWorker]);
         await CheckReason(world, "(404)");
         await visit.MeetError(MadeUpError);
         await log.Has("an error without .NET", MadeUpError, 1);

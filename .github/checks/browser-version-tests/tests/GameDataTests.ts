@@ -10,7 +10,8 @@ import type { Visit } from "../driver/Visit.ts";
 import { HoldIcons } from "../page/HoldIcons.ts";
 import { NoteGames } from "../page/NoteGames.ts";
 import { Chromium } from "./Engines.ts";
-import { GameVersion, LaterVersion, MissingFile, NewVersion, Ready, RefusedFiles, Status, Toasts } from "./Texts.ts";
+import { ReleaseIcons, WaitsForIcons } from "./HeldIcons.ts";
+import { GameVersion, LaterVersion, MissingFiles, NewVersion, Ready, RefusedFiles, Status, Toasts } from "./Texts.ts";
 
 /** The seconds of a long loading, which are more than the page waits for an answer of .NET. */
 const _longSeconds = 75;
@@ -26,7 +27,7 @@ interface IDroppedFile {
     /** What Setup says at the end. */
     readonly Status: string;
 
-    /** The toasts, in their order. */
+    /** The toasts, in their order. One for files that passed can come before that of a failed loading. */
     readonly Toasts: readonly Toast[];
 
     /** The text of the one new entry in the error log, if any. */
@@ -93,16 +94,15 @@ const _drops: readonly IDroppedFile[] = [{
 }];
 
 /** Drops the file and requires what the app says of it. */
-async function CheckDrop({ Setup: setup, Messages: messages, Log: log, Files: files }: ITestWorld,
+async function CheckDrop({ Setup: setup, Toasts: toasts, Log: log, Files: files }: ITestWorld,
     drop: IDroppedFile): Promise<void> {
     await setup.Drop(drop.Box, files.Put(drop.File, drop.Box));
     const step = `the toasts after ${drop.File}`;
 
     if (drop.Status === Status.LoadingFailed) {
-        // The toast that both files passed can go before it shows.
-        await messages.CameLast(step, Toasts.LoadingFailed);
+        await toasts.CameLast(step, drop.Toasts);
     } else {
-        await messages.Came(step, drop.Toasts);
+        await toasts.Came(step, drop.Toasts);
     }
 
     await setup.Says(`Setup after ${drop.File}`, drop.Status);
@@ -157,13 +157,13 @@ export const GameDataTests: readonly IVersionTest[] = [{
 
     /** Drops one file after the other. */
     async Run(world) {
-        const { Visit: visit, Setup: setup, Messages: messages, Files: files } = world;
+        const { Visit: visit, Setup: setup, Toasts: toasts, Files: files } = world;
         await visit.Start();
         await setup.GiveBoth(files);
         await setup.Says("Setup before the files with a fault", Ready(GameVersion));
         await CheckLargeGame(world);
         await setup.Says("Setup after the large game", Ready(GameVersion));
-        await messages.Forget();
+        await toasts.Forget();
 
         for (const drop of _drops) {
             await CheckDrop(world, drop);
@@ -174,7 +174,7 @@ export const GameDataTests: readonly IVersionTest[] = [{
         await visit.Reload();
         await setup.Open();
         await setup.Says("Setup after an update of the game", Status.OldMappings);
-        await messages.Came("the toasts after an update of the game",
+        await toasts.Came("the toasts after an update of the game",
             [Toasts.OldMappings, NewVersion(LaterVersion, false)]);
     },
 }, {
@@ -183,25 +183,23 @@ export const GameDataTests: readonly IVersionTest[] = [{
     Changes: [HoldIcons],
 
     /** Holds the loading, lets more than a minute pass and then chooses an archive of a later version. */
-    async Run({ Visit: visit, Clock: clock, Setup: setup, Messages: messages, Files: files }) {
+    async Run({ Visit: visit, Clock: clock, Setup: setup, Toasts: toasts, Files: files }) {
         await visit.Start();
-        await messages.Came("the toasts of a first visit", [MissingFile(Archive), MissingFile(Mappings)]);
+        await toasts.Came("the toasts of a first visit", MissingFiles);
         await setup.GiveBoth(files);
-        await visit.Shows("a loading that waits for the database", () => window.IconGate.IsHeld, true);
+        await WaitsForIcons(visit);
         await setup.Says("Setup at the start of the loading", Status.Loading);
         await clock.PassAnswered(_longSeconds);
         await setup.Says("Setup after more than a minute of the loading", Status.Loading);
         await setup.PointsToNewTab("the highlight of the plus during the loading", true);
-        await messages.Came("the toasts of the loading", [Toasts.Passed]);
+        await toasts.Came("the toasts of the loading", [Toasts.Passed]);
         await setup.Drop(Archive, files.Put("archive_later_version.pak", `later/${Archive}`));
         await setup.Says("Setup while the newest files wait", Status.Testing);
-        await visit.Page.evaluate(() => {
-            window.IconGate.Open();
-        });
+        await ReleaseIcons(visit);
         await setup.Says("Setup after the newest files", Ready(LaterVersion));
         await visit.Shows("no result for the files before", text => window.ToldTexts.Statuses.includes(text), false,
             Ready(GameVersion));
-        await messages.Came("the toasts for the newest files", [Toasts.Passed]);
+        await toasts.Came("the toasts for the newest files", [Toasts.Passed]);
         await visit.Shows("the saved version of the newest files", ([key, version]) =>
             localStorage.getItem(key)?.includes(version), true, [StorageKey(SettingsName), LaterVersion] as const);
     },

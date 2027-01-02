@@ -20,8 +20,11 @@ export const SavedIcons: readonly (readonly [string, number])[] = [
         "Symbol/T_icon_timezone_night.png"),
 ];
 
-/** The icons in the database with the width of each picture, or with 0 for a file that is none. Runs in the page. */
-export async function StoredIcons(): Promise<readonly (readonly [string, number])[]> {
+/**
+ * The icons in the database with the width of each picture, or with PageNames.NoPicture for a file that is none. An
+ * entry whose name is no text or that is no file gives a text that says so. Runs in the page.
+ */
+export async function StoredIcons(): Promise<readonly (readonly [string, number | string])[]> {
     /** The result of the request. */
     async function Settle<Result>(request: IDBRequest<Result>): Promise<Result> {
         return new Promise((resolve, reject) => {
@@ -34,15 +37,16 @@ export async function StoredIcons(): Promise<readonly (readonly [string, number]
         });
     }
 
-    const database = await Settle(indexedDB.open(window.PageNames.IconDatabase));
+    const { IconDatabase: name, IconStore: store, NoPicture: noPicture } = window.PageNames;
+    const database = await Settle(indexedDB.open(name));
 
     try {
-        const icons = database.transaction("Images").objectStore("Images");
+        const icons = database.transaction(store).objectStore(store);
         const [names, files] = await Promise.all([Settle(icons.getAllKeys()), Settle<unknown[]>(icons.getAll())]);
-        return await Promise.all(names.map(async (name, place): Promise<[string, number]> => {
+        return await Promise.all(names.map(async (icon, place): Promise<[string, number | string]> => {
             const file = files[place];
-            return [typeof name === "string" ? name : "no text", file instanceof Blob
-                ? await createImageBitmap(file).then(picture => picture.width, () => 0) : -1];
+            return [typeof icon === "string" ? icon : "no text", file instanceof Blob
+                ? await createImageBitmap(file).then(picture => picture.width, () => noPicture) : "no file"];
         }));
     } finally {
         database.close();
@@ -69,11 +73,12 @@ export function ShownIcons(): readonly (number | string)[] {
 /** Puts a file that is no picture in the place of each icon in the database. Runs in the page. */
 export async function ChangeIcons(): Promise<void> {
     await new Promise((resolve, reject) => {
-        const opening = indexedDB.open(window.PageNames.IconDatabase);
+        const { IconDatabase: name, IconStore: store } = window.PageNames;
+        const opening = indexedDB.open(name);
         opening.onerror = reject;
         opening.onsuccess = () => {
-            const transaction = opening.result.transaction("Images", "readwrite");
-            const cursors = transaction.objectStore("Images").openCursor();
+            const transaction = opening.result.transaction(store, "readwrite");
+            const cursors = transaction.objectStore(store).openCursor();
             cursors.onsuccess = () => {
                 cursors.result?.update(new Blob(["changed"], { type: "image/png" }));
                 cursors.result?.continue();

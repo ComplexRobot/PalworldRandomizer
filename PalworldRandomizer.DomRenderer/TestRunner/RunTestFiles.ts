@@ -1,11 +1,11 @@
 import { beforeEach, mock, test } from "node:test";
-import { CloseChannels } from "./CloseChannels.ts";
 import { FailOnLoggedErrors } from "./FailOnLoggedErrors.ts";
 import { KeptState } from "./KeptState.ts";
 import { LateErrors } from "./LateErrors.ts";
 import { TestClock } from "./TestClock.ts";
 import type { TestMessage } from "./TestMessage.ts";
 import { TestPage } from "./TestPage.ts";
+import { WatchChannels } from "./WatchChannels.ts";
 
 /** Has React keep no stack and no mark for each element, which are for the tools of a browser and take time. */
 function LeaveOutBrowserTools(): void {
@@ -33,7 +33,7 @@ export async function RunTestFiles(files: Readonly<Record<string, () => Promise<
     LeaveOutBrowserTools();
     const lateErrors = new LateErrors();
     const checkLogged = FailOnLoggedErrors(lateErrors);
-    const closeChannels = CloseChannels();
+    const closeChannels = WatchChannels();
     TellStarts();
     const globals = new KeptState([globalThis, navigator]);
     let page: TestPage | null = null;

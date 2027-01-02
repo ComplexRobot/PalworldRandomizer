@@ -43,7 +43,7 @@ export class Setup {
 
     /** Waits until Setup says the text about the files. */
     public async Says(step: string, text: string): Promise<void> {
-        await this._visit.Shows(step, () => document.querySelector(".files-status [role=status]")?.textContent, text);
+        await this._visit.Shows(step, () => window.FilesStatus(), text);
     }
 
     /**

@@ -5,19 +5,17 @@ import type { IGameLists } from "../../../../PalworldRandomizer.DomRenderer/UI/H
 import { FileNames } from "../QuestionFileNames.ts";
 import type { IAsked } from "./IAsked.ts";
 import type { IQuestion } from "./IQuestion.ts";
+import { IconNames, Languages } from "./QuestionGame.ts";
 import { Until } from "./Waiting.ts";
 
 /** The milliseconds after which the last state of a request is late. */
 const _limit = 10_000;
 
-/** The milliseconds after which that state is late for a request that also waits for the start of .NET. */
-const _startLimit = 30_000;
+/** The milliseconds after which the start of .NET is late, and the last state of a request that waits for it. */
+export const DotNetStartLimit = 30_000;
 
 /** The kinds of states after which .NET tells nothing more. */
 const _lastKinds: readonly string[] = ["Refused", "Ready", "LoadingFailed", "Stopped"];
-
-/** The languages whose names and words the answers hold. The second one lacks some, and the third one all. */
-const _languages: readonly string[] = ["en", "de", "nl", "ja"];
 
 /** The archives of the pairs that .NET does not load: a good one, a file that is none, and one that it may not read. */
 const _archives: readonly string[] = [FileNames.Archive, FileNames.Other, FileNames.Locked];
@@ -122,16 +120,10 @@ function IconName(name: string | null): string | null {
     return name?.replaceAll("\\", "/") ?? null;
 }
 
-/** The name of each icon that the lists tell, that of the first character first. */
-function IconNames(lists: IGameLists): readonly string[] {
-    const pictured = [...lists.Characters, ...lists.ElementTypes, ...lists.WorkKinds].map(value => value.Icon);
-    return [...new Set([...pictured, lists.AlphaIcon, lists.NightIcon])].filter(name => name !== null);
-}
-
 /** What the lists tell about the character. */
 function CharacterFacts(character: IGameCharacter): Readonly<Record<string, unknown>> {
     const { Names: names, Icon: icon, ...facts } = character;
-    return { ...facts, Icon: IconName(icon), Names: _languages.map(language => names.get(language)) };
+    return { ...facts, Icon: IconName(icon), Names: Languages.map(language => names.get(language)) };
 }
 
 /** What the lists tell, in a form that JSON can hold. */
@@ -141,7 +133,7 @@ function ListFacts(lists: IGameLists): Readonly<Record<string, unknown>> {
         Areas: lists.Areas.map(area => ({ ...area, Characters: area.Characters.map(character => character.Symbol) })),
         Values: [...lists.ElementTypes, ...lists.WorkKinds].map(value => [value.Name, IconName(value.Icon)]),
         Icons: [lists.AlphaIcon, lists.NightIcon].map(IconName),
-        Words: _languages.map(language => {
+        Words: Languages.map(language => {
             const { Elements: elements, WorkKinds: kinds, ...words } = lists.Words.get(language) ?? {};
             return { ...words, Elements: [...elements ?? []], WorkKinds: [...kinds ?? []] };
         }),
@@ -173,7 +165,7 @@ export function EarlyDataQuestion(): IQuestion {
 export function WaitingRequestQuestion(): IQuestion {
     return {
         Name: "GameData: that request once .NET runs or fails, and the lists of the game",
-        Limit: _startLimit,
+        Limit: DotNetStartLimit,
 
         /** Waits for the request of the first question. */
         async Ask({ Left: left }) {
@@ -183,7 +175,7 @@ export function WaitingRequestQuestion(): IQuestion {
                 throw new Error("The first question left no request.");
             }
 
-            const states = await request.Finished(_startLimit);
+            const states = await request.Finished(DotNetStartLimit);
             const ready = request.States.find(state => state.Kind === "Ready");
             const lists = ready?.Lists ?? null;
             left.set(IconNamesLeft, lists && IconNames(lists));

@@ -2,6 +2,7 @@ import { type ChildProcess, fork } from "node:child_process";
 import { once } from "node:events";
 import Path from "node:path";
 import { pathToFileURL } from "node:url";
+import { MillisecondsPerSecond } from "../Renderer/MillisecondsPerSecond.ts";
 import type { IFileRun } from "./IFileRun.ts";
 import type { ILateError } from "./ILateError.ts";
 import type { IProcessEnd } from "./IProcessEnd.ts";
@@ -157,7 +158,7 @@ export class TestProcess {
         const limit = setTimeout(() => {
             this._isOverLimit = true;
             this._process.kill("SIGKILL");
-        }, _limit * 1000);
+        }, _limit * MillisecondsPerSecond);
 
         try {
             return await work;

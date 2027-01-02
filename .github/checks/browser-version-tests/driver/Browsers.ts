@@ -16,6 +16,9 @@ const _blockingFirefox: Readonly<Record<string, number>> = { "network.cookie.coo
  */
 const _chromiumArguments: readonly string[] = ["--font-render-hinting=none"];
 
+/** The name under which Playwright starts the Chrome of the runner. */
+const _chrome = "chrome";
+
 /** What tells a page that it runs in the browser of an iPad, which calls itself that of a Mac. */
 const _iPadAgent = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 Safari/605.1.15";
 
@@ -48,7 +51,7 @@ export class Browsers {
         if (test.KeepsLeftPages === true) {
             // The Chromium of Playwright without a window keeps no page, so this takes the Chrome of the runner.
             return this._playwright.chromium.launchPersistentContext(this.NewProfile(),
-                { channel: "chrome", ignoreDefaultArgs: ["--disable-back-forward-cache"] });
+                { channel: _chrome, ignoreDefaultArgs: ["--disable-back-forward-cache"] });
         }
 
         const options: BrowserContextOptions = test.IsIPad === true ? { userAgent: _iPadAgent, hasTouch: true } : {};
@@ -119,8 +122,9 @@ export class Browsers {
                 { firefoxUserPrefs: { ..._blockingFirefox } });
         }
 
-        mkdirSync(Path.join(profile, "Default"));
-        writeFileSync(Path.join(profile, "Default", "Preferences"), _blockingChromium);
-        return this._playwright.chromium.launchPersistentContext(profile, { channel: "chrome" });
+        const settings = Path.join(profile, "Default");
+        mkdirSync(settings);
+        writeFileSync(Path.join(settings, "Preferences"), _blockingChromium);
+        return this._playwright.chromium.launchPersistentContext(profile, { channel: _chrome });
     }
 }

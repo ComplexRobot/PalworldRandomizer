@@ -37,7 +37,7 @@ function UsualQuestions(system: MadeUpSystem): readonly IQuestion[] {
     return [
         ...DotNetQuestions(), WaitingRequestQuestion(), KeptRequestQuestion(), ...StorageQuestions(),
         ...FileQuestions(system), ...WindowQuestions(), ...SystemQuestions(system), ...GameDataQuestions(),
-        ...IconQuestions(), ...IsDesktop(system) ? PageQuestions() : [], LockedIconQuestion(), ReportQuestion(),
+        ...IconQuestions(), ...IsDesktop(system) ? PageQuestions(system) : [], LockedIconQuestion(), ReportQuestion(),
         DotNetEndQuestion(), ...EntryQuestions(system, "Usual"),
         ...IsDesktop(system) ? [EndToastQuestion(), MinimizeQuestion()] : [],
     ];

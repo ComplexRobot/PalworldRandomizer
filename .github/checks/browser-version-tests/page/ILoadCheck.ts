@@ -23,6 +23,9 @@ export interface ILoadCheck {
     /** Gives the bytes of the held files. */
     readonly Release: () => void;
 
-    /** Has .NET load the picked files. A held archive gives no byte before Release. */
-    readonly Load: (request: number, archive: string, mappings: string, isHeld: boolean) => void;
+    /**
+     * Has .NET load the picked files, and gives the number of the request. A held archive gives no byte before
+     * Release.
+     */
+    readonly Load: (archive: string, mappings: string, isHeld: boolean) => number;
 }

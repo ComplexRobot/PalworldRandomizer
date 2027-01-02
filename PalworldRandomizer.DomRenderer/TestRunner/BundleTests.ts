@@ -38,9 +38,12 @@ function TestModules(): Plugin {
     return {
         name: "test-modules",
 
-        /** Has the bundler give the assertions of Node.js themselves only to the runner. */
+        /**
+         * Has the bundler give the assertions of Node.js themselves only to the runner, and put the address of each
+         * module in the place of import.meta.url.
+         */
         setup(bundler) {
-            bundler.onResolve({ filter: /^node:assert\/strict$/ }, ({ importer, namespace, path }) =>
+            bundler.onResolve({ filter: new RegExp(`^${_assertions}$`) }, ({ importer, namespace, path }) =>
                 namespace === _assertions || Path.dirname(importer) === _folder
                     ? { external: true } : { path, namespace: _assertions });
             bundler.onLoad({ filter: /./, namespace: _assertions }, () => ({

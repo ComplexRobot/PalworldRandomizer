@@ -11,7 +11,8 @@ export function RunTool(name: string, given: readonly string[],
         { encoding: "utf8", timeout: limit, killSignal: "SIGKILL" });
 
     if (error !== undefined) {
-        throw new Error(`${name} ${given.join(" ")}: no end within ${String(limit)} ms, or no start`, { cause: error });
+        throw new Error(`${name} ${given.join(" ")}: no end within ${String(limit)} ms, or no start: ${error.message}`,
+            { cause: error });
     }
 
     return { Code: code, Output: output, Errors: errors };

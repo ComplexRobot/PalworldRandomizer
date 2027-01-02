@@ -1,10 +1,12 @@
 import { emit } from "@tauri-apps/api/event";
+import { IsDesktop } from "../../made-up-host/MadeUpSystem.ts";
 import { CanDo, type Deed } from "../Deed.ts";
 import type { IQuestionStart } from "../IQuestionStart.ts";
 import { PointerPlace } from "../PointerPlace.ts";
 import { IsTextList } from "../ReadMessage.ts";
 import type { IDriverLink } from "./IDriverLink.ts";
 import type { IHand } from "./IHand.ts";
+import { Pause } from "./Waiting.ts";
 
 /** What Tauri tells about a drag at the place, with the paths of the files, or null for a move. */
 function DragAt(paths: readonly string[] | null): unknown {
@@ -39,7 +41,7 @@ export class RealHand implements IHand {
             return false;
         }
 
-        if (this.Folder !== "" && (deed.Kind === "Drag" || deed.Kind === "Drop" || deed.Kind === "Leave")) {
+        if (IsDesktop(this._system) && (deed.Kind === "Drag" || deed.Kind === "Drop" || deed.Kind === "Leave")) {
             await this.DragOverApp(deed);
         } else {
             await this._link.Send({ Kind: "Do", Deed: deed });
@@ -70,9 +72,7 @@ export class RealHand implements IHand {
         await emit("tauri://drag-enter", DragAt(paths));
         await emit("tauri://drag-over", DragAt(null));
         // The events of the host come in turns of their own, and the move must come after the one before it.
-        await new Promise(resolve => {
-            setTimeout(resolve);
-        });
+        await Pause(0);
         document.body.dispatchEvent(new DragEvent("dragover",
             { bubbles: true, cancelable: true, clientX: PointerPlace.Left, clientY: PointerPlace.Top }));
 

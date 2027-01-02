@@ -25,16 +25,20 @@ export class PublishedFiles {
 
     /** The content of the file at the path in the folder, or null without such a file. */
     public Read(path: string): Buffer | null {
-        const file = Path.join(this._folder, path);
+        const present = this._contents.get(path);
 
-        if (!this._contents.has(path)) {
-            if (Path.relative(this._folder, file).startsWith("..") || !existsSync(file)) {
-                return null;
-            }
-
-            this._contents.set(path, readFileSync(file));
+        if (present !== undefined) {
+            return present;
         }
 
-        return this._contents.get(path) ?? null;
+        const file = Path.join(this._folder, path);
+
+        if (!existsSync(file)) {
+            return null;
+        }
+
+        const content = readFileSync(file);
+        this._contents.set(path, content);
+        return content;
     }
 }

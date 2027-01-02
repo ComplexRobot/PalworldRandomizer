@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { RunTool } from "../real-app-tests/driver/RunTool.ts";
 
 /** The milliseconds that a command has. */
 export const CommandLimit = 10_000;
@@ -8,7 +8,11 @@ export const CommandLimit = 10_000;
  * which it kills. Node does nothing else meanwhile, so no limit of a start can end a stuck command.
  */
 export function OutputOf(program: string, given: readonly string[]): string {
-    return execFileSync(program, given, {
-        encoding: "utf8", timeout: CommandLimit, killSignal: "SIGKILL", stdio: ["ignore", "pipe", "pipe"],
-    });
+    const { Code: code, Output: output, Errors: errors } = RunTool(program, given, CommandLimit);
+
+    if (code !== 0) {
+        throw new Error(`${program} ${given.join(" ")}: ended with ${String(code)}\n${errors}`);
+    }
+
+    return output;
 }

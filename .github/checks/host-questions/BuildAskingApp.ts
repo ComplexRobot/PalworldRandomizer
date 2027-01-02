@@ -23,7 +23,7 @@ const _head = "<head>";
 const _policyWatch = "WatchPolicy.js";
 
 /** Has the copied page load the script first that notes what the policy blocks. */
-function WatchPolicy(page: string, scripts: string): void {
+function WatchPolicy(page: string): void {
     const path = Path.join(page, "index.html");
     const text = readFileSync(path, "utf8");
 
@@ -31,7 +31,7 @@ function WatchPolicy(page: string, scripts: string): void {
         throw new Error(`${path} does not hold ${_head}.`);
     }
 
-    copyFileSync(BundleQuestions(PolicyWatch, scripts), Path.join(page, _policyWatch));
+    copyFileSync(BundleQuestions(PolicyWatch), Path.join(page, _policyWatch));
     writeFileSync(path, text.replace(_head, `${_head}<script src="${_policyWatch}"></script>`));
 }
 
@@ -39,9 +39,8 @@ function WatchPolicy(page: string, scripts: string): void {
 function MakePage(built: string, page: string): void {
     rmSync(page, { recursive: true, force: true });
     cpSync(Path.join(built, "page"), page, { recursive: true });
-    const scripts = Path.join(WorkFolder, "scripts");
-    copyFileSync(BundleQuestions("Tauri/Host.ts", scripts), Path.join(page, "Host.js"));
-    WatchPolicy(page, scripts);
+    copyFileSync(BundleQuestions("Tauri/Host.ts"), Path.join(page, "Host.js"));
+    WatchPolicy(page);
 }
 
 /** The settings that the publish of the app handed to Tauri, with the page of the questions as their page. */
@@ -64,7 +63,11 @@ function BuildHost(built: string, page: string, folder: string): void {
 }
 
 /** Builds the app that asks with the folder of Cargo. */
-function BuildAskingApp(cargoFolder = ""): void {
+function BuildAskingApp(cargoFolder: string | undefined): void {
+    if (cargoFolder === undefined) {
+        throw new Error("Usage: node BuildAskingApp.ts <folder for Cargo>");
+    }
+
     const folder = Path.resolve(cargoFolder);
     const built = Path.dirname(CargoFolder);
     const page = Path.join(WorkFolder, "page");
@@ -74,4 +77,4 @@ function BuildAskingApp(cargoFolder = ""): void {
     copyFileSync(Path.join(folder, `release/PalworldRandomizer${ProgramEnding}`), AskingApp);
 }
 
-BuildAskingApp(...process.argv.slice(2));
+BuildAskingApp(process.argv[2]);

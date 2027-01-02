@@ -83,10 +83,10 @@ export class LateErrors {
         const text = `A late error: ${ErrorText(error)}`;
         const own = this._attempt.getStore();
         const others = this._running.size > 0 ? this._running : this._latest.values();
-
-        for (const attempt of own === undefined ? others : [own]) {
+        const attempts = own === undefined ? [...others] : [own];
+        attempts.forEach(attempt => {
             console.error(`FAILED late: ${attempt.Test}\n${text}`);
             attempt.Fail(text);
-        }
+        });
     }
 }

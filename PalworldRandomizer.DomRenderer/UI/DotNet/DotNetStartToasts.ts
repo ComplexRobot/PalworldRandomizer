@@ -4,9 +4,7 @@ import type { IDotNetStart } from "../Host/IDotNetStart.js";
 import { TextOf } from "../Texts/Texts.ts";
 import type { IToastCommands } from "../Toasts/IToastCommands.ts";
 import type { IToastContent } from "../Toasts/IToastContent.ts";
-
-/** The seconds after which a start of .NET that has not ended takes too long. */
-const _startSeconds = 60;
+import { LateStartSeconds } from "./LateStartSeconds.ts";
 
 /** What the toast says about a start that takes too long. */
 const _lateContent: IToastContent = {
@@ -43,7 +41,7 @@ export function ShowDotNetStart(start: IDotNetStart, toasts: IToastCommands): vo
 
     const timer = setTimeout(() => {
         ShowOnly(_lateContent);
-    }, _startSeconds * MillisecondsPerSecond);
+    }, LateStartSeconds * MillisecondsPerSecond);
     start.Watch(state => {
         if (state.Kind !== "Starting") {
             clearTimeout(timer);

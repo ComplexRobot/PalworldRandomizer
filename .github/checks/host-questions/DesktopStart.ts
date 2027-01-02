@@ -12,7 +12,7 @@ import { AskingApp } from "./AskingApp.ts";
 import type { Deed } from "./Deed.ts";
 import { LineTag, ReplyName } from "./DesktopNames.ts";
 import { DesktopSystem } from "./DesktopSystem.ts";
-import { EndDotNet, EndPrograms } from "./EndPrograms.ts";
+import { EndDotNet, EndPrograms, HasEnded } from "./EndPrograms.ts";
 import type { INumberedMessage } from "./INumberedMessage.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
@@ -42,11 +42,6 @@ function MessageIn(line: string): INumberedMessage | null {
 
     const fields = FieldsOf(JSON.parse(text));
     return { Number: ValueOf(fields, "Number", IsNumber), Message: ReadMessage(fields.Message) };
-}
-
-/** Whether the app has ended, by itself or by a signal. */
-function HasEnded(app: ChildProcess): boolean {
-    return app.exitCode !== null || app.signalCode !== null;
 }
 
 /** Waits until the app ends, which the page asked its window for. Tells of an end that is late or has an error code. */
@@ -98,16 +93,26 @@ export class DesktopStart {
 
         try {
             const problem = await this.Follow(app).then(() => null, ErrorText);
-            const late = problem === null ? await EndProblems(app) : [];
+            const late = problem === null ? [...await EndProblems(app)] : [];
 
             if (problem !== null || late.length > 0) {
                 EndPrograms(app);
             }
 
-            const failed = await end;
-            return this._record.Outcome(problem, [...late, ...failed], this._data.ReadLog());
+            late.push(...await end);
+            return this._record.Outcome(problem, late, this.ReadEntries(late));
         } finally {
             this._data.RemoveFaults();
+        }
+    }
+
+    /** The entries of the error log after the end. Gives none when the log cannot be read, and notes the reason. */
+    private ReadEntries(late: string[]): readonly string[] {
+        try {
+            return this._data.ReadLog();
+        } catch (error: unknown) {
+            late.push(`The error log cannot be read: ${ErrorText(error)}`);
+            return [];
         }
     }
 

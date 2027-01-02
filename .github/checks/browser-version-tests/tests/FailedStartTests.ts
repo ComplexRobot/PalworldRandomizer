@@ -88,12 +88,12 @@ const _dotNetTests: readonly IVersionTest[] = _failures.map((failure): IVersionT
     Errors: failure.Errors,
 
     /** Chooses files in an app whose .NET does not start. */
-    async Run({ Visit: visit, Setup: setup, Messages: messages, Log: log, Files: files }) {
+    async Run({ Visit: visit, Setup: setup, Toasts: toasts, Log: log, Files: files }) {
         await visit.Start();
         await setup.GiveBoth(files);
         await setup.Says("Setup without .NET", Status.Stopped);
         await log.HasAtLeast("the cause", failure.Errors, failure.Entries);
-        await messages.Show("the toasts without .NET", [failure.Toast]);
+        await toasts.Show("the toasts without .NET", [failure.Toast]);
 
         if (failure.Changes?.includes(EndStart) === true) {
             await visit.Shows("an end of .NET before the page had it", () => window.HadRuntime, false);

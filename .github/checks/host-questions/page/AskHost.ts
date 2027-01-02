@@ -17,8 +17,9 @@ import type { IAsked } from "./IAsked.ts";
 import type { IDriverLink } from "./IDriverLink.ts";
 import type { IHand } from "./IHand.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { MadeUpHand, NewQuestionHost, StartDotNet } from "./MadeUpHand.ts";
+import { MadeUpHand } from "./MadeUpHand.ts";
 import { PageNotes } from "./PageNotes.ts";
+import { NewQuestionHost, StartDotNet } from "./QuestionHost.ts";
 import { EarlyQuestions, LaterQuestions } from "./QuestionsFor.ts";
 import { RealHand } from "./RealHand.ts";
 

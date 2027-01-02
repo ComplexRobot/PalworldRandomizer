@@ -4,6 +4,7 @@ import type { IVersionTest } from "../driver/IVersionTest.ts";
 import type { Visit } from "../driver/Visit.ts";
 import { HoldIcons } from "../page/HoldIcons.ts";
 import { Chromium } from "./Engines.ts";
+import { ReleaseIcons, WaitsForIcons } from "./HeldIcons.ts";
 import { Status, Toasts } from "./Texts.ts";
 
 /** The name of the error that .NET throws at the call that ends it. */
@@ -39,7 +40,9 @@ const _ends: readonly IDotNetEnd[] = [{
         const calls = await window.StartedDotNet;
 
         // Takes the blocks from large to small. While more is left, chance decides which request of .NET fails first.
-        for (let size = 2 ** 28; size >= 16; size /= 2) {
+        const [largestBlock, smallestBlock] = [2 ** 28, 16];
+
+        for (let size = largestBlock; size >= smallestBlock; size /= 2) {
             while (calls?.TakeMemory(size) === true) {
                 // The next block follows.
             }
@@ -75,9 +78,7 @@ async function EndDotNet(visit: Visit, { End: end, TakesMemory: takesMemory }: I
         }
     });
     await visit.Shows("whether the test took memory of .NET", () => window.TakenBlocks > 0, takesMemory);
-    await visit.Page.evaluate(() => {
-        window.IconGate.Open();
-    });
+    await ReleaseIcons(visit);
 }
 
 /**
@@ -91,19 +92,19 @@ export const DotNetEndTests: readonly IVersionTest[] = _ends.map(end => ({
     Errors: end.Errors,
 
     /** Ends .NET during a loading. */
-    async Run({ Visit: visit, Clock: clock, Setup: setup, Messages: messages, Log: log, Files: files }) {
+    async Run({ Visit: visit, Clock: clock, Setup: setup, Toasts: toasts, Log: log, Files: files }) {
         await visit.Start();
         await setup.GiveBoth(files);
-        await visit.Shows("a loading that waits for the database", () => window.IconGate.IsHeld, true);
+        await WaitsForIcons(visit);
         await setup.Says("Setup during the loading", Status.Loading);
-        await messages.Forget();
+        await toasts.Forget();
         await EndDotNet(visit, end);
         await clock.PassUnanswered();
         await setup.Says(`Setup after .NET ${end.Cause}`, Status.Stopped);
         files.Put("archive_later_version.pak", Archive);
         await setup.Give(files, Archive);
         await setup.Says("Setup after the choice of another file", Status.Stopped);
-        await messages.Came("the toasts about the end", [Toasts.Ended]);
+        await toasts.Came("the toasts about the end", [Toasts.Ended]);
         await log.HasAtLeast("the end of .NET", end.Errors, 1);
     },
 }));

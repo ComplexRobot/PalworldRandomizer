@@ -26,7 +26,7 @@ const _longestJump = 1000;
 
 /**
  * What keeps the process running without an end, because it only listens: the channels that React leaves open.
- * CloseChannels closes them after each file.
+ * RunTestFiles closes them after each file.
  */
 const _listener = "MessagePort";
 

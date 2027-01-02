@@ -24,7 +24,10 @@ const _changes: Readonly<Partial<Record<Situation, readonly [string, string | nu
     BrokenDotNet: [_dotNet, "throw new Error(\"The made-up .NET does not start.\");"],
 };
 
-/** Serves the published browser version, with the questions in the place of its UI and nothing else changed. */
+/**
+ * Serves the published browser version, with the questions in the place of its UI and with the one file that the
+ * situation changes, if any.
+ */
 export class PublishedPage {
     /** What the page meets, which decides about the files of .NET and of its service worker. */
     private _situation: Situation = "Usual";

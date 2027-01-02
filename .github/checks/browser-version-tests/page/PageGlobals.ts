@@ -1,3 +1,4 @@
+import type { Toast } from "../driver/Toast.ts";
 import type { IDotNetCalls } from "./IDotNetCalls.ts";
 import type { IIconGate } from "./IIconGate.ts";
 import type { ILoadCheck } from "./ILoadCheck.ts";
@@ -17,6 +18,12 @@ declare global {
         Wrap: <Name extends string, Given extends unknown[], Result>(
             owner: Record<Name, (...given: Given) => Result>, name: Name,
             act: (method: (...given: Given) => Result, given: Given, self: unknown) => Result) => void;
+
+        /** Reads what Setup says about the game files, if it is open. */
+        FilesStatus: () => string | undefined;
+
+        /** Reads the title and the text of the toast. */
+        ToastOf: (toast: Element) => Toast;
 
         /** The names that a test and its code in the page both need. */
         PageNames: typeof PageNames;

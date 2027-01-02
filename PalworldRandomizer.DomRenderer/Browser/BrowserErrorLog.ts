@@ -2,9 +2,7 @@ import { ErrorLogEntryEnd } from "../Renderer/ErrorLogEntryEnd.ts";
 import { ErrorLogKey } from "../Renderer/ErrorLogKey.ts";
 import { ErrorOfEvent } from "../Renderer/ErrorOfEvent.ts";
 import { ErrorText } from "../Renderer/ErrorText.ts";
-
-/** The most characters that the log holds, which leave room for the settings in the same storage. */
-const _maximumLogLength = 100_000;
+import { MaximumLogLength } from "./MaximumLogLength.ts";
 
 /** The parts of the window of a page that the log uses. */
 type LogPage = Pick<Window, "localStorage" | "addEventListener" | "removeEventListener">;
@@ -60,7 +58,7 @@ export class BrowserErrorLog {
 
         try {
             const log = `${this._page.localStorage.getItem(ErrorLogKey) ?? ""}${entry}`;
-            this._page.localStorage.setItem(ErrorLogKey, log.slice(-_maximumLogLength));
+            this._page.localStorage.setItem(ErrorLogKey, log.slice(-MaximumLogLength));
         } catch (error: unknown) {
             console.error(`${String(error)}\n${entry}`);
         }

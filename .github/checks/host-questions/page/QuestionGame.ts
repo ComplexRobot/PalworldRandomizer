@@ -30,6 +30,9 @@ const _names: Readonly<Record<string, readonly [string | null, string | null]>> 
     ja: ["\u67B6\u7A7A\u306E\u30D1\u30EB", "\u67B6\u7A7A\u306E\u4EBA\u9593"],
 };
 
+/** The languages that the questions look at. The archive lacks some texts in the second one, and all in the third. */
+export const Languages: readonly string[] = Object.keys(_names);
+
 /** The name of the icon on the system, whose separator .NET puts into it. */
 function IconPath(system: MadeUpSystem, ...parts: readonly string[]): string {
     return parts.join(system === "Windows" ? "\\" : "/");
@@ -123,17 +126,18 @@ export function QuestionGame(system: MadeUpSystem): IGameLists {
     return {
         Areas: Areas(pal, human), Characters: [pal, human], ElementTypes: elements, WorkKinds: kinds,
         AlphaIcon: SymbolPath(system, "T_icon_enemy_strong"), NightIcon: SymbolPath(system, "T_icon_timezone_night"),
-        Words: new Map(Object.keys(_names).map(language => [language, Words(language)] as const)),
+        Words: new Map(Languages.map(language => [language, Words(language)] as const)),
     };
+}
+
+/** The name of each icon that the lists tell, that of the first character first. */
+export function IconNames(lists: IGameLists): readonly string[] {
+    const pictured = [...lists.Characters, ...lists.ElementTypes, ...lists.WorkKinds].map(value => value.Icon);
+    return [...new Set([...pictured, lists.AlphaIcon, lists.NightIcon])].filter(name => name !== null);
 }
 
 /** The pictures that .NET saves for the characters, the values and the symbols of the archive. */
 export function QuestionIcons(system: MadeUpSystem): Readonly<Record<string, Blob>> {
-    const game = QuestionGame(system);
-    const names = [
-        ...[...game.Characters, ...game.ElementTypes, ...game.WorkKinds].map(value => value.Icon),
-        game.AlphaIcon, game.NightIcon,
-    ];
     const picture = new Blob(["a picture"], { type: "image/png" });
-    return Object.fromEntries(names.filter(name => name !== null).map(name => [name, picture] as const));
+    return Object.fromEntries(IconNames(QuestionGame(system)).map(name => [name, picture] as const));
 }

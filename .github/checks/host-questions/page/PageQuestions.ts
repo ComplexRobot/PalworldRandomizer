@@ -1,7 +1,9 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BaseDirectory } from "@tauri-apps/plugin-fs";
 import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
+import type { MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import type { IQuestion } from "./IQuestion.ts";
+import { PalIcon } from "./QuestionGame.ts";
 import { Comes, Pause } from "./Waiting.ts";
 
 /** The milliseconds after which one of these answers is late. */
@@ -87,8 +89,10 @@ async function TryForbidden(command: string, path: string): Promise<string> {
     }
 }
 
-/** The questions about what the page of the desktop app may do. They need the icons that a loading saved. */
-export function PageQuestions(): readonly IQuestion[] {
+/**
+ * The questions about what the page of the desktop app may do on the system. They need the icons that a loading saved.
+ */
+export function PageQuestions(system: MadeUpSystem): readonly IQuestion[] {
     return [
         {
             Name: "Page: the policy blocks each script that comes into the page as text, and nothing of the app",
@@ -119,10 +123,9 @@ export function PageQuestions(): readonly IQuestion[] {
             Expected: true,
 
             /** Shows the icon as the UI does. */
-            async Ask({ Host: { Icons: icons }, Hand: { Folder: folder } }) {
-                const name = folder.includes("\\") ? "PalIcon\\T_MadeUpPal.png" : "PalIcon/T_MadeUpPal.png";
+            async Ask({ Host: { Icons: icons } }) {
                 const picture = document.createElement("img");
-                picture.src = URL.createObjectURL(await icons.Read(name) ?? new Blob());
+                picture.src = URL.createObjectURL(await icons.Read(PalIcon(system)) ?? new Blob());
                 await picture.decode();
                 return picture.naturalWidth > 0;
             },

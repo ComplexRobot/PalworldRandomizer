@@ -18,7 +18,7 @@ export function Ready(version: string): string {
 /** What Setup says about the mapping file while the archive did not pass. */
 const _untested = Words("FileNotTestedText", Mappings);
 
-/** What Setup says about the files on the way there and when .NET does not run. */
+/** What Setup says about the files in the states other than Ready. */
 export const Status = {
     Asking: Words("FilesNeedPermissionText"),
     Waiting: Words("FilesWaitingText"),
@@ -33,9 +33,12 @@ export const Status = {
 } as const;
 
 /** The toast for a file that the user did not choose yet. */
-export function MissingFile(name: string): Toast {
+function MissingFile(name: string): Toast {
     return [Words("FileEmptyTitle", name), Words("FileEmptyText", name)];
 }
+
+/** The toasts of a visit without files. */
+export const MissingFiles: readonly Toast[] = [MissingFile(Archive), MissingFile(Mappings)];
 
 /** The toast for files that did not pass, with what Setup says. */
 export function RefusedFiles(status: string): Toast {

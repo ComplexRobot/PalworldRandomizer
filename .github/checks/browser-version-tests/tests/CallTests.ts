@@ -2,8 +2,10 @@ import { appendFileSync } from "node:fs";
 import type { GameFolder } from "../driver/GameFolder.ts";
 import type { IVersionTest } from "../driver/IVersionTest.ts";
 import type { Visit } from "../driver/Visit.ts";
+import { AddPicker } from "../page/AddPicker.ts";
+import { ConnectCheck } from "../page/ConnectCheck.ts";
 import { NoteWorkers } from "../page/NoteWorkers.ts";
-import { ConnectCheck } from "./ConnectCheck.ts";
+import { PageNames } from "../page/PageNames.ts";
 import { Chromium } from "./Engines.ts";
 import { SavedIcons, StoredIcons } from "./Icons.ts";
 import { GameVersion } from "./Texts.ts";
@@ -21,11 +23,10 @@ const _loadings = 20;
 /** The milliseconds after which a page that stands still no longer feels usable. */
 const _longestPause = 1000;
 
-/** Has .NET load the files, whose archive can hold its bytes back. */
-async function Load(visit: Visit, request: number, archive: string, mappings: string, isHeld = false): Promise<void> {
-    await visit.Page.evaluate(([number, first, second, holds]) => {
-        window.LoadCheck.Load(number, first, second, holds);
-    }, [request, archive, mappings, isHeld] as const);
+/** Has .NET load the files, whose archive can hold its bytes back, and gives the number of the request. */
+async function Load(visit: Visit, archive: string, mappings: string, isHeld = false): Promise<number> {
+    return visit.Page.evaluate(([first, second, holds]) => window.LoadCheck.Load(first, second, holds),
+        [archive, mappings, isHeld] as const);
 }
 
 /** Requires exactly these states of the request since the last look, without the texts of errors and lists. */
@@ -51,17 +52,17 @@ function Refused(archive: string, mappings: string, version: string | null): rea
 
 /** Files that change or go after the page has read them are no longer opened. */
 async function CheckLostFiles(visit: Visit, files: GameFolder): Promise<void> {
-    await Load(visit, 11, _changed, _mappings);
-    await Told(visit, "an archive before it changes", 11, _loaded);
+    const unchanged = await Load(visit, _changed, _mappings);
+    await Told(visit, "an archive before it changes", unchanged, _loaded);
     appendFileSync(files.PathOf(_changed), "later");
-    await Load(visit, 12, _changed, _mappings);
-    await Told(visit, "an archive that changed", 12, Refused("Unopened", "NotTested", null));
+    const changed = await Load(visit, _changed, _mappings);
+    await Told(visit, "an archive that changed", changed, Refused("Unopened", "NotTested", null));
     files.Remove(_gone);
     files.Remove(_goneMappings);
-    await Load(visit, 13, _gone, _mappings);
-    await Told(visit, "an archive that is gone", 13, Refused("Unopened", "NotTested", null));
-    await Load(visit, 14, _archive, _goneMappings);
-    await Told(visit, "a mapping file that is gone", 14, Refused("Passed", "Unopened", GameVersion));
+    const withoutArchive = await Load(visit, _gone, _mappings);
+    await Told(visit, "an archive that is gone", withoutArchive, Refused("Unopened", "NotTested", null));
+    const withoutMappings = await Load(visit, _archive, _goneMappings);
+    await Told(visit, "a mapping file that is gone", withoutMappings, Refused("Passed", "Unopened", GameVersion));
 }
 
 /**
@@ -75,20 +76,20 @@ async function WaitForBytes(visit: Visit, count: number): Promise<void> {
 
 /** A new request and Stop each end the one before, also while the browser holds its bytes back. */
 async function CheckEndedRequests(visit: Visit): Promise<void> {
-    await Load(visit, 21, _archive, _mappings, true);
-    await Told(visit, "a request that waits", 21, [{ Kind: "Testing" }]);
+    const first = await Load(visit, _archive, _mappings, true);
+    await Told(visit, "a request that waits", first, [{ Kind: "Testing" }]);
     await WaitForBytes(visit, 1);
-    await Load(visit, 22, _archive, _mappings);
-    await Told(visit, "a second request during the first", 22, _loaded);
-    await Load(visit, 23, _archive, _mappings, true);
-    await Told(visit, "a request before its stop", 23, [{ Kind: "Testing" }]);
+    const second = await Load(visit, _archive, _mappings);
+    await Told(visit, "a second request during the first", second, _loaded);
+    const stopped = await Load(visit, _archive, _mappings, true);
+    await Told(visit, "a request before its stop", stopped, [{ Kind: "Testing" }]);
     await WaitForBytes(visit, 2);
-    await visit.Page.evaluate(async () => {
-        await window.LoadCheck.Calls.Stop(23);
+    await visit.Page.evaluate(async request => {
+        await window.LoadCheck.Calls.Stop(request);
         window.LoadCheck.Release();
         await Promise.all(window.LoadCheck.Loads);
-    });
-    await Told(visit, "no state after the stop", 23, []);
+    }, stopped);
+    await Told(visit, "no state after the stop", stopped, []);
 }
 
 /** Notes from now on how long the page stands still. Runs in the page. */
@@ -105,9 +106,9 @@ function WatchPauses(): void {
 async function CheckMemory(visit: Visit): Promise<void> {
     await visit.Page.evaluate(WatchPauses);
 
-    for (let request = 101; request < 101 + _loadings; request++) {
-        await Load(visit, request, _archive, _mappings);
-        await Told(visit, `loading ${String(request - 100)} of ${String(_loadings)}`, request, _loaded);
+    for (let loading = 1; loading <= _loadings; loading++) {
+        const request = await Load(visit, _archive, _mappings);
+        await Told(visit, `loading ${String(loading)} of ${String(_loadings)}`, request, _loaded);
     }
 
     const pause = await visit.Page.evaluate(() => window.LoadCheck.LongestPause);
@@ -136,8 +137,8 @@ async function CheckLostConnection(visit: Visit): Promise<void> {
         { origin: new URL(visit.Address).origin, storageTypes: "indexeddb" });
     await visit.Shows("a connection that the browser ended", () =>
         document.documentElement.dataset.connectionEnded, "");
-    await Load(visit, 201, _archive, _mappings);
-    await Told(visit, "a loading after a lost connection", 201, _loaded);
+    const request = await Load(visit, _archive, _mappings);
+    await Told(visit, "a loading after a lost connection", request, _loaded);
     await visit.Shows("the icons after a lost connection", StoredIcons, SavedIcons);
 }
 
@@ -163,8 +164,9 @@ export const CallTests: readonly IVersionTest[] = [{
         const names = [_archive, _mappings, _changed, _gone, _goneMappings];
         const sources = [_archive, _mappings, _archive, _archive, _mappings];
         const paths = names.map((name, place) => files.Put(sources[place] ?? name, name));
+        await visit.Page.evaluate(AddPicker);
+        await visit.Page.locator(`#${PageNames.Picker}`).setInputFiles(paths);
         await visit.Page.evaluate(ConnectCheck);
-        await visit.Page.locator("#test-picker").setInputFiles(paths);
         await CheckLostFiles(visit, files);
         await CheckEndedRequests(visit);
         await CheckMemory(visit);

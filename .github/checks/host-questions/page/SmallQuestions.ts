@@ -1,16 +1,19 @@
 import { IsText } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { IconNamesLeft } from "./GameDataQuestions.ts";
+import { DotNetStartLimit, IconNamesLeft } from "./GameDataQuestions.ts";
 import { AnswerOf, Until } from "./Waiting.ts";
 
 /** The milliseconds after which one of these answers is late. */
 const _limit = 2000;
 
-/** The milliseconds after which the start of .NET is late. */
-const _startLimit = 30_000;
-
 /** The name under which the first question leaves the states of the start of .NET. */
 const _dotNetStart = "start of .NET";
+
+/** The names of the icons that an earlier question left, or none when it left none. */
+function LeftIconNames(left: ReadonlyMap<string, unknown>): readonly string[] {
+    const names = left.get(IconNamesLeft);
+    return Array.isArray(names) ? names.filter(IsText) : [];
+}
 
 /** The first question, which the host gets before its call of the UI ends. */
 export function PartsQuestion(): IQuestion {
@@ -47,7 +50,7 @@ export function DotNetQuestions(): readonly IQuestion[] {
     return [
         {
             Name: "DotNetStart: the states until .NET runs or fails",
-            Limit: _startLimit,
+            Limit: DotNetStartLimit,
 
             /** Waits for the start. */
             async Ask({ Host: host, Left: left }) {
@@ -57,7 +60,7 @@ export function DotNetQuestions(): readonly IQuestion[] {
                     return null;
                 }
 
-                await Until("another state than Starting", () => kinds.at(-1) !== "Starting", _startLimit);
+                await Until("another state than Starting", () => kinds.at(-1) !== "Starting", DotNetStartLimit);
                 return kinds.filter(IsText);
             },
         },
@@ -91,9 +94,8 @@ export function IconQuestions(): readonly IQuestion[] {
 
         /** Reads the icons. */
         async Ask({ Host: { Icons: icons }, Left: left }) {
-            const names = left.get(IconNamesLeft);
-            const known = Array.isArray(names) ? names.filter(IsText) : [];
-            const pictures = await Promise.all([...known, "PalIcon/T_none.png"].map(name => icons.Read(name)));
+            const names = [...LeftIconNames(left), "PalIcon/T_none.png"];
+            const pictures = await Promise.all(names.map(name => icons.Read(name)));
             return pictures.map(picture => picture && [picture.type, picture.size > 0]);
         },
     }];
@@ -107,8 +109,7 @@ export function LockedIconQuestion(): IQuestion {
 
         /** Reads the icon of the Pal. */
         async Ask({ Host: { Icons: icons }, Hand: hand, Left: left }) {
-            const names = left.get(IconNamesLeft);
-            const [name] = Array.isArray(names) ? names.filter(IsText) : [];
+            const [name] = LeftIconNames(left);
             return name !== undefined && await hand.Do({ Kind: "LockIcon" }) ? AnswerOf(() => icons.Read(name)) : null;
         },
     };

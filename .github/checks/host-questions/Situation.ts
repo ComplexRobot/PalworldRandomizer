@@ -1,32 +1,36 @@
 import { IsDesktop, type MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 
 /**
- * What a start of the app meets. In the usual one, everything is in order, and the host gets all questions. In each
+ * What a start of the app can meet. In the usual one, everything is in order, and the host gets all questions. In each
  * other one something is wrong, and the host gets only the questions whose answers that changes.
  */
-export type Situation =
+export const Situations = [
     /** Everything is in order. */
-    | "Usual"
+    "Usual",
     /** The user starts the app for the first time, so it finds no file of its own. */
-    | "FirstStart"
+    "FirstStart",
     /** The answer of the page to a question of the desktop host, whether it still runs, gets lost. */
-    | "LostAnswer"
+    "LostAnswer",
     /** A file lies in the place of the folder with the .NET that the desktop app installed. */
-    | "FileForDotNet"
+    "FileForDotNet",
     /** The system does not remove a file in the first folder of the web views of the desktop app. */
-    | "HeldWebView"
+    "HeldWebView",
     /** The .NET program of the desktop app crashes at its start. */
-    | "CrashingDotNet"
+    "CrashingDotNet",
     /** The browser cannot load the script of the service worker that .NET needs. */
-    | "NoWorker"
+    "NoWorker",
     /** The service worker does not make the page cross-origin isolated. */
-    | "UselessWorker"
+    "UselessWorker",
     /** The browser cannot load .NET. */
-    | "NoDotNet"
+    "NoDotNet",
     /** The browser refuses the memory that .NET needs. The script of .NET that the page gets says so. */
-    | "NoMemory"
+    "NoMemory",
     /** .NET fails at its start. The script of .NET that the page gets does so. */
-    | "BrokenDotNet";
+    "BrokenDotNet",
+] as const;
+
+/** What a start of the app meets. */
+export type Situation = (typeof Situations)[number];
 
 /** The situations of the desktop app. */
 const _desktop: readonly Situation[] =

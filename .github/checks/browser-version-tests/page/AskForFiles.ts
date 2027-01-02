@@ -1,11 +1,11 @@
 /**
  * Makes the browser give the page a remembered file only after a question to the user, who allows it, as Chrome does on
  * a later visit. The page may ask for as many files as it wants during a click, and for none once the user has answered
- * the first question, because the click is over then. This starts with the first document after the key test-asks came
- * into the storage.
+ * the first question, because the click is over then. This starts with the first document after the key
+ * PageNames.AskingKey came into the storage.
  */
 export function AskForFiles(): void {
-    if (localStorage.getItem("test-asks") === null) {
+    if (localStorage.getItem(window.PageNames.AskingKey) === null) {
         return;
     }
 

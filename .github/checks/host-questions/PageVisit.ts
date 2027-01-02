@@ -29,8 +29,8 @@ export class PageVisit {
     /** What the page told so far. */
     private readonly _record = new StartRecord();
 
-    /** Settles with the last message of the page, or fails when none can come any more. */
-    private readonly _end = Promise.withResolvers<undefined>();
+    /** Settles with null at the last message of the page, or with the reason why none can come any more. */
+    private readonly _end = Promise.withResolvers<Error | null>();
 
     /** What went wrong in the driver beside the messages of the page. */
     private readonly _late: string[] = [];
@@ -51,9 +51,9 @@ export class PageVisit {
     /** Opens the address, does what the page asks for, and settles after its last message. */
     public async Run(address: string): Promise<IStartOutcome> {
         this.Listen();
-        await Within("the preparation of the page", this.Prepare());
+        await this.PrepareInTime();
         const problem = await Within("the questions", Promise.all([
-            this._end.promise, Within("the load of the page", this._page.goto(address, { waitUntil: "commit" })),
+            this.LastMessage(), Within("the load of the page", this._page.goto(address, { waitUntil: "commit" })),
         ]), StartMilliseconds).then(() => null, (error: unknown) =>
             [ErrorText(error), "The errors in the console of the page:", ...this._errors].join("\n"));
         const entries = await this.ReadLog().catch((error: unknown) => {
@@ -74,16 +74,40 @@ export class PageVisit {
             this._errors.push(String(error));
         });
         this._page.on("crash", () => {
-            this._end.reject(new Error("The page crashed."));
+            this._end.resolve(new Error("The page crashed."));
         });
         this._page.on("close", () => {
-            this._end.reject(new Error("The page closed before its last message."));
+            this._end.resolve(new Error("The page closed before its last message."));
         });
         this._page.on("filechooser", dialog => {
             this.AnswerDialog(dialog).catch((error: unknown) => {
                 this._late.push(`A dialog failed: ${ErrorText(error)}`);
             });
         });
+    }
+
+    /** Waits for the last message of the page. Fails when none can come any more. */
+    private async LastMessage(): Promise<void> {
+        const problem = await this._end.promise;
+
+        if (problem !== null) {
+            throw problem;
+        }
+    }
+
+    /** Prepares the page. When this fails after the end of the page, the error also says how the page ended. */
+    private async PrepareInTime(): Promise<void> {
+        try {
+            await Within("the preparation of the page", this.Prepare());
+        } catch (error: unknown) {
+            const end = await Promise.race([this._end.promise, Promise.resolve(null)]);
+
+            if (end !== null) {
+                throw new Error(`${end.message}\n${ErrorText(error)}`, { cause: error });
+            }
+
+            throw error;
+        }
     }
 
     /** Gives the script of the page its start and its way to this driver, before the page loads. */
@@ -116,7 +140,7 @@ export class PageVisit {
             case "End":
             case "Kept":
                 this._record.Note(message);
-                this._end.resolve(undefined);
+                this._end.resolve(null);
                 return true;
             case "Begin":
             case "ReadOpenedPage":

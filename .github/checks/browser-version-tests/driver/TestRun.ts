@@ -12,9 +12,11 @@ import { HoldTimers } from "../page/HoldTimers.ts";
 import { NoteDotNet } from "../page/NoteDotNet.ts";
 import { NoteLoads } from "../page/NoteLoads.ts";
 import { NoteTexts } from "../page/NoteTexts.ts";
+import { OfferReaders } from "../page/OfferReaders.ts";
 import { OfferWrap } from "../page/OfferWrap.ts";
 import type { PageChange } from "../page/PageChange.ts";
 import { PageNames } from "../page/PageNames.ts";
+import { AppToasts } from "./AppToasts.ts";
 import { Attempt } from "./Attempt.ts";
 import { Clock } from "./Clock.ts";
 import { ErrorLog } from "./ErrorLog.ts";
@@ -22,10 +24,9 @@ import { GameFolder } from "./GameFolder.ts";
 import type { IRunParts } from "./IRunParts.ts";
 import type { ITestWorld } from "./ITestWorld.ts";
 import type { IVersionTest } from "./IVersionTest.ts";
-import { Messages } from "./Messages.ts";
 import { Publication } from "./Publication.ts";
 import { Setup } from "./Setup.ts";
-import { StepFailure } from "./StepFailure.ts";
+import { TestFailure } from "./TestFailure.ts";
 import { Visit } from "./Visit.ts";
 
 /** How many pages run side by side. Each start of .NET keeps two processors busy, so more pages gain nothing. */
@@ -47,7 +48,7 @@ const _logLimit = 3_000;
 const _openLimit = 30_000;
 
 /** The changes that every page gets. */
-const _changes: readonly PageChange[] = [OfferWrap, HoldTimers, NoteTexts, NoteDotNet, NoteLoads];
+const _changes: readonly PageChange[] = [OfferWrap, OfferReaders, HoldTimers, NoteTexts, NoteDotNet, NoteLoads];
 
 /** The number of quiet frames at the end of a test, in which an error can still come. */
 const _endFrames = 6;
@@ -55,9 +56,9 @@ const _endFrames = 6;
 /** How many of the last requests and messages a failure shows. */
 const _shownNotes = 8;
 
-/** The text of the failure, with its place in the code unless it names a step. */
+/** The text of the failure, with its place in the code unless the message says everything. */
 function FailureText(error: unknown): string {
-    return error instanceof StepFailure ? error.message : ErrorText(error);
+    return error instanceof TestFailure ? error.message : ErrorText(error);
 }
 
 /** The tests whose last try failed and that may run again, with their tries. */
@@ -133,7 +134,8 @@ export class TestRun {
         const attempt = new Attempt(test.Name);
         attempts.push(attempt);
         console.log(`started: ${test.Name}`);
-        const failure = await this._parts.Late.Watch(attempt, () => this.Failure(test, attempt, attempts.length));
+        const failure = await this._parts.Late.Watch(attempt,
+            () => this.RunAndCleanUp(test, attempt, attempts.length));
 
         if (failure !== null) {
             attempt.Fail(failure);
@@ -152,9 +154,9 @@ export class TestRun {
      * Runs the test with a server, game files and a profile of its own, ends these three, and gives what went wrong
      * with any of it or null.
      */
-    private async Failure(test: IVersionTest, attempt: Attempt, number: number): Promise<string | null> {
+    private async RunAndCleanUp(test: IVersionTest, attempt: Attempt, number: number): Promise<string | null> {
         const ends = new Map<string, () => unknown>();
-        const failures = [await this.Alone(test, attempt, number, ends).catch(FailureText)];
+        const failures = [await this.RunInProfile(test, attempt, number, ends).then(() => null, FailureText)];
 
         // The profile came last and ends first. A browser that died can leave its end without an answer.
         for (const [name, end] of [...ends].reverse()) {
@@ -166,8 +168,8 @@ export class TestRun {
     }
 
     /** Makes the server, the game files and the profile, adds the end of each one by its name, and runs the test. */
-    private async Alone(test: IVersionTest, attempt: Attempt, number: number, ends: Map<string, () => unknown>):
-    Promise<string | null> {
+    private async RunInProfile(test: IVersionTest, attempt: Attempt, number: number,
+        ends: Map<string, () => unknown>): Promise<void> {
         const server = await Publication.Start(this._parts.App, test.Faults ?? {});
         ends.set("the end of the server", () => {
             server.Stop();
@@ -178,25 +180,25 @@ export class TestRun {
         });
         const context = await Within("a new profile", this._parts.Browsers.Open(test), _openLimit);
         ends.set("the end of the profile", async () => context.close());
-        return this.Steps(test, attempt, context, { Server: server, Files: files, Number: number });
+        await this.RunOnPage(test, attempt, context, { Server: server, Files: files, Number: number });
     }
 
-    /** Runs the test on a new page. */
-    private async Steps(test: IVersionTest, attempt: Attempt, context: BrowserContext,
-        { Server: server, Files: files, Number: number }: ITryParts): Promise<string | null> {
+    /** Runs the test on a new page. Fails with the state of the page when the test does. */
+    private async RunOnPage(test: IVersionTest, attempt: Attempt, context: BrowserContext,
+        { Server: server, Files: files, Number: number }: ITryParts): Promise<void> {
         const visit = await Within("a new page", this.Open(test, context, server.Address), _openLimit);
         const world: ITestWorld = {
-            Visit: visit, Clock: new Clock(visit), Setup: new Setup(visit), Messages: new Messages(visit),
+            Visit: visit, Clock: new Clock(visit), Setup: new Setup(visit), Toasts: new AppToasts(visit),
             Log: new ErrorLog(visit), Server: server, Files: files,
         };
 
         try {
             await Within("the test", this.Act(test, world), _testLimit);
-            return null;
         } catch (error: unknown) {
             const name = `${this._parts.Engine} ${test.Name} ${String(number)}`;
-            return await Within("the state of the page", this.Describe(error, world, name), _describeLimit)
+            const state = await Within("the state of the page", this.Describe(error, world, name), _describeLimit)
                 .catch((silence: unknown) => [error, silence].map(FailureText).join("\n"));
+            throw new TestFailure(state);
         } finally {
             visit.Details.Wrong.forEach(detail => {
                 attempt.Fail(detail);

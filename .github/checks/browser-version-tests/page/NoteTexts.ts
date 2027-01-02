@@ -4,7 +4,7 @@ export function NoteTexts(): void {
     window.ToldTexts = { Statuses: [], Toasts: [] };
     new MutationObserver(() => {
         const { ToldTexts: told } = window;
-        const status = document.querySelector(".files-status [role=status]")?.textContent;
+        const status = window.FilesStatus();
 
         if (status !== undefined && status !== told.Statuses.at(-1)) {
             told.Statuses.push(status);
@@ -12,8 +12,7 @@ export function NoteTexts(): void {
 
         [...document.querySelectorAll(".toast")].filter(toast => !seen.has(toast)).forEach(toast => {
             seen.add(toast);
-            told.Toasts.push([toast.querySelector(".toast-title")?.textContent ?? "",
-                toast.querySelector(".toast-text")?.textContent ?? ""]);
+            told.Toasts.push(window.ToastOf(toast));
         });
 
         if (document.querySelector(".splash-close") !== null) {

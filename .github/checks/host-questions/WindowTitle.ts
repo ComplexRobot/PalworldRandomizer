@@ -1,14 +1,14 @@
 import { OutputOf } from "./OutputOf.ts";
 
-/** The title in the properties of a window of the process, or null when it is one of another process. */
-function TitleIn(properties: string, process: number): string | null {
-    return new RegExp(`_NET_WM_PID.* = ${String(process)}$`, "m").test(properties)
+/** The title in the properties of a window of the process of the number, or null for a window of another process. */
+function TitleIn(properties: string, id: number): string | null {
+    return new RegExp(`_NET_WM_PID.* = ${String(id)}$`, "m").test(properties)
         ? /_NET_WM_NAME.* = "(.*)"/.exec(properties)?.[1] ?? "" : null;
 }
 
 /**
- * The title that the system shows for the window of the process, on Windows and on Linux. macOS tells the titles only a
- * program that may record the screen.
+ * The title that the system shows for the window of the process of the number, on Windows and on Linux. macOS tells the
+ * titles only a program that may record the screen.
  */
 export function ReadWindowTitle(id: number): string {
     if (process.platform === "win32") {

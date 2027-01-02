@@ -9,6 +9,13 @@ const _limit = 5000;
 /** The most milliseconds of a wait whose end the answer tells. */
 const _mostWait = 4000;
 
+/** The place of a press in the page, in pixels from its left and its top. */
+const _pressLeft = 300;
+const _pressTop = 20;
+
+/** The place of a press from the left of the screen that is too far from the other one for a double click. */
+const _farPressLeft = 400;
+
 /** Asks for something of the window, or answers null where the host has none. */
 function AboutWindow(name: string, ask: (window: IHostWindow) => Promise<unknown>): IQuestion {
     return {
@@ -39,9 +46,36 @@ async function Change(told: readonly boolean[], isMaximized: boolean, act: () =>
         told.slice(before).includes(isMaximized));
 }
 
-/** The press of the left button that counts as the click of that number, so far across the screen. */
-function Press(count: number, across = 300): MouseEvent {
-    return new MouseEvent("mousedown", { detail: count, buttons: 1, clientX: 300, clientY: 20, screenX: across });
+/** Settles once each of the watches told its first state. */
+async function FirstStates(...watches: readonly (readonly boolean[])[]): Promise<void> {
+    await Until("the first state of the window for each watch", () => watches.every(told => told.length > 0));
+}
+
+/** The press of the left button that counts as the click of that number, so far from the left of the screen. */
+function Press(count: number, left = _pressLeft): MouseEvent {
+    return new MouseEvent("mousedown",
+        { detail: count, buttons: 1, clientX: _pressLeft, clientY: _pressTop, screenX: left });
+}
+
+/** Releases the left button. */
+function Release(): void {
+    document.dispatchEvent(new MouseEvent("mouseup"));
+}
+
+/**
+ * Has the act maximize the window, releases the button that the act can have pressed, and brings the window back. Gives
+ * each state that the window told after another one.
+ */
+async function StatesAround(window: IHostWindow, maximize: () => void): Promise<readonly boolean[]> {
+    const { Told: told, End: end } = Follow(window);
+    await FirstStates(told);
+    await Change(told, true, maximize);
+    Release();
+    await Change(told, false, () => {
+        window.ToggleMaximized();
+    });
+    end();
+    return told.filter((state, place) => state !== told[place - 1]);
 }
 
 /** The questions about the window that the user leaves as it is. */
@@ -52,7 +86,7 @@ function StillQuestions(): readonly IQuestion[] {
         AboutWindow("the state that a new watch tells, and when", async window => {
             const { Told: told, End: end } = Follow(window);
             const isDuringCall = told.length > 0;
-            await Until("the first state of the window", () => told.length > 0);
+            await FirstStates(told);
             end();
             return [isDuringCall, told[0]];
         }),
@@ -74,7 +108,7 @@ function StillQuestions(): readonly IQuestion[] {
             document.body.append(list);
             list.showPopover();
             window.StartMove(Press(1));
-            document.dispatchEvent(new MouseEvent("mouseup"));
+            Release();
             const isOpen = list.matches(":popover-open");
             list.remove();
             return Promise.resolve(isOpen);
@@ -123,25 +157,17 @@ export function MinimizeQuestion(): IQuestion {
 /** The questions about the window that the user maximizes. */
 function ChangeQuestions(): readonly IQuestion[] {
     return [
-        AboutWindow("maximized and brought back, after two presses too far apart for a double click", async window => {
-            const { Told: told, End: end } = Follow(window);
-            await Until("the first state of the window", () => told.length > 0);
-            window.StartMove(Press(1));
-            window.StartMove(Press(2, 400));
-            document.dispatchEvent(new MouseEvent("mouseup"));
-            await Change(told, true, () => {
+        AboutWindow("maximized and brought back, after two presses too far apart for a double click", window =>
+            StatesAround(window, () => {
+                window.StartMove(Press(1));
+                window.StartMove(Press(2, _farPressLeft));
+                Release();
                 window.ToggleMaximized();
-            });
-            await Change(told, false, () => {
-                window.ToggleMaximized();
-            });
-            end();
-            return told.filter((state, place) => state !== told[place - 1]);
-        }),
+            })),
         AboutWindow("an ended watch hears nothing more", async window => {
             const ended = Follow(window);
             const other = Follow(window);
-            await Until("the first state for both watches", () => ended.Told.length > 0 && other.Told.length > 0);
+            await FirstStates(ended.Told, other.Told);
             ended.End();
             const count = ended.Told.length;
 
@@ -154,20 +180,11 @@ function ChangeQuestions(): readonly IQuestion[] {
             other.End();
             return ended.Told.length - count;
         }),
-        AboutWindow("a double click on the move area", async window => {
-            const { Told: told, End: end } = Follow(window);
-            await Until("the first state of the window", () => told.length > 0);
-            await Change(told, true, () => {
+        AboutWindow("a double click on the move area", window =>
+            StatesAround(window, () => {
                 window.StartMove(Press(1));
                 window.StartMove(Press(2));
-            });
-            document.dispatchEvent(new MouseEvent("mouseup"));
-            await Change(told, false, () => {
-                window.ToggleMaximized();
-            });
-            end();
-            return told.filter((state, place) => state !== told[place - 1]);
-        }),
+            })),
     ];
 }
 
