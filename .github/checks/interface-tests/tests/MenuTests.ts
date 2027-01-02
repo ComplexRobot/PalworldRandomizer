@@ -1,11 +1,13 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
 import { Contains, Hits, IsNear } from "../page/Boxes.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
 import {
     Count, EmptyStrip, Focus, HasRing, MenuRow, Need, One, Plus, RowList, Rows, Shown, Strip, Tab, UndoOf,
 } from "../page/Looks.ts";
-import { Middle, MiddleOf } from "../page/Points.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
+import { Middle } from "../page/Points.ts";
 import { Pick } from "../page/TabMenu.ts";
 import { Words } from "../page/Texts.ts";
 import { Stays } from "../page/Waiting.ts";
@@ -20,9 +22,14 @@ function MenuShift({ Left: left, Top: top }: IPoint): string {
         ? "none" : `${String(menu.left - left)}, ${String(menu.top - top)}`;
 }
 
+/** Whether the tab shows that its menu is open. */
+function HasOpenMenu(id: number): boolean {
+    return Found(Tab(id), `the tab ${String(id)}`).closest(".strip-entry[data-menu-open]") !== null;
+}
+
 /** The middle of the tab. */
 function PlaceOf(id: number): IPoint {
-    return MiddleOf(`#tab-${String(id)}`);
+    return Middle(Found(Tab(id), `the tab ${String(id)}`));
 }
 
 /**
@@ -35,17 +42,17 @@ export const MenuTests: readonly ITest[] = [
 
         /** Opens the menus of two tabs, one after the other. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"],
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"],
                 [Focus, Words("SearchPagesHint")]);
             await app.Step("the menu instead of that of the browser", () =>
                 app.Canceled("contextmenu", () => app.OpenMenu(Tab(1))), [Count(_menu), 1],
-            [Count(".strip-entry[data-menu-open] #tab-1"), 1]);
+            [() => HasOpenMenu(1), true]);
             await app.Detail("it lies at the pointer and marks no row", null, [() => MenuShift(PlaceOf(1)), "none"],
                 [HasRing, false]);
             await app.Step("Down marks the first row", () => app.Press("ArrowDown"), [Focus, Words("NewTabButtonName")],
                 [HasRing, true]);
             await app.Step("the menu of another tab takes its place", () => app.OpenMenu(Tab(3)), [Count(_menu), 1],
-                [Count(".strip-entry[data-menu-open] #tab-3"), 1]);
+                [() => HasOpenMenu(3), true]);
             await app.Detail("it lies at the pointer too", null, [() => MenuShift(PlaceOf(3)), "none"]);
             await app.Step("Up marks the last row", () => app.Press("ArrowUp"),
                 [Focus, Words("ReopenClosedTabRowName")], [HasRing, true]);
@@ -63,7 +70,7 @@ export const MenuTests: readonly ITest[] = [
 
         /** Uses the rows of the menu. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             await app.Step("the rows of the first tab", () => app.OpenMenu(Tab(1)), [Rows, RowList(
                 "NewTabButton -MoveTabLeftRow MoveTabRightRow -MoveTabToStartRow MoveTabToEndRow DockTabLeftRow "
                 + "DockTabRightRow DockTabTopRow DockTabBottomRow -UndockTabRow CloseTabButton CloseOtherTabsRow "
@@ -102,7 +109,7 @@ export const MenuTests: readonly ITest[] = [
             }, [Focus, Words("NewTabButtonName")], [HasRing, true]);
             await app.Detail("the menu lies at the tab", null, [() => {
                 const { left, top } = Need(_menu).getBoundingClientRect();
-                const tab = Need("#tab-1").getBoundingClientRect();
+                const tab = Found(Tab(1), "the first tab").getBoundingClientRect();
                 return left >= tab.left - 1 && left <= tab.right && top >= tab.top && top <= tab.bottom + 1;
             }, true]);
             await app.Step("Escape", () => app.Press("Escape"), [Count(_menu), 0], [Focus, "tab-1"], [HasRing, true]);
@@ -120,7 +127,7 @@ export const MenuTests: readonly ITest[] = [
         async Run(app) {
             await app.OpenMenu(Tab(1));
 
-            /** Whether the menu lies in the window. */
+            /** Whether the menu lies in the window, without the tolerance of LiesInWindow. */
             function IsInside(): boolean {
                 const { left, top, right, bottom } = Need(_menu).getBoundingClientRect();
                 return left >= 0 && top >= 0 && right <= innerWidth && bottom <= innerHeight;
@@ -153,11 +160,11 @@ export const MenuTests: readonly ITest[] = [
                 [() => Need(_menu).textContent.includes("Ctrl+T"), true]);
             await app.Step("minimize", () => app.Click(MenuRow("MinimizeButtonName")),
                 [() => app.Host.Window.Asked.at(-1), "Minimize"]);
-            await app.Step("a maximized window offers to go back", async () => {
+            await app.Step("the menu of the plus has no row for the window", async () => {
                 app.Host.Window.SetMaximized(true);
                 await app.OpenMenu(Plus);
             }, [Rows, RowList("NewTabButton -ReopenClosedTabRow")]);
-            await app.Step("beside the plus too", async () => {
+            await app.Step("the menu beside the tabs offers a maximized window to go back", async () => {
                 await app.Press("Escape");
                 await app.OpenMenu(EmptyStrip);
             }, [Rows, RowList(rows.replace("Maximize", "Restore"))]);

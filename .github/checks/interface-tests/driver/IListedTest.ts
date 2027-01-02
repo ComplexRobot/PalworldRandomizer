@@ -1,7 +1,7 @@
 import type { BrowserName } from "../../host-questions/BrowserName.ts";
 
 /** What the runner knows of a test before it runs. */
-export interface ITestList {
+export interface IListedTest {
     /** What the user would miss without the behavior. */
     readonly Name: string;
 

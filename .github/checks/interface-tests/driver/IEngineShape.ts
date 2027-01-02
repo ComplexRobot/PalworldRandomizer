@@ -8,7 +8,10 @@ export interface IEngineShape {
     /** The number of browsers. */
     readonly Browsers: number;
 
-    /** The number of pages that run tests at the same time, which spread over the browsers. */
+    /**
+     * The number of pages that run tests at the same time, beside one more that begins with the tests for a touch
+     * screen. They all spread over the browsers.
+     */
     readonly Pages: number;
 
     /** How the browsers start. */

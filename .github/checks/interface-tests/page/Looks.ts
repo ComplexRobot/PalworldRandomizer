@@ -1,14 +1,23 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
+import {
+    CloseElementId, PlusElementId, TabElementId, UndoElementId,
+} from "../../../../PalworldRandomizer.DomRenderer/UI/Tabs/TabElementId.ts";
 import { Words } from "./Texts.ts";
 
 /** The selector of what a user can operate. */
-const _controls = "button, a, input, select, textarea, summary, [role=tab], [role=separator]";
+export const Controls = "button, a, input, select, textarea, summary, [role=tab], [role=separator]";
+
+/** The selector of the place of the page in use. */
+const _placeInUse = ".page-place[data-in-use=true]";
 
 /** The mark of each edge in the text of the strip. */
 const _edgeMarks: Readonly<Record<string, string>> = { Left: "<", Right: ">", Top: "^", Bottom: "v" };
 
-/** The distance from an edge of the pages at which a dragged tab or panel docks there. */
-const _edgeReach = 15;
+/** How far inside an edge of the pages a test drops a tab, which then docks there, in pixels. */
+const _dropReach = 15;
+
+/** How far inside an end of a tab a test drops another one, in pixels. */
+const _tabReach = 4;
 
 /** Whether the user can see the element. */
 export function IsShown(element: Element): boolean {
@@ -59,9 +68,14 @@ export function Count(selector: string): () => number {
     return () => Shown(selector).length;
 }
 
+/** The place of the page in use. */
+export function PlaceInUse(): HTMLElement {
+    return Need(_placeInUse);
+}
+
 /** The page in use. */
 export function Page(): HTMLElement {
-    return Need(".page-place[data-in-use=true] > .page");
+    return Need(`${_placeInUse} > .page`);
 }
 
 /** A look for the first element that the selector finds in the page in use. */
@@ -74,18 +88,23 @@ export function TextOf(element: Element | null | undefined): string {
     return (element?.textContent ?? "").replaceAll(/[\uE000-\uF8FF]/g, "").replaceAll(/\s+/g, " ").trim();
 }
 
+/** Whether the element is a box with a value. */
+function IsBox(element: Element): element is HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement {
+    return element instanceof HTMLInputElement || element instanceof HTMLSelectElement
+        || element instanceof HTMLTextAreaElement;
+}
+
 /** The name of a control of the app: its label, or else its text. */
 export function NameOf(element: Element): string {
     const ids = element.getAttribute("aria-labelledby")?.split(" ");
-    const labels = element instanceof HTMLInputElement || element instanceof HTMLSelectElement
-        || element instanceof HTMLTextAreaElement ? [...element.labels ?? []] : [];
+    const labels = IsBox(element) ? [...element.labels ?? []] : [];
     const label = ids?.map(id => TextOf(document.getElementById(id))).join(" ") ?? element.getAttribute("aria-label")
         ?? labels.map(TextOf).join(" ");
     return label === "" ? TextOf(element) : label.replaceAll(/\s+/g, " ").trim();
 }
 
 /** A look for the control with the name. */
-export function Named(name: string, selector = _controls): () => HTMLElement | null {
+export function Named(name: string, selector = Controls): () => HTMLElement | null {
     return () => Shown(selector).find(control => NameOf(control) === name) ?? null;
 }
 
@@ -122,11 +141,11 @@ export function Rows(): string {
         row.getAttribute("aria-checked") === "true" ? "*" : "", RowText(row)].join("")).join(" | ");
 }
 
-/** The names of rows as Rows gives them, from the names of their texts without the word RowName at their ends. */
+/** The names of rows as Rows gives them, from the names of their texts without the word Name at their ends. */
 export function RowList(names: string): string {
     return names.split(" ").map(name => {
         const [, mark = "", text = ""] = /^([-*]?)(.+)$/.exec(name) ?? [];
-        return mark + Words(`${text}Name`);
+        return `${mark}${Words(`${text}Name`)}`;
     }).join(" | ");
 }
 
@@ -152,24 +171,24 @@ export function Strip(): string {
     return [...document.querySelectorAll(".strip-entry")].map(EntryText).filter(text => text !== "").join(" ");
 }
 
-/** The tab of the number. */
+/** A look for the tab of the number. */
 export function Tab(id: number): () => HTMLElement | null {
-    return One(`#tab-${String(id)}`);
+    return One(`#${TabElementId(id)}`);
 }
 
-/** The close button of the tab of the number. */
+/** A look for the close button of the tab of the number. */
 export function CloseOf(id: number): () => HTMLElement | null {
-    return One(`#close-tab-${String(id)}`);
+    return One(`#${CloseElementId(id)}`);
 }
 
-/** The Undo item of the closed tab of the number. */
+/** A look for the Undo item of the closed tab of the number. */
 export function UndoOf(id: number): () => HTMLElement | null {
-    return One(`#undo-tab-${String(id)}`);
+    return One(`#${UndoElementId(id)}`);
 }
 
 /** The plus. */
 export function Plus(): HTMLElement {
-    return Need("#new-tab");
+    return Need(`#${PlusElementId}`);
 }
 
 /** The place in the strip right behind the plus, where the strip is empty. */
@@ -178,19 +197,24 @@ export function EmptyStrip(): IPoint {
     return { Left: Math.round(right + 60), Top: Math.round(top + height / 2) };
 }
 
+/** The place at that distance from the left of the window, in the middle of the height of the box. */
+function PlaceIn({ top, height }: DOMRect, left: number): IPoint {
+    return { Left: Math.round(left), Top: Math.round(top + height / 2) };
+}
+
 /** A look for the place just inside the end of the tab, over which a dragged tab goes behind it. */
 export function EndOf(id: number): () => IPoint {
     return () => {
-        const { right, top, height } = Need(`#tab-${String(id)}`).getBoundingClientRect();
-        return { Left: Math.round(right - 4), Top: Math.round(top + height / 2) };
+        const box = Need(`#${TabElementId(id)}`).getBoundingClientRect();
+        return PlaceIn(box, box.right - _tabReach);
     };
 }
 
 /** A look for the place just inside the start of the tab, over which a dragged tab goes before it. */
 export function StartOf(id: number): () => IPoint {
     return () => {
-        const { left, top, height } = Need(`#tab-${String(id)}`).getBoundingClientRect();
-        return { Left: Math.round(left + 4), Top: Math.round(top + height / 2) };
+        const box = Need(`#${TabElementId(id)}`).getBoundingClientRect();
+        return PlaceIn(box, box.left + _tabReach);
     };
 }
 
@@ -255,10 +279,10 @@ export function At(edge: "Left" | "Right" | "Top" | "Bottom" | "Middle"): IPoint
     const { left, right, top, bottom } = Need(".page-area").getBoundingClientRect();
     const middle = { Left: Math.round((left + right) / 2), Top: Math.round((top + bottom) / 2) };
     const places = {
-        Left: { Left: Math.round(left) + _edgeReach, Top: middle.Top },
-        Right: { Left: Math.round(right) - _edgeReach, Top: middle.Top },
-        Top: { Left: middle.Left, Top: Math.round(top) + _edgeReach },
-        Bottom: { Left: middle.Left, Top: Math.round(bottom) - _edgeReach },
+        Left: { Left: Math.round(left) + _dropReach, Top: middle.Top },
+        Right: { Left: Math.round(right) - _dropReach, Top: middle.Top },
+        Top: { Left: middle.Left, Top: Math.round(top) + _dropReach },
+        Bottom: { Left: middle.Left, Top: Math.round(bottom) - _dropReach },
         Middle: middle,
     };
     return places[edge];
@@ -287,8 +311,12 @@ export function Toasts(): string {
 export function ValueOf(selector: string): () => string {
     return () => {
         const box = Need(selector, Page());
-        return box instanceof HTMLInputElement || box instanceof HTMLSelectElement
-            || box instanceof HTMLTextAreaElement ? box.value : "no box";
+
+        if (!IsBox(box)) {
+            throw new Error(`The page shows ${selector} as another kind of element than a box.`);
+        }
+
+        return box.value;
     };
 }
 
@@ -302,7 +330,12 @@ export function Main(): HTMLElement {
     return Need(".docked-part", Page());
 }
 
-/** A look for how far the part of the page scrolled, in pixels. */
+/** Whether the element scrolled to its end, which an engine can round by a pixel. */
+export function IsAtEnd({ scrollTop, scrollHeight, clientHeight }: Element): boolean {
+    return scrollTop >= scrollHeight - clientHeight - 1;
+}
+
+/** How far the part of the page scrolled, in pixels. */
 export function ScrollPlace(): number {
     return Math.round(Main().scrollTop);
 }

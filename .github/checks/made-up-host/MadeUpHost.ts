@@ -61,7 +61,7 @@ export class MadeUpHost {
     /** The error log. */
     private readonly _errors: string[] = [];
 
-    /** The kinds of answers that the interface got. */
+    /** The kinds of answers that the interface got, such as GameFiles.Check gives Missing. */
     private readonly _answers = new Set<string>();
 
     /** Makes the host as the app finds it at its start. */
@@ -104,17 +104,12 @@ export class MadeUpHost {
         return this._errors;
     }
 
-    /** The kinds of answers that the interface got, such as GameFiles.Check gives Missing. */
-    public get Answers(): readonly string[] {
-        return [...this._answers].sort();
-    }
-
     /**
      * Throws when the interface got a kind of answer that no question asks the real host for, and names it. Call it at
      * the end of each test.
      */
     public RequireCoveredAnswers(): void {
-        const uncovered = UncoveredAnswers(this._system, this.Answers);
+        const uncovered = UncoveredAnswers(this._system, [...this._answers].sort());
 
         if (uncovered.length > 0) {
             throw new Error(`No question asks a real host on ${this._system} for these answers of the made-up one: `

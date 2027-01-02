@@ -1,15 +1,25 @@
-import { Contains, WindowBox } from "../page/Boxes.ts";
+import { LiesInWindow } from "../page/Boxes.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
 import type { ITest } from "../page/ITest.ts";
 import { WindowCuts } from "../page/LayoutFaults.ts";
 import {
-    Button, CloseOf, Count, Focus, Named, Need, Page, PageButton, Plus, Shown, Strip, Tab, TextOf,
+    Button, CloseOf, Count, Focus, Need, Page, PageButton, Plus, Shown, Strip, Tab, TextOf,
 } from "../page/Looks.ts";
+import { PreventsZoom } from "../page/PhoneZoom.ts";
+import { ByFinger } from "../page/Press.ts";
 import { OpenCategory } from "../page/SettingRows.ts";
+import { OpenSetup, TypeBadFormat } from "../page/SetupPage.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { See, Still } from "../page/Waiting.ts";
-import { OpenSetup, TypeBadFormat } from "./SetupTests.ts";
+
+/** The number of text boxes and dropdowns into which a phone zooms. Fails when the page shows none of one kind. */
+function ZoomingBoxes(): number {
+    return ["textarea", "select"].flatMap(kind => {
+        Need(kind, Page());
+        return Shown(kind, Page()).filter(box => !PreventsZoom(box));
+    }).length;
+}
 
 /** Fails when a finger cannot reach a control of the part. Small controls and cut texts are details. */
 async function CheckScreen(app: TestApp, name: string, selector = "#app"): Promise<void> {
@@ -44,23 +54,21 @@ export const PhoneTests: readonly ITest[] = ([["upright", 360, 696], ["on its si
                 [() => TextOf(Tab(2)()), Words("RandomizerGeneratePageName")]);
             await CheckScreen(app, "a page with panels");
             await app.Step("the first tab", () => app.Tap(Tab(1)), [Strip, "1* 2"]);
-            await app.Step("the languages", () => app.Tap(Named(Words("LanguageButtonName"), "button")),
+            await app.Step("the languages", () => app.Tap(Button("LanguageButtonName")),
                 [Count(".pop-up"), 1]);
             await CheckScreen(app, "the list", ".pop-up:popover-open");
             await app.Step("a language", () => app.Tap(() => Shown(".pop-up .pop-up-row")[1] ?? null),
                 [Count(".pop-up"), 0], [Focus, Words("LanguageButtonName")]);
-            await OpenSetup(app, target => app.Tap(target));
+            await OpenSetup(app, ByFinger(app));
             await CheckScreen(app, "Setup");
-            await app.Detail("no text box is so small that a phone zooms", null, [() =>
-                Shown("textarea, select", Page()).filter(box => Number.parseFloat(getComputedStyle(box).fontSize) < 16)
-                    .length, 0]);
-            await TypeBadFormat(app, target => app.Tap(target));
+            await app.Detail("no text box is so small that a phone zooms", null, [ZoomingBoxes, 0]);
+            await TypeBadFormat(app, ByFinger(app));
             await app.Step("a tap on the warning", () => app.Tap(() => Shown(".dates .warning-button")[0] ?? null),
                 [Count(".warning-message"), 1],
-                [() => Contains(WindowBox(), Need(".warning-message").getBoundingClientRect()), true]);
+                [LiesInWindow(".warning-message"), true]);
             await app.Step("a tap beside it", () => app.Tap(() => Shown(".dates h2")[0] ?? null),
                 [Count(".warning-message"), 0]);
-            await app.Step("the licenses", () => OpenCategory(app, "Licenses", target => app.Tap(target)));
+            await app.Step("the licenses", () => OpenCategory(app, "Licenses", ByFinger(app)));
             await CheckScreen(app, "the licenses");
             await app.Step("the settings close", () => app.Tap(CloseOf(3)), [Strip, "1 2* x3"]);
             await app.Step("a message", () => {

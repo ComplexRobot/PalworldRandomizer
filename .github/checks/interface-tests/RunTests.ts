@@ -4,6 +4,7 @@
 // differs then fails its test. With a text, runs only the tests with the text in their names. A failed test runs again
 // alone. Prints each failed try at once, and saves a picture of its page in the folder <pictures> when the page still
 // answers. Stops at the deadline of test-report, reports what it has, and fails as ReportPart.ts says.
+import { MillisecondsPerSecond } from "../../../PalworldRandomizer.DomRenderer/Renderer/MillisecondsPerSecond.ts";
 import { type BrowserName, BrowserNames } from "../host-questions/BrowserName.ts";
 import { LoadPackage } from "../host-questions/LoadPackage.ts";
 import { Within } from "../host-questions/Within.ts";
@@ -35,7 +36,7 @@ const _lateEnd: ITestResult = {
 function PrintTimes(engine: BrowserName, results: readonly ITestResult[], start: number): void {
     const slowest = [...results].sort((first, second) => second.Time - first.Time).slice(0, _slowTests)
         .map(result => `${result.Name} ${result.Time.toFixed(0)} ms`).join(", ");
-    const seconds = ((performance.now() - start) / 1000).toFixed(1);
+    const seconds = ((performance.now() - start) / MillisecondsPerSecond).toFixed(1);
     console.log(`Slowest: ${slowest}\n${engine}: ${String(results.length)} tests in ${seconds} s`);
 }
 

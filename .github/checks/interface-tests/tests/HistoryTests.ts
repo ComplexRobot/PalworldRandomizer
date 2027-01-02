@@ -1,24 +1,28 @@
 import { IsNear } from "../page/Boxes.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
-import {
-    Button, Category, Count, Focus, HasRing, Need, Rows, Shown, Strip, TextOf,
-} from "../page/Looks.ts";
+import { Button, Category, Count, Focus, HasRing, Need, Rows, Shown, Strip, TextOf } from "../page/Looks.ts";
+import { ByMouse } from "../page/Press.ts";
 import { OpenCategory, OpenRandomizer, RandomizerCategories } from "../page/SettingRows.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 
+/** The name of the text of the category at the place. */
+function NameAt(place: number): string {
+    return `${RandomizerCategories[place] ?? ""}CategoryName`;
+}
+
 /** The titles of the categories at the places, as the list of a button shows them. */
 function Entries(...places: readonly number[]): string {
-    return places.map(place => Words(`${RandomizerCategories[place] ?? ""}CategoryName`)).join(" | ");
+    return places.map(place => Words(NameAt(place))).join(" | ");
 }
 
 /** What is wrong with the place of the open list below the button. */
 function ListFault(name: string): string {
-    const [list, button] = [Need(".pop-up"), Button(name)() ?? document.body]
-        .map(element => element.getBoundingClientRect());
-    return list !== undefined && button !== undefined && list.top >= button.bottom && IsNear(list.left, button.left)
-        ? "" : "not below the start of its button";
+    const list = Need(".pop-up").getBoundingClientRect();
+    const button = Found(Button(name), name).getBoundingClientRect();
+    return list.top >= button.bottom && IsNear(list.left, button.left) ? "" : "not below the start of its button";
 }
 
 /** The categories in the list with a line at their start, which marks the open one in a contrast theme. */
@@ -30,10 +34,10 @@ function MarkedCategories(): string {
 
 /** Opens the page of the randomizer and its first five categories. */
 async function VisitCategories(app: TestApp): Promise<void> {
-    await OpenRandomizer(app, "AreaSelections", target => app.Click(target));
+    await OpenRandomizer(app, "AreaSelections", ByMouse(app));
 
     for (const category of RandomizerCategories.slice(1, 5)) {
-        await OpenCategory(app, category, target => app.Click(target));
+        await OpenCategory(app, category, ByMouse(app));
     }
 }
 
@@ -81,8 +85,9 @@ export const HistoryTests: readonly ITest[] = [
         async Run(app) {
             await VisitCategories(app);
 
-            for (const [name, place, way] of [["BackButtonName", 0, "Alt+ArrowRight"],
-                ["ForwardButtonName", 4, "Alt+ArrowLeft"]] as const) {
+            for (const [name, place, away, neighbor, back] of [
+                ["BackButtonName", 0, "Alt+ArrowRight", 1, "Alt+ArrowLeft"],
+                ["ForwardButtonName", 4, "Alt+ArrowLeft", 3, "Alt+ArrowRight"]] as const) {
                 await app.Step(`${name} to its end`, async () => {
                     for (let clicked = 0; clicked < 4; clicked++) {
                         await app.Click(Button(name));
@@ -91,9 +96,8 @@ export const HistoryTests: readonly ITest[] = [
                 [() => Button(name)()?.getAttribute("aria-disabled"), "true"]);
                 await app.Step("one more click changes nothing", () => app.Click(Button(name)),
                     [Category, Entries(place)], [Focus, Words(name)]);
-                await app.Step("the shortcut", () => app.Press(way), [Category, Entries(place === 0 ? 1 : 3)]);
-                await app.Step("and to the end again",
-                    () => app.Press(place === 0 ? "Alt+ArrowLeft" : "Alt+ArrowRight"), [Category, Entries(place)]);
+                await app.Step("the shortcut", () => app.Press(away), [Category, Entries(neighbor)]);
+                await app.Step("and to the end again", () => app.Press(back), [Category, Entries(place)]);
             }
         },
     },
@@ -116,12 +120,6 @@ export const HistoryTests: readonly ITest[] = [
         /** Clicks categories twice. */
         async Run(app) {
             await VisitCategories(app);
-
-            /** The name of the text of the category at the place. */
-            function NameAt(place: number): string {
-                return `${RandomizerCategories[place] ?? ""}CategoryName`;
-            }
-
             await app.Step("a double click", () => app.DoubleClick(Button(NameAt(6))), [Category, Entries(6)]);
             await app.Step("one step back leads to the one before", () => app.Click(Button("BackButtonName")),
                 [Category, Entries(4)]);
@@ -137,7 +135,7 @@ export const HistoryTests: readonly ITest[] = [
         async Run(app) {
             await VisitCategories(app);
             await app.Step("Tab", async () => {
-                Button(`${RandomizerCategories[4]}CategoryName`)()?.focus();
+                Button(NameAt(4))()?.focus();
                 await app.Press("Tab");
             }, [Focus, Entries(5)], [HasRing, true]);
             await app.Step("Enter opens it and keeps the focus", () => app.Press("Enter"), [Category, Entries(5)],

@@ -1,16 +1,11 @@
-import { NameOf, Need, Shown, TextOf } from "./Looks.ts";
-
-/** The controls that have a name and a place in the window. */
-const _controls = "button, select, summary, input, textarea, [role=tab], [role=separator]";
+import { FaultText } from "./FaultText.ts";
+import { Controls, NameOf, Need, Shown, TextOf } from "./Looks.ts";
 
 /** The controls that a finger hits on their own. The others lie in the area of a larger one. */
 const _targets = "button:not(.description-button, .window-button, .close-tab), select, summary";
 
 /** The largest side of a picture of the app in pixels. */
 const _pictureLimit = 96;
-
-/** The most faults that a failure names. */
-const _shownFaults = 6;
 
 /** What stands for the control in a fault. */
 function Describe(control: Element): string {
@@ -46,8 +41,8 @@ function PopUpFaults(): readonly string[] {
 
 /** The controls without a name, which a screen reader cannot tell. */
 export function NamelessControls(): string {
-    return Shown(_controls).filter(control => control.getBoundingClientRect().width > 0 && NameOf(control) === "")
-        .slice(0, _shownFaults).map(Describe).join("\n");
+    return FaultText(Shown(Controls)
+        .filter(control => control.getBoundingClientRect().width > 0 && NameOf(control) === "").map(Describe));
 }
 
 /** What shows wrong on any page: a control that is too small, a part or a text that does not fit, a large picture. */
@@ -59,12 +54,12 @@ export function PageDetails(): string {
         const { width, height } = picture.getBoundingClientRect();
         return Math.max(width, height) > _pictureLimit;
     });
-    return [
+    return FaultText([
         ...wide > 0 ? [`the window is ${String(wide)} pixels too wide`] : [],
-        ...Shown(_controls).flatMap(control => ControlDetails(control, least)),
+        ...Shown(Controls).flatMap(control => ControlDetails(control, least)),
         ...PopUpFaults(),
         ...pictures.map(picture => `large picture: ${picture.className}`),
-    ].slice(0, _shownFaults).join("\n");
+    ]);
 }
 
 /** Whether the element holds the text, apart from line breaks. */

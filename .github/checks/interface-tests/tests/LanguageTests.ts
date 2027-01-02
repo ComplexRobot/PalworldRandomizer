@@ -1,8 +1,10 @@
 import { Contains, IsNear, WindowBox } from "../page/Boxes.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
+import { LanguageCount, MadeUpGerman } from "../page/Languages.ts";
 import {
-    Focus, HasRing, Named, Need, Page, PageButton, Rows, Shown, ShownAs, Strip, TextOf, Toasts,
+    Button, Count, Focus, HasRing, Need, Page, PageButton, Rows, Shown, ShownAs, Strip, TextOf, Toasts,
 } from "../page/Looks.ts";
 import { SetupFile } from "../page/SavedFiles.ts";
 import type { TestApp } from "../page/TestApp.ts";
@@ -10,7 +12,12 @@ import { Words } from "../page/Texts.ts";
 
 /** The button for the language. */
 function LanguageButton(): HTMLElement | null {
-    return Named(Words("LanguageButtonName"), "button")();
+    return Button("LanguageButtonName")();
+}
+
+/** The name of the file with the flag in the button. */
+function FlagFile(): string | undefined {
+    return LanguageButton()?.querySelector("img")?.src.split("/").pop();
 }
 
 /** The title of the selected tab. */
@@ -25,13 +32,8 @@ function FocusedRow(): number {
 
 /** What is wrong with the open list: it leaves its button or the window, or lacks a flag. */
 function ListFaults(): string {
-    const [list, button] = [Need(".pop-up"), LanguageButton() ?? document.body]
-        .map(element => element.getBoundingClientRect());
-
-    if (list === undefined || button === undefined) {
-        return "no list";
-    }
-
+    const list = Need(".pop-up").getBoundingClientRect();
+    const button = Found(LanguageButton, "the button for the language").getBoundingClientRect();
     const seen = ShownAs(HTMLImageElement, ".pop-up img").filter(flag => Contains(list, flag.getBoundingClientRect()));
     const faults = {
         "not below its button": list.top < button.bottom,
@@ -43,7 +45,8 @@ function ListFaults(): string {
 
 /** Whether the open list ends where its button ends. */
 function EndsAtButton(): boolean {
-    return IsNear(Need(".pop-up").getBoundingClientRect().right, LanguageButton()?.getBoundingClientRect().right ?? 0);
+    return IsNear(Need(".pop-up").getBoundingClientRect().right,
+        Found(LanguageButton, "the button for the language").getBoundingClientRect().right);
 }
 
 /** Whether the open list shows the row of the current language whole. */
@@ -54,7 +57,7 @@ function ShowsCurrent(): boolean {
 
 /** Opens the list by the mouse. */
 async function OpenList(app: TestApp, name: string): Promise<void> {
-    await app.Step(name, () => app.Click(LanguageButton), [() => Shown(".pop-up").length, 1]);
+    await app.Step(name, () => app.Click(LanguageButton), [Count(".pop-up"), 1]);
     await app.Detail(`the place of the list: ${name}`, null, [ListFaults, ""]);
 }
 
@@ -74,7 +77,7 @@ export const LanguageTests: readonly ITest[] = [
             await app.Detail("the place of the list", null, [ListFaults, ""]);
 
             for (const [key, place] of [["ArrowDown", 1], ["Tab", 2], ["Shift+Tab", 1], ["Shift+Tab", 0],
-                ["Shift+Tab", 17], ["Tab", 0]] as const) {
+                ["Shift+Tab", LanguageCount - 1], ["Tab", 0]] as const) {
                 await app.Step(key, () => app.Press(key), [FocusedRow, place], [HasRing, true]);
             }
 
@@ -83,8 +86,7 @@ export const LanguageTests: readonly ITest[] = [
             await app.Step("Enter opens it again", () => app.Press("Enter"), [FocusedRow, 0]);
             await app.Step("Enter chooses German", () => app.Press("ArrowDownx4 Enter"),
                 [() => document.documentElement.lang, "de"], [() => Focus() === Words("LanguageButtonName"), true]);
-            await app.Step("the button has its flag", null, [() =>
-                (LanguageButton()?.querySelector("img")?.src ?? "").split("/").pop(), "DE.png"]);
+            await app.Step("the button has its flag", null, [FlagFile, "DE.png"]);
             await app.Step("Tab goes on to the settings, which Enter opens", () => app.Press("Tab Enter"),
                 [() => SelectedTitle() === Words("SettingsPageName"), true], [Strip, "1 2*"]);
             await app.Check();
@@ -96,15 +98,15 @@ export const LanguageTests: readonly ITest[] = [
         /** Chooses the made-up German on a page with much text. */
         async Run(app) {
             await app.Step("a page", () => app.Jump(PageButton("RandomizerSettings")));
-            await app.Step("German", () => app.ChooseLanguage("Deutsch"), [() => document.documentElement.lang, "de"],
+            await app.Step("German", () => app.ChooseLanguage(MadeUpGerman),
+                [() => document.documentElement.lang, "de"],
                 [() => SelectedTitle() === Words("RandomizerSettingsPageName"), true]);
             await app.Check();
             await app.Restart();
             await app.Step("the next start", null, [() => document.documentElement.lang, "de"]);
             await app.Check();
             await app.Step("a language without texts of its own shows English", () => app.ChooseLanguage("Polski"),
-                [() => document.documentElement.lang, "en"],
-                [() => (LanguageButton()?.querySelector("img")?.src ?? "").split("/").pop(), "PL.png"]);
+                [() => document.documentElement.lang, "en"], [FlagFile, "PL.png"]);
         },
     },
     {
@@ -117,7 +119,7 @@ export const LanguageTests: readonly ITest[] = [
             await app.Detail("nothing scrolls", null, [EndsAtButton, true],
                 [() => Need(".pop-up").scrollHeight <= Need(".pop-up").clientHeight, true]);
             await app.Step("a click beside it closes it", () => app.Click(() => Need(".search-box", Page())),
-                [() => Shown(".pop-up").length, 0]);
+                [Count(".pop-up"), 0]);
             await app.Resize(1280, 340);
             await OpenList(app, "a low window");
             await app.Step("it scrolls", null,

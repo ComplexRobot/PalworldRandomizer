@@ -19,11 +19,6 @@ export class MadeUpStorage {
         return this._texts.get(name) ?? null;
     }
 
-    /** Saves the text, as another copy of the app does. */
-    public Save(name: string, text: string): void {
-        this._texts.set(name, text);
-    }
-
     /** Has the system let the app save the file, only read it, or do neither, from now on. */
     public SetAccess(name: string, access: FileAccess): void {
         this._access.set(name, access);
@@ -43,7 +38,7 @@ export class MadeUpStorage {
             Change: async change => {
                 await Promise.resolve();
                 this.Require(name, ["Free"]);
-                this.Save(name, change(this.TextOf(name)));
+                this._texts.set(name, change(this.TextOf(name)));
             },
         };
     }

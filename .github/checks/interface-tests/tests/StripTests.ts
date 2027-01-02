@@ -2,11 +2,13 @@ import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Share
 import { Contains, Hits, IsNear, Overlap } from "../page/Boxes.ts";
 import { IsReadable } from "../page/Colors.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import {
     CloseOf, Count, CutTitles, EmptyStrip, Focus, Named, Need, NeedAs, Plus, Shown, StartOf, Strip, Tab, TextOf, UndoOf,
 } from "../page/Looks.ts";
-import { MiddleOf } from "../page/Points.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
+import { Middle } from "../page/Points.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Stays } from "../page/Waiting.ts";
@@ -57,7 +59,7 @@ async function AddTabs(app: TestApp, count: number): Promise<void> {
 
 /** The place in the tab right beside its X, which only a finger takes for the X. */
 function BesideX(id: number): IPoint {
-    const { Left: left, Top: top } = MiddleOf(`#close-tab-${String(id)}`);
+    const { Left: left, Top: top } = Middle(Found(CloseOf(id), `the X of the tab ${String(id)}`));
     return { Left: left - 15, Top: top };
 }
 
@@ -88,7 +90,7 @@ export const StripTests: readonly ITest[] = [
             await app.Step("the X closes a tab", () => app.Click(CloseOf(2)), [Strip, "1 x2 3*"],
                 [() => TextOf(UndoOf(2)()), Words("UndoClosedTab")]);
             await app.Detail("its Undo is readable under the pointer", () => app.Hover(UndoOf(2)),
-                [() => IsReadable(Need("#undo-tab-2")), true]);
+                [() => IsReadable(Found(UndoOf(2), "the Undo")), true]);
             await app.Step("Undo brings it back into use", () => app.Click(UndoOf(2)), [Strip, "1 2* 3"]);
             await app.Step("a click beside the X selects the tab", () => app.Click(() => BesideX(3)),
                 [Strip, "1 2 3*"]);
@@ -140,7 +142,7 @@ export const StripTests: readonly ITest[] = [
             await app.Detail("the plus follows the last tab", null,
                 [() => IsNear(Plus().getBoundingClientRect().left, Entries().at(-2)?.right ?? 0), true]);
             await app.Detail("each tab has a symbol and room for its title", null,
-                [() => Shown(".tab .symbol").length, 10], [CutTitles, ""]);
+                [Count(".tab .symbol"), 10], [CutTitles, ""]);
             await app.Detail("the strip has no scroll bar and no tooltip", null,
                 [() => Need(".tab-strip").scrollWidth <= Need(".tab-strip").clientWidth, true],
                 [Count("[title], .tab-strip svg title"), 0]);
@@ -158,16 +160,16 @@ export const StripTests: readonly ITest[] = [
         async Run(app) {
             /** The place on the top edge of the window above the tab. */
             function TopOf(id: number): IPoint {
-                return { Left: MiddleOf(`#tab-${String(id)}`).Left, Top: 1 };
+                return { Left: Middle(Found(Tab(id), `the tab ${String(id)}`)).Left, Top: 1 };
             }
 
             await app.Step("two tabs", () => app.Click(Plus), [Strip, "1 2*"]);
             await app.Step("the first tab", () => app.Click(TopOf(1)), [Strip, "1* 2"]);
             await app.Step("a drag along the top edge", () => {
-                const end = Need("#tab-2").getBoundingClientRect().right - 4;
+                const end = Found(Tab(2), "the second tab").getBoundingClientRect().right - 4;
                 return app.Drag(TopOf(1), { Left: end, Top: 1 });
             }, [Strip, "2 1*"]);
-            await app.Step("the plus", () => app.Click({ Left: MiddleOf("#new-tab").Left, Top: 1 }), [Strip, "2 1 3*"]);
+            await app.Step("the plus", () => app.Click({ Left: Middle(Plus()).Left, Top: 1 }), [Strip, "2 1 3*"]);
         },
     },
     // The buttons lie at another end of the first row on each system.
@@ -214,7 +216,7 @@ export const StripTests: readonly ITest[] = [
         async Run(app) {
             await app.Step("two tabs", () => app.Tap(Plus), [Strip, "1 2*"]);
             await app.Step("the area of the X reaches there", null,
-                [() => Hits(Need("#close-tab-1"), BesideX(1)), true]);
+                [() => Hits(Found(CloseOf(1), "the X"), BesideX(1)), true]);
             await app.Step("a tap", () => app.Tap(BesideX(1)), [Strip, "x1 2*"]);
             await app.Step("a tap on Undo", async () => {
                 await app.Tap(EmptyStrip);
@@ -230,7 +232,7 @@ export const StripTests: readonly ITest[] = [
 
         /** Taps twice in a row, which only Chromium counts, and once more after a tap elsewhere. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             await app.DoubleTap(CloseOf(1), Strip, "x1 2 3*");
             await Stays(Strip, "x1 2 3*");
             await app.Step("a later tap acts again", async () => {

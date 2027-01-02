@@ -1,6 +1,6 @@
 import { UnfinishedTry } from "../../test-report/Deadline.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
-import type { ITestList } from "./ITestList.ts";
+import type { IListedTest } from "./IListedTest.ts";
 import type { ITestResult } from "./ITestResult.ts";
 
 /** What the runner knows of one test so far. */
@@ -9,13 +9,10 @@ export class TestState {
     readonly Name: string;
 
     /** The test, or null for the check that a page opens and closes without an error. */
-    readonly Test: ITestList | null;
+    readonly Test: IListedTest | null;
 
-    /**
-     * The tests that ran before on the same page. They can have caused the error of this one, and then fail as well
-     * once this one passes alone.
-     */
-    readonly Suspects = new Set<string>();
+    /** The names of the suspects. */
+    private readonly _suspects = new Set<string>();
 
     /** The end of each try: null for one that passed, and else what went wrong. */
     private readonly _tries: (string | null)[] = [];
@@ -30,9 +27,22 @@ export class TestState {
     private _isRunning = false;
 
     /** Creates the state of a test that did not run yet. */
-    constructor(name: string, test: ITestList | null) {
+    constructor(name: string, test: IListedTest | null) {
         this.Name = name;
         this.Test = test;
+    }
+
+    /**
+     * The tests that ran before on the same page. They can have caused the error of this one, and then fail as well
+     * once this one passes alone.
+     */
+    get Suspects(): ReadonlySet<string> {
+        return this._suspects;
+    }
+
+    /** Whether the test needs a page with a touch screen. */
+    get NeedsTouch(): boolean {
+        return this.Test?.HasTouch === true;
     }
 
     /** Whether the last try failed and another one is left. */
@@ -64,6 +74,11 @@ export class TestState {
     get Result(): ITestResult {
         const tries = this._isRunning ? [...this._tries, UnfinishedTry] : [...this._tries];
         return { Name: this.Name, Tries: tries, Time: this._time, Starts: this._starts };
+    }
+
+    /** Adds the tests of the names to the suspects. */
+    AddSuspects(names: readonly string[]): void {
+        names.forEach(name => this._suspects.add(name));
     }
 
     /** Begins a try. */

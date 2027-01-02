@@ -1,10 +1,14 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
 import { Background, Contrast, IsReadable, LineContrast, Opacity } from "../page/Colors.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
+import { MadeUpGerman } from "../page/Languages.ts";
 import { LayoutFaults, LinesOf, TextsOf } from "../page/LayoutFaults.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
 import { Focus, HasRing, Main, NameOf, Need, ScrollPlace, Shown } from "../page/Looks.ts";
+import { PreventsZoom } from "../page/PhoneZoom.ts";
+import { ByFinger } from "../page/Press.ts";
 import {
     CategoryPart, Description, DescriptionButton, IsInView, IsOn, OpenCategory, OpenRandomizer, RandomizerCategories,
     RowOf, SavedValue, Setting, SettingControls, SettingValue,
@@ -13,11 +17,14 @@ import { type TestApp, UsualTextSize } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Frame, Rest, Stays, Still } from "../page/Waiting.ts";
 
-/** How far a drag goes to change a number by 8, in pixels. */
-const _drag = 40;
+/** How far a drag over a number goes, in pixels. */
+const _numberDrag = 40;
+
+/** What a drag that far to the right adds to the number. */
+const _numberChange = 8;
 
 /** How far a drag over a text goes, in pixels. */
-const _dragged = 110;
+const _textDrag = 110;
 
 /** A setting with a long description that has a list, which is not disabled at a first start. */
 const _long = "LevelScaleMode";
@@ -48,9 +55,18 @@ function WholeCount(): number {
     return Shown(".description-button[aria-expanded=true]", CategoryPart()).length;
 }
 
-/** The names of the buttons of cut descriptions that do not stand behind the last letter in its line. */
+/**
+ * The names of the buttons of cut descriptions that do not stand behind the last letter in its line. Fails when the
+ * category shows no such button.
+ */
 function StrayButtons(): string {
-    return Shown(".description-button", CategoryPart()).filter(button => {
+    const buttons = Shown(".description-button", CategoryPart());
+
+    if (buttons.length === 0) {
+        throw new Error("The page does not show the button of a cut description.");
+    }
+
+    return buttons.filter(button => {
         const text = button.closest(".long-description")?.firstChild;
 
         if (!(text instanceof Text)) {
@@ -93,9 +109,10 @@ function IsBoxInWebKit(element: Element): boolean {
 }
 
 /** The place of the element and that of the part that scrolls, for the text of a failure. */
-function PlaceText(element: Element): string {
-    const [own, area] = [element, Main()].map(part => part.getBoundingClientRect());
-    return `${String(own?.top)} to ${String(own?.bottom)} in ${String(area?.top)} to ${String(area?.bottom)}`;
+function PlaceInMain(element: Element): string {
+    const own = element.getBoundingClientRect();
+    const area = Main().getBoundingClientRect();
+    return `${String(own.top)} to ${String(own.bottom)} in ${String(area.top)} to ${String(area.bottom)}`;
 }
 
 /** The disabled texts, values, switches and bars that the user could not read or tell apart from the page. */
@@ -145,11 +162,11 @@ export const RandomizerTests: readonly ITest[] = [
                 await app.Press("Enter");
             }, [Selected, "[8]"], [SavedValue(app, "GroupMax"), "8"]);
             await app.Step("the arrow keys", () => app.Press("ArrowUpx3 ArrowDown"), [Selected, "[10]"]);
-            await app.Step("nothing is selected during a drag", () => app.Grab(least, () => app.By(_drag, 0)),
+            await app.Step("nothing is selected during a drag", () => app.Grab(least, () => app.By(_numberDrag, 0)),
                 [Selected, "13[]"], [SavedValue(app, "GroupMin"), "5"]);
             await app.Step("the release", () => app.Drop(), [Selected, "[13]"], [SavedValue(app, "GroupMin"), "13"]);
             await app.Step("Escape during a drag back", async () => {
-                await app.Grab(least, () => app.By(-_drag, 0));
+                await app.Grab(least, () => app.By(-_numberDrag, 0));
                 await app.Press("Escape");
             }, [SettingValue("GroupMin", "Minimum"), "13"]);
             await app.Step("the release after it", () => app.Drop(), [Selected, "[13]"]);
@@ -194,21 +211,17 @@ export const RandomizerTests: readonly ITest[] = [
 
         /** Uses a number and a switch by a finger. */
         async Run(app) {
-            /** Taps on the target. */
-            function TapOn(target: () => HTMLElement | null): Promise<void> {
-                return app.Tap(target);
-            }
-
-            await OpenRandomizer(app, "IndividualCountMultiplier", TapOn);
+            await OpenRandomizer(app, "IndividualCountMultiplier", ByFinger(app));
             const count = Setting("FieldCount");
             const value = SettingValue("FieldCount");
             const first = Number(value());
             await app.Step("a drag to the right", async () => {
                 count()?.scrollIntoView({ block: "center" });
-                await app.Touch(count, () => app.By(_drag, 0));
-            }, [value, first + 8], [SavedValue(app, "FieldCount"), undefined]);
+                await app.Touch(count, () => app.By(_numberDrag, 0));
+            }, [value, first + _numberChange], [SavedValue(app, "FieldCount"), undefined]);
             await app.Step("the release keeps it and gives no focus", () => app.LiftFinger(),
-                [SavedValue(app, "FieldCount"), first + 8], [() => document.activeElement === count(), false]);
+                [SavedValue(app, "FieldCount"), first + _numberChange],
+                [() => document.activeElement === count(), false]);
             const place = ScrollPlace();
             await app.Step("a finger that goes up scrolls", async () => {
                 await app.Touch(count);
@@ -216,15 +229,16 @@ export const RandomizerTests: readonly ITest[] = [
                 await app.LiftFinger();
                 await Still(ScrollPlace);
             }, [() => ScrollPlace() > place + 40, true]);
-            await Stays(value, String(first + 8));
-            await app.Step("a tap selects the number", () => app.Tap(count), [Selected, `[${String(first + 8)}]`],
-                [() => Number.parseFloat(getComputedStyle(count() ?? document.body).fontSize) >= 16, true]);
+            await Stays(value, String(first + _numberChange));
+            await app.Step("a tap selects the number", () => app.Tap(count),
+                [Selected, `[${String(first + _numberChange)}]`],
+                [() => PreventsZoom(Found(count, "the number")), true]);
             await app.Step("typing", async () => {
                 await app.Type("57");
                 await app.Press("Enter");
             }, [SavedValue(app, "FieldCount"), 57]);
             await app.Step("a tap on a switch", async () => {
-                await OpenCategory(app, "AdditionalSettings", TapOn);
+                await OpenCategory(app, "AdditionalSettings", ByFinger(app));
                 await app.Tap(Setting("NightOnly"));
             }, [IsOn("NightOnly"), false]);
             await app.Step("a tap on its name", () => app.Tap(() => RowOf("NightOnly").querySelector(".setting-label")),
@@ -250,13 +264,14 @@ export const RandomizerTests: readonly ITest[] = [
 
             window.addEventListener("pointerdown", Note, { once: true });
             app.TakePen();
-            await app.Step("a drag", () => app.Drag(Setting("FieldCount"), () => app.By(_drag, 0)),
-                [value, first + 8], [() => kind, "pen"]);
-            await app.Step("a tap", () => app.Click(Setting("FieldCount")), [Selected, `[${String(first + 8)}]`]);
+            await app.Step("a drag", () => app.Drag(Setting("FieldCount"), () => app.By(_numberDrag, 0)),
+                [value, first + _numberChange], [() => kind, "pen"]);
+            await app.Step("a tap", () => app.Click(Setting("FieldCount")),
+                [Selected, `[${String(first + _numberChange)}]`]);
         },
     },
     {
-        Name: "no click, drag or key changes a disabled setting, which stays readable",
+        Name: "no click and no key changes a disabled setting, which stays readable",
         World: { Size: [1200, 800] },
 
         /** Disables settings of each kind and uses them. */
@@ -267,7 +282,7 @@ export const RandomizerTests: readonly ITest[] = [
                 [() => Setting("MultiBoss")()?.disabled, true]);
             await app.Detail("they stay readable", null, [FaintParts, ""]);
             const before = Values();
-            await app.Step("a click and a drag on each kind", async () => {
+            await app.Step("a click on each kind and on its name", async () => {
                 for (const control of [Setting("GroupMin", "Minimum"), Setting("MultiBoss")]) {
                     await app.ClickDead(control);
                     await app.ClickDead(() => control()?.labels?.[0] ?? control());
@@ -307,10 +322,10 @@ export const RandomizerTests: readonly ITest[] = [
 
             /** The colors of the control of the setting. */
             function LookOf(name: string): string {
-                const control = Setting(name)();
-                const style = control === null ? null : getComputedStyle(control);
-                const inner = control === null ? null : getComputedStyle(control, "::before");
-                return [style?.borderTopColor, style?.backgroundColor, inner?.backgroundColor].join(" ");
+                const control = Found(Setting(name), `the control of ${name}`);
+                const { borderTopColor, backgroundColor } = getComputedStyle(control);
+                return [borderTopColor, backgroundColor, getComputedStyle(control, "::before").backgroundColor]
+                    .join(" ");
             }
 
             await OpenRandomizer(app, "SpawnGroupSettings");
@@ -361,14 +376,14 @@ export const RandomizerTests: readonly ITest[] = [
 
                     if (!stop.matches(".description-button") && !IsBoxInWebKit(stop) && !IsInView(stop)) {
                         await Rest();
-                        unseen.push(...IsInView(stop) ? [] : [`${NameOf(stop)} ${PlaceText(stop)}`]);
+                        unseen.push(...IsInView(stop) ? [] : [`${NameOf(stop)} ${PlaceInMain(stop)}`]);
                     }
                 }
             }
 
             await app.Step("each of them was in view", null, [() => unseen.join(", "), ""]);
 
-            await app.Step("the keys choose another option and turn a switch", async () => {
+            await app.Step("the keys choose another option", async () => {
                 Setting("MethodFull")()?.focus();
                 await app.Press("ArrowDown");
             }, [IsOn("MethodCustomSize"), true], [Focus, Words("MethodCustomSizeSettingName")]);
@@ -395,10 +410,10 @@ export const RandomizerTests: readonly ITest[] = [
                 [IsWhole(_long), "true whole"], [WholeCount, 1],
                 [() => (Description(_long)()?.querySelectorAll("li").length ?? 0) > 1, true]);
             await app.Step("a drag selects a part of the text", async () => {
-                await app.Drag(() => LinePlace(_long, 4), () => LinePlace(_long, _dragged));
+                await app.Drag(() => LinePlace(_long, 4), () => LinePlace(_long, _textDrag));
             }, [() => String(getSelection()).length > 5, true], [IsWhole(_long), "true whole"]);
             await app.Step("a click on the selected text cuts it", () =>
-                app.Click(() => LinePlace(_long, _dragged / 2)), [IsWhole(_long), "false cut"]);
+                app.Click(() => LinePlace(_long, _textDrag / 2)), [IsWhole(_long), "false cut"]);
             await app.Step("a double click counts once", () => app.DoubleClick(DescriptionButton(_long)),
                 [IsWhole(_long), "true whole"]);
             await Stays(WholeCount, 1);
@@ -420,7 +435,19 @@ export const RandomizerTests: readonly ITest[] = [
             await OpenRandomizer(app, "Probability");
             const button = DescriptionButton("WeightCustomMode");
 
-            for (const [way, cut] of [["the mouse", () => app.Click(Description("WeightCustomMode"))],
+            /** The box of the description. */
+            function DescriptionBox(): DOMRect {
+                return Found(Description("WeightCustomMode"), "the description of WeightCustomMode")
+                    .getBoundingClientRect();
+            }
+
+            /** Clicks into the last line of the open description. */
+            function ClickEnd(): Promise<void> {
+                const { left, bottom } = Need(".long-description:has([aria-expanded=true])").getBoundingClientRect();
+                return app.Click({ Left: Math.round(left + 30), Top: Math.round(bottom - 10) });
+            }
+
+            for (const [way, cut] of [["the mouse", ClickEnd],
                 ["Enter", async () => {
                     button()?.focus({ preventScroll: true });
                     await app.Press("Enter");
@@ -431,16 +458,10 @@ export const RandomizerTests: readonly ITest[] = [
                     await app.Press("Enter");
                 }, [IsWhole("WeightCustomMode"), "true whole"]);
                 await app.Step("its start lies above the window", async () => {
-                    Main().scrollTop += (Description("WeightCustomMode")()?.getBoundingClientRect().bottom ?? 0)
-                        - Main().getBoundingClientRect().top - 40;
+                    Main().scrollTop += DescriptionBox().bottom - Main().getBoundingClientRect().top - 40;
                     await Frame();
-                }, [() => (Description("WeightCustomMode")()?.getBoundingClientRect().top ?? 0)
-                    < Main().getBoundingClientRect().top, true]);
-                await app.Step(`the cut by ${way}`, way === "the mouse" ? () => {
-                    const { left, bottom } = Need(".long-description:has([aria-expanded=true])")
-                        .getBoundingClientRect();
-                    return app.Click({ Left: Math.round(left + 30), Top: Math.round(bottom - 10) });
-                } : cut, [IsWhole("WeightCustomMode"), "false cut"]);
+                }, [() => DescriptionBox().top < Main().getBoundingClientRect().top, true]);
+                await app.Step(`the cut by ${way}`, cut, [IsWhole("WeightCustomMode"), "false cut"]);
                 await app.Detail("its button is in view", null, [() => IsInView(button() ?? document.body), true]);
             }
         },
@@ -479,7 +500,7 @@ export const RandomizerTests: readonly ITest[] = [
                 await app.Tap(DescriptionButton(_long));
             }, [IsWhole(_long), "true whole"]);
             await app.Detail("the open description", null, [LayoutFaults, ""]);
-            await app.Step("a tap on its text cuts it", () => app.Tap(() => LinePlace(_long, _dragged)),
+            await app.Step("a tap on its text cuts it", () => app.Tap(() => LinePlace(_long, _textDrag)),
                 [IsWhole(_long), "false cut"]);
         },
     },
@@ -500,7 +521,7 @@ export const RandomizerTests: readonly ITest[] = [
             await app.Detail("a wide window in German", async () => {
                 await app.Resize(1440, 900);
                 await app.SetTextSize(UsualTextSize);
-                await app.ChooseLanguage("Deutsch");
+                await app.ChooseLanguage(MadeUpGerman);
             }, [() => document.documentElement.lang, "de"]);
 
             for (const category of RandomizerCategories) {

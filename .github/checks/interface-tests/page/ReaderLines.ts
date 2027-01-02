@@ -1,6 +1,10 @@
 import { AllPages } from "./AllPages.ts";
+import { RandomizerCategories } from "./SettingRows.ts";
 import { GamePaths } from "./TestApp.ts";
 import { Words } from "./Texts.ts";
+
+/** A category of the randomizer. */
+type RandomizerCategory = (typeof RandomizerCategories)[number];
 
 /** The controls that stand on every page. */
 const _frame = ["button NewTabButtonName", "button LanguageButtonName", "button SettingsPageName"] as const;
@@ -13,7 +17,7 @@ const _rarities = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 20] as const;
  * of its part, and a percent sign ends the name of a control for a share. The role "more" is the button that shows the
  * whole description, and any other name is that of a text.
  */
-const _categories: Readonly<Record<string, string>> = {
+const _categories: Readonly<Record<RandomizerCategory, string>> = {
     AreaSelections: "searchbox SearchAreasHint|combobox OrderName|checkbox ReverseOrderName|button FiltersName"
         + "|button RandomizeField|checkbox RandomizeField|checkbox RandomizeDungeons|checkbox RandomizeDungeonBosses"
         + "|checkbox RandomizeFieldBosses|button RandomizeCages|checkbox RandomizeCages|checkbox RandomizeEggs"
@@ -96,11 +100,11 @@ function FrameLines(title: string): readonly string[] {
         `tabpanel ${title}`, ..._frame.map(Line)];
 }
 
-/** The lines of a panel, whose border has its name and that of the part before it, if any. */
-function PanelLines(name: string, before = ""): readonly string[] {
+/** The lines of a panel, without the border between it and the next part. */
+function PanelLines(name: string): readonly string[] {
     const title = Words(`${name}PanelName`);
     return [`region ${title}`, `heading ${title}`, `button ${Words("MovePanelButtonName", title)}`,
-        `button ${Words("HidePanelButtonName", title)}`, ...before === "none" ? [] : [`separator ${title}${before}`]];
+        `button ${Words("HidePanelButtonName", title)}`];
 }
 
 /** The lines of the box of a game file in a browser that can remember files. */
@@ -118,12 +122,13 @@ export function PageLines(page: string): readonly string[] {
             return [...frame, `textbox ${Words("SearchPagesHint")}`,
                 ...AllPages.map(name => `button ${Words(`${name}PageName`)}`)];
         case "RandomizerGenerate":
-            return [...frame, ...PanelLines("GenerationStatus", `, ${Words("MainPartName")}`),
-                ...PanelLines("Results", "none"), `separator ${Words("GenerationStatusPanelName")}`];
+            return [...frame, ...PanelLines("GenerationStatus"), ...PanelLines("Results"),
+                `separator ${Words("GenerationStatusPanelName")}, ${Words("MainPartName")}`,
+                `separator ${Words("GenerationStatusPanelName")}`];
         case "SpawnEditor":
-            return [...frame, ...PanelLines("SpawnAreas")];
+            return [...frame, ...PanelLines("SpawnAreas"), `separator ${Words("SpawnAreasPanelName")}`];
         default:
-            return [...frame, ...PanelLines("Categories"),
+            return [...frame, ...PanelLines("Categories"), `separator ${Words("CategoriesPanelName")}`,
                 ...["SetupCategoryName", "LicensesCategoryName"].map(name => `button ${Words(name)}`),
                 `combobox ${Words("LanguageButtonName")}`, ...FileLines(GamePaths.Archive),
                 ...FileLines(GamePaths.Mappings),
@@ -136,11 +141,12 @@ export function PageLines(page: string): readonly string[] {
 }
 
 /** The lines that a reader has to get of the category of the randomizer, apart from the buttons for its history. */
-export function CategoryLines(category: string): readonly string[] {
+export function CategoryLines(category: RandomizerCategory): readonly string[] {
     const title = Words(`${category}CategoryName`);
     return [...FrameLines(Words("RandomizerSettingsPageName")), ...PanelLines("Categories"),
-        ...Object.keys(_categories).map(name => `button ${Words(`${name}CategoryName`)}`), `region ${title}`,
-        `heading ${title}`, ...(_categories[category] ?? "").split("|").map(Line)];
+        `separator ${Words("CategoriesPanelName")}`,
+        ...RandomizerCategories.map(name => `button ${Words(`${name}CategoryName`)}`),
+        `region ${title}`, `heading ${title}`, ..._categories[category].split("|").map(Line)];
 }
 
 /** What the reader gets too much with + and what it lacks with -, or nothing. */

@@ -3,9 +3,9 @@ import type { BrowserName } from "../../host-questions/BrowserName.ts";
 import { Within } from "../../host-questions/Within.ts";
 import { Finger } from "./Finger.ts";
 import type { ILateError } from "./ILateError.ts";
+import type { IListedTest } from "./IListedTest.ts";
 import type { IPageTests } from "./IPageTests.ts";
 import type { ITestEnd } from "./ITestEnd.ts";
-import type { ITestList } from "./ITestList.ts";
 import { OpenLimit } from "./OpenLimit.ts";
 import type { PageRequest } from "./PageRequest.ts";
 import { ReadReader } from "./ReadReader.ts";
@@ -25,6 +25,9 @@ declare global {
 
 /** The milliseconds after which a test counts as failed. The steps in it have a shorter limit of their own. */
 const _testLimit = 20_000;
+
+/** The milliseconds after which a picture of the page that is not ready yet is left out. */
+const _pictureLimit = 20_000;
 
 /** Parts of the messages that say nothing about the app: made-up errors and an advice of Firefox on scrolling. */
 const _allowedParts: readonly string[] = ["made-up", "scroll-linked positioning effect"];
@@ -103,7 +106,7 @@ export class TestPage {
     }
 
     /** The tests that the page holds. Fails when its script did not run. */
-    List(): Promise<readonly ITestList[]> {
+    List(): Promise<readonly IListedTest[]> {
         return Within("the list of the tests", this._page.evaluate(() => {
             if (window.PageTests === undefined) {
                 throw new Error("The page has no tests.");
@@ -118,7 +121,7 @@ export class TestPage {
      * and so does an error from the time before the first test. A page that no longer answers counts as one with an
      * error, because it cannot tell the late errors of the tests before.
      */
-    async Run({ Name: name, HasErrors: hasErrors }: ITestList, hasDetails: boolean): Promise<ITestEnd> {
+    async Run({ Name: name, HasErrors: hasErrors }: IListedTest, hasDetails: boolean): Promise<ITestEnd> {
         this.EndNotes();
         this._tests.push(name);
         this._step = "before the first one";
@@ -142,7 +145,7 @@ export class TestPage {
     async Picture(path: string): Promise<void> {
         if (!this._isBroken) {
             this._isPictured = true;
-            await this._page.screenshot({ path, caret: "initial", timeout: _testLimit }).catch((error: unknown) => {
+            await this._page.screenshot({ path, caret: "initial", timeout: _pictureLimit }).catch((error: unknown) => {
                 console.log(`No picture of the page: ${String(error)}`);
             });
             this._isPictured = false;

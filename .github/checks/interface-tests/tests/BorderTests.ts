@@ -1,22 +1,36 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
 import { IsNear } from "../page/Boxes.ts";
 import { Background, Contrast, LineContrast } from "../page/Colors.ts";
+import { DropArea } from "../page/DropArea.ts";
 import type { ITest } from "../page/ITest.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
 import {
-    CloseOf, Count, Focus, Named, Need, PageButton, Pages, Parts, Plus, Shown, Strip, Tab, UndoOf,
+    CloseOf, Count, Focus, Named, Need, PageButton, Pages, Parts, PlaceInUse, Plus, Shown, Strip, Tab, UndoOf,
 } from "../page/Looks.ts";
 import {
-    BorderAfter, Borders, BoxOf, CheckContents, CoveredParts, Fill, Handle, HideButton, PageBorder, Stands, StripOf,
-    Strips, ToldBorders, Use, WidthOf,
+    BorderAfter, Borders, BoxOf, CheckContents, CoveredParts, Fill, Handle, HideButton, KeyStep, PageBorder, Stands,
+    StripOf, Strips, ToldBorders, Use, WidthOf,
 } from "../page/PagePanels.ts";
 import { DockFirst } from "../page/TabMenu.ts";
+import { TabTo } from "../page/TabTo.ts";
+import { UsualTextSize } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Stays } from "../page/Waiting.ts";
+
+/** The least width of a page and of a panel with its border at the usual text size, in pixels. */
+const _leastWidth = 320;
+
+/** The most presses of Tab that lead from the list of the categories to the border behind it. */
+const _mostTabs = 9;
 
 /** The first border that shows. */
 function Border(): HTMLElement {
     return Need(".docked-border");
+}
+
+/** The width of the panel with the categories. */
+function Width(): number {
+    return WidthOf("Categories");
 }
 
 /** The width in whole pixels of each page that shows, in the order of the document. */
@@ -30,9 +44,14 @@ function Moved(widths: string, distance: number): string {
     return `${String(first + distance)} ${String(second - distance)}`;
 }
 
+/** The color of the line in the border. */
+function LineColor(border: Element): string {
+    return getComputedStyle(border, "::before").backgroundColor;
+}
+
 /** The faults of the lines of the resting borders, which have to stand out from what lies behind them. */
 function RestingLines(): string {
-    return Borders().map(border => Contrast(getComputedStyle(border, "::before").backgroundColor, Background(border)))
+    return Borders().map(border => Contrast(LineColor(border), Background(border)))
         .filter(contrast => contrast < LineContrast).join(", ");
 }
 
@@ -40,11 +59,6 @@ function RestingLines(): string {
 function LineShare(border: Element): number {
     const { height } = getComputedStyle(border, "::before");
     return Math.round(Number.parseFloat(height) / border.getBoundingClientRect().height * 10);
-}
-
-/** The color of the line in the border. */
-function LineColor(border: Element): string {
-    return getComputedStyle(border, "::before").backgroundColor;
 }
 
 /**
@@ -60,11 +74,6 @@ export const BorderTests: readonly ITest[] = [
         async Run(app) {
             await app.Step("the settings", () => app.Jump(PageButton("Settings")), [Count(".docked-border"), 1],
                 [ToldBorders, `${Words("CategoriesPanelName")} vertical 20 of 0 100`]);
-
-            /** The width of the panel with the categories. */
-            function Width(): number {
-                return WidthOf("Categories");
-            }
 
             const first = Width();
             await app.Step("the panel follows while the button is down", () => app.Grab(Border, () => app.By(100, 0)),
@@ -82,11 +91,11 @@ export const BorderTests: readonly ITest[] = [
             await Stays(Width, first + 100);
             await app.Step("a drag out of the page leaves the least width",
                 () => app.Drag(Border, { Left: 2, Top: 400 }),
-                [() => IsNear(Width() + Border().getBoundingClientRect().width, 320), true]);
+                [() => IsNear(Width() + Border().getBoundingClientRect().width, _leastWidth), true]);
             await app.Step("hidden and opened again it has that width", async () => {
                 await app.Click(HideButton("Categories"));
                 await app.Click(StripOf("Categories"));
-            }, [() => IsNear(Width() + Border().getBoundingClientRect().width, 320), true]);
+            }, [() => IsNear(Width() + Border().getBoundingClientRect().width, _leastWidth), true]);
         },
     },
     {
@@ -98,28 +107,20 @@ export const BorderTests: readonly ITest[] = [
             await app.Step("the settings", () => app.Jump(PageButton("Settings")), [Count(".docked-border"), 1]);
             await app.Hover(Plus);
 
-            /** The width of the panel with the categories. */
-            function Width(): number {
-                return WidthOf("Categories");
-            }
-
             const first = Width();
             const resting = LineColor(Border());
             await app.Detail("the line at rest is short", null, [() => LineShare(Border()) < 5, true],
                 [() => resting === getComputedStyle(Need(".docked-panel")).backgroundColor, false]);
             await app.Step("Tab reaches the border", async () => {
                 await app.Click(Named(Words("LicensesCategoryName"), ".category"));
-
-                for (let pressed = 0; pressed < 9 && document.activeElement !== Border(); pressed++) {
-                    await app.Press("Tab");
-                }
+                await TabTo(app, Border, _mostTabs);
             }, [() => document.activeElement === Border(), true], [() => LineColor(Border()) === resting, false]);
             await app.Detail("its line is whole", null, [() => LineShare(Border()), 10]);
-            await app.Step("Right twice", () => app.Press("ArrowRight ArrowRight"), [Width, first + 32]);
-            await app.Step("Left", () => app.Press("ArrowLeft"), [Width, first + 16]);
-            await app.Step("Home", () => app.Press("Home"), [() => Width() < 321, true],
+            await app.Step("Right twice", () => app.Press("ArrowRight ArrowRight"), [Width, first + 2 * KeyStep]);
+            await app.Step("Left", () => app.Press("ArrowLeft"), [Width, first + KeyStep]);
+            await app.Step("Home", () => app.Press("Home"), [() => Width() < _leastWidth + 1, true],
                 [() => Border().ariaValueNow, "20"]);
-            await app.Step("End", () => app.Press("End"), [() => Math.round(BoxOf("Main").width), 320]);
+            await app.Step("End", () => app.Press("End"), [() => Math.round(BoxOf("Main").width), _leastWidth]);
         },
     },
     {
@@ -128,7 +129,7 @@ export const BorderTests: readonly ITest[] = [
         Engines: ["chromium"],
         World: { Size: [1600, 900] },
 
-        /** Drags the borders of a page and between two pages. */
+        /** Drags the border of a page. */
         async Run(app) {
             await app.Step("the settings", () => app.Tap(PageButton("Settings")), [Count(".docked-border"), 1]);
             await app.Detail("it is wide enough", null, [() => Border().getBoundingClientRect().width >= 24, true]);
@@ -150,14 +151,17 @@ export const BorderTests: readonly ITest[] = [
                 return Math.round(BoxOf("Categories").width + Border().getBoundingClientRect().width);
             }
 
-            await app.Step("the least width", () => app.Drag(Border, { Left: 2, Top: 400 }), [Whole, 320]);
-            await app.Step("a window with just enough room", () => app.Resize(640, 900), [Whole, 320], [Strips, ""]);
-            await app.Step("no drag changes it there", () => app.Drag(Border, () => app.By(100, 0)), [Whole, 320]);
+            await app.Step("the least width", () => app.Drag(Border, { Left: 2, Top: 400 }), [Whole, _leastWidth]);
+            await app.Step("a window with just enough room", () => app.Resize(640, 900),
+                [Whole, _leastWidth], [Strips, ""]);
+            await app.Step("no drag changes it there", () => app.Drag(Border, () => app.By(100, 0)),
+                [Whole, _leastWidth]);
             await app.Step("large text", async () => {
                 await app.Resize(1600, 900);
                 await app.SetTextSize(32);
-            }, [Whole, 640], [Strips, ""]);
-            await app.Step("a drag with large text", () => app.Drag(Border, () => app.By(60, 0)), [Whole, 700]);
+            }, [Whole, 2 * _leastWidth], [Strips, ""]);
+            await app.Step("a drag with large text", () => app.Drag(Border, () => app.By(60, 0)),
+                [Whole, 2 * _leastWidth + 60]);
             await app.Check();
         },
     },
@@ -183,7 +187,7 @@ export const BorderTests: readonly ITest[] = [
             await app.Step("a key", async () => {
                 status()?.focus();
                 await app.Press("ArrowUp");
-            }, [Height, first + 84]);
+            }, [Height, first + 100 - KeyStep]);
             await app.Step("no part lies under a border", null, [CoveredParts, 0]);
             const before = Parts();
             await app.Step("a small page", () => app.Resize(420, 420), [Count(".docked-border"), 0],
@@ -191,7 +195,7 @@ export const BorderTests: readonly ITest[] = [
             await app.Step("nor beside an open panel", () => app.Click(StripOf("GenerationStatus")),
                 [Count(".docked-border"), 0], [Strips, "Results"]);
             await app.Step("the sizes are back in a large one", () => app.Resize(1600, 900),
-                [Count(".docked-border"), 2], [Parts, before], [Height, first + 84]);
+                [Count(".docked-border"), 2], [Parts, before], [Height, first + 100 - KeyStep]);
             await app.Step("the least height", () => app.Drag(status, { Left: 300, Top: 5 }), [() =>
                 Math.round(BoxOf("GenerationStatus").height + (status()?.getBoundingClientRect().height ?? 0)), 160]);
         },
@@ -222,16 +226,16 @@ export const BorderTests: readonly ITest[] = [
             const first = Widths();
 
             /** The place of the border, away from what a page puts on it. */
-            function Middle(): IPoint {
+            function BorderPlace(): IPoint {
                 const box = border.getBoundingClientRect();
                 return { Left: Math.round(box.left + box.width / 2), Top: 500 };
             }
 
-            await app.Step("the pages follow", () => app.Grab(Middle, () => app.By(100, 0)),
+            await app.Step("the pages follow", () => app.Grab(BorderPlace, () => app.By(100, 0)),
                 [Widths, Moved(first, 100)], [Strip, "1< 2*"]);
             await app.Step("the release", () => app.Drop(), [Widths, Moved(first, 100)], [Strip, "1< 2*"]);
             await app.Step("a drag back and Escape", async () => {
-                await app.Grab(Middle, () => app.By(-100, 0));
+                await app.Grab(BorderPlace, () => app.By(-100, 0));
                 await app.Press("Escape");
                 await app.Pull(() => app.By(-40, 0));
                 await app.Drop();
@@ -239,9 +243,10 @@ export const BorderTests: readonly ITest[] = [
             await app.Step("the keys move it", async () => {
                 border.focus();
                 await app.Press("ArrowLeft ArrowLeft ArrowRight");
-            }, [Widths, Moved(first, 84)], [Strip, "1< 2*"]);
+            }, [Widths, Moved(first, 100 - KeyStep)], [Strip, "1< 2*"]);
             await app.Step("no page gets smaller than the least width",
-                () => app.Drag(Middle, { Left: 1_595, Top: 500 }), [() => Widths().split(" ").at(-1), "320"]);
+                () => app.Drag(BorderPlace, { Left: 1_595, Top: 500 }),
+                [() => Widths().split(" ").at(-1), String(_leastWidth)]);
             await app.Step("a small window has no border", () => app.Resize(500, 700), [() => Borders().length, 0],
                 [Pages, "2:0,0,10,10"]);
         },
@@ -289,7 +294,7 @@ export const BorderTests: readonly ITest[] = [
             await CheckContents(app, parts);
             const inside = Parts();
             await app.Step("a panel over the other page moves nowhere", () => app.Grab(Handle("Results"),
-                { Left: 2_000, Top: 400 }), [Count(".drop-area"), 0]);
+                { Left: 2_000, Top: 400 }), [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Parts, inside);
             await app.Step("the border between the pages moves", () =>
@@ -297,8 +302,8 @@ export const BorderTests: readonly ITest[] = [
             await CheckContents(app, parts);
             await app.Step("the area for a tab lies above each border",
                 () => app.Grab(Tab(1), { Left: 1_200, Top: 500 },
-                    { Left: 1_200, Top: 70 }), [Count(".drop-area"), 1], [() => {
-                    const area = Need(".drop-area");
+                    { Left: 1_200, Top: 70 }), [Count(DropArea), 1], [() => {
+                    const area = Need(DropArea);
                     area.style.pointerEvents = "auto";
                     const { bottom } = area.getBoundingClientRect();
                     const hidden = Borders().map(border => border.getBoundingClientRect())
@@ -307,7 +312,7 @@ export const BorderTests: readonly ITest[] = [
                     area.style.pointerEvents = "";
                     return hidden.length;
                 }, 0]);
-            await app.Step("Escape", () => app.Press("Escape"), [Count(".drop-area"), 0]);
+            await app.Step("Escape", () => app.Press("Escape"), [Count(DropArea), 0]);
             await CheckContents(app, parts);
             await app.Drop();
             await app.Step("the tab docks at the right", () => app.Drag(Tab(1), { Left: 1_200, Top: 400 },
@@ -334,7 +339,7 @@ export const BorderTests: readonly ITest[] = [
             await app.Step("a panel opens there", () => app.Click(StripOf("Results")), [Strips, "GenerationStatus"]);
             await app.Step("the other page", () => app.Click(Tab(2)), [Pages, "2:0,0,10,10"]);
             await app.Step("and back", async () => {
-                await app.SetTextSize(16);
+                await app.SetTextSize(UsualTextSize);
                 await app.Resize(2400, 900);
                 await app.Click(Tab(1));
             }, [Pages, pages], [Parts, parts], [Strip, "1<* 2"]);
@@ -348,7 +353,7 @@ export const BorderTests: readonly ITest[] = [
         async Run(app) {
             /** Whether the page in use has the keyboard. */
             function IsInUse(): boolean {
-                return Need(".page-place[data-in-use=true]").contains(document.activeElement);
+                return PlaceInUse().contains(document.activeElement);
             }
 
             await DockFirst(app, "Settings");

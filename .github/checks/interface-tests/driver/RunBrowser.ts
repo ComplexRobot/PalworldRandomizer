@@ -64,8 +64,10 @@ export class RunBrowser {
         await this._end;
     }
 
-    /** Closes the browser. One that did not start or already ended has nothing to close. */
+    /** Closes the browser, and prints why that failed. One that did not start has nothing to close. */
     private async Close(): Promise<void> {
-        await this.Ready.then(browser => browser.close()).catch(() => undefined);
+        await this.Ready.then(browser => browser.close(), () => undefined).catch((error: unknown) => {
+            console.log(`A browser did not close: ${String(error)}`);
+        });
     }
 }

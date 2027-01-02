@@ -1,5 +1,6 @@
 import type { ITest } from "../page/ITest.ts";
-import { Named, Need, Page, PageButton, Shown } from "../page/Looks.ts";
+import { LanguageCount, MadeUpGerman } from "../page/Languages.ts";
+import { Button, Page, PageButton, Shown, Tab } from "../page/Looks.ts";
 import { CategoryLines, Difference, PageLines } from "../page/ReaderLines.ts";
 import { OpenCategory, RandomizerCategories } from "../page/SettingRows.ts";
 import type { TestApp } from "../page/TestApp.ts";
@@ -51,17 +52,17 @@ export const ReaderTests: readonly ITest[] = [
 
         /** Reads the menu of a tab and the list of the languages. */
         async Run(app) {
-            await app.OpenMenu(() => Need("#tab-1"));
+            await app.OpenMenu(Tab(1));
             const menu = await app.Read();
             await app.Step("the menu of a tab", null, [() => menu.filter(line => /^menuitem .+/.test(line)).length
                 === Shown(".pop-up .pop-up-row").length, true],
             [() => menu.some(line => line.startsWith(`menuitem ${Words("DockTabLeftRowName")}`)), true]);
             await app.Press("Escape");
-            await app.Click(Named(Words("LanguageButtonName"), "button"));
+            await app.Click(Button("LanguageButtonName"));
             const list = await app.Read();
             await app.Step("the languages", null,
-                [() => list.filter(line => line.startsWith("menuitemradio ")).length, 18],
-                [() => list.includes("menuitemradio Deutsch"), true]);
+                [() => list.filter(line => line.startsWith("menuitemradio ")).length, LanguageCount],
+                [() => list.includes(`menuitemradio ${MadeUpGerman}`), true]);
         },
     },
 ];

@@ -56,7 +56,10 @@ function AreaWith(key: string, name: string, levels: IGameArea["Levels"], charac
     return { Key: key, Name: name, Group: group, Levels: levels, Characters: characters };
 }
 
-/** A small game with members of each kind. The icon of Foxparks is missing, and the human has none. */
+/**
+ * A small game with Pals, a human, alphas, a predator and a tower boss, but no human boss. The icon of Foxparks is
+ * missing, and the human has none.
+ */
 const _smallGame: IGameLists = {
     Areas: [
         AreaWith("grass_1", "1_1_grass_begin", [[3, 8]], [_lamball, _cattiva]),

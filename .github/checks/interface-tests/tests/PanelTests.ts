@@ -1,21 +1,24 @@
 import type { Edge } from "../../../../PalworldRandomizer.DomRenderer/UI/Docking/Edge.ts";
-import { Contains, IsNear, IsSameBox, WindowBox } from "../page/Boxes.ts";
+import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
+import { IsNear, IsSameBox, LiesInWindow } from "../page/Boxes.ts";
+import { DropArea } from "../page/DropArea.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
 import type { ITest } from "../page/ITest.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
+import { Count, Focus, HasRing, Named, Need, PageButton, Parts, Plus, Row, Rows, Shown, Strip } from "../page/Looks.ts";
 import {
-    Count, Focus, HasRing, Named, Need, PageButton, Parts, Plus, Row, Rows, Shown, Strip,
-} from "../page/Looks.ts";
-import {
-    BorderAfter, BoxIn, BoxOf, CheckContents, CutStrips, Fill, Handle, HideButton, MoveButton, Part, PartsBox, PlaceRow,
-    Scrollers, Stands, StripOf, Strips, Use,
+    BorderAfter, BoxIn, BoxOf, CheckContents, CutStrips, Fill, Handle, HideButton, KeyStep, MoveButton, Part, PartsEdge,
+    PlaceRow, PlaceText, Scrollers, Stands, StripOf, Strips, Use,
 } from "../page/PagePanels.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Rest, Stays } from "../page/Waiting.ts";
 
-/** The highlighted area of a drag. */
-const _area = ".drop-area";
+/** How wide the strip of a hidden panel at a side is, and how high the one above or below, in pixels. */
+const _stripThickness = 32;
+
+/** The pixels that a strip along a whole side of the page is longer than. */
+const _leastSide = 300;
 
 /** The places of the menu for the results on the page with two panels, in their order. */
 const _places: readonly (readonly [Edge, string | null])[] = [
@@ -32,7 +35,7 @@ async function OpenPage(app: TestApp): Promise<void> {
 }
 
 /** The place in the part, as shares of its width and height. */
-function In(name: string, across: number, down: number): () => { readonly Left: number; readonly Top: number } {
+function In(name: string, across: number, down: number): () => IPoint {
     return () => {
         const { left, top, width, height } = BoxOf(name);
         return { Left: Math.round(left + width * across), Top: Math.round(top + height * down) };
@@ -61,14 +64,14 @@ export const PanelTests: readonly ITest[] = [
             await OpenPage(app);
 
             for (const [edge, neighbor, target] of [["Left", "Main", In("Main", 0.15, 0.5)],
-                ["Bottom", null, () => ({ Left: 800, Top: Math.round(PartsBox().bottom) - 8 })],
+                ["Bottom", null, PartsEdge("Bottom")],
                 ["Right", "GenerationStatus", In("GenerationStatus", 0.85, 0.5)]] as const) {
                 const before = BoxOf("Results");
                 await app.Step(`the area ${edge} of ${neighbor ?? "the page"}`, () =>
-                    app.Grab(Handle("Results"), target), [Count(_area), 1],
+                    app.Grab(Handle("Results"), target), [Count(DropArea), 1],
                 [() => IsSameBox(before, BoxOf("Results")), true]);
-                const area = Need(_area).getBoundingClientRect();
-                await app.Step("the release", () => app.Drop(), [Count(_area), 0],
+                const area = Need(DropArea).getBoundingClientRect();
+                await app.Step("the release", () => app.Drop(), [Count(DropArea), 0],
                     [() => Stands("Results", edge, neighbor), true]);
                 await app.Detail("it lies where the area showed", null,
                     [() => IsSameBox(area, BoxOf("Results")), true]);
@@ -85,15 +88,15 @@ export const PanelTests: readonly ITest[] = [
             await OpenPage(app);
             const before = Parts();
             BoxIn(1)()?.focus();
-            await app.Step("the area", () => app.Grab(Handle("Results"), In("Main", 0.5, 0.9)), [Count(_area), 1]);
+            await app.Step("the area", () => app.Grab(Handle("Results"), In("Main", 0.5, 0.9)), [Count(DropArea), 1]);
             await app.Detail("it has a line in a contrast theme", null,
-                [() => Number.parseFloat(getComputedStyle(Need(_area)).borderTopWidth) >= 2, true]);
-            await app.Step("Escape", () => app.Press("Escape"), [Count(_area), 0]);
+                [() => Number.parseFloat(getComputedStyle(Need(DropArea)).borderTopWidth) >= 2, true]);
+            await app.Step("Escape", () => app.Press("Escape"), [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Parts, before);
             await app.Step("the area shows again", () => app.Grab(Handle("Results"), In("Main", 0.5, 0.9)),
-                [Count(_area), 1]);
-            await app.Step("a release over the tabs", () => app.Pull(Plus), [Count(_area), 0]);
+                [Count(DropArea), 1]);
+            await app.Step("a release over the tabs", () => app.Pull(Plus), [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Parts, before);
             await app.Click(Handle("Results"));
@@ -112,11 +115,8 @@ export const PanelTests: readonly ITest[] = [
             await app.Step("the menu marks the present place", async () => {
                 MoveButton("Results")()?.focus();
                 await app.Press("Enter");
-            }, [Focus, Words("RightEdgeRowName")], [Rows, _places.map(([edge, neighbor]) => {
-                const name = neighbor === "Main" ? Words("MainPartName") : Words("GenerationStatusPanelName");
-                const text = neighbor === null ? Words(`${edge}EdgeRowName`) : Words(`${edge}SideRowName`, name);
-                return `${edge === "Right" && neighbor === null ? "*" : ""}${text}`;
-            }).join(" | ")]);
+            }, [Focus, Words("RightEdgeRowName")], [Rows, _places.map(([edge, neighbor]) =>
+                `${edge === "Right" && neighbor === null ? "*" : ""}${PlaceText(edge, neighbor)}`).join(" | ")]);
             await app.Press("Escape");
 
             for (const [edge, neighbor] of _places) {
@@ -139,9 +139,8 @@ export const PanelTests: readonly ITest[] = [
         /** Drags the results with a finger and taps the rows of their menu. */
         async Run(app) {
             await app.Step("the page", () => app.Tap(PageButton("RandomizerGenerate")), [() => Scrollers().length, 3]);
-            await app.Step("a drag to the left edge", () => app.Swipe(Handle("Results"), () => ({
-                Left: Math.round(PartsBox().left) + 8, Top: Math.round(PartsBox().top + PartsBox().height / 2),
-            })), [() => Stands("Results", "Left", null), true], [Count(_area), 0]);
+            await app.Step("a drag to the left edge", () => app.Swipe(Handle("Results"), PartsEdge("Left")),
+                [() => Stands("Results", "Left", null), true], [Count(DropArea), 0]);
             await app.Step("the menu", () => app.Tap(MoveButton("Results")), [Count(".pop-up"), 1]);
             await app.Step("a tap on a row", () => app.Tap(PlaceRow("Right", "Main")),
                 [() => Stands("Results", "Right", "Main"), true]);
@@ -155,16 +154,17 @@ export const PanelTests: readonly ITest[] = [
             await OpenPage(app);
             const open = Parts();
             BoxIn(0)()?.focus({ preventScroll: true });
-            const names = [...Scrollers()].map(part => part.closest("[data-part]")?.getAttribute("data-part"));
+            const names = Scrollers().map(part => part.closest("[data-part]")?.getAttribute("data-part"));
             await app.Step("the first part is the panel above", null, [() => names.join(" "),
                 "GenerationStatus Main Results"]);
             await app.Step("a click hides the panel above", () => app.Click(HideButton("GenerationStatus")),
                 [Strips, "GenerationStatus"], [Focus, Words("GenerationStatusPanelName")],
                 [() => Stands("GenerationStatus", "Top", "Main"), true],
-                [() => IsNear(BoxOf("GenerationStatus").height, 32), true]);
+                [() => IsNear(BoxOf("GenerationStatus").height, _stripThickness), true]);
             await app.Step("a click hides the other one", () => app.Click(HideButton("Results")),
                 [Strips, "GenerationStatus Results"], [Focus, Words("ResultsPanelName")],
-                [() => IsNear(BoxOf("Results").width, 32), true], [() => Stands("Results", "Right", null), true]);
+                [() => IsNear(BoxOf("Results").width, _stripThickness), true],
+                [() => Stands("Results", "Right", null), true]);
             await app.Step("a click opens it, and its button has the focus", () => app.Click(StripOf("Results")),
                 [Strips, "GenerationStatus"], [Focus, Words("HidePanelButtonName", Words("ResultsPanelName"))]);
             await app.Step("a click opens the other one, whose text box gets the focus back", () =>
@@ -204,15 +204,15 @@ export const PanelTests: readonly ITest[] = [
 
             for (const name of ["GenerationStatus", "Results"]) {
                 await app.Step(`${name} opens over the page`, () => app.Click(StripOf(name)),
-                    [() => Shown(".docked-panel").length, 1], [() => Shown(".docked-part").length, 0]);
+                    [Count(".docked-panel"), 1], [Count(".docked-part"), 0]);
                 await app.Check();
                 await app.Step(`${name} hides again`, () => app.Click(HideButton(name)),
-                    [Strips, "GenerationStatus Results"], [() => Shown(".docked-part").length, 1]);
+                    [Strips, "GenerationStatus Results"], [Count(".docked-part"), 1]);
             }
 
             await app.Step("a drag of a strip moves nothing", () => app.Grab(StripOf("Results"), () => ({
-                Left: Math.round(PartsBox().left) + 8, Top: app.By(0, 0).Top,
-            })), [Count(_area), 0]);
+                Left: PartsEdge("Left")().Left, Top: app.By(0, 0).Top,
+            })), [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Strips, "GenerationStatus Results");
             await app.Step("the menu of the open panel", async () => {
@@ -222,7 +222,7 @@ export const PanelTests: readonly ITest[] = [
                 await app.Click(MoveButton("Results"));
             }, [Count(".pop-up"), 1], [() => FingerFaults(".pop-up"), ""]);
             await app.Detail("it fits", null,
-                [() => Contains(WindowBox(), Need(".pop-up").getBoundingClientRect()), true]);
+                [LiesInWindow(".pop-up"), true]);
             await app.Step("a pick keeps it open", () => app.Click(PlaceRow("Left", null)), [Count(".pop-up"), 0],
                 [Strips, "GenerationStatus"]);
             await app.Step("its strip stands at the new place", () => app.Click(HideButton("Results")),
@@ -239,10 +239,9 @@ export const PanelTests: readonly ITest[] = [
         async Run(app) {
             await OpenPage(app);
             await app.Step("the panel opens", () => app.Click(StripOf("Results")), [Strips, "GenerationStatus"]);
-            await app.Step("the area at the left edge", () => app.Grab(Handle("Results"), () => ({
-                Left: Math.round(PartsBox().left) + 8, Top: Math.round(PartsBox().top + PartsBox().height / 2),
-            })), [Count(_area), 1]);
-            const area = Need(_area).getBoundingClientRect();
+            await app.Step("the area at the left edge", () => app.Grab(Handle("Results"), PartsEdge("Left")),
+                [Count(DropArea), 1]);
+            const area = Need(DropArea).getBoundingClientRect();
             await app.Step("the release", () => app.Drop(), [Strips, "GenerationStatus Results"],
                 [Focus, Words("ResultsPanelName")]);
             await app.Detail("the strip lies where the area was", null,
@@ -284,8 +283,9 @@ export const PanelTests: readonly ITest[] = [
                 await app.Detail("each strip takes the whole side and shows its title", null, [CutStrips, ""],
                     [() => [["GenerationStatus", status], ["Results", results]].every(([name = "", edge]) => {
                         const { width, height } = BoxOf(name);
-                        return edge === "Left" || edge === "Right" ? IsNear(width, 32) && height > 300
-                            : IsNear(height, 32) && width > 300;
+                        return edge === "Left" || edge === "Right"
+                            ? IsNear(width, _stripThickness) && height > _leastSide
+                            : IsNear(height, _stripThickness) && width > _leastSide;
                     }), true]);
                 await app.Step("also in a small window", () => app.Resize(420, 420),
                     [Strips, "GenerationStatus Results"]);
@@ -323,7 +323,7 @@ export const PanelTests: readonly ITest[] = [
             await app.Step("a key moves the border there", async () => {
                 BorderAfter("Main")()?.focus();
                 await app.Press("ArrowUp");
-            }, [() => Math.round(BoxOf("Results").height - height), 16]);
+            }, [() => Math.round(BoxOf("Results").height - height), KeyStep]);
         },
     },
     {
@@ -364,7 +364,7 @@ export const PanelTests: readonly ITest[] = [
             /** Whether the menu shows whole in the window. */
             function IsWhole(): boolean {
                 const menu = Need(".pop-up");
-                return Contains(WindowBox(), menu.getBoundingClientRect()) && menu.scrollHeight <= menu.clientHeight;
+                return LiesInWindow(".pop-up")() && menu.scrollHeight <= menu.clientHeight;
             }
 
             await app.Step("the results go to the bottom", async () => {
@@ -393,17 +393,17 @@ export const PanelTests: readonly ITest[] = [
         },
     },
     {
-        Name: "each page with panels opens with them at their places",
+        Name: "each page with one panel opens with it at its place",
 
-        /** Opens each page of the New Tab page. */
+        /** Opens each of these pages in a tab. */
         async Run(app) {
-            for (const [page, places] of [["RandomizerSettings", ["Categories"]], ["SpawnEditor", ["SpawnAreas"]],
-                ["Settings", ["Categories"]]] as const) {
+            for (const [page, panel] of [["RandomizerSettings", "Categories"], ["SpawnEditor", "SpawnAreas"],
+                ["Settings", "Categories"]] as const) {
                 await app.Step(`the page ${page}`, async () => {
                     await app.Click(Plus);
                     await app.Click(PageButton(page));
-                }, [() => places.every(name => Part(name).matches(".docked-panel")), true], [Strips, ""],
-                [() => Stands(places[0], "Left", null), true]);
+                }, [() => Part(panel).matches(".docked-panel"), true], [Strips, ""],
+                [() => Stands(panel, "Left", null), true]);
             }
 
             await app.Step("none of them has a row twice", () => app.Click(MoveButton("Categories")),

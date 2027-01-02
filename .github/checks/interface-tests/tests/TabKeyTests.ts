@@ -1,5 +1,6 @@
 import type { ITest } from "../page/ITest.ts";
 import { Focus, HasRing, Strip, Tab } from "../page/Looks.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Stays } from "../page/Waiting.ts";
 
@@ -76,7 +77,7 @@ export const TabKeyTests: readonly ITest[] = [
 
         /** Moves the focus and the tab with it. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             await app.Step("Left", async () => {
                 Tab(3)()?.focus();
                 await app.Press("ArrowLeft");

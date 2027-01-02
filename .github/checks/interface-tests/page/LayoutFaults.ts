@@ -1,11 +1,9 @@
 import { Overlap } from "./Boxes.ts";
+import { FaultText } from "./FaultText.ts";
 import { IsShown, NameOf, Need, Page, Shown, ShownAs } from "./Looks.ts";
 
 /** The pixels by which a part can pass another one, since an engine rounds them. */
 const _tolerance = 1;
-
-/** The most faults that a failure names. */
-const _shownFaults = 5;
 
 /** The digits after the decimal point that the longest entry of a number box has. */
 const _longestFraction = ".9999";
@@ -44,12 +42,12 @@ function BoxOfText(text: Text): DOMRect {
 }
 
 /** Whether the box passes a side of the area. */
-function Leaves(box: Edges, area: Edges): boolean {
+function LeavesAcross(box: Edges, area: Edges): boolean {
     return box.left < area.left - _tolerance || box.right > area.right + _tolerance;
 }
 
 /** Whether the box passes the top or the bottom of the area. */
-function Passes(box: Edges, area: Edges): boolean {
+function LeavesDown(box: Edges, area: Edges): boolean {
     return box.top < area.top - _tolerance || box.bottom > area.bottom + _tolerance;
 }
 
@@ -58,7 +56,7 @@ function IsCut(owner: Element, box: DOMRect): boolean {
     const button = owner.closest("button")?.getBoundingClientRect();
     let scrolls = false;
 
-    if (button !== undefined && (Leaves(box, button) || Passes(box, button))) {
+    if (button !== undefined && (LeavesAcross(box, button) || LeavesDown(box, button))) {
         return true;
     }
 
@@ -67,7 +65,8 @@ function IsCut(owner: Element, box: DOMRect): boolean {
         const area = part.getBoundingClientRect();
         scrolls ||= overflowY === "auto";
 
-        if (overflowX !== "visible" && Leaves(box, area) || !scrolls && overflowY !== "visible" && Passes(box, area)) {
+        if (overflowX !== "visible" && LeavesAcross(box, area)
+            || !scrolls && overflowY !== "visible" && LeavesDown(box, area)) {
             return true;
         }
 
@@ -76,7 +75,7 @@ function IsCut(owner: Element, box: DOMRect): boolean {
         }
     }
 
-    return Leaves(box, { left: 0, right: innerWidth, top: 0, bottom: 0 });
+    return LeavesAcross(box, { left: 0, right: innerWidth, top: 0, bottom: 0 });
 }
 
 /**
@@ -136,19 +135,10 @@ function Overlaps(root: Element): readonly string[] {
         .flatMap(text => LinesOf(text).map(box => ({ Name: text.data.slice(0, 40), Box: box })));
     const parts = [...controls, ...lines].sort((first, second) => first.Box.top - second.Box.top);
     return parts.flatMap(({ Name: name, Box: box }, place) => {
-        const pairs: string[] = [];
-
-        for (const other of parts.slice(place + 1)) {
-            if (other.Box.top > box.bottom - _tolerance) {
-                break;
-            }
-
-            if (Overlap(box, other.Box)) {
-                pairs.push(`over each other: ${name} and ${other.Name}`);
-            }
-        }
-
-        return pairs;
+        // The parts stand in the order of their tops, so none from the first one below this on can lie over it.
+        const end = parts.findIndex((other, index) => index > place && other.Box.top > box.bottom - _tolerance);
+        return parts.slice(place + 1, end === -1 ? parts.length : end).filter(other => Overlap(box, other.Box))
+            .map(other => `over each other: ${name} and ${other.Name}`);
     });
 }
 
@@ -192,11 +182,11 @@ function WideParts(): readonly string[] {
 /** What is wrong with the layout of the page in use: texts that are cut, too little room, and parts over others. */
 export function LayoutFaults(): string {
     const root = Page();
-    return [...CutTexts(root), ...NarrowBoxes(root), ...Overlaps(root), ...StrayControls(root), ...StraySwitches(root),
-        ...WideParts()].slice(0, _shownFaults).join("\n");
+    return FaultText([...CutTexts(root), ...NarrowBoxes(root), ...Overlaps(root), ...StrayControls(root),
+        ...StraySwitches(root), ...WideParts()]);
 }
 
 /** The texts that a part of the whole window cuts off, an open list and the messages among them. */
 export function WindowCuts(): string {
-    return CutTexts(Need("#app")).slice(0, _shownFaults).join("\n");
+    return FaultText(CutTexts(Need("#app")));
 }

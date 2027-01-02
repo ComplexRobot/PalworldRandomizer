@@ -1,10 +1,10 @@
+import type { IListedTest } from "./IListedTest.ts";
 import type { ITestEnd } from "./ITestEnd.ts";
-import type { ITestList } from "./ITestList.ts";
 
 /** What the script in the page offers to the runner. */
 export interface IPageTests {
     /** The tests. */
-    readonly List: readonly ITestList[];
+    readonly List: readonly IListedTest[];
 
     /** Runs the test of the name, with its details if asked. */
     Run(name: string, hasDetails: boolean): Promise<ITestEnd>;

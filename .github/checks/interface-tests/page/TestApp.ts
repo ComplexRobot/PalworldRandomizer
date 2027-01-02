@@ -215,7 +215,7 @@ export class TestApp extends User {
         }
     }
 
-    /** Has the act put back what the test changes in the page itself, before the next test starts. */
+    /** Has the act put back what the test changes in the page itself, before the app starts again. */
     Undo(act: () => void): void {
         this._undoes.push(act);
     }
@@ -276,7 +276,7 @@ export class TestApp extends User {
         return IsObject(saved) ? saved : {};
     }
 
-    /** Starts the app again, which finds what it saved. */
+    /** Starts the app again in the usual world, with only what it saved from the world of the test. */
     async Restart(): Promise<void> {
         const files = [SetupFile, RandomizerFile].filter(name => Object.keys(this.Saved(name)).length > 0)
             .map(name => [name, JSON.stringify(this.Saved(name))] as const);

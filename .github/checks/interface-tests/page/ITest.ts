@@ -28,6 +28,3 @@ export interface ITest {
     /** Uses the app and looks at what it shows. */
     Run(app: TestApp): Promise<void>;
 }
-
-/** The engines with contrast themes. Safari has none, so WebKit only answers the media query for one. */
-export const WithContrast: readonly BrowserName[] = ["chromium", "firefox"];

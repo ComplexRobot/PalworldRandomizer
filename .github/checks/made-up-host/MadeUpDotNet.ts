@@ -54,7 +54,7 @@ export class MadeUpDotNet {
         }
     }
 
-    /** Ends .NET, which had run. Its start keeps its last state. */
+    /** Notes that no .NET runs from now on, whether one ran before or none can. Its start keeps its last state. */
     public End(): void {
         this._gameData.NoteDotNet("Stopped");
     }

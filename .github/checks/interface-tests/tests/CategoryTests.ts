@@ -1,24 +1,22 @@
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import {
-    Button, Category, Count, Focus, HasRing, InPage, Main, MenuRow, Need, Page, PageButton, Plus, ScrollPlace, Shown,
+    Button, Category, Count, Focus, HasRing, InPage, IsAtEnd, Main, Need, Page, PageButton, Plus, ScrollPlace, Shown,
     Strip, Tab, TextOf,
 } from "../page/Looks.ts";
-import { BoxOf, Handle, HideButton, PartsBox, Stands, Strips, StripOf } from "../page/PagePanels.ts";
+import { BoxOf, Handle, HideButton, PartsBox, PartsEdge, Stands, StripOf, Strips } from "../page/PagePanels.ts";
+import { ByMouse } from "../page/Press.ts";
 import { RandomizerFile } from "../page/SavedFiles.ts";
 import { OpenCategory, RandomizerCategories, Setting } from "../page/SettingRows.ts";
+import { Pick } from "../page/TabMenu.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Rest, See, Still } from "../page/Waiting.ts";
 
-/** Whether the part of the page is at its end. */
-function IsAtEnd(): boolean {
-    return Main().scrollTop >= Main().scrollHeight - Main().clientHeight - 1;
-}
-
 /** The keys that scroll, each with what it does to the main part at its top or where the key before left it. */
 const _keys: readonly (readonly [string, () => boolean])[] = [["ArrowDown", () => ScrollPlace() > 0],
     ["ArrowUp", () => ScrollPlace() === 0], ["PageDown", () => ScrollPlace() > 0],
-    ["PageUp", () => ScrollPlace() === 0], ["Space", () => ScrollPlace() > 0], ["End", IsAtEnd],
+    ["PageUp", () => ScrollPlace() === 0], ["Space", () => ScrollPlace() > 0], ["End", () => IsAtEnd(Main())],
     ["Home", () => ScrollPlace() === 0]];
 
 /** Fails unless the last keys scroll the main part, which has the focus, with a ring around it or without one. */
@@ -38,6 +36,17 @@ async function CheckKeys(app: TestApp, name: string, hasRing: boolean, count: nu
     }
 
     await app.Step(`${name}: the main part still has it`, null, [IsRight, true]);
+}
+
+/** Goes from the last category of the list to what follows the list by the Tab key. */
+async function TabFromList(app: TestApp): Promise<void> {
+    Shown(".category", Page()).at(-1)?.focus();
+    await app.Press("Tab");
+
+    // The border between the list and the main part takes the key in between.
+    if (document.activeElement?.role === "separator") {
+        await app.Press("Tab");
+    }
 }
 
 /** The place of the panel with the categories, and whether it is hidden. */
@@ -70,15 +79,8 @@ export const CategoryTests: readonly ITest[] = [
                 Shown(".category", Page())[0]?.focus();
                 await app.Click(InPage(page === "Settings" ? ".docked-part p" : "span.setting-label"));
             }, [() => document.activeElement === Main(), true], [HasRing, false]);
-            await app.Step("Tab from the list", async () => {
-                Shown(".category", Page()).at(-1)?.focus();
-                await app.Press("Tab");
-
-                // The border between the list and the main part takes the key in between.
-                if (document.activeElement?.role === "separator") {
-                    await app.Press("Tab");
-                }
-            }, [() => document.activeElement === Main(), true]);
+            await app.Step("Tab from the list", () => TabFromList(app),
+                [() => document.activeElement === Main(), true]);
             await CheckKeys(app, "after Tab", true, 2);
         },
     })),
@@ -91,17 +93,11 @@ export const CategoryTests: readonly ITest[] = [
             await app.Jump(PageButton("RandomizerSettings"));
             await OpenCategory(app, "AreaGroupType");
             await app.Click(Setting("MethodNone"));
-            await OpenCategory(app, "Probability", target => app.Click(target));
+            await OpenCategory(app, "Probability", ByMouse(app));
             await app.Step("the focus is in the list after the click", null, [Focus, Words("ProbabilityCategoryName")]);
-            await app.Step("Tab", async () => {
-                Shown(".category", Page()).at(-1)?.focus();
-                await app.Press("Tab");
-
-                if (document.activeElement?.role === "separator") {
-                    await app.Press("Tab");
-                }
-            }, [() => document.activeElement === Main(), true], [HasRing, true]);
-            await app.Step("End", () => app.Press("End"), [IsAtEnd, true]);
+            await app.Step("Tab", () => TabFromList(app),
+                [() => document.activeElement === Main(), true], [HasRing, true]);
+            await app.Step("End", () => app.Press("End"), [() => IsAtEnd(Main()), true]);
         },
     },
     {
@@ -124,8 +120,8 @@ export const CategoryTests: readonly ITest[] = [
             }
 
             await app.Step("by its button", async () => {
-                await OpenCategory(app, "Probability", target => app.Click(target));
-                await OpenCategory(app, "SpawnGroupSettings", target => app.Click(target));
+                await OpenCategory(app, "Probability", ByMouse(app));
+                await OpenCategory(app, "SpawnGroupSettings", ByMouse(app));
             }, [ScrollPlace, 200]);
         },
     },
@@ -136,19 +132,18 @@ export const CategoryTests: readonly ITest[] = [
         /** Uses the history of a docked page. */
         async Run(app) {
             /** What the button says about itself. */
-            function StateOfButton(name: string): string {
-                return Button(name)()?.getAttribute("aria-disabled") ?? "no button";
+            function StateOfButton(name: string): string | null {
+                return Found(Button(name), name).getAttribute("aria-disabled");
             }
 
             await app.Jump(PageButton("Settings"));
             await OpenCategory(app, "Licenses");
             await app.Click(Plus);
-            await app.OpenMenu(Tab(1));
-            await app.Click(MenuRow("DockTabLeftRowName"));
+            await Pick(app, 1, "DockTabLeft");
             await app.Step("the other page has no history", null, [Strip, "1< 2*"],
-                [() => StateOfButton("BackButtonName") !== "false", true]);
+                [() => StateOfButton("BackButtonName"), "true"]);
             await app.Step("a click into the docked page", () => app.Click(() => Need(".licenses")), [Strip, "1<* 2"],
-                [() => StateOfButton("BackButtonName") !== "true", true]);
+                [() => StateOfButton("BackButtonName"), "false"]);
             await app.Step("back", () => app.Click(Button("BackButtonName")), [Category, Words("SetupCategoryName")],
                 [Strip, "1<* 2"]);
             await app.Step("forward by the keys", () => app.Press("Alt+ArrowRight"),
@@ -162,10 +157,8 @@ export const CategoryTests: readonly ITest[] = [
         /** Moves and hides the panel in two tabs. */
         async Run(app) {
             await app.Jump(PageButton("Settings"));
-            await app.Step("the panel goes to the right edge", () => app.Drag(Handle("Categories"), () => {
-                const { right, top, height } = PartsBox();
-                return { Left: Math.round(right - 4), Top: Math.round(top + height / 2) };
-            }), [() => Stands("Categories", "Right", null), true]);
+            await app.Step("the panel goes to the right edge", () => app.Drag(Handle("Categories"), PartsEdge("Right")),
+                [() => Stands("Categories", "Right", null), true]);
             const open = PanelPlace();
             await app.Step("another category", () => OpenCategory(app, "Licenses"), [PanelPlace, open]);
             await app.Step("back", () => app.Click(Button("BackButtonName")), [Category, Words("SetupCategoryName")],
@@ -179,10 +172,8 @@ export const CategoryTests: readonly ITest[] = [
                 await app.Jump(PageButton("Settings"));
             }, [Strip, "1 2*"], [PanelPlace, hidden]);
             await app.Step("the panel opens there", () => app.Click(StripOf("Categories")), [PanelPlace, open]);
-            await app.Step("and goes to the left", () => app.Drag(Handle("Categories"), () => {
-                const { left, top, height } = PartsBox();
-                return { Left: Math.round(left + 4), Top: Math.round(top + height / 2) };
-            }), [() => Stands("Categories", "Left", null), true]);
+            await app.Step("and goes to the left", () => app.Drag(Handle("Categories"), PartsEdge("Left")),
+                [() => Stands("Categories", "Left", null), true]);
             await app.Step("the first tab is as it was", () => app.Click(Tab(1)), [PanelPlace, hidden]);
         },
     },
@@ -209,11 +200,8 @@ export const CategoryTests: readonly ITest[] = [
 
             for (const row of ["DockTabBottom", "DockTabLeft"]) {
                 const strip = Strip();
-                await app.Step(row, async () => {
-                    await app.OpenMenu(Tab(1));
-                    await app.Click(MenuRow(`${row}RowName`));
-                }, [Count(".pop-up"), 0], [() => Strip() !== strip, true],
-                [() => document.activeElement === TextBox(), true]);
+                await app.Step(row, () => Pick(app, 1, row), [Count(".pop-up"), 0],
+                    [() => Strip() !== strip, true], [() => document.activeElement === TextBox(), true]);
                 await Rest();
                 await app.Step("its place", null, [ScrollPlace, 30]);
             }

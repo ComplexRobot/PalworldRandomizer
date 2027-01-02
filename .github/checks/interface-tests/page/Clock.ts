@@ -21,7 +21,7 @@ const _firstNumber = 1_000_000_000;
 
 /**
  * The clock that the app sees. Time stands still until the test lets it pass, and each timer then acts at its moment.
- * A timer without a wait stays one of the browser.
+ * A timeout without a wait stays one of the browser.
  */
 export class Clock {
     /** The running timers by their numbers. */

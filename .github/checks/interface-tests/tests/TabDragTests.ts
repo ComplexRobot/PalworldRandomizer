@@ -1,10 +1,13 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
-import { Contains, IsNear, IsSameBox, WindowBox } from "../page/Boxes.ts";
+import { Contains, IsNear, IsSameBox, LiesInWindow } from "../page/Boxes.ts";
+import { DropArea } from "../page/DropArea.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
 import {
-    At, Count, EndOf, Focus, Need, One, PageButton, Pages, Plus, Shown, StartOf, Strip, Tab, TextOf,
+    At, Count, EndOf, Focus, IsShown, Need, PageButton, Pages, PlaceInUse, Plus, StartOf, Strip, Tab, TextOf,
 } from "../page/Looks.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
 import type { Target } from "../page/Target.ts";
 import type { TestApp } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
@@ -16,8 +19,11 @@ const _places = ["Left", "Right", "Top", "Bottom", "Middle"] as const;
 /** The mark of the second tab in the text of the strip at each place. */
 const _marks = { Left: "2<*", Right: "2>*", Top: "2^*", Bottom: "2v*", Middle: "2*" } as const;
 
-/** The highlighted area. */
-const _area = ".drop-area";
+/** The share of the height below the strip that belongs to the top edge, as in DropSpots.ts of the app. */
+const _edgeShare = 1 / 3;
+
+/** The most pixels below the strip that belong to the top edge, as in DropSpots.ts of the app. */
+const _mostDepth = 96;
 
 /** A place below the strip at the edge of what the window shows of the pages, or in the middle of it. */
 function DropAt(place: (typeof _places)[number]): Target {
@@ -25,7 +31,9 @@ function DropAt(place: (typeof _places)[number]): Target {
         const top = Math.max(Need(".tab-strip").getBoundingClientRect().bottom, 0);
         const middle = Math.round((top + innerHeight) / 2);
         const across = Math.round(innerWidth / 2);
-        const down = Math.round(top + Math.min((innerHeight - top) / 3, 96) / 2);
+
+        // The middle of what belongs to the top edge, since the strip keeps a pointer that is a little below it.
+        const down = Math.round(top + Math.min((innerHeight - top) * _edgeShare, _mostDepth) / 2);
         const places = {
             Left: { Left: 5, Top: middle }, Right: { Left: innerWidth - 5, Top: middle },
             Top: { Left: across, Top: down },
@@ -36,8 +44,8 @@ function DropAt(place: (typeof _places)[number]): Target {
 }
 
 /** The place in the lower part of the window, over which the pages come into view. */
-function OverPages(): { readonly Left: number; readonly Top: number } {
-    return { Left: Math.round(innerWidth / 2), Top: innerHeight - 5 };
+function OverPages(): Target {
+    return DropAt("Bottom");
 }
 
 /**
@@ -47,13 +55,13 @@ function OverPages(): { readonly Left: number; readonly Top: number } {
 async function DockEverywhere(app: TestApp, hold: (...way: readonly Target[]) => Promise<void>,
     release: () => Promise<void>): Promise<void> {
     for (const place of _places) {
-        await app.Step(`the area for ${place}`, () => hold(OverPages, DropAt(place)), [Count(_area), 1]);
+        await app.Step(`the area for ${place}`, () => hold(OverPages(), DropAt(place)), [Count(DropArea), 1]);
         await app.Detail(`it lies in the window at ${place}`, null,
-            [() => Contains(WindowBox(), Need(_area).getBoundingClientRect()), true]);
-        const area = Need(_area).getBoundingClientRect();
-        await app.Step(`the release at ${place}`, release, [Strip, `1 ${_marks[place]}`], [Count(_area), 0]);
+            [LiesInWindow(DropArea), true]);
+        const area = Need(DropArea).getBoundingClientRect();
+        await app.Step(`the release at ${place}`, release, [Strip, `1 ${_marks[place]}`], [Count(DropArea), 0]);
         await app.Detail(`the page lies there at ${place}`, null, [() =>
-            IsSameBox(area, Need(".page-place[data-in-use=true]").getBoundingClientRect()), true]);
+            IsSameBox(area, PlaceInUse().getBoundingClientRect()), true]);
     }
 }
 
@@ -79,10 +87,10 @@ export const TabDragTests: readonly ITest[] = [
         /** Docks the tab beside the other page and looks at the line of the area. */
         async Run(app) {
             await app.Step("two tabs", () => app.Click(Plus), [Strip, "1 2*"]);
-            await app.Step("the area", () => app.Grab(Tab(2), OverPages, DropAt("Left")), [Count(_area), 1]);
+            await app.Step("the area", () => app.Grab(Tab(2), OverPages(), DropAt("Left")), [Count(DropArea), 1]);
             await app.Detail("it has a line", null,
-                [() => Number.parseFloat(getComputedStyle(Need(_area)).borderTopWidth) >= 2, true],
-                [() => getComputedStyle(Need(_area)).borderTopStyle, "solid"]);
+                [() => Number.parseFloat(getComputedStyle(Need(DropArea)).borderTopWidth) >= 2, true],
+                [() => getComputedStyle(Need(DropArea)).borderTopStyle, "solid"]);
             await app.Step("the release docks", () => app.Drop(), [Strip, "1 2<*"], [Count(".page-place"), 2]);
         },
     },
@@ -104,11 +112,11 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Drags a tab over the pages, which scroll into view below several rows of tabs. */
         async Run(app) {
-            await app.Step("five tabs", () => app.Press("Control+KeyT Control+KeyT Control+KeyT Control+KeyT"),
+            await app.Step("five tabs", () => OpenTabs(app, 4),
                 [Strip, "1 2 3 4 5*"]);
-            await app.Step("the area covers the room for pages", () => app.Grab(Tab(1), OverPages, DropAt("Right")),
-                [Count(_area), 1]);
-            await app.Detail("all of it", null, [() => IsSameBox(Need(_area).getBoundingClientRect(),
+            await app.Step("the area covers the room for pages", () => app.Grab(Tab(1), OverPages(), DropAt("Right")),
+                [Count(DropArea), 1]);
+            await app.Detail("all of it", null, [() => IsSameBox(Need(DropArea).getBoundingClientRect(),
                 Need(".page-area").getBoundingClientRect()), true]);
             await app.Step("the release docks", () => app.Drop(), [Strip, "1>* 2 3 4 5"], [Count(".page-place"), 1]);
         },
@@ -119,9 +127,7 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Moves tabs within a row, to another row and to the end. */
         async Run(app) {
-            await app.Step("seven tabs", async () => {
-                await app.Press(Array.from({ length: 6 }, () => "Control+KeyT").join(" "));
-            }, [Strip, "1 2 3 4 5 6 7*"]);
+            await app.Step("seven tabs", () => OpenTabs(app, 6), [Strip, "1 2 3 4 5 6 7*"]);
             await app.Step("the last tab goes to the start", () => app.Drag(Tab(7), StartOf(1)),
                 [Strip, "7* 1 2 3 4 5 6"]);
             await app.Step("onto the plus it goes to the end", () => app.Drag(Tab(7), Plus),
@@ -135,14 +141,17 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Holds a tab beside its place, one row lower and past the corner of the strip. */
         async Run(app) {
-            await app.Step("seven tabs", async () => {
-                await app.Press(Array.from({ length: 6 }, () => "Control+KeyT").join(" "));
-            }, [Strip, "1 2 3 4 5 6 7*"]);
-            const start = Need("#tab-2").getBoundingClientRect();
+            await app.Step("seven tabs", () => OpenTabs(app, 6), [Strip, "1 2 3 4 5 6 7*"]);
+            /** The box of the dragged tab. */
+            function Dragged(): DOMRect {
+                return Found(Tab(2), "the second tab").getBoundingClientRect();
+            }
+
+            const start = Dragged();
 
             /** Whether the dragged tab is that far from its place, or how far it is. */
             function IsAway(across: number, down: number): true | string {
-                const { left, top } = Need("#tab-2").getBoundingClientRect();
+                const { left, top } = Dragged();
                 return IsNear(left - start.left, across) && IsNear(top - start.top, down)
                     || `${String(left - start.left)} across and ${String(top - start.top)} down`;
             }
@@ -154,7 +163,7 @@ export const TabDragTests: readonly ITest[] = [
             const strip = Need(".tab-strip").getBoundingClientRect();
             await app.Pull({ Left: Math.round(strip.right) - 1, Top: Math.round(strip.bottom) + 8 });
             await app.Detail("past the corner it stays in the strip", null, [() =>
-                Contains(Need(".tab-strip").getBoundingClientRect(), Need("#tab-2").getBoundingClientRect()), true]);
+                Contains(Need(".tab-strip").getBoundingClientRect(), Dragged()), true]);
             await app.Step("the release", () => app.Drop(), [Strip, "1 3 4 5 6 7 2*"]);
             await app.Detail("it lies in its place", null, [Count(".strip-entry[style]"), 0]);
         },
@@ -164,20 +173,20 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Ends drags over the strip and over the pages without a release. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             await app.Step("the tab is first", () => app.Grab(Tab(3), StartOf(1)), [Strip, "3* 1 2"]);
             await app.Step("Escape puts it back", () => app.Press("Escape"), [Strip, "1 2 3*"]);
             await app.Pull(DropAt("Left"));
             await app.Drop();
             await Stays(Strip, "1 2 3*");
-            await app.Step("the area shows", () => app.Grab(Tab(3), DropAt("Left")), [Count(_area), 1]);
-            await app.Step("Escape takes it away", () => app.Press("Escape"), [Count(_area), 0]);
+            await app.Step("the area shows", () => app.Grab(Tab(3), DropAt("Left")), [Count(DropArea), 1]);
+            await app.Step("Escape takes it away", () => app.Press("Escape"), [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Strip, "1 2 3*");
             await app.Step("a window without the focus", async () => {
                 await app.Grab(Tab(3), DropAt("Left"));
                 window.dispatchEvent(new FocusEvent("blur"));
-            }, [Count(_area), 0]);
+            }, [Count(DropArea), 0]);
             await app.Drop();
             await Stays(Strip, "1 2 3*");
         },
@@ -188,7 +197,7 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Takes the capture of the pointer away in the middle of a drag. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             const list = Need("[role=tablist]");
             let pointer = -1;
             list.addEventListener("gotpointercapture", event => {
@@ -209,7 +218,7 @@ export const TabDragTests: readonly ITest[] = [
         async Run(app) {
             await app.Step("two tabs", () => app.Click(Plus), [Strip, "1 2*"], [Focus, Words("SearchPagesHint")]);
             await app.Step("a release over a button", () =>
-                app.Drag(Tab(2), PageButton("SpawnEditor"), PageButton("RandomizerSettings")), [Count(_area), 0]);
+                app.Drag(Tab(2), PageButton("SpawnEditor"), PageButton("RandomizerSettings")), [Count(DropArea), 0]);
             await Stays(() => TextOf(Tab(2)()), Words("NewTabPageName"));
             await app.Step("no text is marked", null, [() => String(getSelection()), ""],
                 [Focus, Words("SearchPagesHint")]);
@@ -222,7 +231,7 @@ export const TabDragTests: readonly ITest[] = [
         /** Turns the wheel in the middle of a drag, when rows of tabs fill the window. */
         async Run(app) {
             await app.Step("many tabs", async () => {
-                await app.Press(Array.from({ length: 9 }, () => "Control+KeyT").join(" "));
+                await OpenTabs(app, 9);
                 Need(".window").scrollTop = 0;
             }, [() => Need(".window").scrollTop, 0]);
             await app.Grab(Tab(1), () => app.By(10, 0));
@@ -240,7 +249,7 @@ export const TabDragTests: readonly ITest[] = [
         /** Swipes up from a tab, and then sideways. */
         async Run(app) {
             await app.Step("eight tabs", async () => {
-                await app.Press(Array.from({ length: 7 }, () => "Control+KeyT").join(" "));
+                await OpenTabs(app, 7);
                 Need(".window").scrollTop = 0;
             }, [() => Need(".window").scrollTop, 0]);
             await app.Touch(Tab(4));
@@ -258,7 +267,7 @@ export const TabDragTests: readonly ITest[] = [
             await app.Step("a finger that starts sideways moves the tab", () =>
                 app.Swipe(Tab(4), Sideways, StartOf(1)), [Strip, "4 1 2 3 5 6 7 8*"]);
             Need(".window").scrollTop = 0;
-            await app.Step("and docks it", () => app.Swipe(Tab(4), Sideways, OverPages, DropAt("Left")),
+            await app.Step("and docks it", () => app.Swipe(Tab(4), Sideways, OverPages(), DropAt("Left")),
                 [Strip, "4<* 1 2 3 5 6 7 8"]);
         },
     },
@@ -267,10 +276,10 @@ export const TabDragTests: readonly ITest[] = [
 
         /** Docks the only tab. */
         async Run(app) {
-            await app.Step("the only tab docks", () => app.Drag(Tab(1), OverPages, At("Right")),
+            await app.Step("the only tab docks", () => app.Drag(Tab(1), OverPages(), At("Right")),
                 [Strip, "1>* 2"], [Pages, "1:7,0,3,10 2:0,0,7,10"]);
-            await app.Step("both pages show the search", null, [() => Shown(".search-box").length, 2],
-                [() => One(".page-place[data-in-use=true]")() !== null, true]);
+            await app.Step("both pages show the search", null, [Count(".search-box"), 2],
+                [() => IsShown(PlaceInUse()), true]);
         },
     },
 ];

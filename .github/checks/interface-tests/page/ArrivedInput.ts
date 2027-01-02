@@ -4,16 +4,15 @@ import {
 import type { PageInput } from "../driver/PageInput.ts";
 import { Turn } from "./Waiting.ts";
 
-/** The events that tell of an input. A finger's first move makes no touchmove in Chromium. */
-const _events = ["mousemove", "mousedown", "mouseup", "wheel", "touchstart", "pointermove", "touchend", "keydown",
-    "keyup", "input"] as const;
-
-/** The event of each input. */
-const _eventOf: Readonly<Record<PageInput["Kind"], (typeof _events)[number]>> = {
+/** The event of each input. A finger's first move makes no touchmove in Chromium. */
+const _eventOf = {
     Move: "mousemove", Press: "mousedown", Release: "mouseup", Wheel: "wheel", Tap: "touchend",
     FingerDown: "touchstart", FingerMove: "pointermove", FingerUp: "touchend", KeyDown: "keydown", KeyUp: "keyup",
     Text: "input",
-};
+} as const satisfies Readonly<Record<PageInput["Kind"], string>>;
+
+/** The events that tell of an input. */
+const _events: readonly string[] = [...new Set(Object.values(_eventOf))];
 
 /** The most pixels by which the place of an event can differ from that of its input. */
 const _tolerance = 1;

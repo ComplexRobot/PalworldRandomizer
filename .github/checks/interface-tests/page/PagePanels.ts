@@ -1,6 +1,7 @@
 import type { Edge } from "../../../../PalworldRandomizer.DomRenderer/UI/Docking/Edge.ts";
+import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
 import { IsNear, Overlap } from "./Boxes.ts";
-import { Button, MenuRow, Need, Page, Shown, TextOf } from "./Looks.ts";
+import { Button, Need, Page, Row, Shown, TextOf } from "./Looks.ts";
 import { Numbers } from "./Numbers.ts";
 import type { TestApp } from "./TestApp.ts";
 import { Words } from "./Texts.ts";
@@ -11,6 +12,15 @@ const _spaceHeight = 2_000;
 
 /** How far Use scrolls the first part, in pixels. Each part after it is one pixel further. */
 const _usedPlace = 30;
+
+/** The selector of a text box that Fill put into a part. */
+const _filled = "input[data-filled]";
+
+/** How far inside an edge of the parts a test drops a panel, which then docks there, in pixels. */
+const _dropReach = 8;
+
+/** How far a press of an arrow key moves a border, in pixels. */
+export const KeyStep = 16;
 
 /** The part of the name in the page in use: Main, or the name of a panel, which can be hidden to its strip. */
 export function Part(name: string): HTMLElement {
@@ -30,6 +40,21 @@ export function WidthOf(name: string): number {
 /** The box of all parts of the page in use. */
 export function PartsBox(): DOMRect {
     return Need(".docked-parts", Page()).getBoundingClientRect();
+}
+
+/** A look for the place just inside the edge of the parts of the page in use, in the middle of that edge. */
+export function PartsEdge(edge: Edge): () => IPoint {
+    return () => {
+        const { left, right, top, bottom, width, height } = PartsBox();
+        const [across, down] = [Math.round(left + width / 2), Math.round(top + height / 2)];
+        const places = {
+            Left: { Left: Math.round(left) + _dropReach, Top: down },
+            Right: { Left: Math.round(right) - _dropReach, Top: down },
+            Top: { Left: across, Top: Math.round(top) + _dropReach },
+            Bottom: { Left: across, Top: Math.round(bottom) - _dropReach },
+        };
+        return places[edge];
+    };
 }
 
 /** The panels that show their strips alone, by their names. */
@@ -62,14 +87,19 @@ function NameInMenu(name: string): string {
     return name === "Main" ? Words("MainPartName") : Words(`${name}PanelName`);
 }
 
+/** The text of the row that puts a panel at the edge, or at that side of the part. */
+export function PlaceText(edge: Edge, neighbor: string | null): string {
+    return neighbor === null ? Words(`${edge}EdgeRowName`) : Words(`${edge}SideRowName`, NameInMenu(neighbor));
+}
+
 /** A look for the row of the open menu that puts the panel at the edge, or at that side of the part. */
 export function PlaceRow(edge: Edge, neighbor: string | null): () => HTMLElement | null {
-    return neighbor === null ? MenuRow(`${edge}EdgeRowName`) : MenuRow(`${edge}SideRowName`, NameInMenu(neighbor));
+    return Row(PlaceText(edge, neighbor));
 }
 
 /**
  * Whether the part lies along the whole edge of the page, or along the whole side of the neighbor, with nothing but
- * borders between them.
+ * borders between them. Gives both boxes as a text when it does not.
  */
 export function Stands(name: string, edge: Edge, neighbor: string | null): boolean | string {
     const box = BoxOf(name);
@@ -81,11 +111,16 @@ export function Stands(name: string, edge: Edge, neighbor: string | null): boole
         Bottom: other.bottom - box.bottom };
     const border = Number.parseFloat(getComputedStyle(document.documentElement)
         .getPropertyValue("--docked-border-width"));
+
+    /** Whether nothing or only a border fits into the gap. */
+    function IsClosed(gap: number): boolean {
+        return IsNear(gap, 0) || IsNear(gap, border);
+    }
+
     const isAlong = (isAcross ? [box.top - other.top, box.bottom - other.bottom]
         : [box.left - other.left, box.right - other.right])
-        .every(distance => IsNear(distance, 0) || IsNear(Math.abs(distance), border));
-    const isBeside = neighbor === null ? IsNear(ends[edge], 0) || IsNear(ends[edge], border)
-        : IsNear(gaps[edge], 0) || IsNear(gaps[edge], border);
+        .every(distance => IsClosed(Math.abs(distance)));
+    const isBeside = IsClosed(neighbor === null ? ends[edge] : gaps[edge]);
     return isAlong && isBeside || `${name} at ${JSON.stringify(box)}, ${neighbor ?? "the page"} at ${
         JSON.stringify(other)}`;
 }
@@ -95,9 +130,9 @@ export function Scrollers(): readonly HTMLElement[] {
     return [...Page().querySelectorAll<HTMLElement>(".docked-part, .panel-body")];
 }
 
-/** The text box that Fill put into the part at the place. */
+/** A look for the text box that Fill put into the part at the place. */
 export function BoxIn(place: number): () => HTMLInputElement | null {
-    return () => Scrollers()[place]?.querySelector<HTMLInputElement>("input[data-filled]") ?? null;
+    return () => Scrollers()[place]?.querySelector<HTMLInputElement>(_filled) ?? null;
 }
 
 /** Puts a text box, a high space and a button into each of the elements, so that the user has something to do there. */
@@ -123,7 +158,7 @@ export function Fill(elements: readonly HTMLElement[]): void {
  */
 export async function Use(elements: readonly HTMLElement[]): Promise<void> {
     elements.forEach((element, place) => {
-        const box = element.querySelector<HTMLInputElement>("input[data-filled]");
+        const box = element.querySelector<HTMLInputElement>(_filled);
 
         if (box !== null) {
             box.value = `typed ${String(place)}`;
@@ -138,7 +173,7 @@ export async function Use(elements: readonly HTMLElement[]): Promise<void> {
 /** The text and the marked part in the box of each element after Fill, also of a hidden one. */
 function Entries(elements: readonly HTMLElement[]): string {
     return elements.map(element => {
-        const box = element.querySelector<HTMLInputElement>("input[data-filled]");
+        const box = element.querySelector<HTMLInputElement>(_filled);
         return `${box?.value ?? "no box"} ${String(box?.selectionStart)}-${String(box?.selectionEnd)}`;
     }).join(" | ");
 }
@@ -163,7 +198,7 @@ export function PageBorder(): HTMLElement {
     return Need(".page-area > .docked-borders > .docked-border");
 }
 
-/** The border of the page in use that has the name of the part before it. */
+/** A look for the border of the page in use that has the name of the part before it. */
 export function BorderAfter(name: string): () => HTMLElement | null {
     return () => Shown(".docked-border", Page()).find(border => border.ariaLabel === NameInMenu(name)) ?? null;
 }

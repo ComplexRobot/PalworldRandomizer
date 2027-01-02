@@ -1,8 +1,10 @@
 import { IsObject } from "../../made-up-host/IsObject.ts";
 import { Overlap } from "./Boxes.ts";
+import { Found } from "./Found.ts";
 import {
-    Button, Category, InPage, IsShown, Main, NameOf, Page, PageButton, Shown, ShownAs, TextOf,
+    Button, Category, InPage, IsShown, Main, NameOf, Need, Page, PageButton, Shown, ShownAs, TextOf,
 } from "./Looks.ts";
+import { ByScript } from "./Press.ts";
 import { RandomizerFile } from "./SavedFiles.ts";
 import type { TestApp } from "./TestApp.ts";
 import { Words } from "./Texts.ts";
@@ -17,13 +19,14 @@ export const RandomizerCategories = ["AreaSelections", "AreaGroupType", "SpawnGr
 
 /** The part of the page in use that shows the category in use. */
 export function CategoryPart(): HTMLElement {
-    const [part] = Shown(".randomizer-category", Page());
+    return Need(".randomizer-category", Page());
+}
 
-    if (part === undefined) {
-        throw new Error("The page shows no category of the randomizer.");
-    }
-
-    return part;
+/** The first element of the category that the selector finds and that has the label of the setting. */
+function WithLabel(selector: string, name: string): HTMLElement {
+    return Found(() => Shown(selector, CategoryPart()).find(element =>
+        TextOf(element.querySelector(".setting-label")) === Words(`${name}SettingName`)) ?? null,
+    `${selector} of ${name}`);
 }
 
 /** The controls of the settings that show. */
@@ -41,12 +44,12 @@ export function Setting(name: string, part: string | null = null): () => Setting
     };
 }
 
-/** The text in the control of the setting. */
+/** A look for the text in the control of the setting. */
 export function SettingValue(name: string, part: string | null = null): () => string | undefined {
     return () => Setting(name, part)()?.value;
 }
 
-/** Whether the switch or the option of the setting is on. */
+/** A look for whether the switch or the option of the setting is on. */
 export function IsOn(name: string, part: string | null = null): () => boolean | undefined {
     return () => {
         const control = Setting(name, part)();
@@ -56,14 +59,7 @@ export function IsOn(name: string, part: string | null = null): () => boolean | 
 
 /** The row around the control of the setting. */
 export function RowOf(name: string): HTMLElement {
-    const row = Shown(".setting-row", CategoryPart())
-        .find(one => TextOf(one.querySelector(".setting-label")) === Words(`${name}SettingName`));
-
-    if (row === undefined) {
-        throw new Error(`The page shows no row for ${name}.`);
-    }
-
-    return row;
+    return WithLabel(".setting-row", name);
 }
 
 /** A look for the button that shows the whole description of the setting or cuts it. */
@@ -76,7 +72,7 @@ export function Description(name: string): () => HTMLElement | null {
     return () => RowOf(name).querySelector<HTMLElement>(".long-description");
 }
 
-/** What the app saved of the setting, as JSON. */
+/** A look for what the app saved of the setting, as JSON. */
 export function SavedValue(app: TestApp, name: string): () => string | undefined {
     return () => {
         const { Values: values } = app.Saved(RandomizerFile);
@@ -85,8 +81,7 @@ export function SavedValue(app: TestApp, name: string): () => string | undefined
 }
 
 /** Opens the category of the page in use, whose list first opens from its strip when the page is small. */
-export async function OpenCategory(app: TestApp, name: string,
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
+export async function OpenCategory(app: TestApp, name: string, press = ByScript(app)): Promise<void> {
     if (InPage(".panel-strip")() !== null) {
         await press(InPage(".panel-strip"));
     }
@@ -96,8 +91,7 @@ export async function OpenCategory(app: TestApp, name: string,
 }
 
 /** Opens the settings of the randomizer and the category. */
-export async function OpenRandomizer(app: TestApp, category: string,
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
+export async function OpenRandomizer(app: TestApp, category: string, press = ByScript(app)): Promise<void> {
     await app.Step("the settings of the randomizer", async () => {
         await press(PageButton("RandomizerSettings"));
         await See(() => Shown(".randomizer-category", Page()).length, 1);
@@ -107,14 +101,7 @@ export async function OpenRandomizer(app: TestApp, category: string,
 
 /** The group of members of the setting. */
 export function Group(name: string): HTMLElement {
-    const group = Shown(".member-group", CategoryPart())
-        .find(one => TextOf(one.querySelector(".setting-label")) === Words(`${name}SettingName`));
-
-    if (group === undefined) {
-        throw new Error(`The page shows no group ${name}.`);
-    }
-
-    return group;
+    return WithLabel(".member-group", name);
 }
 
 /** A look for the button that opens the group of the setting. */
@@ -165,7 +152,7 @@ export function IsInView(element: Element, distance = 0): boolean {
 
 /** Those of the elements that lie in the part of the page that shows, up to the distance from its edges. */
 export function AllInView<T extends Element>(elements: readonly T[], distance = 0): readonly T[] {
-    const area = Shown(".docked-part", Page())[0]?.getBoundingClientRect() ?? new DOMRect();
+    const area = Main().getBoundingClientRect();
     return elements.filter(element => {
         const box = element.getBoundingClientRect();
         return box.top >= area.top - distance - 1 && box.bottom <= area.bottom + distance + 1 && IsShown(element);

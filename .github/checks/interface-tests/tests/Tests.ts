@@ -17,10 +17,11 @@ import { StripTests } from "./StripTests.ts";
 import { TabDragTests } from "./TabDragTests.ts";
 import { TabKeyTests } from "./TabKeyTests.ts";
 import { TextSizeTests } from "./TextSizeTests.ts";
+import { ToastTests } from "./ToastTests.ts";
 
 /** The tests of the interface. The files with the longest tests come first, so that none of them ends the run. */
 export const Tests: readonly ITest[] = [
     ...MemberTests, ...CategoryTests, ...ScrolledWindowTests, ...StripTests, ...TabKeyTests, ...TabDragTests,
     ...MenuTests, ...DockingTests, ...PanelTests, ...BorderTests, ...PageTests, ...RandomizerTests, ...LanguageTests,
-    ...TextSizeTests, ...HistoryTests, ...SetupTests, ...PhoneTests, ...ReaderTests,
+    ...TextSizeTests, ...ToastTests, ...HistoryTests, ...SetupTests, ...PhoneTests, ...ReaderTests,
 ];

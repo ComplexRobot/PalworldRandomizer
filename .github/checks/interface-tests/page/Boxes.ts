@@ -1,4 +1,5 @@
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
+import { Need } from "./Looks.ts";
 
 /** The pixels by which two edges at the same place can differ, since an engine rounds them. */
 const _tolerance = 1.5;
@@ -28,6 +29,11 @@ export function IsSameBox(first: DOMRect, second: DOMRect): boolean {
 /** The box of the window. */
 export function WindowBox(): DOMRect {
     return new DOMRect(0, 0, innerWidth, innerHeight);
+}
+
+/** A look for whether the element that the selector finds lies in the window. */
+export function LiesInWindow(selector: string): () => boolean {
+    return () => Contains(WindowBox(), Need(selector).getBoundingClientRect());
 }
 
 /** Whether a user who points at the place hits the element. */

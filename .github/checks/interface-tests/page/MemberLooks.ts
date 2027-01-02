@@ -1,11 +1,12 @@
 import { Named, NeedAs, Shown, TextOf } from "./Looks.ts";
+import { ByScript } from "./Press.ts";
 import { CategoryPart, Group, GroupButton, StateOf } from "./SettingRows.ts";
 import type { TestApp } from "./TestApp.ts";
 import { Words } from "./Texts.ts";
 import { See } from "./Waiting.ts";
 
 /** A look for the element of the lists that the selector finds. */
-export function Tool(selector: string): () => HTMLElement | null {
+export function InCategory(selector: string): () => HTMLElement | null {
     return () => Shown(selector, CategoryPart())[0] ?? null;
 }
 
@@ -32,16 +33,14 @@ export function GroupNames(...names: readonly string[]): string {
 }
 
 /** Opens the group or closes it. */
-export async function PressGroup(app: TestApp, name: string, isOpen = true,
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
+export async function PressGroup(app: TestApp, name: string, isOpen = true, press = ByScript(app)): Promise<void> {
     await press(GroupButton(name));
     await See(() => GroupButton(name)()?.ariaExpanded, String(isOpen));
 }
 
 /** A look for the value of the filters with the word. */
 export function FilterValue(word: string): () => HTMLElement | null {
-    return () => Shown(".filter-value", CategoryPart()).find(value => TextOf(value.lastChild?.parentElement) === word)
-        ?? null;
+    return () => Shown(".filter-value", CategoryPart()).find(value => TextOf(value) === word) ?? null;
 }
 
 /** A look for the button that removes the active filter at the place. */
@@ -63,10 +62,9 @@ export function ShownSwitch(): string {
 }
 
 /** Shows the filters or hides them. */
-export async function ShowFilters(app: TestApp, isShown = true,
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
+export async function ShowFilters(app: TestApp, isShown = true, press = ByScript(app)): Promise<void> {
     if (Shown(".filter-panel").length > 0 !== isShown) {
-        await press(Tool(".filter-button"));
+        await press(InCategory(".filter-button"));
         await See(() => Shown(".filter-panel").length > 0, isShown);
     }
 }

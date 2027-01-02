@@ -1,13 +1,14 @@
-import { Contains, IsNear, WindowBox } from "../page/Boxes.ts";
+import { Contains, IsNear, LiesInWindow } from "../page/Boxes.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
 import {
-    Button, CloseOf, Count, InPage, Named, Need, Page, Plus, ScrollPlace, Shown, Strip, Tab, UndoOf,
+    Button, CloseOf, Count, InPage, IsAtEnd, Need, Page, Plus, ScrollPlace, Shown, StartOf, Strip, Tab, UndoOf,
 } from "../page/Looks.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
 import { Middle } from "../page/Points.ts";
 import type { TestApp } from "../page/TestApp.ts";
-import { Words } from "../page/Texts.ts";
 import { Rest, See, Still } from "../page/Waiting.ts";
 
 /** The number of tabs that fill more rows than the least window has room for. */
@@ -29,10 +30,10 @@ function Down(): number {
 
 /** Whether the window shows the whole content and the status bar at its bottom, once it scrolled to its end. */
 function ShowsPage(): boolean | string {
-    const { scrollTop, scrollHeight, clientHeight } = Need(".window");
-    const [content, bar] = [Need(".content"), Need(".status-bar")].map(part => part.getBoundingClientRect());
-    return content !== undefined && bar !== undefined && content.top >= 0 && IsNear(bar.bottom, innerHeight)
-        && scrollTop >= scrollHeight - clientHeight - 1 || `${String(scrollTop)} of ${String(scrollHeight)}`;
+    const area = Need(".window");
+    return Need(".content").getBoundingClientRect().top >= 0
+        && IsNear(Need(".status-bar").getBoundingClientRect().bottom, innerHeight) && IsAtEnd(area)
+        || `${String(area.scrollTop)} of ${String(area.scrollHeight)}`;
 }
 
 /** Scrolls the window to the place. */
@@ -43,17 +44,21 @@ async function ScrollTo(place: number): Promise<void> {
 
 /** Opens as many tabs as fill more rows than the window has room for. */
 async function FillWindow(app: TestApp): Promise<void> {
-    await app.Step("many tabs", () => app.Press(Array.from({ length: _manyTabs }, () => "Control+KeyT").join(" ")),
+    await app.Step("many tabs", () => OpenTabs(app, _manyTabs),
         [Count("[role=tab]"), _manyTabs + 1]);
+}
+
+/** The number of the tab. */
+function IdOf(tab: Element): number {
+    return Number(tab.id.slice("tab-".length));
 }
 
 /** The number of the first tab that lies whole in the lower half of the window. */
 function LowerTab(): number {
-    const tab = Shown("[role=tab]").find(one => {
-        const { top, bottom } = one.getBoundingClientRect();
+    return IdOf(Found(() => Shown("[role=tab]").find(tab => {
+        const { top, bottom } = tab.getBoundingClientRect();
         return top > innerHeight / 2 && bottom <= innerHeight;
-    });
-    return Number(tab?.id.slice("tab-".length));
+    }) ?? null, "a whole tab in the lower half of the window"));
 }
 
 /**
@@ -131,7 +136,7 @@ export const ScrolledWindowTests: readonly ITest[] = [
             }, [() => Strip().startsWith("1* x2"), true], [Down, 0]);
             await app.Step("the plus", () => app.Click(Plus), [ShowsPage, true]);
             await ScrollTo(0);
-            await app.Step("the settings", () => app.Click(Named(Words("SettingsPageName"), "button")),
+            await app.Step("the settings", () => app.Click(Button("SettingsPageName")),
                 [ShowsPage, true]);
         },
     },
@@ -142,7 +147,7 @@ export const ScrolledWindowTests: readonly ITest[] = [
 
         /** Uses them while rows of tabs are above the window. */
         async Run(app) {
-            /** The boxes of the window buttons and of the area that moves the window. */
+            /** The window buttons and the area that moves the window. */
             function WindowParts(): readonly HTMLElement[] {
                 return Shown(".window-buttons, .move-area");
             }
@@ -157,11 +162,11 @@ export const ScrolledWindowTests: readonly ITest[] = [
             const places = Places();
             await app.Step("the languages", async () => {
                 await ScrollTo(_slightlyScrolled);
-                await app.Click(Named(Words("LanguageButtonName"), "button"));
+                await app.Click(Button("LanguageButtonName"));
             }, [Count(".pop-up"), 1], [Down, _slightlyScrolled]);
             await app.Step("each language is in reach", null, [() => FingerFaults(".pop-up"), ""]);
             await app.Detail("the list lies in the window", null,
-                [() => Contains(WindowBox(), Need(".pop-up").getBoundingClientRect()), true]);
+                [LiesInWindow(".pop-up"), true]);
             await app.Press("Escape");
             await app.Step("the window buttons stay above the tabs", () => ScrollTo(_scrolled), [Places, places],
                 [() => WindowParts().length > 0, true], [() => WindowParts().filter(part => {
@@ -169,16 +174,14 @@ export const ScrolledWindowTests: readonly ITest[] = [
                     return document.elementFromPoint(left, top)?.closest(".strip-entry") !== null;
                 }).length, 0]);
             const id = LowerTab();
-            await app.Step("a drag", () => app.Drag(Tab(id + 1), () => {
-                const { left, top, height } = Tab(id)()?.getBoundingClientRect() ?? new DOMRect();
-                return { Left: Math.round(left + 8), Top: Math.round(top + height / 2) };
-            }), [() => Strip().includes(`${String(id + 1)}* ${String(id)}`), true], [Down, _scrolled]);
+            await app.Step("a drag", () => app.Drag(Tab(id + 1), StartOf(id)),
+                [() => Strip().includes(`${String(id + 1)}* ${String(id)}`), true], [Down, _scrolled]);
             await ScrollTo(0);
             await app.Step("a message that comes at the top", () => {
                 app.MeetError("A made-up error.");
-            }, [() => Contains(WindowBox(), Need(".toast").getBoundingClientRect()), true], [Down, 0]);
+            }, [LiesInWindow(".toast"), true], [Down, 0]);
             await app.Step("at the end", () => ScrollTo(100_000), [ShowsPage, true],
-                [() => Contains(WindowBox(), Need(".toast").getBoundingClientRect()), true]);
+                [LiesInWindow(".toast"), true]);
             await app.Step("its X", () => app.Click(Button("CloseToastButtonName")), [Count(".toast"), 0]);
         },
     },
@@ -190,17 +193,17 @@ export const ScrolledWindowTests: readonly ITest[] = [
 
         /** Moves a tab of the second row straight up. */
         async Run(app) {
-            await app.Step("five tabs", () => app.Press(Array.from({ length: 4 }, () => "Control+KeyT").join(" ")),
+            await app.Step("five tabs", () => OpenTabs(app, 4),
                 [Count("[role=tab]"), 5]);
-            const first = Tab(1)()?.getBoundingClientRect() ?? new DOMRect();
-            const lower = Shown("[role=tab]").find(tab => tab.getBoundingClientRect().top >= first.bottom - 1);
-            const id = Number(lower?.id.slice("tab-".length));
+            const first = Found(Tab(1), "the first tab").getBoundingClientRect();
+            const lower = Found(() => Shown("[role=tab]").find(tab => tab.getBoundingClientRect().top
+                >= first.bottom - 1) ?? null, "a tab in the second row");
             const left = Math.round(first.left + 12);
             await app.Step("the drag", async () => {
-                const { top, height } = lower?.getBoundingClientRect() ?? new DOMRect();
+                const { top, height } = lower.getBoundingClientRect();
                 await app.Swipe({ Left: left, Top: Math.round(top + height / 2) },
                     { Left: left, Top: Math.round(first.top + first.height / 2) });
-            }, [() => Strip().split(" ")[0]?.startsWith(String(id)), true], [Down, 0]);
+            }, [() => Strip().split(" ")[0]?.startsWith(String(IdOf(lower))), true], [Down, 0]);
             await See(Count("[role=tab]"), 5);
         },
     },

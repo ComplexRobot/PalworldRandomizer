@@ -90,6 +90,8 @@ function OfferTests(): void {
     const app = new TestApp(clock, listeners);
     const run = new PageRun(app);
     clock.Install();
+
+    // Only now, since the start of a test removes each listener that came after this, and the tests need their own.
     [window, document, matchMedia("(pointer: coarse)")].forEach(target => {
         listeners.Watch(target);
     });

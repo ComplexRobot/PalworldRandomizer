@@ -67,15 +67,6 @@ export class BrowserGameFiles implements IGameFiles {
         this.AskPermission = canKeep ? files => this.Permit(files) : null;
     }
 
-    /** The file at the path as the page gets it from a dialog, which lets the page read it on this visit. */
-    public PickedFile(path: string, canBeKept = this._canKeep): MadeUpFile {
-        if (canBeKept) {
-            this._forbidden.delete(path);
-        }
-
-        return NamedFile(path, canBeKept);
-    }
-
     /** The file at the path as a drop gives it to the page: without a handle when that cannot read the file. */
     public DroppedFile(path: string): MadeUpFile {
         return this.PickedFile(path, this._canKeep && IsReadable(this._disk.ItemAt(path)));
@@ -128,6 +119,15 @@ export class BrowserGameFiles implements IGameFiles {
      */
     public Choose(name: GameFileName): Promise<IGameFile | null> {
         return this._dialogs[this._canKeep ? "OpenOnce" : "Open"](`Choose ${name}`, path => this.PickedFile(path));
+    }
+
+    /** The file at the path as the page gets it from a dialog, which lets the page read it on this visit. */
+    private PickedFile(path: string, canBeKept = this._canKeep): MadeUpFile {
+        if (canBeKept) {
+            this._forbidden.delete(path);
+        }
+
+        return NamedFile(path, canBeKept);
     }
 
     /** Why the page cannot read the file, or null when it can. */

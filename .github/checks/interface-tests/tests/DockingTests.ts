@@ -1,22 +1,28 @@
-import { Contains, WindowBox } from "../page/Boxes.ts";
+import { LiesInWindow } from "../page/Boxes.ts";
 import { Background, Contrast, LineContrast } from "../page/Colors.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import {
-    At, Count, Focus, LinedTabs, MenuRow, Need, Pages, Plus, Shown, Strip, Tab,
+    At, Count, Focus, LinedTabs, MenuRow, Need, Pages, PlaceInUse, Plus, Shown, Strip, Tab,
 } from "../page/Looks.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
 import { Pick } from "../page/TabMenu.ts";
+import { TabTo } from "../page/TabTo.ts";
 import { Words } from "../page/Texts.ts";
 import { Stays, Still } from "../page/Waiting.ts";
 
-/** The search box of the page of the tab. */
-function BoxOf(id: number): () => HTMLInputElement | null {
+/** The most presses of Tab that lead from a tab to the search box of its page. */
+const _mostTabs = 12;
+
+/** A look for the search box of the page of the tab. */
+function SearchBoxOf(id: number): () => HTMLInputElement | null {
     return () => document.querySelector(`[aria-labelledby="tab-${String(id)}"] .search-box`);
 }
 
 /** What does not stand out from what lies beside it: the line of the page in use, or the mark of the docked tab. */
 function FaintMarks(): string {
     const pages = Shown(".page-place");
-    const used = getComputedStyle(Need(".page-place[data-in-use=true]")).borderTopColor;
+    const used = getComputedStyle(PlaceInUse()).borderTopColor;
     const others = pages.filter(page => page.dataset.inUse !== "true")
         .map(page => getComputedStyle(page).borderTopColor);
     const mark = Need(".docked-mark");
@@ -36,7 +42,7 @@ export const DockingTests: readonly ITest[] = [
 
         /** Docks the first of three tabs by the rows. */
         async Run(app) {
-            await app.Step("three tabs", () => app.Press("Control+KeyT Control+KeyT"), [Strip, "1 2 3*"]);
+            await app.Step("three tabs", () => OpenTabs(app, 2), [Strip, "1 2 3*"]);
             await app.Step("left", () => Pick(app, 1, "DockTabLeft"), [Strip, "1< 2 3*"],
                 [Pages, "1:0,0,3,10 3:3,0,7,10"]);
             await app.Step("top", () => Pick(app, 1, "DockTabTop"), [Strip, "1^ 2 3*"],
@@ -45,9 +51,9 @@ export const DockingTests: readonly ITest[] = [
                 [Pages, "1:7,0,3,10 3:0,0,7,10"]);
             await app.Step("bottom", () => Pick(app, 1, "DockTabBottom"), [Strip, "1v 2 3*"],
                 [Pages, "1:0,7,10,3 3:0,0,10,7"]);
-            await app.Step("a click takes the docked page in use", () => app.Click(BoxOf(1)), [Strip, "1v* 2 3"],
-                [() => document.activeElement === BoxOf(1)(), true]);
-            await app.Step("the other page again", () => app.Click(BoxOf(3)), [Strip, "1v 2 3*"]);
+            await app.Step("a click takes the docked page in use", () => app.Click(SearchBoxOf(1)), [Strip, "1v* 2 3"],
+                [() => document.activeElement === SearchBoxOf(1)(), true]);
+            await app.Step("the other page again", () => app.Click(SearchBoxOf(3)), [Strip, "1v 2 3*"]);
             await app.Step("back to the middle", () => Pick(app, 1, "UndockTab"), [Strip, "1* 2 3"],
                 [Pages, "1:0,0,10,10"]);
         },
@@ -69,11 +75,8 @@ export const DockingTests: readonly ITest[] = [
             }, [Focus, Words("DockTabLeftRowName")]);
             await app.Step("Enter", () => app.Press("Enter"), [Strip, "1< 2*"], [Focus, "tab-1"]);
             await app.Step("Enter on the tab takes its page in use", () => app.Press("Enter"), [Strip, "1<* 2"]);
-            await app.Step("Tab goes on into the page", async () => {
-                for (let pressed = 0; pressed < 12 && document.activeElement !== BoxOf(1)(); pressed++) {
-                    await app.Press("Tab");
-                }
-            }, [() => document.activeElement === BoxOf(1)(), true], [Strip, "1<* 2"]);
+            await app.Step("Tab goes on into the page", () => TabTo(app, SearchBoxOf(1), _mostTabs),
+                [() => document.activeElement === SearchBoxOf(1)(), true], [Strip, "1<* 2"]);
             await app.Step("the menu brings it back", async () => {
                 Tab(1)()?.focus();
                 await app.PressMenuKey();
@@ -89,7 +92,7 @@ export const DockingTests: readonly ITest[] = [
         /** Compares the colors of the marks with what lies beside them. */
         async Run(app) {
             await app.Step("a docked tab", async () => {
-                await app.Press("Control+KeyT");
+                await OpenTabs(app, 1);
                 await Pick(app, 1, "DockTabLeft");
             }, [Strip, "1< 2*"]);
             await app.Step("the selected tab alone has a line", null, [LinedTabs, "2"]);
@@ -103,7 +106,7 @@ export const DockingTests: readonly ITest[] = [
         /** Makes the window small and large around two docked tabs. */
         async Run(app) {
             await app.Step("two docked tabs", async () => {
-                await app.Press("Control+KeyT Control+KeyT");
+                await OpenTabs(app, 2);
                 await Pick(app, 1, "DockTabLeft");
                 await Pick(app, 2, "DockTabBottom");
             }, [Strip, "1< 2v 3*"], [Count(".page-place"), 3]);
@@ -126,13 +129,13 @@ export const DockingTests: readonly ITest[] = [
         /** Uses the keys in a docked page. */
         async Run(app) {
             await app.Step("a tab at the right", async () => {
-                await app.Press("Control+KeyT");
+                await OpenTabs(app, 1);
                 await app.Drag(Tab(2), At("Right"));
             }, [Strip, "1 2>*"]);
             await app.Step("typing goes into the page in use", async () => {
-                await app.Click(BoxOf(1));
+                await app.Click(SearchBoxOf(1));
                 await app.Type("edit");
-            }, [() => `${BoxOf(1)()?.value ?? ""}|${BoxOf(2)()?.value ?? ""}`, "edit|"]);
+            }, [() => `${SearchBoxOf(1)()?.value ?? ""}|${SearchBoxOf(2)()?.value ?? ""}`, "edit|"]);
             await app.Step("a shortcut goes to the other page", () => app.Press("Control+Tab"), [Strip, "1 2>*"]);
             await app.Step("a shortcut closes it", () => app.Press("Control+KeyW"), [Strip, "1* x2"]);
         },
@@ -147,14 +150,15 @@ export const DockingTests: readonly ITest[] = [
         async Run(app) {
             await app.Step("two tabs", () => app.Tap(Plus), [Strip, "1 2*"]);
             await app.Step("a long press", () => {
-                Need("#tab-1").scrollIntoView({ block: "nearest" });
-                const { left, top } = Need("#tab-1").getBoundingClientRect();
-                Need("#tab-1").dispatchEvent(new PointerEvent("contextmenu", {
+                const tab = Found(Tab(1), "the first tab");
+                tab.scrollIntoView({ block: "nearest" });
+                const { left, top } = tab.getBoundingClientRect();
+                tab.dispatchEvent(new PointerEvent("contextmenu", {
                     bubbles: true, cancelable: true, pointerType: "touch", clientX: left + 9, clientY: top + 9,
                 }));
             }, [Count(".pop-up"), 1]);
             await app.Detail("the menu lies in the window", null,
-                [() => Contains(WindowBox(), Need(".pop-up").getBoundingClientRect()), true]);
+                [LiesInWindow(".pop-up"), true]);
             await app.Step("the finger scrolls the menu", async () => {
                 await app.Touch({ Left: 100, Top: 200 });
                 await app.PullFinger(() => app.By(0, -60), () => app.By(0, -60));

@@ -1,4 +1,5 @@
 import type { CDPSession } from "playwright-core";
+import { MillisecondsPerSecond } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MillisecondsPerSecond.ts";
 import type { IPoint } from "../../../../PalworldRandomizer.DomRenderer/UI/Shared/IPoint.ts";
 
 /** The seconds between two touches of a user, after which Chromium takes them for no double tap. */
@@ -52,7 +53,7 @@ export class Finger {
     private async Send(type: "touchStart" | "touchMove" | "touchEnd", place: IPoint | null): Promise<void> {
         await this._session.send("Input.dispatchTouchEvent", {
             type, touchPoints: place === null ? [] : [{ x: place.Left, y: place.Top }],
-            timestamp: Date.now() / 1000 + this._ahead,
+            timestamp: Date.now() / MillisecondsPerSecond + this._ahead,
         });
     }
 }

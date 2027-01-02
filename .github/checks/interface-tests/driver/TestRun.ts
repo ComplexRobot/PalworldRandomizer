@@ -4,8 +4,8 @@ import type { BrowserName } from "../../host-questions/BrowserName.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
 import type { BrowserPool } from "./BrowserPool.ts";
 import type { ILateError } from "./ILateError.ts";
+import type { IListedTest } from "./IListedTest.ts";
 import type { ITestEnd } from "./ITestEnd.ts";
-import type { ITestList } from "./ITestList.ts";
 import type { ITestResult } from "./ITestResult.ts";
 import type { RunBrowser } from "./RunBrowser.ts";
 import { TestPage } from "./TestPage.ts";
@@ -23,7 +23,7 @@ interface IOpenPage {
     readonly Browser: RunBrowser;
 }
 
-/** Runs the tests once in an engine. */
+/** Runs the tests in an engine, and each failed one again. */
 export class TestRun {
     /** The engine. */
     private readonly _engine: BrowserName;
@@ -31,7 +31,7 @@ export class TestRun {
     /** The browsers. */
     private readonly _browsers: BrowserPool;
 
-    /** The number of pages that run tests at the same time. */
+    /** The number of pages that run tests beside the one that begins with the tests for a touch screen. */
     private readonly _pages: number;
 
     /** The address of the page. */
@@ -72,9 +72,13 @@ export class TestRun {
         this._hasDetails = hasDetails;
         const opening = Array.from({ length: this._pages }, () => this.Open(false));
         const touching = this.Open(true);
-        const list = await this.ReadList([...opening, touching]);
+        let list: readonly IListedTest[];
 
-        if (list === null) {
+        try {
+            list = await this.ReadList([...opening, touching]);
+        } catch (error) {
+            // The results hold the check of the pages with each of its tries, which fails the run.
+            console.log(String(error));
             return;
         }
 
@@ -88,8 +92,8 @@ export class TestRun {
         states.forEach(state => {
             this._states.set(state.Name, state);
         });
-        const queue = states.filter(state => state.Test?.HasTouch !== true);
-        const touches = states.filter(state => state.Test?.HasTouch === true);
+        const queue = states.filter(state => !state.NeedsTouch);
+        const touches = states.filter(state => state.NeedsTouch);
         await Promise.all([...opening.map(page => this.Work(page, queue)),
             this.Work(touching, touches).then(() => queue.length === 0 ? null : this.Work(this.Open(false), queue))]);
         await this.Repeat();
@@ -114,8 +118,8 @@ export class TestRun {
         return opening;
     }
 
-    /** The tests that the first open page holds, or null when no page tells them in any try. */
-    private async ReadList(opening: readonly Promise<IOpenPage>[]): Promise<readonly ITestList[] | null> {
+    /** The tests that the first open page holds. Fails when no page tells them in any try, and keeps the tries. */
+    private async ReadList(opening: readonly Promise<IOpenPage>[]): Promise<readonly IListedTest[]> {
         const state = new TestState(_pageCheck, null);
         let page = Promise.any(opening);
 
@@ -137,7 +141,7 @@ export class TestRun {
         }
 
         this._states.set(state.Name, state);
-        return null;
+        throw new Error("No page told its tests.");
     }
 
     /** Runs the tests of the queue on the page until none is left. A failed test takes its page with it. */
@@ -145,7 +149,7 @@ export class TestRun {
         let page: Promise<IOpenPage> | null = first;
 
         for (let state = queue.shift(); state !== undefined && !this._isOver; state = queue.shift()) {
-            const opening: Promise<IOpenPage> = page ?? this.Open(state.Test?.HasTouch === true);
+            const opening: Promise<IOpenPage> = page ?? this.Open(state.NeedsTouch);
             const kept: IOpenPage | null = await this.Try(state, opening, false);
             page = kept === null ? null : Promise.resolve(kept);
         }
@@ -160,7 +164,7 @@ export class TestRun {
     /** Runs each failed test again on a page of its own, until it passes or no try is left. */
     private async Repeat(): Promise<void> {
         for (let state = this.NextFailed(); state !== undefined; state = this.NextFailed()) {
-            await this.Try(state, this.Open(state.Test?.HasTouch === true), true);
+            await this.Try(state, this.Open(state.NeedsTouch), true);
 
             if (state.PassedAlone) {
                 this.FailSuspects(state);
@@ -191,7 +195,7 @@ export class TestRun {
      */
     private async Try(state: TestState, opening: Promise<IOpenPage>, isAlone: boolean): Promise<IOpenPage | null> {
         const start = performance.now();
-        const tries = state.TryNumber;
+        const number = state.TryNumber;
         state.Begin();
         let open: IOpenPage | null = null;
         let end: ITestEnd = { Failure: null, HasError: false, Starts: 0 };
@@ -203,8 +207,8 @@ export class TestRun {
             end = { ...end, Failure: `No page opened: ${String(error)}` };
         }
 
-        if (end.HasError) {
-            open?.Page.Earlier.forEach(name => state.Suspects.add(name));
+        if (open !== null && end.HasError) {
+            state.AddSuspects(open.Page.Earlier);
         }
 
         state.End(end.Failure, performance.now() - start, end.Starts);
@@ -215,7 +219,7 @@ export class TestRun {
 
         if (end.Failure !== null) {
             await mkdir(this._pictures, { recursive: true });
-            const file = `${this._engine} ${state.Name} ${String(tries)}`.replaceAll(/\W+/g, "-");
+            const file = `${this._engine} ${state.Name} ${String(number)}`.replaceAll(/\W+/g, "-");
             await open.Page.Picture(join(this._pictures, `${file}.png`));
         }
 
@@ -241,7 +245,7 @@ export class TestRun {
                 added.End(text, 0, 0);
             } else {
                 state.FailLast(text);
-                others.forEach(other => state.Suspects.add(other));
+                state.AddSuspects(others);
             }
         });
     }

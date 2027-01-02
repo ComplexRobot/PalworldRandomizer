@@ -1,11 +1,13 @@
 import { AllPages } from "../page/AllPages.ts";
-import { Contains, IsNear } from "../page/Boxes.ts";
+import { IsNear } from "../page/Boxes.ts";
+import { Found } from "../page/Found.ts";
 import type { ITest } from "../page/ITest.ts";
 import {
-    Button, Category, Count, Focus, HasRing, InPage, Main, Named, Need, NeedAs, One, Page, PageButton, Plus,
-    ScrollPlace, Shown, Strip, Tab, TextOf, Toasts, ValueOf,
+    Category, Focus, HasRing, InPage, Main, Named, Need, NeedAs, One, Page, PageButton, Plus, ScrollPlace, Shown,
+    StartOf, Strip, Tab, TextOf, Toasts, ValueOf,
 } from "../page/Looks.ts";
 import { HasText } from "../page/PageFaults.ts";
+import { PreventsZoom } from "../page/PhoneZoom.ts";
 import { Words } from "../page/Texts.ts";
 import { Rest } from "../page/Waiting.ts";
 
@@ -15,7 +17,7 @@ function PageButtons(): string {
 }
 
 /** The titles of the pages of the names. */
-function Titles(...names: readonly string[]): string {
+function PageTitles(...names: readonly string[]): string {
     return names.map(name => Words(`${name}PageName`)).join(" | ");
 }
 
@@ -34,23 +36,22 @@ export const PageTests: readonly ITest[] = [
         /** Searches a page and opens it. */
         async Run(app) {
             await app.Step("each page has a button with its description below", null,
-                [PageButtons, Titles(...AllPages)], [() => document.title, Words("WindowTitle")]);
+                [PageButtons, PageTitles(...AllPages)], [() => document.title, Words("WindowTitle")]);
             await app.Detail("the description stands below the title", null,
                 [() => Shown(".page-button").every(button => {
-                    const [title, text] = [".page-button-title", ".page-button-description"]
-                        .map(part => Need(part, button).getBoundingClientRect());
-                    return title !== undefined && text !== undefined && text.top >= title.bottom - 1;
+                    const title = Need(".page-button-title", button).getBoundingClientRect();
+                    return Need(".page-button-description", button).getBoundingClientRect().top >= title.bottom - 1;
                 }), true]);
             await app.Step("a search without a match", () => app.Type("no such page"), [PageButtons, ""],
                 [() => TextOf(One(".no-matches")()), Words("NoMatchingPages")]);
             await app.Step("a search with one", async () => {
                 NeedAs(HTMLInputElement, ".search-box").select();
                 await app.Put(Words("SpawnEditorPageName").toUpperCase());
-            }, [PageButtons, Titles("SpawnEditor")]);
+            }, [PageButtons, PageTitles("SpawnEditor")]);
             await app.Step("the page opens in the same tab", () => app.Click(PageButton("SpawnEditor")), [Strip, "1*"],
                 [() => TextOf(Tab(1)()), Words("SpawnEditorPageName")], [() => document.title, Words("WindowTitle")]);
             await app.Step("a new tab has an empty search", () => app.Click(Plus), [Strip, "1 2*"],
-                [ValueOf(".search-box"), ""], [PageButtons, Titles(...AllPages)]);
+                [ValueOf(".search-box"), ""], [PageButtons, PageTitles(...AllPages)]);
         },
     },
     {
@@ -75,7 +76,7 @@ export const PageTests: readonly ITest[] = [
                 await app.Step(`the page ${page}`, async () => {
                     await app.Click(PageButton(page));
                     await app.Click(Plus);
-                }, [PageButtons, Titles(...AllPages)]);
+                }, [PageButtons, PageTitles(...AllPages)]);
             }
 
             /** The symbols of the tabs. */
@@ -88,33 +89,6 @@ export const PageTests: readonly ITest[] = [
             await app.Step("the font is there and each symbol has it", null, [() => [...document.fonts]
                 .some(font => font.family.includes(_symbolFont) && font.status === "loaded"), true],
             [() => Shown(".symbol").every(symbol => getComputedStyle(symbol).fontFamily.includes(_symbolFont)), true]);
-        },
-    },
-    {
-        Name: "each error shows a message over the page, whose X closes it alone",
-        World: { Size: [900, 600], HasContrast: true },
-        Errors: 2,
-
-        /** Lets the page meet two errors. */
-        async Run(app) {
-            await app.Step("two errors", () => {
-                app.MeetError("The first made-up error.");
-                app.MeetError("The second made-up error.");
-            }, [Count(".toast"), 2], [() =>
-                Shown(".toast").every(toast => HasText(toast, Words("UnhandledErrorTitle"))), true]);
-            const area = Need(".content").getBoundingClientRect();
-            await app.Step("a reader tells them", null, [() => Shown(".toast")[0]?.getAttribute("role"), "alert"]);
-            await app.Detail("they lie over the page", null, [() => Shown(".toast")
-                .every(toast => Contains(area, toast.getBoundingClientRect())), true]);
-            await app.Step("the whole page marked holds their texts and no button", () => {
-                getSelection()?.selectAllChildren(document.body);
-            }, [() => String(getSelection()).includes("The second made-up error."), true],
-            [() => String(getSelection()).includes(Words("NewTabPageName")), false]);
-            await app.Step("the X closes the first one", async () => {
-                getSelection()?.removeAllRanges();
-                await app.Click(Button("CloseToastButtonName"));
-            }, [Count(".toast"), 1], [() => HasText(Need(".toast"), "The second made-up error."), true]);
-            await app.Step("it has the focus of the page behind it", null, [Focus, Words("SearchPagesHint")]);
         },
     },
     {
@@ -163,7 +137,7 @@ export const PageTests: readonly ITest[] = [
             await app.Step("the settings in a second tab", async () => {
                 await app.Click(Plus);
                 await app.Click(PageButton("Settings"));
-                Named(Words("ChooseFileButtonName"), "button")()?.focus();
+                Found(InPage(".framed-button"), "a button for a game file").focus();
                 Main().scrollTop = 40;
                 await Rest();
             }, [ScrollPlace, 40]);
@@ -172,10 +146,8 @@ export const PageTests: readonly ITest[] = [
                 [Focus, Words("SearchPagesHint")]);
             await app.Step("typing goes there", () => app.Type("edit"), [ValueOf(".search-box"), "edit"]);
             await app.Step("a click on the tab goes back", () => app.Click(Tab(2)), [ScrollPlace, 40], [Focus, focus]);
-            await app.Step("a drag of the tab leaves the page", () => app.Drag(Tab(2), () => {
-                const { left, top, height } = Need("#tab-1").getBoundingClientRect();
-                return { Left: Math.round(left + 4), Top: Math.round(top + height / 2) };
-            }), [Strip, "2* 1"], [ScrollPlace, 40], [Focus, focus]);
+            await app.Step("a drag of the tab leaves the page", () => app.Drag(Tab(2), StartOf(1)),
+                [Strip, "2* 1"], [ScrollPlace, 40], [Focus, focus]);
             await app.Step("the search is as it was", () => app.Press("Control+Shift+Tab"), [Strip, "2 1*"],
                 [ValueOf(".search-box"), "edit"], [Focus, Words("SearchPagesHint")]);
         },
@@ -190,7 +162,7 @@ export const PageTests: readonly ITest[] = [
             await app.Step("two tabs", () => app.Tap(Plus), [Strip, "1 2*"], [Focus, "page"]);
             await app.Step("the other tab", () => app.Tap(Tab(1)), [Strip, "1* 2"], [Focus, "page"]);
             await app.Detail("the text is large enough for an iPhone", null,
-                [() => Number.parseFloat(getComputedStyle(Need(".search-box")).fontSize) >= 16, true]);
+                [() => PreventsZoom(Need(".search-box")), true]);
         },
     },
     {
@@ -219,12 +191,12 @@ export const PageTests: readonly ITest[] = [
                 await app.Put("fail");
             }, [() => TextOf(One(".drawing-failure h2")()), Words("UnhandledErrorTitle")],
             [() => HasText(Need(".drawing-failure"), Words("FailedPageText")), true]);
-            await app.Step("the error log has the place of the error", null,
+            await app.Step("the error log has the error", null,
                 [() => app.Host.Errors.join("").includes("A made-up error of a page."), true]);
             await app.Step("the other tab", async () => {
                 Mend();
                 await app.Click(Tab(1));
-            }, [Strip, "1* 2"], [PageButtons, Titles(...AllPages)], [Toasts, ""]);
+            }, [Strip, "1* 2"], [PageButtons, PageTitles(...AllPages)], [Toasts, ""]);
         },
     },
 ];

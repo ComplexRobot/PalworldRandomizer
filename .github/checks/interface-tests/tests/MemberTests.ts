@@ -1,32 +1,45 @@
 import { Overlap } from "../page/Boxes.ts";
 import { IsReadable } from "../page/Colors.ts";
-import { type ITest, WithContrast } from "../page/ITest.ts";
+import { Found } from "../page/Found.ts";
+import type { ITest } from "../page/ITest.ts";
+import { MadeUpGerman } from "../page/Languages.ts";
 import { LayoutFaults } from "../page/LayoutFaults.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
-import { Button, Count, Focus, HasRing, Main, Need, Page, Plus, Shown, TextOf } from "../page/Looks.ts";
+import { Button, Count, Focus, HasRing, Main, Need, NeedAs, Page, Plus, Shown, TextOf } from "../page/Looks.ts";
 import {
-    ActiveFilter, ActiveFilters, ClearSearch, FilterValue, GroupNames, GroupState, GroupSwitch, MemberSearch,
-    OpenGroups, PressGroup, Search, ShowFilters, ShownSwitch, Tool,
+    ActiveFilter, ActiveFilters, ClearSearch, FilterValue, GroupNames, GroupState, GroupSwitch, InCategory,
+    MemberSearch, OpenGroups, PressGroup, Search, ShowFilters, ShownSwitch,
 } from "../page/MemberLooks.ts";
+import { OpenTabs } from "../page/OpenTabs.ts";
+import { PreventsZoom } from "../page/PhoneZoom.ts";
+import { ByFinger, ByMouse, ByScript } from "../page/Press.ts";
 import { RandomizerFile } from "../page/SavedFiles.ts";
 import {
     AllInView, CategoryPart, HasPicture, IsInView, OpenCategory, OpenRandomizer, ShowsSome, StateOf, Tile, Tiles,
     Titles,
 } from "../page/SettingRows.ts";
-import type { TestApp } from "../page/TestApp.ts";
+import { FileBox } from "../page/SetupPage.ts";
+import { TabTo } from "../page/TabTo.ts";
+import { type TestApp, UsualTextSize } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Rest, See, Still } from "../page/Waiting.ts";
+import { WithContrast } from "../page/WithContrast.ts";
 
 /** The titles of the Pals of the made-up game in the order of the Palpedia. */
 const _pals = "Lamball | Cattiva | Foxparks | Nox";
 
-/** The groups of the made-up game that the tests open. */
-const _groups = ["SpawnPals", "SpawnHumans", "SpawnTowerBosses", "SpawnAlphas", "SpawnPredators",
-    "SpawnAdditionalSymbols"] as const;
+/** The groups of the test that reads tiles of each kind, in the order in which it opens them. */
+const _groups = ["SpawnAdditionalSymbols", "SpawnPredators", "SpawnAlphas", "SpawnTowerBosses", "SpawnHumans",
+    "SpawnPals"] as const;
+
+/** The most presses of Tab that lead from one control of the filters to the next one that the test uses. */
+const _mostTabs = 30;
+
+/** The number of states that the made-up .NET tells of the game files: testing, loading and ready. */
+const _gameStates = 3;
 
 /** Opens the settings of the randomizer and the category with a list. */
-function OpenList(app: TestApp, category = "PossiblePalSpawns",
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
+function OpenList(app: TestApp, category = "PossiblePalSpawns", press = ByScript(app)): Promise<void> {
     return OpenRandomizer(app, category, press);
 }
 
@@ -44,19 +57,14 @@ async function OpenEachGroup(): Promise<void> {
     await Rest();
 }
 
-/** The members that the app keeps, by their groups. */
-function SavedMembers(app: TestApp): () => string {
+/** The members that the user switched, by their groups, as the app saved them. */
+function ChangedMembers(app: TestApp): () => string {
     return () => JSON.stringify(app.Saved(RandomizerFile).ChangedMembers ?? {});
 }
 
 /** What tells how the switch of the group stands, without its color. */
 function SwitchShape(name: string): string {
-    const control = GroupSwitch(name)();
-
-    if (control === null) {
-        return "missing";
-    }
-
+    const control = Found(GroupSwitch(name), `the switch of ${name}`);
     const { width, height } = getComputedStyle(control, "::before");
     return [width, height, getComputedStyle(control).justifyContent].join(" ");
 }
@@ -77,6 +85,12 @@ function TileLook(name: string): string {
 
     const { filter, opacity } = getComputedStyle(icon);
     return `${HasTick(name) ? "tick" : "no tick"} ${filter} ${opacity}`;
+}
+
+/** What draws the symbol for the choice beside the word of the filter value. */
+function ChoiceMark(word: string): string {
+    const value = Found(FilterValue(word), `the filter value ${word}`);
+    return Found(() => value.querySelector(".choice-mark"), `the symbol of the filter value ${word}`).innerHTML;
 }
 
 /** The number of tiles that show a loaded picture of their icon. */
@@ -112,15 +126,15 @@ export const MemberTests: readonly ITest[] = [
             await OpenList(app);
             await app.Step("the groups are closed at first", null, [OpenGroups, ""], [() => Tiles().length, 0]);
             await app.Step("a group opens",
-                () => PressGroup(app, "SpawnPals", true, target => app.Click(target)), [Titles, _pals],
-                [GroupState("SpawnPals"), "on"], [SavedMembers(app), "{}"]);
+                () => PressGroup(app, "SpawnPals", true, ByMouse(app)), [Titles, _pals],
+                [GroupState("SpawnPals"), "on"], [ChangedMembers(app), "{}"]);
             await app.Step("a click turns one off", () => app.Click(Tile("Cattiva")),
                 [() => StateOf(Tile("Cattiva")()), "off"], [() => HasTick("Cattiva"), false],
                 [() => StateOf(Tile("Nox")()), "on"], [() => HasTick("Nox"), true],
-                [GroupState("SpawnPals"), "mixed"], [SavedMembers(app), "{\"SpawnPals\":[\"PinkCat\"]}"]);
+                [GroupState("SpawnPals"), "mixed"], [ChangedMembers(app), "{\"SpawnPals\":[\"PinkCat\"]}"]);
             const mixed = SwitchShape("SpawnPals");
             await app.Step("a click on the mixed switch turns all on", () => app.Click(GroupSwitch("SpawnPals")),
-                [GroupState("SpawnPals"), "on"], [() => StateOf(Tile("Cattiva")()), "on"], [SavedMembers(app), "{}"]);
+                [GroupState("SpawnPals"), "on"], [() => StateOf(Tile("Cattiva")()), "on"], [ChangedMembers(app), "{}"]);
             const on = SwitchShape("SpawnPals");
             await app.Step("the group is off with its last member", async () => {
                 for (const name of _pals.split(" | ")) {
@@ -130,7 +144,7 @@ export const MemberTests: readonly ITest[] = [
             await app.Step("the thumb of the switch tells on, mixed and off apart", null,
                 [() => new Set([on, mixed, SwitchShape("SpawnPals")]).size, 3]);
             await app.Step("one member is on again", () => app.Click(Tile("Nox")), [GroupState("SpawnPals"), "mixed"]);
-            await app.Step("the group closes", () => PressGroup(app, "SpawnPals", false, target => app.Click(target)),
+            await app.Step("the group closes", () => PressGroup(app, "SpawnPals", false, ByMouse(app)),
                 [() => Tiles().length, 0], [GroupState("SpawnPals"), "mixed"]);
             await app.Restart();
             await OpenList(app);
@@ -145,18 +159,13 @@ export const MemberTests: readonly ITest[] = [
 
         /** Uses the lists by taps alone. */
         async Run(app) {
-            /** Taps the target. */
-            function Press(target: () => HTMLElement | null): Promise<void> {
-                return app.Tap(target);
-            }
-
-            await OpenList(app, "PossiblePalSpawns", Press);
-            await app.Step("a group opens", () => PressGroup(app, "SpawnPals", true, Press), [Titles, _pals]);
+            await OpenList(app, "PossiblePalSpawns", ByFinger(app));
+            await app.Step("a group opens", () => PressGroup(app, "SpawnPals", true, ByFinger(app)), [Titles, _pals]);
             await app.Step("a tap turns one off", () => app.Tap(Tile("Cattiva")),
                 [() => StateOf(Tile("Cattiva")()), "off"], [GroupState("SpawnPals"), "mixed"]);
-            await app.Step("the order turns around", () => app.Tap(Tool(".reverse-button")),
+            await app.Step("the order turns around", () => app.Tap(InCategory(".reverse-button")),
                 [Titles, "Nox | Foxparks | Cattiva | Lamball"]);
-            await ShowFilters(app, true, Press);
+            await ShowFilters(app, true, ByFinger(app));
 
             for (const [name, titles] of [["Included", "Nox"], ["Excluded", "Foxparks | Cattiva | Lamball"],
                 ["No", "Nox | Foxparks | Cattiva | Lamball"]] as const) {
@@ -171,20 +180,19 @@ export const MemberTests: readonly ITest[] = [
             await app.Step("a tap into the search", () => app.Tap(MemberSearch),
                 [() => document.activeElement === MemberSearch(), true]);
             await app.Step("a text", () => app.Put("catt"), [Titles, "Cattiva"]);
-            await app.Detail("the texts of the tools do not make a phone zoom", null, [() =>
-                [MemberSearch(), Need(".select-box", CategoryPart())]
-                    .every(box => Number.parseFloat(getComputedStyle(box).fontSize) >= 16), true]);
+            await app.Detail("the texts of the tools do not make a phone zoom", null,
+                [() => [MemberSearch(), Need(".select-box", CategoryPart())].every(PreventsZoom), true]);
         },
     },
     {
         World: { Size: [1280, 1500] },
-        Name: "each tile shows its icon, its names, its element types and its kind, and nothing covers another part",
+        Name: "each tile shows its icon, its names, its element types and its kind, and no mark covers a name",
 
         /** Reads the tiles of each group. */
         async Run(app) {
             await OpenList(app);
             await app.Step("the groups open", async () => {
-                for (const name of [..._groups].reverse()) {
+                for (const name of _groups) {
                     await PressGroup(app, name);
                 }
             }, [() => Tiles().length, 10]);
@@ -202,7 +210,7 @@ export const MemberTests: readonly ITest[] = [
             await app.Step("an alpha has its symbol and the others their words", null,
                 [() => Shown(".alpha-mark", CategoryPart()).map(mark => mark.title).join(), "Alpha,Alpha,Alpha,Alpha"],
                 [() => [...new Set(Shown(".kind-word", CategoryPart()).map(TextOf))].join(), "Tower,Rampaging"]);
-            await app.Detail("the marks cover neither the name nor each other's tile", null, [() =>
+            await app.Detail("no mark covers the name, and that of an alpha leaves the icon free", null, [() =>
                 Tiles().filter(tile => IsOver(tile.querySelector(".alpha-mark"), tile.querySelector(".member-title"))
                     || IsOver(tile.querySelector(".alpha-mark"), tile.querySelector(".member-icon"))
                     || IsOver(tile.querySelector(".element-marks"), tile.querySelector(".member-title")))
@@ -287,27 +295,26 @@ export const MemberTests: readonly ITest[] = [
                 await app.DoubleClick(FilterValue("Grass"));
             }, [() => FilterValue("Grass")()?.dataset.choice, "Excluded"], [Titles, "Foxparks"],
             [ActiveFilters, `${Words("IncludedChoiceName", "Fire")} | ${Words("ExcludedChoiceName", "Grass")}`]);
-            await app.Step("each filter has a heading, and one with a lone value has none", null, [() =>
-                Shown(".filter-values", CategoryPart()).filter(group =>
+            await app.Step("each filter with several values has a heading, and one with a lone value has none", null,
+                [() => Shown(".filter-values", CategoryPart()).filter(group =>
                     (group.querySelector(".filter-heading") === null)
                     !== (group.querySelectorAll(".filter-value").length === 1)).length, 0],
-            [() => Shown(".filter-heading").length > 0, true]);
+                [() => Shown(".filter-heading").length > 0, true]);
             await app.Detail("each value has a picture before its word", null,
                 [() => Shown("[data-filter=Element] .filter-value img", CategoryPart()).length, 3]);
             await app.Detail("the choices differ by a symbol, not by a color alone", null, [() => new Set(
-                ["Fire", "Grass", "Neutral"].map(word => FilterValue(word)()?.querySelector(".choice-mark")?.innerHTML))
-                .size, 3]);
+                ["Fire", "Grass", "Neutral"].map(ChoiceMark)).size, 3]);
             await app.Detail("their texts are readable", () => app.Hover(MemberSearch), [() =>
                 Shown(".filter-value, .active-filter", CategoryPart()).filter(button => !IsReadable(button))
                     .map(TextOf).join(), ""]);
             await app.Step("a closed panel leaves the filters", () =>
-                ShowFilters(app, false, target => app.Click(target)), [Count(".active-filter"), 2]);
+                ShowFilters(app, false, ByMouse(app)), [Count(".active-filter"), 2]);
             await app.Step("a click removes one", () => app.Click(ActiveFilter(1)),
                 [() => Titles().startsWith("Foxparks | Nox"), true],
                 [() => document.activeElement === ActiveFilter(0)(), true]);
-            await app.Step("the button removes all", () => app.Click(Tool(".remove-filters")), [Titles, _pals],
+            await app.Step("the button removes all", () => app.Click(InCategory(".remove-filters")), [Titles, _pals],
                 [OpenGroups, GroupNames("SpawnPals")],
-                [() => document.activeElement === Tool(".filter-button")(), true]);
+                [() => document.activeElement === InCategory(".filter-button")(), true]);
         },
     },
     {
@@ -323,19 +330,19 @@ export const MemberTests: readonly ITest[] = [
                 [ShownSwitch, `${Words("DeselectShownName", "4")} on`]);
             await app.Step("all go off, in closed groups too", async () => {
                 await PressGroup(app, "SpawnAlphas", false);
-                await app.Click(Tool(".shown-switch"));
+                await app.Click(InCategory(".shown-switch"));
             }, [ShownSwitch, `${Words("SelectShownName", "4")} off`], [GroupState("SpawnAlphas"), "mixed"]);
             await app.Step("one is on again", () => app.Click(Tile("NightFox")),
                 [ShownSwitch, `${Words("SelectShownName", "3")} mixed`]);
             await app.Step("without the filter, the others are on as before", async () => {
                 await app.Click(Tile("NightFox"));
-                await app.Click(Tool(".remove-filters"));
+                await app.Click(InCategory(".remove-filters"));
             }, [() => Tiles().map(StateOf).join(" "), "on on on off"]);
             await app.Step("tiles that go off stay until another order while only selected ones show", async () => {
                 await app.Click(FilterValue(Words("SelectedFilterName")));
                 await app.Click(Tile("Cattiva"));
             }, [() => StateOf(Tile("Cattiva")()), "off"], [() => Titles().includes("Cattiva"), true]);
-            await app.Step("the other order", () => app.Click(Tool(".reverse-button")),
+            await app.Step("the other order", () => app.Click(InCategory(".reverse-button")),
                 [() => Titles().includes("Cattiva"), false]);
             await app.Step("the box without a match", () => Search(app, "nothing like this"),
                 [ShownSwitch, `${Words("SelectShownName", "0")} off disabled`]);
@@ -346,25 +353,16 @@ export const MemberTests: readonly ITest[] = [
 
         /** Opens the filters, chooses one and uses the box for all that show. */
         async Run(app) {
-            /** Presses Tab until the element has the focus. */
-            async function TabTo(target: () => HTMLElement | null): Promise<void> {
-                for (let pressed = 0; pressed < 30 && document.activeElement !== target(); pressed++) {
-                    await app.Press("Tab");
-                }
-
-                await See(() => document.activeElement === target(), true);
-            }
-
             const night = FilterValue(Words("NocturnalFilterName"));
             await OpenList(app);
 
             // The page gives the focus to the category that opened.
             await Still(Focus);
             await app.Step("Enter opens the filters", async () => {
-                Tool(".filter-button")()?.focus();
+                InCategory(".filter-button")()?.focus();
                 await app.Press("Enter");
             }, [Count(".filter-panel"), 1]);
-            await app.Step("Tab reaches a value", () => TabTo(night), [HasRing, true]);
+            await app.Step("Tab reaches a value", () => TabTo(app, night, _mostTabs), [HasRing, true]);
 
             for (const choice of ["Included", "Excluded", null, "Included"]) {
                 await app.Step(`Space: ${choice ?? "no choice"}`, () => app.Press("Space"),
@@ -372,14 +370,14 @@ export const MemberTests: readonly ITest[] = [
             }
 
             await app.Step("the box turns the matches off and keeps the focus", async () => {
-                await TabTo(Tool(".shown-switch"));
+                await TabTo(app, InCategory(".shown-switch"), _mostTabs);
                 await app.Press("Space");
             }, [() => [...new Set(Tiles().map(StateOf))].join(), "off"],
-            [() => document.activeElement === Tool(".shown-switch")(), true]);
+            [() => document.activeElement === InCategory(".shown-switch")(), true]);
             await app.Step("Enter removes the filters", async () => {
-                Tool(".remove-filters")()?.focus();
+                InCategory(".remove-filters")()?.focus();
                 await app.Press("Enter");
-            }, [ActiveFilters, ""], [() => document.activeElement === Tool(".filter-button")(), true]);
+            }, [ActiveFilters, ""], [() => document.activeElement === InCategory(".filter-button")(), true]);
         },
     },
     {
@@ -404,7 +402,7 @@ export const MemberTests: readonly ITest[] = [
                     place = Main().scrollTop;
                     await app.Click(ActiveFilter(removed));
                 }, [Count(".active-filter"), left], [() => document.activeElement
-                    === (left === 0 ? Tool(".filter-button") : ActiveFilter(0))(), true]);
+                    === (left === 0 ? InCategory(".filter-button") : ActiveFilter(0))(), true]);
                 const end = Main().scrollHeight - Main().clientHeight;
                 await app.Detail("the page stays", null,
                     [() => Math.abs(Main().scrollTop - Math.min(place, end)) <= 1, true]);
@@ -443,9 +441,8 @@ export const MemberTests: readonly ITest[] = [
             await app.Step("a tick tells the areas that are on from this one", null,
                 [() => HasTick("green_A_SheepBall"), false], [() => HasTick("1_1_grass_begin"), true]);
             await app.Detail("it looks different from one that is on", null, [() => {
-                const [own, other] = [kept(), Tile("1_1_grass_begin")()].map(tile =>
-                    tile === null ? "" : getComputedStyle(tile).color);
-                return own !== other;
+                const other = Found(Tile("1_1_grass_begin"), "the tile 1_1_grass_begin");
+                return getComputedStyle(Found(kept, "the kept tile")).color !== getComputedStyle(other).color;
             }, true]);
         },
     },
@@ -458,13 +455,13 @@ export const MemberTests: readonly ITest[] = [
             /** What the list shows of what the user did. */
             function ListState(): string {
                 return JSON.stringify([OpenGroups(), MemberSearch().value, ActiveFilters(),
-                    StateOf(Tool(".reverse-button")()), Math.round(Main().scrollTop)]);
+                    StateOf(InCategory(".reverse-button")()), Math.round(Main().scrollTop)]);
             }
 
             /** Arranges the list in its own way. */
             async function Arrange(group: string, value: string): Promise<string> {
                 await PressGroup(app, group);
-                await app.Click(Tool(".reverse-button"));
+                await app.Click(InCategory(".reverse-button"));
                 await ShowFilters(app);
                 await app.Click(FilterValue(value));
                 await Rest();
@@ -485,7 +482,7 @@ export const MemberTests: readonly ITest[] = [
             await app.Step("the characters again", () => OpenCategory(app, "PossiblePalSpawns"),
                 [ListState, characters]);
             await app.Step("another tab has lists of its own", async () => {
-                await app.Press("Control+t");
+                await OpenTabs(app, 1);
                 await OpenList(app);
             }, [ActiveFilters, ""], [OpenGroups, ""]);
             await app.Step("the first tab again", () => app.Click(() => Shown("[role=tab]")[0] ?? null),
@@ -537,7 +534,7 @@ export const MemberTests: readonly ITest[] = [
             await PressGroup(app, "SpawnPals");
             await app.Step("many tiles", null, [() => Tiles().length > 55, true]);
 
-            for (const [size, textSize] of [[[1280, 700], 16], [LeastWindow, 32]] as const) {
+            for (const [size, textSize] of [[[1280, 700], UsualTextSize], [LeastWindow, 32]] as const) {
                 await app.Resize(size[0], size[1]);
                 await app.SetTextSize(textSize);
                 const columns = Columns();
@@ -612,7 +609,8 @@ export const MemberTests: readonly ITest[] = [
         async Run(app) {
             /** Looks at the list in each window. */
             async function CheckWindows(list: string): Promise<void> {
-                for (const [size, textSize] of [[LeastWindow, 16], [[390, 844], 32], [[1280, 800], 16]] as const) {
+                for (const [size, textSize] of [[LeastWindow, UsualTextSize], [[390, 844], 32],
+                    [[1280, 800], UsualTextSize]] as const) {
                     await app.Resize(size[0], size[1]);
                     await app.SetTextSize(textSize);
                     await app.Detail(`${list} at ${String(size[0])}`, null, [LayoutFaults, ""], [HintFits, true]);
@@ -635,7 +633,7 @@ export const MemberTests: readonly ITest[] = [
                 await ShowFilters(app);
             }, [() => Tiles().length > 0, true]);
             await CheckWindows("the areas");
-            await app.ChooseLanguage("Deutsch");
+            await app.ChooseLanguage(MadeUpGerman);
             await app.Detail("the areas in another language", null, [LayoutFaults, ""], [HintFits, true]);
         },
     },
@@ -646,7 +644,7 @@ export const MemberTests: readonly ITest[] = [
         async Run(app) {
             await OpenList(app);
             await PressGroup(app, "SpawnPals");
-            await app.Step("the other language", () => app.ChooseLanguage("Deutsch"),
+            await app.Step("the other language", () => app.ChooseLanguage(MadeUpGerman),
                 [Titles, "[Lamball] | [Cattiva] | [Foxparks] | [Nox]"],
                 [() => Tiles()[0]?.querySelector("[lang]")?.getAttribute("lang"), "de"]);
             await app.Check();
@@ -682,15 +680,17 @@ export const MemberTests: readonly ITest[] = [
             }, [Count(".toast"), 0]);
             await app.Step("a group works without its list", () => app.Click(GroupSwitch("SpawnPals")),
                 [GroupState("SpawnPals"), "off"]);
-            await app.Step("the button opens Setup", () => app.Click(Tool(".game-note button")),
+            await app.Step("the button opens Setup", () => app.Click(InCategory(".game-note button")),
                 [() => Shown(".setup", Page()).length, 1]);
             await app.Step("the user chooses the files", async () => {
                 app.Host.GameData.Hold();
 
-                for (const [place, name] of ["Archive", "Mappings"].entries()) {
+                for (const name of ["Archive", "Mappings"]) {
                     app.Host.Dialogs.Plan(app.PathOf(name));
-                    await app.Click(() => Shown(".game-file", Page())[place]
-                        ?.querySelector<HTMLElement>(".framed-button") ?? null);
+                    await app.Click(() => Need(".framed-button", FileBox(name)));
+
+                    // The host opens one dialog at a time, and refuses the next one until this one has closed.
+                    await See(() => NeedAs(HTMLTextAreaElement, "textarea", FileBox(name)).value, app.PathOf(name));
                 }
             }, [() => app.Host.Dialogs.Asked.join(), "Choose Archive,Choose Mappings"]);
             await app.Step("the list while the app loads them", async () => {
@@ -699,7 +699,7 @@ export const MemberTests: readonly ITest[] = [
             }, [Note, Words("GameLoadingText")], [Count(".game-note button"), 0]);
             const tops = Tops();
             await app.Step("the loading ends", async () => {
-                for (let told = 0; told < 3; told++) {
+                for (let told = 0; told < _gameStates; told++) {
                     app.Host.GameData.Next();
                 }
 

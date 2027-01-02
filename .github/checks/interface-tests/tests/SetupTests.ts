@@ -1,58 +1,26 @@
-import { Contains, WindowBox } from "../page/Boxes.ts";
+import { LiesInWindow } from "../page/Boxes.ts";
 import { FingerFaults } from "../page/FingerFaults.ts";
-import { type ITest, WithContrast } from "../page/ITest.ts";
+import type { ITest } from "../page/ITest.ts";
 import { LayoutFaults, TextsOf } from "../page/LayoutFaults.ts";
 import { LeastWindow } from "../page/LeastWindow.ts";
-import { Focus, HasRing, Named, Need, Page, Plus, Shown, ShownAs, TextOf } from "../page/Looks.ts";
+import { Button, Count, Focus, HasRing, Need, Page, Plus, Shown, TextOf } from "../page/Looks.ts";
 import { Middle } from "../page/Points.ts";
-import { GamePaths, GameVersion, type TestApp } from "../page/TestApp.ts";
+import { ByMouse } from "../page/Press.ts";
+import { CutBoxes, FileBox, Labeled, OpenSetup, TypeBadFormat, TypeFormat } from "../page/SetupPage.ts";
+import { GamePaths, GameVersion } from "../page/TestApp.ts";
 import { Words } from "../page/Texts.ts";
 import { Rest } from "../page/Waiting.ts";
-
-/** Opens the page with Setup. */
-export async function OpenSetup(app: TestApp,
-    press = (target: () => HTMLElement | null) => app.Jump(target)): Promise<void> {
-    await app.Step("Setup", () => press(Named(Words("SettingsPageName"), "button")),
-        [() => Shown(".setup", Page()).length, 1]);
-}
-
-/** A look for the control with the label. */
-function Labeled(name: string): () => HTMLSelectElement | HTMLTextAreaElement | null {
-    return () => {
-        const control = Named(Words(name), "select, textarea")();
-        return control instanceof HTMLSelectElement || control instanceof HTMLTextAreaElement ? control : null;
-    };
-}
-
-/** Selects the text in the box of the date format. */
-function SelectFormat(): void {
-    const box = Labeled("FileDateFormatName")();
-
-    if (box instanceof HTMLTextAreaElement) {
-        box.select();
-    }
-}
+import { WithContrast } from "../page/WithContrast.ts";
 
 /** A look for the text in the control with the label. */
 function Value(name: string): () => string | undefined {
     return () => Labeled(name)()?.value;
 }
 
-/** The box of the game file. */
-function FileBox(name: string): HTMLElement {
-    return Need(`[data-game-file=${name}]`, Page());
-}
-
 /** How the box of the file looks: whether it glows and whether it has a dashed line, or lines in a contrast theme. */
 function BoxLook(name: string): string {
     const { boxShadow, outlineStyle } = getComputedStyle(FileBox(name));
     return `${boxShadow === "none" ? "" : "glow "}${outlineStyle}`;
-}
-
-/** The text boxes of the dates that hide a part of their text. */
-function CutBoxes(): string {
-    return ShownAs(HTMLTextAreaElement, ".dates textarea", Page()).filter(box =>
-        box.scrollWidth > box.clientWidth + 1 || box.scrollHeight > box.clientHeight + 1).map(box => box.value).join();
 }
 
 /** The words in the list of the letters that stand in two lines, and the number of its columns. */
@@ -66,18 +34,6 @@ function Letters(): string {
     }).map(([word]) => word));
     const columns = new Set([...list.querySelectorAll("dt, dd")].map(part => part.getBoundingClientRect().left)).size;
     return `${split.join()} ${String(columns)}${list.scrollWidth > list.clientWidth ? " too wide" : ""}`;
-}
-
-/** Types a date format that is not good. */
-export async function TypeBadFormat(app: TestApp,
-    press: (target: () => HTMLElement | null) => Promise<void>): Promise<void> {
-    await app.Step("a bad date format", async () => {
-        await press(Labeled("FileDateFormatName"));
-        SelectFormat();
-        await app.Type("HH:mm");
-        await app.Press("Enter");
-    }, [() => Shown(".dates .warning-button", Page()).length, 1]);
-    await app.Detail("the boxes of the dates show their whole texts", null, [CutBoxes, ""]);
 }
 
 /**
@@ -115,7 +71,7 @@ export const SetupTests: readonly ITest[] = [
         async Run(app) {
             const warning = Words("RefusedCharacterText", ":");
             await OpenSetup(app);
-            await TypeBadFormat(app, target => app.Click(target));
+            await TypeBadFormat(app, ByMouse(app));
 
             /** The button of the warning. */
             function WarningButton(): HTMLElement | null {
@@ -126,29 +82,25 @@ export const SetupTests: readonly ITest[] = [
                 [() => WarningButton()?.ariaLabel, warning]);
             await app.Step("the mouse opens the message", () => app.Hover(WarningButton),
                 [() => TextOf(Need(".warning-message")), warning],
-                [() => Contains(WindowBox(), Need(".warning-message").getBoundingClientRect()), true]);
+                [LiesInWindow(".warning-message"), true]);
             await app.Step("a press on the message leaves it open", async () => {
                 await app.Click(() => Need(".warning-message"));
                 await Rest();
-            }, [() => Shown(".warning-message").length, 1]);
+            }, [Count(".warning-message"), 1]);
             await app.Step("and closes it", () => app.Hover(Labeled("FileDateFormatName")),
-                [() => Shown(".warning-message").length, 0]);
+                [Count(".warning-message"), 0]);
             await app.Step("the Tab key opens it", async () => {
                 Labeled("FileDateFormatName")()?.focus();
                 await app.Press("Tab");
-            }, [Focus, warning], [HasRing, true], [() => Shown(".warning-message").length, 1]);
+            }, [Focus, warning], [HasRing, true], [Count(".warning-message"), 1]);
             await app.Step("the mouse comes and leaves", async () => {
                 await app.Hover(WarningButton);
                 await app.Hover(() => Shown(".dates h2", Page())[0] ?? null);
                 await Rest();
-            }, [Focus, warning], [() => Shown(".warning-message").length, 1]);
-            await app.Step("Escape closes it", () => app.Press("Escape"), [() => Shown(".warning-message").length, 0]);
-            await app.Step("a good format ends the warning", async () => {
-                await app.Click(Labeled("FileDateFormatName"));
-                SelectFormat();
-                await app.Type("yyyy MM");
-                await app.Press("Enter");
-            }, [Value("FileNameExampleName"), "2026 12.csv"], [() => Shown(".dates .warning-button").length, 0]);
+            }, [Focus, warning], [Count(".warning-message"), 1]);
+            await app.Step("Escape closes it", () => app.Press("Escape"), [Count(".warning-message"), 0]);
+            await app.Step("a good format ends the warning", () => TypeFormat(app, ByMouse(app), "yyyy MM"),
+                [Value("FileNameExampleName"), "2026 12.csv"], [Count(".dates .warning-button"), 0]);
         },
     },
     {
@@ -211,7 +163,7 @@ export const SetupTests: readonly ITest[] = [
             const plain = "none";
             const needed = hasContrast ? "solid" : "glow none";
             const held = hasContrast ? "dashed" : "glow dashed";
-            await app.Step("both boxes need a file at a first visit", null, [() => Shown(".setup").length, 1]);
+            await app.Step("both boxes need a file at a first visit", null, [Count(".setup"), 1]);
             await app.Detail("their looks", null, [() => BoxLook("Archive"), needed],
                 [() => BoxLook("Mappings"), needed]);
             await app.Detail("a file over the first box", () => app.Host.Drags.Move(Middle(FileBox("Archive"))),
@@ -259,7 +211,7 @@ export const SetupTests: readonly ITest[] = [
             const before = await Layouts();
             await app.Step("the archive is gone", async () => {
                 app.Host.Disk.Remove(GamePaths.Archive);
-                await app.Click(Named(Words("TestFilesButtonName"), "button"));
+                await app.Click(Button("TestFilesButtonName"));
             }, [() => Shown(".warning-button", FileBox("Archive")).length, 1]);
             const after = await Layouts();
             await app.Detail("the same places", null,
@@ -279,10 +231,10 @@ export const SetupTests: readonly ITest[] = [
         /** Points at the button of each file beside three messages. */
         async Run(app) {
             await app.Step("Setup shows with a message for each file", null, [() => Shown(".setup", Page()).length, 1],
-                [() => Shown(".toast").length, 2]);
+                [Count(".toast"), 2]);
             await app.Step("a third message", () => {
                 app.MeetError("A made-up error.");
-            }, [() => Shown(".toast").length, 3]);
+            }, [Count(".toast"), 3]);
 
             for (const file of ["Archive", "Mappings"]) {
                 await app.Hover(() => Shown(".framed-button", FileBox(file))[0] ?? null);
@@ -301,8 +253,7 @@ export const SetupTests: readonly ITest[] = [
         async Run(app) {
             await app.Step("the message", null,
                 [() => TextOf(Shown(".toast-title")[0]), Words("FilePermissionTitle")]);
-            await app.Detail("it fits into a phone", null,
-                [() => Contains(WindowBox(), Need(".toast").getBoundingClientRect()), true]);
+            await app.Detail("it fits into a phone", null, [LiesInWindow(".toast"), true]);
             await app.Check();
             await OpenSetup(app);
             await app.Step("the button", () => app.Click(() => Shown("button", Need(".files-status"))[0] ?? null),
