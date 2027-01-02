@@ -2,8 +2,7 @@
 # stands once, in PalworldRandomizer.Desktop/deny.toml, where cargo-deny reads it for the crates.
 source .github/checks/library_network.sh
 license_list=PalworldRandomizer.Desktop/deny.toml
-network_fault+="|code E5[0-9][0-9]|Connection refused|Connection reset|Name or service not known"
-network_fault+="|Resource temporarily unavailable|timed out|does not indicate success: 5"
+network_fault+="|$registry_fault|Name or service not known|Resource temporarily unavailable"
 
 # Prints the licenses on the list as a JSON array.
 allowed_licenses() {

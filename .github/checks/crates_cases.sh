@@ -1,7 +1,8 @@
-# Usage: bash .github/checks/crates_cases.sh, after the steps of the job that run cargo-shear, cargo-deny and
-# crate_faults.sh on the clean tree. Runs each of them as its step does once for each of its cases below, in
-# PalworldRandomizer.Desktop or the native part with the case planted, undoes the case with git and keeps each run's log
-# apart:
+# Usage: bash .github/checks/crates_cases.sh [download], first with download and then, after the steps of the job that
+# run cargo-shear, cargo-deny and crate_faults.sh on the clean tree, without it. download only fetches the crate that
+# the cases plant, as download.sh says, because the cases add it without the network. Without it, runs each of the
+# three as its step does once for each of its cases below, in PalworldRandomizer.Desktop or the native part with the
+# case planted, undoes the case with git and keeps each run's log apart:
 # - for cargo-shear, a crate that no Rust file names fails, and one that only code for another system names passes;
 # - for the licenses of cargo-deny, a crate under GPL-2.0-only fails, which the AGPL-3.0 of the project does not allow,
 #   and one under GPL-2.0-only or MIT passes;
@@ -12,18 +13,29 @@
 # exits 1 when there was one.
 set -uo pipefail
 cases_folder="$RUNNER_TEMP/crates-cases"
+faulty=rustc-serialize
+faulty_version=0.3.24
+
+if [[ "${1:-}" == download ]]; then
+    package=$(mktemp -d)
+    mkdir "$package/src"
+    touch "$package/src/lib.rs"
+    printf '%s\n' '[package]' 'name = "planted"' '[dependencies]' "$faulty = \"=$faulty_version\"" \
+        > "$package/Cargo.toml"
+    bash .github/checks/download.sh cargo fetch --manifest-path "$package/Cargo.toml"
+    exit
+fi
+
 source .github/checks/cases.sh
 cd PalworldRandomizer.Desktop
 planted=(Cargo.toml Cargo.lock deny.toml SystemDisk.rs)
-faulty=rustc-serialize
-faulty_version=0.3.24
 fault="Stack overflow in rustc_serialize when parsing deeply nested JSON"
 place="file=PalworldRandomizer.Desktop/Cargo.lock,title=Known fault in a crate"
 
 # Adds the crate that the arguments name to Cargo.toml, as cargo add takes them, and then to Cargo.lock. Records a
 # failure when Cargo cannot add it, because a case without its crate can still pass.
 add_crate() {
-    if ! cargo add "$@" || ! cargo update --workspace; then
+    if ! cargo add --offline "$@" || ! cargo update --offline --workspace; then
         fail "Cargo could not add $* for a case of $checked"
     fi
 }

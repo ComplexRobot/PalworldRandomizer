@@ -16,7 +16,8 @@
 - Spread window sizes, themes and languages over the tests, and do not repeat a test for each of them.
 - Every test runs on every change. In `.github/workflows/tests.yml`, start the name of a step that only gets the machine
     ready with `Prepare: `, put it before the first test of its job, and give the step and the job a time limit. When
-    such a step fails or the machine dies, the job starts again by itself.
+    such a step fails or the machine dies, the job starts again by itself. Download everything that a job needs in such
+    steps, and run NuGet, npm and Cargo there through `.github/checks/download.sh`.
 - Do not land your own pull request or ask the owner. A separate landing agent lands it.
 - Reference an issue as `Part of #N.`, with no closing keyword.
 - Give each bug and each feature request that you file one `priority:` label, by the descriptions of the labels. An

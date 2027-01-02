@@ -193,9 +193,6 @@ def speed_steps(app: str, packages: dict[str, str], runtime: dict[str, str]) -> 
 # The steps that start the app from the folder of a build, with the variable of the Python packages.
 def built_steps(packages: dict[str, str]) -> list[Step]:
     return [
-        Step("Install psutil from PyPI",
-            [PYTHON, "-m", "pip", "install", "--target", packages["PYTHONPATH"], "--constraint",
-            f"{CHECKS}/PythonPackages.txt", "psutil"], BUILT, systems=(WINDOWS,), is_download=True),
         Step("Start and end of the app that the build made", [PYTHON, "-B", f"{PLATFORM_TESTS}/live_built_app.py"],
             BUILT, systems=(WINDOWS,), environment={**packages,
             "DESKTOP_APP": ".build/Debug/PalworldRandomizer.Desktop/PalworldRandomizer.AppProcess.exe"}),

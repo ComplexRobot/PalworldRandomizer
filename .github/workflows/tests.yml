@@ -67,6 +67,15 @@ jobs:
         name: "Prepare: check out the change"
         timeout-minutes: 5
         uses: actions/checkout@v7
+      - name: "Prepare: download the packages of NuGet and npm and the crates"
+        timeout-minutes: 5
+        run: bash .github/checks/host_downloads.sh PalworldRandomizer.slnx -p:Configuration=Debug
+      - name: "Prepare: install psutil from PyPI"
+        timeout-minutes: 5
+        run: &pip python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        env:
+          PACKAGES: psutil
+          PYTHONPATH: .build/python-packages
       - name: Build
         run: bash .github/checks/build.sh
       - name: Start the desktop app as Visual Studio does
@@ -83,6 +92,9 @@ jobs:
     name: Tests of the generated files and the Rust host on Windows
     steps:
       - *checkout
+      - name: "Prepare: download the NuGet packages of the C# tests"
+        timeout-minutes: 5
+        run: bash .github/checks/download.sh dotnet restore .github/checks/csharp-tests -p:WithHost=false
       - name: C# tests of the generated files
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS generated-files
@@ -101,7 +113,7 @@ jobs:
         name: "Prepare: install the npm packages"
         timeout-minutes: 5
         working-directory: PalworldRandomizer.DomRenderer
-        run: npm ci --ignore-scripts --no-audit --no-fund
+        run: bash ../.github/checks/download.sh npm ci --ignore-scripts --no-audit --no-fund
       # Runs in PowerShell for the job on Windows, which takes this step over. A script in Git Bash can end in success
       # there before its first line ran.
       - &typescript-tests
@@ -147,6 +159,9 @@ jobs:
     steps:
       - *checkout
       - *npm-packages
+      - name: "Prepare: download the NuGet packages of the renderer"
+        timeout-minutes: 5
+        run: bash .github/checks/download.sh dotnet restore PalworldRandomizer.DomRenderer -p:Configuration=Debug
       - name: Compiler and lint of the TypeScript of the app
         shell: pwsh
         run: dotnet build PalworldRandomizer.DomRenderer -c Debug -tl:off -v:minimal
@@ -313,6 +328,9 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/desktop_crates.sh download .build/crates
         env: *token
+      - name: "Prepare: download the packages of NuGet and npm and the crates that are missing"
+        timeout-minutes: 5
+        run: bash .github/checks/host_downloads.sh PalworldRandomizer.Desktop -p:PublishProfile="$RUNNER_OS"
       - name: Lint the Rust code of the desktop app and ask its host
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS host
@@ -448,6 +466,11 @@ jobs:
         name: "Prepare: install the WebAssembly build tools"
         timeout-minutes: 5
         run: dotnet workload install wasm-tools --skip-manifest-update
+      - *npm-packages
+      - &browser-packages
+        name: "Prepare: download the NuGet packages of the browser app"
+        timeout-minutes: 5
+        run: bash .github/checks/download.sh dotnet restore PalworldRandomizer.Browser
       - &browser-publish
         name: Publish
         run: bash .github/checks/browser_publish.sh
@@ -482,6 +505,8 @@ jobs:
         run: bash .github/checks/base_app_download.sh browser-app .build/base-app
         env: *token
       - *webassembly-tools
+      - *npm-packages
+      - *browser-packages
       - *browser-publish
       - name: Provide the browser app to compare the start with
         run: bash .github/checks/browser_publish_base.sh .build/base .build/base-app
@@ -595,13 +620,16 @@ jobs:
       - *checkout
       - *browser-publication
       - *npm-packages
+      - name: "Prepare: install the packages of WebKit"
+        timeout-minutes: *linux-packages-minutes
+        if: matrix.browser == 'webkit'
+        run: bash .github/checks/webkit_packages.sh
       # The small Chromium without a window gives a page each permission, so the whole one runs here.
       - name: "Prepare: install the browser of Playwright"
-        timeout-minutes: 8
-        run: node "$PLAYWRIGHT" install --with-deps --no-shell "$BROWSER"
+        timeout-minutes: 7
+        run: bash .github/checks/install_browser.sh "$BROWSER" --no-shell
         env:
           BROWSER: ${{ matrix.browser }}
-          PLAYWRIGHT: PalworldRandomizer.DomRenderer/node_modules/playwright-core/cli.js
       - name: Host questions
         timeout-minutes: 15
         run: node .github/checks/host-questions/RunQuestions.ts "$BROWSER" python3
@@ -613,8 +641,11 @@ jobs:
     name: C# tests
     steps:
       - *checkout
+      - name: "Prepare: download the NuGet packages"
+        timeout-minutes: 5
+        run: bash .github/checks/csharp_tests_build.sh restore
       - name: Build
-        run: bash .github/checks/csharp_tests_build.sh
+        run: bash .github/checks/csharp_tests_build.sh publish
       - name: C# tests
         run: node .github/checks/logic-tests/CSharpTests.ts
   rust-tests:
@@ -636,6 +667,18 @@ jobs:
         with:
           tool: cargo-shear@1.14.1,cargo-deny@0.22.3
           fallback: none
+      - name: "Prepare: download the crates of the desktop app"
+        timeout-minutes: 5
+        working-directory: PalworldRandomizer.Desktop
+        run: &all-crates bash "$GITHUB_WORKSPACE/.github/checks/download.sh" cargo fetch --locked
+      - &download-native-crates
+        name: "Prepare: download the crates of the native part"
+        timeout-minutes: 5
+        working-directory: &native-part .github/checks/real-app-tests/native
+        run: *all-crates
+      - name: "Prepare: download the crate that the cases plant"
+        timeout-minutes: 5
+        run: bash .github/checks/crates_cases.sh download
       - name: Unused crates
         working-directory: PalworldRandomizer.Desktop
         run: cargo shear --locked --deny-warnings
@@ -649,7 +692,7 @@ jobs:
         run: bash ../.github/checks/crate_faults.sh
       - name: Unused crates of the native part
         if: ${{ !cancelled() }}
-        working-directory: &native-part .github/checks/real-app-tests/native
+        working-directory: *native-part
         run: cargo shear --locked --deny-warnings
       - name: Licenses of the crates of the native part
         if: ${{ !cancelled() }}
@@ -672,11 +715,7 @@ jobs:
         timeout-minutes: *linux-packages-minutes
         if: runner.os == 'Linux'
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
-      - &download-native-crates
-        name: "Prepare: download the crates of the native part"
-        timeout-minutes: 5
-        working-directory: *native-part
-        run: cargo fetch --locked
+      - *download-native-crates
       - name: Compile the native part
         run: bash .github/checks/real-app-tests/native_part.sh .build/native-part
       - name: Upload the native part for the tests
@@ -735,7 +774,7 @@ jobs:
         run: echo "PYTHONPATH=$RUNNER_TEMP/packages" >> "$GITHUB_ENV"
       - name: "Prepare: install the Python packages from PyPI"
         timeout-minutes: 5
-        run: &pip python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        run: *pip
         env:
           PACKAGES: EditorConfig PyYAML ruff tree-sitter tree-sitter-rust typos
       - &list-text-files
@@ -829,6 +868,10 @@ jobs:
         env:
           PACKAGES: EditorConfig
           PYTHONPATH: &packages ${{ runner.temp }}/packages
+      - *browser-packages
+      - name: "Prepare: download the NuGet packages of the other C# projects"
+        timeout-minutes: 5
+        run: bash .github/checks/download.sh dotnet restore .github/checks/csharp-tests
       - name: Format
         run: bash .github/checks/format.sh
       - name: Format passing and failing cases
@@ -843,6 +886,9 @@ jobs:
     steps:
       - *checkout
       - *list-text-files
+      - name: "Prepare: download the NuGet packages"
+        timeout-minutes: 5
+        run: bash .github/checks/download.sh bash .github/checks/csharp_restore.sh
       - name: C# rules
         run: bash .github/checks/csharp_rules.sh all
       - name: C# rules passing and failing cases
