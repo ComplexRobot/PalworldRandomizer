@@ -3,16 +3,19 @@
 //! page starts, and removes it.
 #![windows_subsystem = "windows"]
 
+mod CarriedFiles;
 mod DialogFolder;
 mod FileFault;
 mod FileType;
 mod HostLog;
+mod ICarriedFiles;
 mod IDisk;
 mod IFileChooser;
 mod IFileLook;
 mod INotice;
 mod IQuestion;
 mod ISplash;
+mod IWatchedPage;
 #[cfg(target_os = "linux")]
 mod Linux;
 #[cfg(not(target_os = "linux"))]
@@ -26,6 +29,7 @@ mod SurfaceSplash;
 mod SystemDisk;
 #[cfg(target_os = "macos")]
 mod TitleBar;
+mod WatchedPage;
 mod WebViewFolder;
 #[cfg(target_os = "windows")]
 mod Windows;
@@ -121,7 +125,7 @@ fn Start(app: &App) -> Result<(), Box<dyn Error>> {
         let window = OpenWindow(app, config, &Splash)?;
         let folder = WebViewFolder::FreeFolder(&SystemDisk::SystemDisk, &data.join(_webViewFolders))?;
         let hasWebView = tauri::webview_version().is_ok();
-        let watch = hasWebView.then(|| PageWatch::WatchPage(handle.clone(), Question));
+        let watch = hasWebView.then(|| WatchedPage::WatchPage(handle.clone(), Question));
 
         if let Err(failure) = OpenPage(&window, config, &folder) {
             watch.into_iter().for_each(|watch| handle.unlisten(watch));
@@ -156,8 +160,9 @@ fn StartOrTell(app: &App) {
 /// thread that is meant for waiting, because a virus scanner can hold the file for some seconds.
 #[tauri::command]
 async fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
+    let data = app.path().app_local_data_dir()?;
     let provided = spawn_blocking(move || {
-        ProgramFile::Provide(&app, &SystemDisk::SystemDisk).map_err(|failure| failure.to_string())
+        ProgramFile::Provide(&app, &SystemDisk::SystemDisk, &data).map_err(|failure| failure.to_string())
     });
     Ok(provided.await??)
 }
@@ -165,7 +170,9 @@ async fn ProvideProgram(app: AppHandle) -> Result<Vec<PathBuf>, InvokeError> {
 /// Removes that file, so that the next start writes it again. Logs why when that fails. The page calls this too.
 #[tauri::command(async)]
 fn RemoveProgram(app: AppHandle) {
-    if let Err(failure) = ProgramFile::Remove(&app, &SystemDisk::SystemDisk) {
+    let data = app.path().app_local_data_dir().map_err(Box::<dyn Error>::from);
+
+    if let Err(failure) = data.and_then(|data| ProgramFile::Remove(&app, &SystemDisk::SystemDisk, &data)) {
         error!("{failure}");
     }
 }
@@ -245,6 +252,6 @@ fn main() -> tauri::Result<()> {
             Ok(())
         });
     #[cfg(target_os = "macos")]
-    let app = app.on_web_content_process_terminate(PageWatch::LoadAgain);
+    let app = app.on_web_content_process_terminate(WatchedPage::LoadAgain);
     app.run(tauri::generate_context!())
 }

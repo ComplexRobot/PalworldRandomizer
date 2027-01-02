@@ -47,7 +47,7 @@ PROVIDE_BASE = "Provide the app to compare the start with"
 BASH = os.environ.get("BASH_PROGRAM", "bash")
 PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
 
-# The window manager of linux_session.sh under which the app asks its host and its start is compared.
+# The window manager of linux_session.sh, under which the app asks its host and its start is compared.
 XFWM4 = "xfwm4"
 
 # Turns the lint of the TypeScript files off, because the job build of tests.yml lints them.

@@ -1,31 +1,16 @@
+import { FieldsOf } from "../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import type { GameFileName } from "../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 import type { GameFileObstacle } from "../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileObstacle.js";
 import type { IGameFile } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IGameFile.js";
 import type { IGameFiles } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IGameFiles.js";
 import type { ISettingsStorage } from "../../../PalworldRandomizer.DomRenderer/UI/Host/ISettingsStorage.js";
+import { ChangedText, KeptSettings } from "../../../PalworldRandomizer.DomRenderer/UI/Settings/SavedSettings.ts";
 import type { MadeUpDialogs } from "./MadeUpDialogs.ts";
 import type { MadeUpDisk } from "./MadeUpDisk.ts";
 import { MadeUpFile, OwnFile } from "./MadeUpFile.ts";
 
 /** A path in quotation marks, as Windows copies it with "Copy as path". */
 const _quoted = /^"(.*)"$/;
-
-/** The number of spaces before each setting in the saved text. */
-const _indentation = 4;
-
-/** What the text of the settings holds, or nothing for a text that is no JSON object. */
-function SettingsIn(text: string | null): Readonly<Record<string, unknown>> {
-    try {
-        const saved: unknown = JSON.parse(text ?? "{}");
-        return typeof saved === "object" ? { ...saved } : {};
-    } catch (error: unknown) {
-        if (error instanceof SyntaxError) {
-            return {};
-        }
-
-        throw error;
-    }
-}
 
 /** The choice of the game files in the made-up desktop app, where each file is its path. */
 export class DesktopGameFiles implements IGameFiles {
@@ -63,15 +48,14 @@ export class DesktopGameFiles implements IGameFiles {
 
     /** The file whose path the settings hold, whether it is still there or not. */
     public async ReadKept(name: GameFileName): Promise<IGameFile | null> {
-        const path = SettingsIn(await this._settings.Read())[name];
+        const path = FieldsOf(KeptSettings(await this._settings.Read()))[name];
         return typeof path === "string" ? this.FileAt(path) : null;
     }
 
     /** Keeps the path of the file in the settings. */
     public async Keep(name: GameFileName, file: IGameFile | null): Promise<boolean> {
         const path = file === null ? undefined : OwnFile(file).Path;
-        await this._settings.Change(text =>
-            JSON.stringify({ ...SettingsIn(text), [name]: path }, null, _indentation));
+        await this._settings.Change(text => ChangedText(text, { [name]: path }));
         return true;
     }
 
@@ -88,9 +72,9 @@ export class DesktopGameFiles implements IGameFiles {
         return item === null ? "Missing" : item.Kind === "Folder" ? "Folder" : null;
     }
 
-    /** Opens the dialog. */
+    /** Opens the dialog, or gives null at once while it is open already. */
     public Choose(name: GameFileName, showsAllFiles: boolean): Promise<IGameFile | null> {
         const asked = `Choose ${name}${showsAllFiles ? " among all files" : ""}`;
-        return this._dialogs.Open(asked, path => this.FileAt(path));
+        return this._dialogs.OpenOnce(asked, path => this.FileAt(path));
     }
 }

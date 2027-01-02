@@ -45,6 +45,18 @@ await test("a second start without an answer is a failed try", () => {
     Assert.deepEqual(Of(tries, _start), [null, "crashed"]);
 });
 
+await test("a late failure of a start is a failed try of that start alone", () => {
+    const tries = TriesAfter([[_start, "a late error"], ["one", null]], [[_start, null], ["one", null]]);
+    Assert.deepEqual(Of(tries, _start), ["a late error", null]);
+    Assert.deepEqual(Of(tries, "one"), [null]);
+    Assert.equal(tries.NeedsStart, false);
+});
+
+await test("a question that a broken start did not get to has its first try in the next one", () => {
+    const tries = TriesAfter([[_start, "crashed"]], [[_start, null], ["one", null]]);
+    Assert.deepEqual(Of(tries, "one"), [null]);
+});
+
 await test("the starts end with the most tries", () => {
     const answers = [[_start, "crashed"]] as const;
     Assert.equal(TriesAfter(...Array.from({ length: MostTries - 1 }, () => answers)).NeedsStart, true);

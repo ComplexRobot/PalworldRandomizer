@@ -1,3 +1,4 @@
+import { IsText } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import type { IQuestion } from "./IQuestion.ts";
 import { IconNamesLeft } from "./GameDataQuestions.ts";
 import { AnswerOf, Until } from "./Waiting.ts";
@@ -5,10 +6,11 @@ import { AnswerOf, Until } from "./Waiting.ts";
 /** The milliseconds after which one of these answers is late. */
 const _limit = 2000;
 
-/** Whether the value is a text. */
-function IsText(value: unknown): value is string {
-    return typeof value === "string";
-}
+/** The milliseconds after which the start of .NET is late. */
+const _startLimit = 30_000;
+
+/** The name under which the first question leaves the states of the start of .NET. */
+const _dotNetStart = "start of .NET";
 
 /** The first question, which the host gets before its call of the UI ends. */
 export function PartsQuestion(): IQuestion {
@@ -34,7 +36,7 @@ export function EarlyStartQuestion(): IQuestion {
             host.DotNetStart?.Watch(state => {
                 kinds.push(state.Kind === "Failed" ? `${state.Kind} ${state.Reason}` : state.Kind);
             });
-            left.set("start of .NET", kinds);
+            left.set(_dotNetStart, kinds);
             return Promise.resolve([...kinds]);
         },
     };
@@ -45,17 +47,17 @@ export function DotNetQuestions(): readonly IQuestion[] {
     return [
         {
             Name: "DotNetStart: the states until .NET runs or fails",
-            Limit: 30_000,
+            Limit: _startLimit,
 
             /** Waits for the start. */
             async Ask({ Host: host, Left: left }) {
-                const kinds: unknown = left.get("start of .NET");
+                const kinds: unknown = left.get(_dotNetStart);
 
                 if (host.DotNetStart === null || !Array.isArray(kinds)) {
                     return null;
                 }
 
-                await Until(() => kinds.at(-1) !== "Starting");
+                await Until("another state than Starting", () => kinds.at(-1) !== "Starting", _startLimit);
                 return kinds.filter(IsText);
             },
         },

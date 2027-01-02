@@ -5,7 +5,11 @@ import type { IGameWords } from "../../../../PalworldRandomizer.DomRenderer/UI/H
 import type { IPicturedValue } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IPicturedValue.js";
 import type { MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 
-/** The element types of the made-up archive, in the order of the game. */
+/**
+ * The element types of the made-up archive, in the order of the game. They and the kinds of work stand in lists of C#,
+ * KnownElementTypes.cs and KnownWorkKinds.cs, which no script of the page can read. The question about the lists of the
+ * game fails when they differ from these.
+ */
 const _elements: readonly string[] =
     ["Normal", "Fire", "Water", "Leaf", "Electricity", "Ice", "Earth", "Dark", "Dragon"];
 
@@ -27,13 +31,14 @@ const _names: Readonly<Record<string, readonly [string | null, string | null]>> 
 };
 
 /** The name of the icon on the system, whose separator .NET puts into it. */
-function IconPath(system: MadeUpSystem, ...parts: readonly string[]): string {
+export function IconPath(system: MadeUpSystem, ...parts: readonly string[]): string {
     return parts.join(system === "Windows" ? "\\" : "/");
 }
 
-/** The names of the character at the place, by the languages. */
-function NamesAt(place: 0 | 1): ReadonlyMap<string, string | null> {
-    return new Map(Object.entries(_names).map(([language, names]) => [language, names[place]] as const));
+/** The names of the Pal or the human in the languages, or none in every one for null. */
+export function NamesAt(place: 0 | 1 | null): ReadonlyMap<string, string | null> {
+    return new Map(Object.entries(_names).map(([language, names]) =>
+        [language, place === null ? null : names[place]] as const));
 }
 
 /** The characters: a Pal and a human. */

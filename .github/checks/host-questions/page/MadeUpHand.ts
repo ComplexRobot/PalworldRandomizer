@@ -1,11 +1,16 @@
 import type { DotNetObstacle } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/DotNetObstacle.js";
 import type { DotNetStartFailure } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/DotNetStartFailure.js";
+import { ReleasedSettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Randomizer/RandomizerFiles.ts";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { MadeUpHost } from "../../made-up-host/MadeUpHost.ts";
 import type { MadeUpItem } from "../../made-up-host/MadeUpItem.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import { CanDo, type Deed } from "../Deed.ts";
+import { PointerPlace } from "../PointerPlace.ts";
+import { FileNames, GameFileKinds, KeptFileNames, OtherFiles } from "../QuestionFileNames.ts";
 import type { Situation } from "../Situation.ts";
 import type { IHand } from "./IHand.ts";
+import { KindsGame } from "./KindsGame.ts";
 import { QuestionGame, QuestionIcons } from "./QuestionGame.ts";
 
 /** The folder of the files on the made-up disk. */
@@ -14,33 +19,25 @@ const _folder = "/questions/";
 /** The version of the game in the made-up archives, which GAME_VERSION in made_up_game_files.py holds too. */
 const _gameVersion = "1.2.3.4";
 
-/** The name of the file with the settings of the app. */
-const _settingsName = "Setup.json";
-
-/** The place of the pointer during a drag. */
-const _place = { Left: 200, Top: 200 } as const;
-
 /** What lies in the folder of the questions, as QuestionFiles.ts writes it for the real hosts. */
 function QuestionDisk(system: MadeUpSystem): Readonly<Record<string, MadeUpItem>> {
     const archive: MadeUpItem = {
         Kind: "Archive", GameVersion: _gameVersion, Game: QuestionGame(system), Icons: QuestionIcons(system),
     };
-    const items: Readonly<Record<string, MadeUpItem>> = {
-        "Archive.pak": archive,
-        "Gone.pak": archive,
-        "Kept.pak": archive,
-        "Kept.usmap": { Kind: "Mappings", IsOld: false },
-        "NoCages.pak": { ...archive, Game: null },
-        "Mappings.usmap": { Kind: "Mappings", IsOld: false },
-        "Old.usmap": { Kind: "Mappings", IsOld: true },
-        "Other.pak": { Kind: "Other" },
-        "Replace.pak": { Kind: "Other" },
-        "Remove.pak": { Kind: "Other" },
-        "Unseen.pak": { Kind: "Other" },
-        "Folder.pak": { Kind: "Folder" },
-        "Locked.pak": { Kind: "Locked" },
+    const items: Readonly<Record<keyof typeof GameFileKinds, MadeUpItem>> = {
+        Archive: archive,
+        Kinds: { ...archive, Game: KindsGame(system) },
+        NoCages: { ...archive, Game: null },
+        Mappings: { Kind: "Mappings", IsOld: false },
+        OldMappings: { Kind: "Mappings", IsOld: true },
     };
-    return Object.fromEntries(Object.entries(items).map(([name, item]) => [`${_folder}${name}`, item] as const));
+    const kinds = ["Archive", "Kinds", "NoCages", "Mappings", "OldMappings"] as const;
+    const files: readonly (readonly [string, MadeUpItem])[] = [
+        ...kinds.flatMap(kind => GameFileKinds[kind].map(name => [name, items[kind]] as const)),
+        ...OtherFiles.map(name => [name, { Kind: name === FileNames.Locked ? "Locked" : "Other" }] as const),
+        [FileNames.Folder, { Kind: "Folder" }],
+    ];
+    return Object.fromEntries(files.map(([name, item]) => [`${_folder}${name}`, item] as const));
 }
 
 /** Why .NET cannot run in the situation. */
@@ -53,12 +50,14 @@ const _failures: Readonly<Partial<Record<Situation, DotNetStartFailure>>> =
 
 /** The made-up host as it stands before the questions, with .NET still to come where it can run. */
 export function NewQuestionHost(system: MadeUpSystem, situation: Situation): MadeUpHost {
-    const kept = { Archive: `${_folder}Kept.pak`, Mappings: `${_folder}Kept.usmap` };
+    const kept = { Archive: `${_folder}${KeptFileNames.Archive}`, Mappings: `${_folder}${KeptFileNames.Mappings}` };
     const isFirst = situation === "FirstStart";
     return new MadeUpHost({
         System: system, DotNet: _obstacles[situation] ?? "Starting", Disk: QuestionDisk(system),
-        SettingsFiles: isFirst ? {} : { [_settingsName]: JSON.stringify(kept), "AutoSavedTemplate.json": "{}" },
+        SettingsFiles: isFirst ? {} : { [SettingsName]: JSON.stringify(kept), [ReleasedSettingsName]: "{}" },
         KeptFiles: system === "Chromium" && situation === "Usual" ? kept : {},
+        // The only request that needs a click comes before the first one of the page.
+        IsClicked: () => false,
     });
 }
 
@@ -126,11 +125,11 @@ export class MadeUpHand implements IHand {
                 disk.Remove(`${_folder}${deed.File}`);
                 break;
             case "Drag":
-                drags.Move(_place);
+                drags.Move(PointerPlace);
                 break;
             case "Drop":
-                drags.Move(_place);
-                drags.Drop(_place, deed.Files.map(name => `${_folder}${name}`));
+                drags.Move(PointerPlace);
+                drags.Drop(PointerPlace, deed.Files.map(name => `${_folder}${name}`));
                 break;
             case "Leave":
                 drags.Leave();

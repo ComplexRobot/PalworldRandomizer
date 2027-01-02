@@ -1,4 +1,7 @@
+import type { IGameLists } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IGameLists.js";
 import type { IUIHost } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IUIHost.js";
+import { IsObject } from "./IsObject.ts";
+import { ListKinds } from "./ListKinds.ts";
 
 /** Takes the kind of an answer, such as GameFiles.Check gives Missing. */
 type Note = (kind: string) => void;
@@ -9,12 +12,12 @@ const _fixedTexts: readonly string[] = ["GameFiles.Check"];
 /** The fields whose text is one of a fixed set. */
 const _fixedFields: readonly string[] = ["Archive", "Kind", "Mappings", "Obstacle", "Reason"];
 
-/** The fields that an answer has in any case and in which no two kinds of it differ. */
+/** The fields that an answer has in any case. ListKinds tells the kinds of the lists. */
 const _plainFields: readonly string[] = ["Files", "Lists", "Place"];
 
-/** Whether the value is an object, so that its fields can be read. */
-function IsObject(value: unknown): value is Readonly<Record<string, unknown>> {
-    return typeof value === "object" && value !== null;
+/** Whether the state of a request has the lists of a loaded game. */
+function HasLists(state: unknown): state is { readonly Lists: IGameLists } {
+    return IsObject(state) && IsObject(state.Lists);
 }
 
 /** Whether the value is a function. */
@@ -61,6 +64,12 @@ function RecordCallback(member: string, callback: (...given: readonly unknown[])
     return (...given: readonly unknown[]): unknown => {
         given.forEach(value => {
             note(`${member} tells ${KindOf(member, value)}`);
+
+            if (HasLists(value)) {
+                ListKinds(value.Lists).forEach(kind => {
+                    note(`${member} lists ${kind}`);
+                });
+            }
         });
         return callback(...given);
     };

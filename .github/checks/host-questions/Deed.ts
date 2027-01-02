@@ -1,8 +1,6 @@
 import type { FileAccess } from "../made-up-host/FileAccess.ts";
 import { IsDesktop, type MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
-
-/** The name of the folder in the place of a game file. */
-export const QuestionFolder = "Folder.pak";
+import { FileNames } from "./QuestionFileNames.ts";
 
 /** Something that the user or the system does during the questions. A file is its name in the folder of the files. */
 export type Deed = {
@@ -59,7 +57,7 @@ export function CanDo(system: MadeUpSystem, deed: Deed): boolean {
         case "Drag":
         case "Drop":
             // Without a user, only Chromium gets a folder in a drop.
-            return (system !== "Firefox" && system !== "Safari") || !deed.Files.includes(QuestionFolder);
+            return (system !== "Firefox" && system !== "Safari") || !deed.Files.includes(FileNames.Folder);
         case "Leave":
         case "Remove":
         case "Replace":

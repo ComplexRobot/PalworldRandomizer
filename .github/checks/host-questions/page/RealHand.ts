@@ -1,21 +1,15 @@
 import { emit } from "@tauri-apps/api/event";
 import { CanDo, type Deed } from "../Deed.ts";
 import type { IQuestionStart } from "../IQuestionStart.ts";
+import { PointerPlace } from "../PointerPlace.ts";
+import { IsTextList } from "../ReadMessage.ts";
 import type { IDriverLink } from "./IDriverLink.ts";
 import type { IHand } from "./IHand.ts";
 
-/** The place of the pointer during a drag over the desktop app. */
-const _place = { Left: 200, Top: 200 } as const;
-
 /** What Tauri tells about a drag at the place, with the paths of the files, or null for a move. */
 function DragAt(paths: readonly string[] | null): unknown {
-    const position = Object.fromEntries([["x", _place.Left], ["y", _place.Top]]);
+    const position = Object.fromEntries([["x", PointerPlace.Left], ["y", PointerPlace.Top]]);
     return Object.fromEntries([...paths === null ? [] : [["paths", paths] as const], ["position", position] as const]);
-}
-
-/** Whether the value is a list of texts. */
-function IsTextList(value: unknown): value is readonly string[] {
-    return Array.isArray(value) && value.every(item => typeof item === "string");
 }
 
 /**
@@ -80,7 +74,7 @@ export class RealHand implements IHand {
             setTimeout(resolve);
         });
         document.body.dispatchEvent(new DragEvent("dragover",
-            { bubbles: true, cancelable: true, clientX: _place.Left, clientY: _place.Top }));
+            { bubbles: true, cancelable: true, clientX: PointerPlace.Left, clientY: PointerPlace.Top }));
 
         if (deed.Kind === "Drop") {
             await emit("tauri://drag-drop", DragAt(paths));

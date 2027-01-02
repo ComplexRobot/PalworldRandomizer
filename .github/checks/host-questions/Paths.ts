@@ -17,8 +17,8 @@ export const CargoFolder =
 /** The script that writes the made-up game files into a folder. */
 export const GameFileScript = Path.join(import.meta.dirname, "../made_up_game_files.py");
 
-/** The folder with what the questions need: the app that gets them, or their script, and their files. */
-export const QuestionFolderPath = Path.join(_repo, ".build/host-questions");
+/** The folder in which the questions build and write everything: the app that asks, or its script, and the files. */
+export const WorkFolder = Path.join(_repo, ".build/host-questions");
 
 /** The folder of the page of the published browser version. */
 export const BrowserPageFolder = Path.join(_repo, ".publish/Browser/wwwroot");

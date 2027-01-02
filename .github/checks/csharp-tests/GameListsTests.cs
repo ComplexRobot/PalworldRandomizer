@@ -156,7 +156,7 @@ public sealed class GameListsTests : GameAreaTests {
     [Test]
     public void IconsHaveTheNamesOfTheStore() {
         GameLists lists = new(LoadArchive(MadeUpGameFiles.Archive));
-        FileIconStore store = new(Files.PathOf(IconFolder));
+        FileIconStore store = new(PathOf(IconFolder));
         Assert.That(lists.Characters[0].Icon, Is.EqualTo(Path.Combine("PalIcon", "T_MadeUpPal.png")));
         Assert.That(lists.Characters.Select(character => character.Icon), Is.All.Matches<string>(store.Exists));
     }

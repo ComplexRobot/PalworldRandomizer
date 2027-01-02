@@ -12,6 +12,8 @@
             "playwright-core": ["../../PalworldRandomizer.DomRenderer/node_modules/playwright-core/index.d.ts"]
         }
     },
-    "include": ["**/*.ts", "../../PalworldRandomizer.DomRenderer/UI/Texts/LanguageFile.d.ts"],
-    "exclude": ["**/node_modules"]
+    "include": [
+        "**/*.ts", "../../PalworldRandomizer.DomRenderer/TestRunner/GlobalJsdom.d.ts",
+        "../../PalworldRandomizer.DomRenderer/UI/Texts/LanguageFile.d.ts"
+    ]
 }

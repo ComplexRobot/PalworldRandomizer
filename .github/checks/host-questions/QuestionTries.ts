@@ -3,9 +3,6 @@ import { MostTries } from "../test-report/MostTries.ts";
 
 /** The tries of all questions of one situation. Each start of the app is a try of the questions that are still open. */
 export class QuestionTries {
-    /** The name of the start itself, whose failure leaves every question open. */
-    private readonly _start: string;
-
     /** The tries of each question by its name. */
     private readonly _tries = new Map<string, (string | null)[]>();
 
@@ -15,9 +12,8 @@ export class QuestionTries {
     /** The number of the starts so far. */
     private _starts = 0;
 
-    /** Takes the name of the start itself. */
+    /** Takes the name of the start itself, which is open until a start is in order. */
     public constructor(start: string) {
-        this._start = start;
         this._open = new Set([start]);
     }
 
@@ -32,30 +28,19 @@ export class QuestionTries {
     }
 
     /**
-     * Notes what is wrong with each answer of a start, or null for a right one. Counts a wrong answer to a question
-     * that was right before too, and fails an open question that the start brought no answer to.
+     * Notes what is wrong with each answer of a start, or null for a right one. A question that was right before gets
+     * another try only for a wrong answer, and an open one that the start brought no answer to fails.
      */
     public Note(answers: ReadonlyMap<string, string | null>): void {
-        const isFirst = this._open.has(this._start);
-        const wrong = new Set<string>();
+        const missing = [...this._open].filter(name => !answers.has(name))
+            .map(name => [name, "This start brought no answer."] as const);
+        const tried = [...answers, ...missing];
         this._starts++;
-
-        for (const [name, problem] of answers) {
-            if (isFirst || this._open.has(name) || problem !== null) {
+        tried.filter(([name, problem]) => !this._tries.has(name) || this._open.has(name) || problem !== null)
+            .forEach(([name, problem]) => {
                 this.Add(name, problem);
-            }
-
-            if (problem !== null) {
-                wrong.add(name);
-            }
-        }
-
-        for (const name of [...this._open].filter(open => !answers.has(open))) {
-            this.Add(name, "This start brought no answer.");
-            wrong.add(name);
-        }
-
-        this._open = wrong;
+            });
+        this._open = new Set(tried.filter(([, problem]) => problem !== null).map(([name]) => name));
     }
 
     /** Adds a try of the question. */

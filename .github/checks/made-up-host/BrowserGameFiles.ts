@@ -3,15 +3,17 @@ import type { GameFileObstacle } from "../../../PalworldRandomizer.DomRenderer/U
 import type { IFileFailure } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IFileFailure.js";
 import type { IGameFile } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IGameFile.js";
 import type { IGameFiles } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IGameFiles.js";
-import type { KeptFiles } from "./KeptFiles.ts";
+import type { IMadeUpStart } from "./IMadeUpStart.ts";
 import type { MadeUpDialogs } from "./MadeUpDialogs.ts";
 import type { MadeUpDisk } from "./MadeUpDisk.ts";
 import { MadeUpFile, OwnFile } from "./MadeUpFile.ts";
+import { IsReadable } from "./MadeUpItem.ts";
 import type { MadeUpSystem } from "./MadeUpSystem.ts";
+import { NameAtEnd } from "./NameAtEnd.ts";
 
 /** The file at the path as a page knows it: its name alone. */
 function NamedFile(path: string, canBeKept: boolean): MadeUpFile {
-    return new MadeUpFile(path.replace(/^.*[\\/]/, ""), path, canBeKept);
+    return new MadeUpFile(NameAtEnd(path), path, canBeKept);
 }
 
 /** The choice of the game files in the made-up browser version. Chromium alone can remember a file. */
@@ -46,15 +48,20 @@ export class BrowserGameFiles implements IGameFiles {
     /** The paths of the files of an earlier visit that the user has not let the page read on this one. */
     private readonly _forbidden: Set<string>;
 
-    /** Takes the browser, the disk, the dialogs and what the browser remembers. */
-    public constructor(system: MadeUpSystem, disk: MadeUpDisk, dialogs: MadeUpDialogs, kept: KeptFiles) {
+    /** Whether the user clicked just now. */
+    private readonly _isClicked: () => boolean;
+
+    /** Takes the disk, the dialogs and what the app finds at its start: the browser and what that remembers. */
+    public constructor(disk: MadeUpDisk, dialogs: MadeUpDialogs, start: IMadeUpStart) {
+        const { System: system, KeptFiles: kept = {}, IsPermitted: isPermitted = false } = start;
         const canKeep = system === "Chromium";
         this._system = system;
         this._canKeep = canKeep;
         this._disk = disk;
         this._dialogs = dialogs;
         this._kept = new Map(Object.entries(kept));
-        this._forbidden = new Set(this._kept.values());
+        this._forbidden = new Set(isPermitted ? [] : this._kept.values());
+        this._isClicked = start.IsClicked ?? (() => navigator.userActivation.isActive);
         this.ChooseUnkept = canKeep
             ? name => this._dialogs.Open(`ChooseUnkept ${name}`, path => this.PickedFile(path, false)) : null;
         this.AskPermission = canKeep ? files => this.Permit(files) : null;
@@ -71,15 +78,14 @@ export class BrowserGameFiles implements IGameFiles {
 
     /** The file at the path as a drop gives it to the page: without a handle when that cannot read the file. */
     public DroppedFile(path: string): MadeUpFile {
-        const kind = this._disk.ItemAt(path)?.Kind;
-        return this.PickedFile(path, this._canKeep && kind !== undefined && kind !== "Locked" && kind !== "Folder");
+        return this.PickedFile(path, this._canKeep && IsReadable(this._disk.ItemAt(path)));
     }
 
     /** Whether the page can open the file. The browser gives the page one without a handle in any case. */
     public CanOpen(file: MadeUpFile): boolean {
-        const kind = this._disk.ItemAt(file.Path)?.Kind;
-        return kind !== "Folder"
-            && (!file.CanBeKept || (kind !== undefined && kind !== "Locked" && !this._forbidden.has(file.Path)));
+        const item = this._disk.ItemAt(file.Path);
+        return item?.Kind !== "Folder"
+            && (!file.CanBeKept || (IsReadable(item) && !this._forbidden.has(file.Path)));
     }
 
     /** The file that the browser remembers for the name, or null. */
@@ -110,21 +116,24 @@ export class BrowserGameFiles implements IGameFiles {
         const obstacle = this.ObstacleOf(own);
 
         if (obstacle === null) {
-            own.FirstLook ??= this._disk.ItemAt(own.Path);
+            own.Look(this._disk.ItemAt(own.Path));
         }
 
         return obstacle;
     }
 
-    /** Opens the dialog whose files the browser remembers, or the ordinary one where it has none. */
+    /**
+     * Opens the dialog whose files the browser remembers, or gives null at once while it is open already. Firefox and
+     * Safari have the ordinary dialog alone, and open it once more.
+     */
     public Choose(name: GameFileName): Promise<IGameFile | null> {
-        return this._dialogs.Open(`Choose ${name}`, path => this.PickedFile(path));
+        return this._dialogs[this._canKeep ? "OpenOnce" : "Open"](`Choose ${name}`, path => this.PickedFile(path));
     }
 
     /** Why the page cannot read the file, or null when it can. */
     private ObstacleOf(file: MadeUpFile): GameFileObstacle | IFileFailure | null {
         const item = this._disk.ItemAt(file.Path);
-        const hasChanged = !file.CanBeKept && file.FirstLook !== null && file.FirstLook !== item;
+        const hasChanged = !file.CanBeKept && file.HasChanged(item);
 
         if (item?.Kind === "Folder") {
             return "Folder";
@@ -148,11 +157,27 @@ export class BrowserGameFiles implements IGameFiles {
         return hasChanged ? "Changed" : null;
     }
 
-    /** Has the user give the page the permission to read the files. */
+    /**
+     * Has the browser ask the user for the permission to read those of the files that need it. Rejects without a click,
+     * because the browser then does not ask.
+     */
     private async Permit(files: readonly IGameFile[]): Promise<void> {
+        const asked = files.map(OwnFile).filter(file => file.CanBeKept && this._forbidden.has(file.Path));
+        const isClicked = this._isClicked();
         await Promise.resolve();
-        files.forEach(file => {
-            this._forbidden.delete(OwnFile(file).Path);
-        });
+
+        if (asked.length === 0) {
+            return;
+        }
+
+        if (!isClicked) {
+            throw new DOMException("The browser asks for a permission only after a click (made up).", "SecurityError");
+        }
+
+        if (this._dialogs.AskPermission()) {
+            asked.forEach(file => {
+                this._forbidden.delete(file.Path);
+            });
+        }
     }
 }

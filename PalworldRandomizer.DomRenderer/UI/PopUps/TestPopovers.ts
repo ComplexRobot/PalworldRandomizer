@@ -40,12 +40,16 @@ function SetOpen(popover: HTMLElement, open: boolean): void {
 export function AddPopovers(): void {
     Object.defineProperties(HTMLElement.prototype, {
         hidePopover: {
+            configurable: true,
+
             /** Closes the popover. */
             value(this: HTMLElement): void {
                 SetOpen(this, false);
             },
         },
         togglePopover: {
+            configurable: true,
+
             /** Opens the closed popover or closes the open one, and tells whether it is open then. */
             value(this: HTMLElement): boolean {
                 SetOpen(this, !IsOpen(this));

@@ -29,3 +29,11 @@ export type MadeUpItem = {
     /** Whether it lacks what the archive needs, as after an update of the game. */
     readonly IsOld: boolean;
 };
+
+/** An item that a program can open and read. */
+type ReadableItem = Exclude<MadeUpItem, { readonly Kind: "Folder" | "Locked" }>;
+
+/** Whether the item is a file that the system lets the app read. */
+export function IsReadable(item: MadeUpItem | null): item is ReadableItem {
+    return item !== null && item.Kind !== "Folder" && item.Kind !== "Locked";
+}

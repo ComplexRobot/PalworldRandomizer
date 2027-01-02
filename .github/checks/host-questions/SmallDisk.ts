@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { closeSync, openSync, rmSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import Path from "node:path";
@@ -20,9 +20,14 @@ export class SmallDisk {
     /** The folder. */
     private readonly _folder: string;
 
-    /** Mounts the disk at the folder, which has to be there. */
+    /** Mounts the disk at the folder, which has to be there, in the place of one that a crashed driver left. */
     public constructor(folder: string) {
         this._folder = folder;
+
+        while (spawnSync("mountpoint", ["-q", folder]).status === 0) {
+            this.Unmount();
+        }
+
         execFileSync("sudo", ["mount", "-t", "tmpfs", "-o", `size=${_size},mode=700,uid=${String(userInfo().uid)}`,
             "tmpfs", folder]);
     }

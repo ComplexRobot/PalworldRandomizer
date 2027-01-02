@@ -6,27 +6,17 @@ const _answer = "\"event\":\"PageAnswered\"";
 /** The answer that gets lost. The first one tells the host that the UI shows. */
 const _lost = 2;
 
-/** What the web view does with the page of a real host, noted from the start of the questions. */
+/** What the web view does with the page of a real host. */
 export class PageNotes {
     /** The toasts that the host shows. */
     public readonly Toasts = new NotedToasts();
 
-    /** What the policy of the page blocked: each directive with the kind of the address. */
-    private readonly _blocked: string[] = [];
-
     /** The number of the answers of the page to the host. */
     private _answers = 0;
 
-    /** Notes each thing that the policy blocks from now on. */
-    public constructor() {
-        addEventListener("securitypolicyviolation", event => {
-            this._blocked.push(`${event.effectiveDirective} ${event.blockedURI}`);
-        });
-    }
-
-    /** What the policy blocked, in alphabetical order. */
+    /** What the policy blocked since the start of the page, in alphabetical order. */
     public get Blocked(): readonly string[] {
-        return this._blocked.toSorted();
+        return (window.BlockedByPolicy ?? []).toSorted();
     }
 
     /** Whether the page has answered the host again after the lost answer. */

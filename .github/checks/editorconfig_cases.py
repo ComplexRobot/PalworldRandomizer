@@ -10,11 +10,11 @@ import sys
 import rust_format
 import text_settings
 from editorconfig_settings import CONFIG
-from file_kinds import CSHARP_FILE, DESKTOP_HOST, MARKDOWN_FILE
+from file_kinds import CSHARP_FILE, MARKDOWN_FILE
 from planted_cases import RUST_FILE, Case, append, clean_tree, prepend, python_command, replace, run_cases
 from report import fail
 
-RUSTFMT_CONFIG = f"{DESKTOP_HOST}/rustfmt.toml"
+RUSTFMT_CONFIG = "rustfmt.toml"
 LIMIT = 120
 CSHARP_NEWLINE = "# New line preferences\ninsert_final_newline = false\n"
 RUST_NEWLINE = "[*.rs]\ninsert_final_newline = false\n"

@@ -21,6 +21,15 @@ export interface IMadeUpStart {
     readonly KeptFiles?: KeptFiles;
 
     /**
+     * Whether the user let Chromium read these files on every visit. Otherwise the page has to ask for the permission
+     * during a click.
+     */
+    readonly IsPermitted?: boolean;
+
+    /** Whether the user clicked just now. The browser that shows the page tells it unless a test does. */
+    readonly IsClicked?: () => boolean;
+
+    /**
      * Whether .NET runs at once, starts and waits for a call of the test, or cannot run in the browser for a reason.
      * It runs at once unless a test says otherwise.
      */

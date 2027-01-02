@@ -1,5 +1,7 @@
 import { Watchers } from "../../../PalworldRandomizer.DomRenderer/Renderer/Watchers.ts";
+import { IsInClickReach } from "../../../PalworldRandomizer.DomRenderer/Tauri/WindowDrag.ts";
 import type { IHostWindow } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IHostWindow.js";
+import { ClosePopUps } from "../../../PalworldRandomizer.DomRenderer/UI/PopUps/ClosePopUps.ts";
 import type { MadeUpSystem } from "./MadeUpSystem.ts";
 
 /** The window of the made-up desktop app, whose changes a test brings about as the user and the system do. */
@@ -19,17 +21,11 @@ export class MadeUpWindow implements IHostWindow {
     /** Take whether the window is maximized. */
     private readonly _maximized = new Watchers<boolean>();
 
-    /** Take whether the window is in full screen. */
-    private readonly _fullScreen = new Watchers<boolean>();
-
     /** Whether the window is maximized. */
     private _isMaximized = false;
 
-    /** Whether the window is in full screen. */
-    private _isFullScreen = false;
-
-    /** Whether the UI got a press that was to move the window. */
-    private _wasPressed = false;
+    /** The last press that was to move the window. */
+    private _lastPress: MouseEvent | null = null;
 
     /** Opens a window as the system has it. */
     public constructor(system: MadeUpSystem) {
@@ -64,9 +60,9 @@ export class MadeUpWindow implements IHostWindow {
         this._asked.push("Close");
     }
 
-    /** Tells whether the window is in full screen, after the call and after each change, on a Mac alone. */
+    /** Tells after the call that the window is not in full screen, on a Mac alone. */
     public WatchFullScreen(changed: (isFullScreen: boolean) => void): () => void {
-        return this._hasFullScreen ? MadeUpWindow.Follow(this._fullScreen, () => this._isFullScreen, changed)
+        return this._hasFullScreen ? MadeUpWindow.Follow(new Watchers(), () => false, changed)
             : () => undefined;
     }
 
@@ -75,12 +71,16 @@ export class MadeUpWindow implements IHostWindow {
         return MadeUpWindow.Follow(this._maximized, () => this._isMaximized, changed);
     }
 
-    /** Notes the move, or maximizes the window or brings it back for the second press of a double click. */
+    /**
+     * Closes each open list and notes the move. Maximizes the window or brings it back instead for the second press of
+     * a double click, which has to be near the first.
+     */
     public StartMove(press: MouseEvent): void {
-        const isSecond = this._wasPressed && press.detail % 2 === 0;
-        this._wasPressed = true;
+        const last = this._lastPress;
+        this._lastPress = press;
+        ClosePopUps();
 
-        if (isSecond) {
+        if (last !== null && press.detail % 2 === 0 && IsInClickReach(last, press)) {
             this.ToggleMaximized();
         } else {
             this._asked.push("StartMove");
@@ -92,18 +92,6 @@ export class MadeUpWindow implements IHostWindow {
         this._isMaximized = isMaximized;
         queueMicrotask(() => {
             this._maximized.Tell(this._isMaximized);
-        });
-    }
-
-    /** Brings the window into full screen or out of it, as the user does by the system. */
-    public SetFullScreen(isFullScreen: boolean): void {
-        if (!this._hasFullScreen) {
-            throw new Error("Only the window on a Mac has a full screen.");
-        }
-
-        this._isFullScreen = isFullScreen;
-        queueMicrotask(() => {
-            this._fullScreen.Tell(this._isFullScreen);
         });
     }
 

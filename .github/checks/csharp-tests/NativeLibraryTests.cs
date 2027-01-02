@@ -1,6 +1,5 @@
 using System.Text.Json;
 using NUnit.Framework;
-using PalworldRandomizer.Desktop;
 
 namespace CSharpTests;
 
@@ -16,8 +15,7 @@ public sealed class NativeLibraryTests {
     /// </summary>
     [Test]
     public void OnlyBlake3BringsANativeLibrary() {
-        string list = Path.ChangeExtension(typeof(InstalledDotNets).Assembly.Location, ".deps.json");
-        using var dependencies = JsonDocument.Parse(File.ReadAllText(list));
+        using var dependencies = JsonDocument.Parse(File.ReadAllText(BuildPath.Of("PackageList")));
         IEnumerable<string> packages = dependencies.RootElement.GetProperty("targets").EnumerateObject()
             .SelectMany(target => target.Value.EnumerateObject())
             .Where(package => BringsNativeLibrary(package.Value))

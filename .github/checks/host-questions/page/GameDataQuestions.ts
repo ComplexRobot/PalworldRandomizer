@@ -2,12 +2,16 @@ import type { GameDataState } from "../../../../PalworldRandomizer.DomRenderer/U
 import type { IGameCharacter } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IGameCharacter.js";
 import type { IGameFile } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IGameFile.js";
 import type { IGameLists } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IGameLists.js";
+import { FileNames } from "../QuestionFileNames.ts";
 import type { IAsked } from "./IAsked.ts";
 import type { IQuestion } from "./IQuestion.ts";
 import { Until } from "./Waiting.ts";
 
 /** The milliseconds after which the last state of a request is late. */
 const _limit = 10_000;
+
+/** The milliseconds after which that state is late for a request that also waits for the start of .NET. */
+const _startLimit = 30_000;
 
 /** The kinds of states after which .NET tells nothing more. */
 const _lastKinds: readonly string[] = ["Refused", "Ready", "LoadingFailed", "Stopped"];
@@ -16,17 +20,20 @@ const _lastKinds: readonly string[] = ["Refused", "Ready", "LoadingFailed", "Sto
 const _languages: readonly string[] = ["en", "de", "nl", "ja"];
 
 /** The archives of the pairs that .NET does not load: a good one, a file that is none, and one that it may not read. */
-const _archives: readonly string[] = ["Archive.pak", "Other.pak", "Locked.pak"];
+const _archives: readonly string[] = [FileNames.Archive, FileNames.Other, FileNames.Locked];
 
 /** The mapping files of these pairs, among them one from before an update of the game. */
-const _mappings: readonly string[] = ["Mappings.usmap", "Old.usmap", "Other.pak", "Locked.pak"];
+const _mappings: readonly string[] = [FileNames.Mappings, FileNames.OldMappings, FileNames.Other, FileNames.Locked];
 
 /** The pairs of files that .NET refuses or cannot load. */
 const _pairs: readonly (readonly [string, string])[] = [
     ..._archives.flatMap(archive => _mappings.map(mappings => [archive, mappings] as const))
-        .filter(([archive, mappings]) => archive !== "Archive.pak" || mappings !== "Mappings.usmap"),
-    ["NoCages.pak", "Mappings.usmap"],
+        .filter(([archive, mappings]) => archive !== FileNames.Archive || mappings !== FileNames.Mappings),
+    [FileNames.NoCages, FileNames.Mappings],
 ];
+
+/** The number of settled promises after which another state in the same turn would long have come. */
+const _turnSteps = 100;
 
 /** The state as JSON can hold it, without the text of an error, which differs between the hosts. */
 function Plain(state: GameDataState): Readonly<Record<string, unknown>> {
@@ -36,27 +43,61 @@ function Plain(state: GameDataState): Readonly<Record<string, unknown>> {
 
 /** Collects the states of a request until the last one. */
 class Request {
-    /** The states. */
-    public readonly States: GameDataState[] = [];
-
     /** Ends the request. */
     public readonly End: () => void;
 
     /** Whether the host told a state during the call. */
     public readonly IsToldDuringCall: boolean;
 
+    /** The states so far. */
+    private readonly _states: GameDataState[] = [];
+
+    /** Whether each state after the call so far came in a turn of the page of its own. */
+    private _hasOwnTurns = true;
+
+    /** The number of the states whose turn goes on. */
+    private _open = 0;
+
     /** Asks the host to test and load the files. */
     public constructor({ Host: host }: IAsked, archive: IGameFile, mappings: IGameFile) {
+        let isCalled = false;
         this.End = host.GameData?.Load({ Archive: archive, Mappings: mappings }, "", state => {
-            this.States.push(state);
+            this._states.push(state);
+
+            if (isCalled) {
+                this.WatchTurn().catch(reportError);
+            }
         }) ?? (() => undefined);
-        this.IsToldDuringCall = this.States.length > 0;
+        isCalled = true;
+        this.IsToldDuringCall = this._states.length > 0;
+    }
+
+    /** The states so far. */
+    public get States(): readonly GameDataState[] {
+        return this._states;
+    }
+
+    /** Whether each state after the call so far came in a turn of the page of its own. */
+    public get HasOwnTurns(): boolean {
+        return this._hasOwnTurns;
     }
 
     /** The states up to the last one. */
-    public async Finished(): Promise<readonly unknown[]> {
-        await Until(() => _lastKinds.includes(this.States.at(-1)?.Kind ?? ""));
-        return this.States.map(Plain);
+    public async Finished(wait = _limit): Promise<readonly unknown[]> {
+        await Until("the last state of the request", () => _lastKinds.includes(this._states.at(-1)?.Kind ?? ""), wait);
+        return this._states.map(Plain);
+    }
+
+    /** Notes whether another state comes in this turn, which ends only after each promise that settles in it. */
+    private async WatchTurn(): Promise<void> {
+        this._hasOwnTurns &&= this._open === 0;
+        this._open++;
+
+        for (let steps = 0; steps < _turnSteps; steps++) {
+            await Promise.resolve();
+        }
+
+        this._open--;
     }
 }
 
@@ -121,7 +162,7 @@ export function EarlyDataQuestion(): IQuestion {
 
         /** Asks for two good files. */
         async Ask(asked) {
-            const request = await RequestFor(asked, "Archive.pak", "Mappings.usmap");
+            const request = await RequestFor(asked, FileNames.Archive, FileNames.Mappings);
             asked.Left.set(_waiting, request);
             return [request.IsToldDuringCall, request.States.map(Plain)];
         },
@@ -132,21 +173,21 @@ export function EarlyDataQuestion(): IQuestion {
 export function WaitingRequestQuestion(): IQuestion {
     return {
         Name: "GameData: that request once .NET runs or fails, and the lists of the game",
-        Limit: 30_000,
+        Limit: _startLimit,
 
         /** Waits for the request of the first question. */
         async Ask({ Left: left }) {
             const request = left.get(_waiting);
 
             if (!(request instanceof Request)) {
-                return "no request";
+                throw new Error("The first question left no request.");
             }
 
-            const states = await request.Finished();
+            const states = await request.Finished(_startLimit);
             const ready = request.States.find(state => state.Kind === "Ready");
             const lists = ready?.Lists ?? null;
             left.set(IconNamesLeft, lists && IconNames(lists));
-            return [states, lists && ListFacts(lists)];
+            return [states, request.HasOwnTurns, lists && ListFacts(lists)];
         },
     };
 }
@@ -181,14 +222,26 @@ export function GameDataQuestions(): readonly IQuestion[] {
             },
         })),
         {
+            Name: "GameData: the lists of a game with every kind of character",
+            Limit: _limit,
+
+            /** Loads the game. */
+            async Ask(asked) {
+                const request = await RequestFor(asked, FileNames.Kinds, FileNames.Mappings);
+                const states = await request.Finished();
+                const lists = request.States.find(state => state.Kind === "Ready")?.Lists;
+                return [states, lists && ListFacts(lists)];
+            },
+        },
+        {
             Name: "GameData: a removed archive",
             Limit: _limit,
 
             /** Asks for an archive that another program removes after the choice. */
             async Ask(asked) {
-                const archive = await FileAt(asked, "Gone.pak");
-                const mappings = await FileAt(asked, "Mappings.usmap");
-                await asked.Hand.Do({ Kind: "Remove", File: "Gone.pak" });
+                const archive = await FileAt(asked, FileNames.Gone);
+                const mappings = await FileAt(asked, FileNames.Mappings);
+                await asked.Hand.Do({ Kind: "Remove", File: FileNames.Gone });
                 return new Request(asked, archive, mappings).Finished();
             },
         },
@@ -198,8 +251,8 @@ export function GameDataQuestions(): readonly IQuestion[] {
 
             /** Makes three requests in one turn of the page, and ends the second one. */
             async Ask(asked) {
-                const archive = await FileAt(asked, "Archive.pak");
-                const mappings = await FileAt(asked, "Mappings.usmap");
+                const archive = await FileAt(asked, FileNames.Archive);
+                const mappings = await FileAt(asked, FileNames.Mappings);
                 const first = new Request(asked, archive, mappings);
                 const second = new Request(asked, archive, mappings);
                 second.End();
@@ -218,15 +271,15 @@ export function DotNetEndQuestion(): IQuestion {
 
         /** Has .NET end while the UI follows a request. */
         async Ask(asked) {
-            const request = await RequestFor(asked, "Archive.pak", "Mappings.usmap");
+            const request = await RequestFor(asked, FileNames.Archive, FileNames.Mappings);
             await request.Finished();
 
             if (!await asked.Hand.Do({ Kind: "EndDotNet" })) {
                 return null;
             }
 
-            await Until(() => request.States.at(-1)?.Kind === "Stopped");
-            const later = await RequestFor(asked, "Archive.pak", "Mappings.usmap");
+            await Until("the end of .NET", () => request.States.at(-1)?.Kind === "Stopped");
+            const later = await RequestFor(asked, FileNames.Archive, FileNames.Mappings);
             return [request.States.map(Plain).slice(-1), later.IsToldDuringCall, later.States.map(Plain)];
         },
     };

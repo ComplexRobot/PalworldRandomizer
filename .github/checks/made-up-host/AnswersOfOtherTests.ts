@@ -1,23 +1,37 @@
 import type { MadeUpSystem } from "./MadeUpSystem.ts";
 
-/** The systems of the desktop app. */
-const _desktop: readonly MadeUpSystem[] = ["Windows", "Linux", "Mac"];
+/** A kind of answer that no question can bring about. */
+interface IOtherAnswer {
+    /** The kind, as the guard names it. */
+    readonly Kind: string;
 
-/** The kinds of the states of an installation of .NET, which needs the server of Microsoft and changes the computer. */
-const _installation: readonly string[] = [
-    "Installing, Percent null", "Installing, Percent a number", "Installed", "ProgramFailed",
-    ...["NoConnection", "BadAnswer", "WrongHash", "FullDisk", "NotSaved", "Unusable"].map(reason =>
-        `Failed, Reason ${reason}`),
-];
+    /** The systems that have it. */
+    readonly Systems: readonly MadeUpSystem[];
+
+    /** The test that brings it about with a real host. Whoever replaces that test names the new one here. */
+    readonly Test: string;
+}
+
+/** The check that chooses files in the dialogs of Windows and Linux, and cancels one. */
+const _dialogCheck = "real-app-tests/checks/FileChecks.ts: A new user chooses both files in the dialogs of the system";
 
 /**
- * The kinds of answers that no question can bring about, with the systems that have them: the choice in a dialog of the
- * system and the full screen of macOS, which need the hand of a user, and the installation of .NET. Chromium hands the
- * page no file of its first dialog without a user either. They belong to the tests that drive the real app.
+ * The kinds of answers of the made-up host that no question can bring about, because only the hand of a user chooses a
+ * file in a dialog of the system, and only then Chromium hands the page one that it can remember.
  */
-export const AnswersOfOtherTests: Readonly<Partial<Record<string, readonly MadeUpSystem[]>>> = {
-    "GameFiles.Choose gives a file": [..._desktop, "Chromium"],
-    "GameFiles.Choose gives null": _desktop,
-    "Window.WatchFullScreen tells true": ["Mac"],
-    ...Object.fromEntries(_installation.map(state => [`DotNet.Watch tells ${state}`, _desktop] as const)),
-};
+export const AnswersOfOtherTests: readonly IOtherAnswer[] = [
+    { Kind: "GameFiles.Choose gives a file", Systems: ["Windows", "Linux"], Test: _dialogCheck },
+    { Kind: "GameFiles.Choose gives null", Systems: ["Windows", "Linux"], Test: _dialogCheck },
+    {
+        Kind: "GameFiles.Choose gives a file", Systems: ["Mac"],
+        Test: "platform-tests/live_game_files.py: test_the_dialog_chooses_each_file",
+    },
+    {
+        Kind: "GameFiles.Choose gives null", Systems: ["Mac"],
+        Test: "platform-tests/live_game_files.py: test_a_dialog_can_stay_open_and_be_canceled",
+    },
+    {
+        Kind: "GameFiles.Choose gives a file", Systems: ["Chromium"],
+        Test: "platform-tests/browsers/file_checks.py: check_remembered_files",
+    },
+];

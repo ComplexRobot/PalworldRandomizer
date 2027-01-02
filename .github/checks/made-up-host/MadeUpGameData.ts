@@ -5,7 +5,7 @@ import type { IGameData } from "../../../PalworldRandomizer.DomRenderer/UI/Host/
 import type { MadeUpDisk } from "./MadeUpDisk.ts";
 import { type MadeUpFile, OwnFile } from "./MadeUpFile.ts";
 import type { MadeUpIcons } from "./MadeUpIcons.ts";
-import type { MadeUpItem } from "./MadeUpItem.ts";
+import { IsReadable, type MadeUpItem } from "./MadeUpItem.ts";
 
 /** Whether the made-up .NET runs, is still to come, or cannot run, did not start or ended. */
 type DotNetAccess = "Running" | "Waiting" | "Stopped";
@@ -24,7 +24,7 @@ interface IRequest {
 
 /** The state that the test of .NET gives the archive. */
 function ArchiveState(item: MadeUpItem | null): GameFileState {
-    if (item === null || item.Kind === "Folder" || item.Kind === "Locked") {
+    if (!IsReadable(item)) {
         return "Unopened";
     }
 
@@ -33,7 +33,7 @@ function ArchiveState(item: MadeUpItem | null): GameFileState {
 
 /** The state that the test of .NET gives the mapping file beside an archive with the state. */
 function MappingsState(item: MadeUpItem | null, archive: GameFileState): GameFileState {
-    if (item === null || item.Kind === "Folder" || item.Kind === "Locked") {
+    if (!IsReadable(item)) {
         return "Unopened";
     }
 
@@ -140,19 +140,17 @@ export class MadeUpGameData implements IGameData {
         this._states = states;
 
         if (!this._isHeld) {
-            queueMicrotask(() => {
-                this.TellAll(states);
-            });
+            this.TellInTurns(states);
         }
     }
 
-    /** Tells the states to their end, or until the request ends. */
-    private TellAll(states: Iterator<GameDataState>): void {
-        let isTold = true;
-
-        while (isTold) {
-            isTold = this._states === states && this.TellNext();
-        }
+    /** Tells the states to their end, or until the request ends, each in a turn of the page of its own. */
+    private TellInTurns(states: Iterator<GameDataState>): void {
+        setTimeout(() => {
+            if (this._states === states && this.TellNext()) {
+                this.TellInTurns(states);
+            }
+        });
     }
 
     /** Tells the next state to the newest request. Returns whether .NET had one. */

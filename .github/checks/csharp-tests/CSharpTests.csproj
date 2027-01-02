@@ -1,5 +1,24 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
+    <PropertyGroup>
+        <!-- Directory.Build.props gives the folder of the desktop app and that of these tests the same form. -->
+        <DesktopName>PalworldRandomizer.Desktop</DesktopName>
+        <AppObjects>$(BaseIntermediateOutputPath.Replace('$(MSBuildProjectName)', '$(DesktopName)'))</AppObjects>
+    </PropertyGroup>
+
+    <!-- Large libraries whose code the tests hardly run. Compiling them too would take the publish 15 seconds more. -->
+    <ItemGroup>
+        <PublishReadyToRunExclude Include="BouncyCastle.Cryptography.dll" />
+        <PublishReadyToRunExclude Include="FixedMathSharp.dll" />
+        <PublishReadyToRunExclude Include="Fmod5Sharp.dll" />
+        <PublishReadyToRunExclude Include="MemoryPack.Core.dll" />
+        <PublishReadyToRunExclude Include="Microsoft.ApplicationInsights.dll" />
+        <PublishReadyToRunExclude Include="Microsoft.Testing.Platform.dll" />
+        <PublishReadyToRunExclude Include="NAudio.Core.dll" />
+        <PublishReadyToRunExclude Include="OggVorbisEncoder.dll" />
+        <PublishReadyToRunExclude Include="VGAudio.dll" />
+    </ItemGroup>
+
     <ItemGroup>
         <PackageReference Include="Microsoft.NET.Test.Sdk" />
         <PackageReference Include="NUnit" />
@@ -26,6 +45,10 @@
         <AssemblyMetadata
             Include="MadeUpGameFiles"
             Value="$([MSBuild]::NormalizePath('$(MSBuildThisFileDirectory)', '..', 'made_up_game_files.py'))" />
+        <!-- NuGet's list of the packages that the app uses, with their files for every system. -->
+        <AssemblyMetadata
+            Include="PackageList"
+            Value="$([MSBuild]::NormalizePath('$(AppObjects)', 'project.assets.json'))" />
         <EmbeddedResource
             Include="..\FileNameDates.json"
             LogicalName="FileNameDates.json" />

@@ -70,7 +70,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     public void TheListsHaveWordsAndSymbols() {
         Data game = LoadArchive(MadeUpGameFiles.Archive);
         GameLists lists = new(game);
-        FileIconStore store = new(Files.PathOf(IconFolder));
+        FileIconStore store = new(PathOf(IconFolder));
         Assert.That(lists.Words, Is.SameAs(game.Words));
         Assert.That(lists.ElementTypes.Select(element => element.Name),
             Is.EqualTo([.. KnownElementTypes.All, _newElement]));
@@ -242,7 +242,7 @@ public sealed class GameWordTests : MadeUpGameFileTests {
     /// The size of the picture that the icon store has under the <paramref name="name"/>.
     /// </summary>
     private SKSizeI SizeOf(string name) {
-        using var codec = SKCodec.Create(Files.PathOf(Path.Combine(IconFolder, name)));
+        using var codec = SKCodec.Create(PathOf(Path.Combine(IconFolder, name)));
         return codec.Info.Size;
     }
 

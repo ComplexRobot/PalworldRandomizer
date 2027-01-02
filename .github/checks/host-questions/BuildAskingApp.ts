@@ -2,35 +2,50 @@
 // Builds the desktop host again, in the folder in which Cargo built the published one, with a page whose script asks
 // the questions in the place of the UI. The published app stays as it is. The app of the questions has the same Rust
 // code, settings, capabilities, policy and .NET program. It differs from the published one in the script Host.js, which
-// holds the questions and not the UI, and in the optimization of its own crate, without which the link step takes a
-// quarter of its time.
+// holds the questions and not the UI, in a script at the start of the page that notes what the policy blocks, and in
+// the optimization of its own crate, without which the link step takes a quarter of its time.
 import { execFileSync } from "node:child_process";
-import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { FieldsOf } from "../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import { AskingApp } from "./AskingApp.ts";
-import { BundleQuestions } from "./BundleQuestions.ts";
-import { IsObject } from "./IsObject.ts";
-import { CargoFolder, HostFolder, ProgramEnding, QuestionFolderPath } from "./Paths.ts";
+import { BundleQuestions, PolicyWatch } from "./BundleQuestions.ts";
+import { CargoFolder, HostFolder, ProgramEnding, WorkFolder } from "./Paths.ts";
 
 /** The setting of Cargo that builds the crate of the host without optimization. */
 const _unoptimized = "profile.release.package.\"palworld-randomizer\".opt-level=0";
 
-/** Copies the page of the published app and puts the script with the questions into the copy. */
+/** The start of the head of the page, before every tag in it. */
+const _head = "<head>";
+
+/** The script that notes what the policy blocks, by its name in the page. */
+const _policyWatch = "WatchPolicy.js";
+
+/** Has the copied page load the script first that notes what the policy blocks. */
+function WatchPolicy(page: string, scripts: string): void {
+    const path = Path.join(page, "index.html");
+    const text = readFileSync(path, "utf8");
+
+    if (!text.includes(_head)) {
+        throw new Error(`${path} does not hold ${_head}.`);
+    }
+
+    copyFileSync(BundleQuestions(PolicyWatch, scripts), Path.join(page, _policyWatch));
+    writeFileSync(path, text.replace(_head, `${_head}<script src="${_policyWatch}"></script>`));
+}
+
+/** Copies the page of the published app and puts the scripts of the questions into the copy. */
 function MakePage(built: string, page: string): void {
     rmSync(page, { recursive: true, force: true });
     cpSync(Path.join(built, "page"), page, { recursive: true });
-    const scripts = Path.join(QuestionFolderPath, "scripts");
+    const scripts = Path.join(WorkFolder, "scripts");
     copyFileSync(BundleQuestions("Tauri/Host.ts", scripts), Path.join(page, "Host.js"));
+    WatchPolicy(page, scripts);
 }
 
 /** The settings that the publish of the app handed to Tauri, with the page of the questions as their page. */
 function HostSettings(built: string, page: string): string {
-    const settings: unknown = JSON.parse(readFileSync(Path.join(built, "HostSettings.json"), "utf8"));
-
-    if (!IsObject(settings)) {
-        throw new TypeError("The publish of the app left no settings of its host.");
-    }
-
+    const settings = FieldsOf(JSON.parse(readFileSync(Path.join(built, "HostSettings.json"), "utf8")));
     // Tauri takes a path that starts with the letter of a drive for an address.
     const folder = Path.relative(HostFolder, page).replaceAll("\\", "/");
     return JSON.stringify(Object.fromEntries([
@@ -47,8 +62,8 @@ function BuildHost(built: string, page: string): void {
 /** Builds the app that asks. */
 function BuildAskingApp(): void {
     const built = Path.dirname(CargoFolder);
-    const page = Path.join(QuestionFolderPath, "page");
-    mkdirSync(QuestionFolderPath, { recursive: true });
+    const page = Path.join(WorkFolder, "page");
+    mkdirSync(WorkFolder, { recursive: true });
     MakePage(built, page);
     BuildHost(built, page);
     copyFileSync(Path.join(CargoFolder, `release/PalworldRandomizer${ProgramEnding}`), AskingApp);

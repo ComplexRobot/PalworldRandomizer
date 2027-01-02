@@ -16,7 +16,7 @@ export class FileSource {
     private readonly _steps: FileDrag[] = [];
 
     /** Whether the page takes files at the place of the pointer. */
-    public TakesFiles = true;
+    private _takesFiles = true;
 
     /** Watches the drags of the host. */
     public constructor(host: IUIHost, hand: IHand) {
@@ -24,13 +24,18 @@ export class FileSource {
         this._hand = hand;
         host.FileDrags?.Watch(step => {
             this._steps.push(step);
-            return this.TakesFiles;
+            return this._takesFiles;
         });
     }
 
     /** Each step of a drag that the host told, in their order. */
     public get Steps(): readonly FileDrag[] {
         return this._steps;
+    }
+
+    /** Has the page take files at the place of the pointer from now on, or refuse them. */
+    public SetTakes(takesFiles: boolean): void {
+        this._takesFiles = takesFiles;
     }
 
     /** Drops the files and gives them once the host has told the drop, or gives none where no drop can come. */
@@ -41,7 +46,7 @@ export class FileSource {
             return [];
         }
 
-        await Until(() => this._steps.slice(before).some(step => step.Kind === "Dropped"));
+        await Until("the drop", () => this._steps.slice(before).some(step => step.Kind === "Dropped"));
         const dropped = this._steps.findLast(step => step.Kind === "Dropped");
         return dropped?.Files ?? [];
     }

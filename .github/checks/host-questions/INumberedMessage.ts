@@ -5,6 +5,6 @@ export interface INumberedMessage {
     /** The number. */
     readonly Number: number;
 
-    /** The message. */
+    /** The message, whose form ReadMessage has checked. */
     readonly Message: PageMessage;
 }

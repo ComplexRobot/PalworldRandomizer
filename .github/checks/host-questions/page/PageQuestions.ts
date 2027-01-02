@@ -1,7 +1,8 @@
 import { invoke } from "@tauri-apps/api/core";
 import { BaseDirectory } from "@tauri-apps/plugin-fs";
+import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
 import type { IQuestion } from "./IQuestion.ts";
-import { Pause, Until } from "./Waiting.ts";
+import { Comes, Pause } from "./Waiting.ts";
 
 /** The milliseconds after which one of these answers is late. */
 const _limit = 5000;
@@ -11,6 +12,9 @@ const _mostWait = 3000;
 
 /** The milliseconds in which the web view can still report code that it blocked. */
 const _lateReports = 200;
+
+/** The milliseconds after which the host tells the user that the app does not respond, less one second. */
+const _answerLimit = 9000;
 
 /** The font of the UI, which this page without a UI loads only for a question. */
 const _font = "16px Inter";
@@ -57,8 +61,12 @@ function RefusesEval(): boolean {
 
     try {
         return typeof run !== "function" || Reflect.apply(run, undefined, ["1"]) !== 1;
-    } catch {
-        return true;
+    } catch (error: unknown) {
+        if (error instanceof EvalError) {
+            return true;
+        }
+
+        throw error;
     }
 }
 
@@ -91,14 +99,13 @@ export function PageQuestions(): readonly IQuestion[] {
 
             /** Plants the code after the page has loaded its own files. */
             async Ask({ Notes: notes }) {
-                await Until(HasLoadedItsFiles);
-                const hasLoaded = HasLoadedItsFiles();
+                const hasLoaded = await Comes(HasLoadedItsFiles, _mostWait);
                 const fonts = await document.fonts.load(_font);
                 const licenses = await fetch(_licenses);
                 PlantCode();
                 const isRefused = RefusesEval();
                 // Ends in time for an answer that shows what the policy blocked when a report stays out.
-                await Promise.race([Until(() => (notes?.Blocked.length ?? 0) >= _blocked.length), Pause(_mostWait)]);
+                await Comes(() => (notes?.Blocked.length ?? 0) >= _blocked.length, _mostWait);
                 await Pause(_lateReports);
                 return {
                     Blocked: notes?.Blocked, RefusesEval: isRefused, Ran: document.documentElement.dataset.ran ?? null,
@@ -129,17 +136,40 @@ export function PageQuestions(): readonly IQuestion[] {
     ];
 }
 
-/** The question whether the host asks again, long before it would tell the user that the app does not respond. */
+/** The question whether the host asks again before it tells the user that the app does not respond. */
 export function LostAnswerQuestion(): IQuestion {
     return {
         Name: "Page: the host asks again after a lost answer",
-        Limit: 9000,
+        Limit: _answerLimit,
         Expected: true,
 
         /** Waits for the answer after the lost one. */
-        async Ask({ Notes: notes }) {
-            await Until(() => notes?.HasAnsweredAgain === true);
-            return notes?.HasAnsweredAgain;
+        Ask({ Notes: notes }) {
+            return Comes(() => notes?.HasAnsweredAgain === true, _answerLimit);
+        },
+    };
+}
+
+/** The question about Microsoft's page, for which a program of the driver stands in on Linux alone. */
+export function OpenedPageQuestion(): IQuestion {
+    return {
+        Name: "DotNet: the page that opens for the download",
+        Limit: _limit,
+        Expected: `https://dotnet.microsoft.com/download/dotnet/${DotNetVersion}`,
+
+        /** Has the app open the page. */
+        async Ask({ Host: { DotNet: setup }, Link: link }) {
+            let opened: unknown = null;
+
+            if (setup !== null && typeof setup !== "string") {
+                setup.OpenDownloadPage();
+            }
+
+            await Comes(async () => {
+                opened = await link?.Send({ Kind: "ReadOpenedPage" });
+                return opened !== "";
+            }, _mostWait);
+            return opened;
         },
     };
 }

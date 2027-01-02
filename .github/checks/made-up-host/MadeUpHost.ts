@@ -1,5 +1,9 @@
 import type { DotNetObstacle } from "../../../PalworldRandomizer.DomRenderer/UI/Host/DotNetObstacle.js";
 import type { IUIHost } from "../../../PalworldRandomizer.DomRenderer/UI/Host/IUIHost.js";
+import {
+    RandomizerSettingsName, ReleasedSettingsName,
+} from "../../../PalworldRandomizer.DomRenderer/UI/Randomizer/RandomizerFiles.ts";
+import { SettingsName } from "../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { BrowserGameFiles } from "./BrowserGameFiles.ts";
 import { DesktopGameFiles } from "./DesktopGameFiles.ts";
 import type { IMadeUpStart } from "./IMadeUpStart.ts";
@@ -14,15 +18,6 @@ import { IsDesktop, type MadeUpSystem } from "./MadeUpSystem.ts";
 import { MadeUpWindow } from "./MadeUpWindow.ts";
 import { RecordAnswers } from "./RecordAnswers.ts";
 import { UncoveredAnswers } from "./UncoveredAnswers.ts";
-
-/** The name of the file with the settings of the app. */
-const _settingsName = "Setup.json";
-
-/** The name of the file with the settings of the randomizer. */
-const _randomizerName = "RandomizerSettings.json";
-
-/** The name of the file in which version 2.x kept the settings of the randomizer. */
-const _releasedName = "AutoSavedTemplate.json";
 
 /** The parts of the host that differ between the desktop app and the browser version. */
 type SystemParts = Omit<IUIHost, "FileDrags" | "GameData" | "Icons" | "ReportError">;
@@ -78,9 +73,8 @@ export class MadeUpHost {
         this.Storage = new MadeUpStorage(start.SettingsFiles ?? {});
         this.Window = new MadeUpWindow(system);
         const desktopFiles = new DesktopGameFiles(system === "Mac", this.Disk, this.Dialogs,
-            this.Storage.File(_settingsName));
-        const browserFiles = new BrowserGameFiles(system, this.Disk, this.Dialogs,
-            start.KeptFiles ?? {});
+            this.Storage.File(SettingsName));
+        const browserFiles = new BrowserGameFiles(this.Disk, this.Dialogs, start);
         this.GameData = new MadeUpGameData(this.Disk, this.Icons, file => isDesktop || browserFiles.CanOpen(file));
         this.DotNet = new MadeUpDotNet(this.GameData);
         this.Drags = new MadeUpDrags(path =>
@@ -143,9 +137,9 @@ export class MadeUpHost {
             Window: this.Window,
             DotNet: this.DotNet.Setup(),
             DotNetStart: null,
-            Settings: this.Storage.File(_settingsName),
-            RandomizerSettings: this.Storage.File(_randomizerName),
-            ReleasedSettings: this.Storage.File(_releasedName),
+            Settings: this.Storage.File(SettingsName),
+            RandomizerSettings: this.Storage.File(RandomizerSettingsName),
+            ReleasedSettings: this.Storage.File(ReleasedSettingsName),
             GameFiles: files,
         };
     }

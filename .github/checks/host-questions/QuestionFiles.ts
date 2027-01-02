@@ -1,68 +1,40 @@
 import { execFileSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
-import { QuestionFolder } from "./Deed.ts";
-import { GameFileScript, QuestionFolderPath } from "./Paths.ts";
+import { GameFileScript, WorkFolder } from "./Paths.ts";
+import { FileNames, GameFileKinds, OtherFiles } from "./QuestionFileNames.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
+import { Allow, FileMode, Refuse } from "./SystemRights.ts";
 
-/** The files of made_up_game_files.py that the questions use, by the names that the questions give them. */
-const _gameFiles: Readonly<Record<string, string>> = {
-    "Archive.pak": "archive.pak",
-    "Gone.pak": "archive.pak",
-    "Kept.pak": "archive.pak",
-    "Kept.usmap": "mappings.usmap",
-    "NoCages.pak": "archive_without_cages.pak",
-    "Mappings.usmap": "mappings.usmap",
-    "Old.usmap": "mappings_old.usmap",
+/** The file of made_up_game_files.py for each kind of game file. */
+const _sources: Readonly<Record<keyof typeof GameFileKinds, string>> = {
+    Archive: "archive.pak",
+    Kinds: "archive_kinds.pak",
+    NoCages: "archive_without_cages.pak",
+    Mappings: "mappings.usmap",
+    OldMappings: "mappings_old.usmap",
 };
-
-/** The files that are no game files. */
-const _otherFiles: readonly string[] = ["Other.pak", "Replace.pak", "Remove.pak", "Unseen.pak", "Locked.pak"];
-
-/** The file that the system does not let the app read. */
-const _lockedFile = "Locked.pak";
-
-/** The group of all users of Windows, by the number that does not depend on the language. */
-const _everyone = "*S-1-1-0";
-
-/** Has the system refuse the rights, in the letters of icacls, to everyone on Windows, or set the mode elsewhere. */
-export function Refuse(path: string, rights: string, mode: number): void {
-    if (process.platform === "win32") {
-        execFileSync("icacls", [path, "/deny", `${_everyone}:(${rights})`], { stdio: "ignore" });
-    } else {
-        chmodSync(path, mode);
-    }
-}
-
-/** Takes back what Refuse did. */
-export function Allow(path: string, mode: number): void {
-    if (process.platform === "win32") {
-        execFileSync("icacls", [path, "/remove:d", _everyone], { stdio: "ignore" });
-    } else {
-        chmodSync(path, mode);
-    }
-}
 
 /** The files of the questions, which the deeds of the user and of other programs change. */
 export class QuestionFiles {
     /** The folder of the files. */
-    public readonly Folder = Path.join(QuestionFolderPath, "files");
+    public readonly Folder = Path.join(WorkFolder, "files");
 
-    /** The folder with the made-up game files. */
-    private readonly _source = Path.join(QuestionFolderPath, "game-files");
-
-    /** Writes the files that no deed changes. The tests run one Python for all rounds, because its start takes long. */
+    /** Has Python write the made-up game files, copies those of the questions and writes the other files. */
     public constructor(python: string) {
-        execFileSync(python, ["-B", GameFileScript, this._source], { stdio: "inherit" });
+        const written = Path.join(WorkFolder, "game-files");
+        execFileSync(python, ["-B", GameFileScript, written], { stdio: "inherit" });
         RemoveFolder(this.Folder);
-        mkdirSync(Path.join(this.Folder, QuestionFolder), { recursive: true });
-        Object.entries(_gameFiles).forEach(([name, source]) => {
-            copyFileSync(Path.join(this._source, source), this.PathOf(name));
+        mkdirSync(this.PathOf(FileNames.Folder), { recursive: true });
+        (["Archive", "Kinds", "NoCages", "Mappings", "OldMappings"] as const).forEach(kind => {
+            GameFileKinds[kind].forEach(name => {
+                copyFileSync(Path.join(written, _sources[kind]), this.PathOf(name));
+            });
         });
-        _otherFiles.forEach(name => {
+        OtherFiles.forEach(name => {
             this.Replace(name);
         });
-        Refuse(this.PathOf(_lockedFile), "R", 0);
+        Refuse(this.PathOf(FileNames.Locked), "R", 0);
     }
 
     /** The path of the file. */
@@ -82,13 +54,13 @@ export class QuestionFiles {
 
     /** Lets the system read each file again, so that later steps can work with the folder. */
     public Unlock(): void {
-        Allow(this.PathOf(_lockedFile), 0o600);
+        Allow(this.PathOf(FileNames.Locked), FileMode);
     }
 
-    /** Brings back what the deeds of a round changed. */
+    /** Brings back each file that the deeds of a start removed. */
     public Restore(): void {
-        copyFileSync(this.PathOf("Archive.pak"), this.PathOf("Gone.pak"));
-        ["Remove.pak", "Unseen.pak"].forEach(name => {
+        copyFileSync(this.PathOf(FileNames.Archive), this.PathOf(FileNames.Gone));
+        [FileNames.Remove, FileNames.Unseen].forEach(name => {
             this.Replace(name);
         });
     }

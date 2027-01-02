@@ -1,5 +1,5 @@
-# The pictures of the icons that the app saved from the made-up files, as PageReports/DrawIcons.tsx draws them for the
-# checks in a page of a real browser or of the desktop app.
+# The pictures of the icons that the app saved from the made-up files, as PageReports/BrowserIcons.tsx draws them for
+# the checks in a page of a real browser.
 import json
 import subprocess
 from pathlib import Path
@@ -20,7 +20,8 @@ DRAWN_NAMES = (*ICON_NAMES, "PalIcon/T_none.png")
 # place of a missing one.
 PICTURE = f"{2 * TILE_SIDE}x{2 * TILE_SIDE}"
 VISIBLE_PART = f"{TILE_SIDE}x{TILE_SIDE}"
-NO_PICTURE = json.loads(constant("_noPicture", Path(RENDERER, SCRIPTS, "DrawIcons.tsx").read_text(encoding=ENCODING)))
+NO_PICTURE = json.loads(constant("_noPicture",
+    Path(RENDERER, SCRIPTS, "BrowserIcons.tsx").read_text(encoding=ENCODING)))
 
 # What shows for DRAWN_NAMES while the page can draw every saved icon.
 SHOWN_ICONS = [*(VISIBLE_PART if name in CUT_ICONS else PICTURE for name in ICON_NAMES), NO_PICTURE]

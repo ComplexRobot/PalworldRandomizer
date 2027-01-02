@@ -19,23 +19,18 @@ FAILING = 'import { test } from "node:test";\ntest("fails", () => { throw new Er
 PASSED_SUMMARY = "# tests 1\n# fail 0\n"
 
 
-# The path of the file that the test runner gets for the test file: that of its bundle for a component test.
-def path_that_runs(file):
-    return file.replace(".test.tsx", ".test.mjs")
-
-
 # What typescript_summaries.py says about the summary of the test files, which come as their paths and texts.
 def problem_with(files):
     with tempfile.TemporaryDirectory() as folder:
         for file, text in files.items():
-            path = pathlib.Path(folder, path_that_runs(file))
+            path = pathlib.Path(folder, file)
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(text, encoding=ENCODING)
 
         summary = pathlib.Path(folder, "UI.tap")
 
         with open(summary, "wb") as output:
-            subprocess.run(["node", "--test", "--test-reporter=tap", *map(path_that_runs, files)], cwd=folder,
+            subprocess.run(["node", "--test", "--test-reporter=tap", *files], cwd=folder,
                 stdout=output)
 
         return problem(summary, list(files))
@@ -51,11 +46,6 @@ class SummaryCases(unittest.TestCase):
     def test_module_without_test(self):
         found = problem_with({"UI/First.test.ts": FULL, "UI/Inner/Second.test.ts": EMPTY})
         self.assertEqual(found, "these files hold no test that ran: UI/Inner/Second.test.ts")
-
-    # A component test without a test is named as the file that the bundler read.
-    def test_component_without_test(self):
-        found = problem_with({"UI/First.test.tsx": FULL, "UI/Second.test.tsx": EMPTY})
-        self.assertEqual(found, "these files hold no test that ran: UI/Second.test.tsx")
 
     # A test that carries the name of a test file is a test.
     def test_test_with_the_name_of_a_file(self):
@@ -77,23 +67,32 @@ class FolderCases(unittest.TestCase):
 
             return problems(test_files(tests), summary_folder)
 
-    # Each folder of the renderer and of the checks needs a summary for each kind of its tests.
-    def test_each_folder_and_kind_needs_a_summary(self):
-        tests = [f"{RENDERER}/UI/First.test.ts", f"{RENDERER}/UI/Inner/Second.test.tsx",
+    # The folder of the lint rules and each folder of the checks need a summary. The other folders of the renderer have
+    # another runner.
+    def test_each_folder_needs_a_summary(self):
+        tests = [f"{RENDERER}/Lint/Tests/First.test.ts", f"{RENDERER}/UI/First.test.ts",
             f"{CHECKS}/report/First.test.ts"]
-        summaries = ["UI.ts", "UI.tsx", "report.ts"]
-        places = [f"ts in {RENDERER}/UI", f"tsx in {RENDERER}/UI", f"ts in {CHECKS}/report"]
+        summaries = ["Lint.ts", "report.ts"]
+        folders = [f"{RENDERER}/Lint", f"{CHECKS}/report"]
         self.assertEqual([], self.problems_with(tests, summaries))
 
-        for missing, place in zip(summaries, places):
+        for missing, folder in zip(summaries, folders):
             with self.subTest(missing=missing):
-                self.assertEqual([f"The tests *.test.{place}: no step left a TAP summary of them"],
+                self.assertEqual([f"The tests in {folder}: no step left a TAP summary of them"],
                     self.problems_with(tests, [name for name in summaries if name != missing]))
+
+    # No step runs a component test in these folders, also when the other tests there ran.
+    def test_a_component_test_is_a_problem(self):
+        for folder, name in ((f"{RENDERER}/Lint", "Lint"), (f"{CHECKS}/report", "report")):
+            with self.subTest(folder=folder):
+                self.assertEqual(
+                    [f"The tests in {folder}: no step runs these component tests: {name}/Page.test.tsx"],
+                    self.problems_with([f"{folder}/First.test.ts", f"{folder}/Page.test.tsx"], [f"{name}.ts"]))
 
     # No step runs a test file outside a folder, also when a folder has its name.
     def test_a_test_file_in_no_folder_is_a_problem(self):
-        self.assertEqual([f"The tests *.test.ts in {RENDERER}: no step left a TAP summary of them"],
-            self.problems_with([f"{RENDERER}/UI.test.ts", f"{RENDERER}/UI/First.test.ts"], ["UI.ts"]))
+        self.assertEqual([f"The tests in {CHECKS}: no step left a TAP summary of them"],
+            self.problems_with([f"{CHECKS}/report.test.ts", f"{CHECKS}/report/First.test.ts"], ["report.ts"]))
 
 
 if __name__ == "__main__":

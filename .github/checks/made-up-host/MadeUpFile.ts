@@ -13,13 +13,23 @@ export class MadeUpFile implements IGameFile {
     public readonly CanBeKept: boolean;
 
     /** What lay at the path when a browser first read the file, or null before that. */
-    public FirstLook: MadeUpItem | null = null;
+    private _firstLook: MadeUpItem | null = null;
 
     /** Keeps what the UI shows, where the file lies and whether a browser can remember it. */
     public constructor(text: string, path: string, canBeKept: boolean) {
         this.Text = text;
         this.Path = path;
         this.CanBeKept = canBeKept;
+    }
+
+    /** Notes what lies at the path when a browser reads the file, if it did not read it before. */
+    public Look(item: MadeUpItem | null): void {
+        this._firstLook ??= item;
+    }
+
+    /** Whether something else than at the first look lies at the path now. */
+    public HasChanged(item: MadeUpItem | null): boolean {
+        return this._firstLook !== null && this._firstLook !== item;
     }
 }
 

@@ -1,5 +1,7 @@
 import type { ISettingsStorage } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/ISettingsStorage.js";
 import type { IUIHost } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IUIHost.js";
+import { RandomizerSettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Randomizer/RandomizerFiles.ts";
+import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import type { FileAccess } from "../../made-up-host/FileAccess.ts";
 import type { IAsked } from "./IAsked.ts";
 import type { IQuestion } from "./IQuestion.ts";
@@ -16,7 +18,7 @@ type StorageName = "Settings" | "RandomizerSettings";
 
 /** The name of the file in which the desktop app keeps the settings. */
 const _files: Readonly<Record<StorageName, string>> =
-    { Settings: "Setup.json", RandomizerSettings: "RandomizerSettings.json" };
+    { Settings: SettingsName, RandomizerSettings: RandomizerSettingsName };
 
 /** What the system can refuse, with what a question calls it. */
 const _refusals: readonly (readonly [FileAccess, string])[] = [
@@ -40,67 +42,87 @@ function AboutStorage(part: StorageName, name: string,
     };
 }
 
-/** What the settings do for the UI. The questions leave them as they were. */
+/** Asks for something that changes the settings, which then get the text that they had before. */
+function AboutChange(part: StorageName, name: string,
+    ask: (storage: ISettingsStorage, before: string | null, asked: IAsked) => Promise<unknown>): IQuestion {
+    return AboutStorage(part, name, async (storage, asked) => {
+        const before = await storage.Read();
+
+        try {
+            return await ask(storage, before, asked);
+        } finally {
+            await storage.Change(() => before ?? "{}");
+        }
+    });
+}
+
+/** What the settings do for the UI. */
 function KeptTextQuestions(part: StorageName): readonly IQuestion[] {
     return [
-        AboutStorage(part, "what a save hands its function and what it leaves", async storage => {
-            const before = await storage.Read();
+        AboutChange(part, "what a save hands its function and what it leaves", async (storage, before) => {
             const handed: (string | null)[] = [];
             await storage.Change(text => {
                 handed.push(text);
                 return "one";
             });
-            const after = await storage.Read();
-            await storage.Change(() => before ?? "{}");
-            return [handed.length, handed[0] === before, after];
+            return [handed.length, handed[0] === before, await storage.Read()];
         }),
-        AboutStorage(part, "two saves at the same time", async storage => {
-            const before = await storage.Read();
+        AboutChange(part, "two saves at the same time", async storage => {
             await storage.Change(() => "");
             await Promise.all(["a", "b"].map(letter => storage.Change(text => `${text ?? ""}${letter}`)));
             const both = await storage.Read();
-            await storage.Change(() => before ?? "{}");
             return both?.length === 2 && both.includes("a") && both.includes("b");
         }),
-        AboutStorage(part, "a save whose function throws", async storage => {
-            const before = await storage.Read();
+        AboutChange(part, "a save whose function throws", async (storage, before) => {
             const answer = await AnswerOf(() => storage.Change(() => {
                 throw new Error("The function of the question throws.");
             }));
             return [answer, await storage.Read() === before];
         }),
-        AboutStorage(part, "letters, ends of lines and an empty text", async storage => {
-            const before = await storage.Read();
+        AboutChange(part, "letters, ends of lines and an empty text", async storage => {
             await storage.Change(() => _letters);
             const letters = await storage.Read();
             await storage.Change(() => "");
-            const nothing = await storage.Read();
-            await storage.Change(() => before ?? "{}");
-            return [letters === _letters, nothing];
+            return [letters === _letters, await storage.Read()];
         }),
     ];
 }
 
+/** What the host does with the kept game files, which it has among the settings of the app: whether each call fails. */
+async function KeptFileAnswers({ GameFiles: files }: IUIHost): Promise<readonly unknown[]> {
+    const read = await AnswerOf(() => files?.ReadKept("Archive"));
+    return [read === "fails", await AnswerOf(() => files?.Keep("Archive", null))];
+}
+
 /** What the host answers while the system refuses to save the settings, or also to read them. */
 function RefusalQuestion(part: StorageName, access: FileAccess, name: string): IQuestion {
-    return AboutStorage(part, name, async (storage, { Hand: hand }) => {
+    return AboutChange(part, name, async (storage, ...[, { Hand: hand, Host: host }]) => {
         const file = _files[part];
-        const before = await storage.Read();
         await storage.Change(() => "kept");
 
         if (!await hand.Do({ Kind: "SetAccess", File: file, Access: access })) {
-            await storage.Change(() => before ?? "{}");
             return null;
         }
 
         const read = await AnswerOf(() => storage.Read());
         const change = await AnswerOf(() => storage.Change(() => "x".repeat(100)));
+        const kept = part === "Settings" ? await KeptFileAnswers(host) : null;
         await hand.Do({ Kind: "SetAccess", File: file, Access: "Free" });
         const after = await AnswerOf(() => storage.Read());
         const again = await AnswerOf(() => storage.Change(() => "saved again"));
-        const saved = await AnswerOf(() => storage.Read());
-        await storage.Change(() => before ?? "{}");
-        return [read, change, after, again === undefined, saved];
+        return [read, change, kept, after, again === undefined, await storage.Read()];
+    });
+}
+
+/** The question about the first save of all, for which no file is there. */
+export function FirstSaveQuestion(): IQuestion {
+    return AboutChange("Settings", "what the first save of all hands its function", async storage => {
+        const handed: (string | null)[] = [];
+        await storage.Change(text => {
+            handed.push(text);
+            return "one";
+        });
+        return handed;
     });
 }
 

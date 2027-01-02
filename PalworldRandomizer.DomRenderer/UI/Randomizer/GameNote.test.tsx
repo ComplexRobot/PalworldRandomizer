@@ -100,6 +100,15 @@ await test("the note leads to Setup after a test or a loading that ended without
     Assert.equal(openSetup.mock.callCount(), 1);
 });
 
+await test("refused files after a loaded game drop its lists and bring the note back", async () => {
+    const { Randomizer: randomizer, Tell: tell } = await Draw();
+    tell({ Kind: "Ready", GameVersion: "1.0", Lists: SmallGame });
+    Assert.deepEqual([Notes().length, randomizer.Lists.getState()], [0, SmallGame]);
+    tell({ Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.0", Error: null });
+    RequireMissing("after the refusal");
+    Assert.deepEqual([randomizer.Lists.getState(), randomizer.Members.getState()], [null, null]);
+});
+
 await test("another test of the files shows that the app is loading them again", async () => {
     const { Files: files, Tell: tell } = await Draw();
     tell(_failedState);

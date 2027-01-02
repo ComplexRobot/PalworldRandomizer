@@ -23,10 +23,15 @@ const _changes: Readonly<Partial<Record<Situation, readonly [string, string | nu
     BrokenDotNet: [_dotNet, "throw new Error(\"The made-up .NET does not start.\");"],
 };
 
+/** Whether the error is that of the system for a file that is not there. */
+function IsMissing(error: unknown): boolean {
+    return error instanceof Error && "code" in error && error.code === "ENOENT";
+}
+
 /** Serves the published browser version, with the questions in the place of its UI and nothing else changed. */
 export class PublishedPage {
     /** What the page meets, which decides about the files of .NET and of its service worker. */
-    public Situation: Situation = "Usual";
+    private _situation: Situation = "Usual";
 
     /** The folder of the published page. */
     private readonly _folder: string;
@@ -42,8 +47,8 @@ export class PublishedPage {
         this._folder = folder;
         this._questions = questions;
         this._server = new LocalServer((request, response) => {
-            this.Answer(new URL(request.url ?? "/", "http://page").pathname, response).catch(() => {
-                response.writeHead(404).end();
+            this.Answer(new URL(request.url ?? "/", "http://page").pathname, response).catch((error: unknown) => {
+                response.writeHead(IsMissing(error) ? 404 : 500).end(String(error));
             });
         });
     }
@@ -51,6 +56,11 @@ export class PublishedPage {
     /** Starts to serve, and settles with the address of the page. */
     public Start(): Promise<string> {
         return this._server.Open();
+    }
+
+    /** Serves the page as it is in the situation from now on. */
+    public Serve(situation: Situation): void {
+        this._situation = situation;
     }
 
     /** Ends each connection and the server. */
@@ -61,7 +71,7 @@ export class PublishedPage {
     /** Answers with the file of the path, or without one where the situation or the folder lacks it. */
     private async Answer(path: string, response: ServerResponse): Promise<void> {
         const name = path === "/" ? "/index.html" : path;
-        const change = _changes[this.Situation];
+        const change = _changes[this._situation];
 
         if (change?.[0] === name && change[1] === null) {
             response.writeHead(404).end();

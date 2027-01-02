@@ -15,7 +15,7 @@ from browser_game_data import ICONS
 from browsers.database_requests import RESULT_OF
 from browsers.loaded_game_data import ICON_DATABASE
 from browsers.start_limits import DOTNET_SECONDS, LOAD_WITH_DOTNET_SECONDS
-from desktop.told_game import LOOK_MILLISECONDS
+from browsers.told_game import LOOK_MILLISECONDS
 from driver.refused_files import GameFileState
 from made_up_game_files import ARCHIVE_FILE, GAME_VERSION, HUMAN, MAPPINGS_FILE, PAL, write_files
 

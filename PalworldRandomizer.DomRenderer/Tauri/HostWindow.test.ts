@@ -116,7 +116,8 @@ await test("a watch tells the state now, and ends with its listener and the answ
 await test("a move without the left button, which came up over another window, ends the drag", () => {
     const page = NewWindow();
     const pageParts = ["window", "document", "AbortController"] as const;
-    pageParts.forEach(part => Object.defineProperty(globalThis, part, { value: page[part] }));
+    pageParts.forEach(part =>
+        Object.defineProperty(globalThis, part, { value: page[part], configurable: true }));
     const commands: string[] = [];
     mockIPC(command => commands.push(command));
     [0, 1].forEach(buttons => {

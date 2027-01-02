@@ -1,9 +1,5 @@
-import type { HostReport } from "./HostReport.ts";
-import type { IAnswer } from "./IAnswer.ts";
-import { IsObject } from "./IsObject.ts";
-
-/** The answer of a host that did not get the question. */
-const _unasked = "it did not get the question";
+import { IsObject } from "../made-up-host/IsObject.ts";
+import type { IAnswerPair } from "./IAnswerPair.ts";
 
 /** The value as a failure shows it. */
 function Shown(value: unknown): string {
@@ -22,29 +18,26 @@ function Differences(real: unknown, madeUp: unknown, place: string): readonly st
     ].join("\n")];
 }
 
-/** What is wrong with the answer of the real host, or null when the made-up one gave the same and it came in time. */
-function ProblemOf(real: IAnswer | undefined, madeUp: IAnswer | undefined): string | null {
-    const [realAnswer, madeUpAnswer] = [real, madeUp].map(answer => answer === undefined ? _unasked : answer.Answer);
-    const differences = Differences(realAnswer, madeUpAnswer, "");
+/**
+ * What is wrong with the answers, or null when both hosts gave the same one and that of the real host came in time. A
+ * question without an answer is wrong, also when neither host gave one.
+ */
+export function ProblemOf({ Real: real, MadeUp: madeUp }: IAnswerPair): string | null {
+    const failures = [["real", real], ["made-up", madeUp]] as const;
+    const missing = failures.filter(([, { Failure: failure }]) => failure !== null)
+        .map(([host, { Failure: failure }]) => `The ${host} host gave no answer: ${String(failure)}`);
+
+    if (missing.length > 0) {
+        return missing.join("\n");
+    }
+
+    const differences = Differences(real.Answer, madeUp.Answer, "");
 
     if (differences.length > 0) {
         return ["The hosts answered differently.", ...differences].join("\n");
     }
 
-    return real !== undefined && real.Milliseconds > real.Limit
+    return real.Milliseconds > real.Limit
         ? `The answer of the real host came after ${String(real.Milliseconds)} ms, and it has ${String(real.Limit)}.`
         : null;
-}
-
-/** The answers by the names of their questions. */
-function ByName(answers: readonly IAnswer[]): ReadonlyMap<string, IAnswer> {
-    return new Map(answers.map(answer => [answer.Name, answer] as const));
-}
-
-/** What is wrong with the answer to each question, by the name of the question. Null stands for a right answer. */
-export function CompareAnswers({ Real: real, MadeUp: madeUp }: HostReport): ReadonlyMap<string, string | null> {
-    const [realAnswers, madeUpAnswers] = [ByName(real.Answers), ByName(madeUp.Answers)];
-    const names = new Set([...realAnswers.keys(), ...madeUpAnswers.keys()]);
-    return new Map([...names].map(name =>
-        [name, ProblemOf(realAnswers.get(name), madeUpAnswers.get(name))] as const));
 }
