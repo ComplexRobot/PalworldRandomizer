@@ -21,7 +21,8 @@ DOWNLOADS_END = "DOWNLOADS_END"
 # The folder in the checkout with the app that the start is compared with.
 BASE_APP = ".build/base-app"
 
-# The folder in the checkout with the state of the desktop app at the first failed test, and with that app.
+# The folder in the checkout with the state of the desktop app at the first failed try of a check, and with that
+# app.
 APP_STATE = ".build/app-state"
 
 

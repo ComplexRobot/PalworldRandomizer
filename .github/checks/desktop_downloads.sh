@@ -3,18 +3,15 @@
 # Gets side by side what the publish of the desktop app needs: the packages of NuGet and npm, on Linux the build tools
 # of WebKitGTK, the crates, and the app of the base commit or an earlier one. Takes the crates that an earlier run
 # compiled, and downloads them from crates.io when those do not arrive. Sets the outputs of base_app_download.sh and
-# desktop_crates.sh. Ends each download after a time limit: linux_packages.sh and download.sh have their own, and limit
-# seconds are that of the others. Fails after all have ended when the build tools are missing or when download.sh
-# fails for the packages or the crates. When the download of the compiled crates or the app fails, it only warns,
-# because the job compiles whichever is missing.
+# desktop_crates.sh. Each of the scripts that it runs ends its download after a time limit. Fails after all have ended
+# when the build tools are missing or when download.sh fails for the packages or the crates. When the download of the
+# compiled crates or the app fails, it only warns, because the job compiles whichever is missing.
 set -euo pipefail
 source .github/checks/parallel_downloads.sh
-limit=240
-kill_after=10
 
-# Runs the command and ends it after limit seconds. Warns when it fails.
+# Runs the command. Warns when it fails.
 try_download() {
-    if ! timeout --kill-after="$kill_after" "$limit" "$@"; then
+    if ! "$@"; then
         echo "::warning::This download failed, so this job compiles what is missing: $*"
         return 1
     fi

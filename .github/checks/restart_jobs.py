@@ -6,8 +6,9 @@
 # starts with PREPARATION comes before them, and so does GitHub's own FIRST_STEP. A step whose name starts with UPLOAD
 # tests nothing. Any other step is a test, also one that compiles, because a change can break it.
 # A job stays as it is when a test failed while the machine still worked, also when the machine was lost after that. In
-# three rare cases a job starts again although a test of it failed:
+# four rare cases a job starts again although a test of it failed:
 # - The machine died later. GitHub then lists no step of the job.
+# - The machine was lost before a step ran after the failed test. Only such a step shows that the machine still worked.
 # - The machine shut down during the step in which the test failed, because that step goes on after a failed test.
 #   GitHub then shows the step as canceled.
 # - The job depends on a job that starts again. GitHub then restarts both.
@@ -42,6 +43,11 @@ RETRY_SECONDS = (10, 60)
 NOTHING = "Nothing starts again."
 
 
+# A request that failed at each try, with what went wrong at the last one.
+class RequestError(Exception):
+    pass
+
+
 # Whether somebody or a newer push canceled the attempt with this conclusion and these results. GitHub also calls an
 # attempt canceled in which one job got no machine or ran into its time limit, and only the messages of its canceled
 # jobs tell that apart. Reads them job by job, until those of one tell of a cancel.
@@ -49,6 +55,12 @@ def is_run_canceled(conclusion, results, messages_of):
     canceled = [result for result in results if result.is_current and result.conclusion == CANCELED_END]
     return conclusion == CANCELED_END and (not canceled
         or any(tells_cancel(messages_of(result.first_id)) for result in canceled))
+
+
+# The reasons for which the failed ones of the results start again, each None when its job stays as it is. messages_of
+# gives the messages of the annotations of the job with an ID.
+def reasons_of(results, messages_of):
+    return {result: result.restart_reason(messages_of(result.first_id)) for result in results if result.has_failed()}
 
 
 # The results of the jobs that start again, the one that ended first in front, by the reasons of all failed results.
@@ -67,7 +79,7 @@ def request_for(run_id, chosen, reasons):
 
 
 # What GitHub's API answers to gh api with the arguments, for the path in the repo: one value for each line. Tries a
-# request again that failed.
+# request again that failed, and raises RequestError after the last try.
 def github(path, *arguments):
     command = ["gh", "api", f"repos/{os.environ['GITHUB_REPOSITORY']}/{path}", *arguments]
 
@@ -79,7 +91,7 @@ def github(path, *arguments):
             problem = f"The request {path} failed: {failure.stderr or failure}"
 
             if seconds is None:
-                fail(problem)
+                raise RequestError(problem) from failure
 
             print_warning(problem)
             time.sleep(seconds)
@@ -126,6 +138,24 @@ def is_outdated(run_id, attempt):
     return False
 
 
+# Sends the request that starts jobs of the run again, and returns whether GitHub said that it took it. GitHub can take
+# it at a try whose answer gets lost, or somebody can restart the run during the tries. GitHub refuses the further tries
+# then, because the run goes on. The run has a newer attempt in both cases, and nothing went wrong.
+def send(request, run_id, attempt):
+    try:
+        github(request, "--method", "POST", "--silent")
+        return True
+    except RequestError as failure:
+        # The look at the run can fail too, and would then be the only error that the log names.
+        print(failure)
+
+        if github(f"actions/runs/{run_id}", "--jq", ".run_attempt") == [attempt]:
+            raise
+
+        print("The run already has a newer attempt.")
+        return False
+
+
 # Starts the jobs again that have a reason for it, or says why none does. Reads no annotation of an outdated run.
 def main(run_id, attempt):
     if is_outdated(run_id, attempt):
@@ -139,8 +169,7 @@ def main(run_id, attempt):
         print("The run was canceled.", NOTHING)
         return
 
-    reasons = {result: result.restart_reason(annotation_messages(result.first_id)) for result in results
-        if result.has_failed()}
+    reasons = reasons_of(results, annotation_messages)
 
     for result, reason in reasons.items():
         if result.is_current:
@@ -159,9 +188,13 @@ def main(run_id, attempt):
         return
 
     request = request_for(run_id, chosen, reasons)
-    github(request, "--method", "POST", "--silent")
-    print(f"Sent {request}. These jobs wait for a restart: {', '.join(result.name for result in chosen)}.")
+
+    if send(request, run_id, attempt):
+        print(f"Sent {request}. These jobs wait for a restart: {', '.join(result.name for result in chosen)}.")
 
 
 if __name__ == "__main__":
-    main(*map(int, sys.argv[1:]))
+    try:
+        main(*map(int, sys.argv[1:]))
+    except RequestError as failure:
+        fail(failure)

@@ -7,7 +7,8 @@ namespace CSharpTests;
 /// <summary>
 /// Tests of the store that keeps the icons as files, on a temporary folder.
 /// </summary>
-public sealed class FileIconStoreTests : TemporaryFolderTests {
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class FileIconStoreTests : TemporaryFolder {
     /// <summary>The name of the icon that the tests write.</summary>
     private const string _name = "Icon.png";
 
@@ -20,20 +21,20 @@ public sealed class FileIconStoreTests : TemporaryFolderTests {
         const int length = 1_000_000;
         const int count = 300;
         byte[][] icons = [[.. Enumerable.Repeat((byte)1, length)], [.. Enumerable.Repeat((byte)2, length)]];
-        new FileIconStore(Folder).Write(_name, icons[0]);
+        new FileIconStore(PathOf("")).Write(_name, icons[0]);
         var writing = Task.WhenAll(icons.Select(icon => Task.Run(() => {
             for (int i = 0; i < count; i++) {
-                new FileIconStore(Folder).Write(_name, icon);
+                new FileIconStore(PathOf("")).Write(_name, icon);
             }
         })));
 
         while (!writing.IsCompleted) {
-            byte[] read = await File.ReadAllBytesAsync(Path.Combine(Folder, _name));
+            byte[] read = await File.ReadAllBytesAsync(PathOf(_name));
             Assert.That(icons.Any(icon => read.AsSpan().SequenceEqual(icon)), "A read gave a part of an icon.");
         }
 
         await writing;
-        Assert.That(Directory.GetFiles(Folder).Select(Path.GetFileName), Is.EqualTo([_name]));
+        Assert.That(Directory.GetFiles(PathOf("")).Select(Path.GetFileName), Is.EqualTo([_name]));
     }
 
     /// <summary>
@@ -41,9 +42,9 @@ public sealed class FileIconStoreTests : TemporaryFolderTests {
     /// </summary>
     [Test]
     public void AnIconThatCannotGetItsNameFails() {
-        _ = Directory.CreateDirectory(Path.Combine(Folder, _name));
-        Assert.That(FailureOf(_name).Message, Does.Contain(Path.Combine(Folder, _name)));
-        Assert.That(Directory.GetFiles(Folder), Is.Empty);
+        _ = Directory.CreateDirectory(PathOf(_name));
+        Assert.That(FailureOf(_name).Message, Does.Contain(PathOf(_name)));
+        Assert.That(Directory.GetFiles(PathOf("")), Is.Empty);
     }
 
     /// <summary>
@@ -54,9 +55,9 @@ public sealed class FileIconStoreTests : TemporaryFolderTests {
     public void AnIconThatCannotBeSavedLeavesNoOlderOne() {
         const int length = 250;
         string name = new('a', length);
-        File.WriteAllBytes(Path.Combine(Folder, name), [1]);
+        File.WriteAllBytes(PathOf(name), [1]);
         Assert.That(FailureOf(name).Message, Does.Not.Contain("an older one"));
-        Assert.That(new FileIconStore(Folder).Exists(name), Is.False);
+        Assert.That(new FileIconStore(PathOf("")).Exists(name), Is.False);
     }
 
     /// <summary>
@@ -66,14 +67,14 @@ public sealed class FileIconStoreTests : TemporaryFolderTests {
     [Test]
     [SupportedOSPlatform("linux")]
     public void AnOlderIconThatStaysIsTold() {
-        File.WriteAllBytes(Path.Combine(Folder, _name), [1]);
-        UnixFileMode mode = File.GetUnixFileMode(Folder);
-        File.SetUnixFileMode(Folder, UnixFileMode.UserRead | UnixFileMode.UserExecute);
+        File.WriteAllBytes(PathOf(_name), [1]);
+        UnixFileMode mode = File.GetUnixFileMode(PathOf(""));
+        File.SetUnixFileMode(PathOf(""), UnixFileMode.UserRead | UnixFileMode.UserExecute);
 
         try {
             Assert.That(FailureOf(_name).Message, Does.Contain("an older one stays there"));
         } finally {
-            File.SetUnixFileMode(Folder, mode);
+            File.SetUnixFileMode(PathOf(""), mode);
         }
     }
 
@@ -81,5 +82,5 @@ public sealed class FileIconStoreTests : TemporaryFolderTests {
     /// Has a store write the icon named <paramref name="name"/>, which has to fail, and returns the failure.
     /// </summary>
     private IOException FailureOf(string name) =>
-        Assert.Throws<IOException>(() => new FileIconStore(Folder).Write(name, [2]))!;
+        Assert.Throws<IOException>(() => new FileIconStore(PathOf("")).Write(name, [2]))!;
 }

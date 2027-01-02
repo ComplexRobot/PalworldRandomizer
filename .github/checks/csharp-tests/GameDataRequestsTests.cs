@@ -25,9 +25,6 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
         [.. MadeUpGameFiles.ElementIcons, .. MadeUpGameFiles.WorkIcons, MadeUpGameFiles.AlphaIcon,
             MadeUpGameFiles.NightIcon];
 
-    /// <summary>The folder of the icons of the present test.</summary>
-    private string _icons = "";
-
     /// <summary>The states that the present test has not taken yet.</summary>
     private BlockingCollection<string> _states = [];
 
@@ -35,22 +32,20 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     private GameDataRequests _requests = null!;
 
     /// <summary>
-    /// Makes a new object with a new folder for its icons.
+    /// Makes a new object, which saves its icons in the folder of the test.
     /// </summary>
     [SetUp]
     public void MakeRequests() {
-        _icons = Directory.CreateTempSubdirectory().FullName;
         _states = [];
-        _requests = new(new GameFileLoader(new FileIconStore(_icons)));
+        _requests = new(new GameFileLoader(new FileIconStore(PathOf(""))));
         _requests.StateChanged += _states.Add;
     }
 
     /// <summary>
-    /// Deletes the icons, and fails when the test left a state untaken.
+    /// Fails when the test left a state untaken.
     /// </summary>
     [TearDown]
-    public void DeleteIcons() {
-        Directory.Delete(_icons, true);
+    public void RequireNoState() {
         Assert.That(_states, Is.Empty);
         _states.Dispose();
     }
@@ -150,7 +145,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// </summary>
     [Test]
     public void IconsThatAreNotSavedDoNotEndTheLoading() {
-        string blocked = Path.Combine(_icons, "PalIcon");
+        string blocked = PathOf("PalIcon");
         File.WriteAllText(blocked, "");
         List<Exception> lost = [];
         _requests.IconLost += lost.Add;
@@ -231,7 +226,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
                 loader.AssertLoadingFailsAt(i);
             }
 
-            loader.DeleteIcons();
+            loader.RequireNoState();
         });
     }
 
@@ -359,7 +354,7 @@ public sealed class GameDataRequestsTests : MadeUpGameFileTests {
     /// The names of all files in the folder of the icons.
     /// </summary>
     private IEnumerable<string?> IconNames() =>
-        Directory.GetFiles(_icons, "*", SearchOption.AllDirectories).Select(Path.GetFileName);
+        Directory.GetFiles(PathOf(""), "*", SearchOption.AllDirectories).Select(Path.GetFileName);
 
     /// <summary>
     /// Waits until <paramref name="file"/> is closed, or fails when that does not happen in time.

@@ -7,26 +7,37 @@
 # same files and tools have one name in all runs, whether a run built the app of its pull request or that of its base
 # commit. Writes the SHA of the commit whose app it downloaded to the file <folder>.commit. Sets the outputs app and
 # base, the names for the apps of the checked-out commit and of the base commit, and found to yes after the download.
-# Passes without an artifact and then makes no folder.
+# Passes without an artifact. Makes the folder only once the whole app is there, because base_app.sh takes the folder
+# for a whole app. The downloads end as time_limit.sh says.
 set -euo pipefail
+source "$(dirname "$0")/time_limit.sh"
 commit_count=10
 names="$1-$ImageOS-$ImageVersion"
 folder=$2
+
+# Lies beside the folder, so that it can take its name. The job uploads each file whose name starts with that of the
+# folder, so this name starts otherwise.
+part="$(dirname "$folder")/part-of-$(basename "$folder")"
 app=$(git rev-parse --verify "HEAD^{tree}")
 base=$(git rev-parse --verify "HEAD^1^{tree}")
 base_commit=$(git rev-parse --verify HEAD^1)
 printf '%s\n' "app=$names-$app" "base=$names-$base" >> "$GITHUB_OUTPUT"
-commits=$(gh api "repos/$GITHUB_REPOSITORY/commits?sha=$base_commit&per_page=$commit_count" \
+commits=$(limited gh api "repos/$GITHUB_REPOSITORY/commits?sha=$base_commit&per_page=$commit_count" \
     --jq '.[] | "\(.sha) \(.commit.tree.sha)"')
 
 while read -r commit tree; do
-    run=$(bash "$(dirname "$0")/artifact_run.sh" "$names-$tree")
+    run=$(limited bash "$(dirname "$0")/artifact_run.sh" "$names-$tree")
 
     if [[ -n "$run" ]]; then
-        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$names-$tree" --dir "$folder"
-        chmod +x "$folder"/*
+        rm -rf "$part" "$folder"
+        limited gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$names-$tree" --dir "$part"
+        chmod +x "$part"/*
         echo "$commit" > "$folder.commit"
+
+        # Written before the folder gets its name, because without it the job uploads the app there as that of the base
+        # commit, also when it is the app of an earlier one.
         echo "found=yes" >> "$GITHUB_OUTPUT"
+        mv "$part" "$folder"
         echo "Downloaded the app of commit $commit, $names-$tree, from run $run."
         exit
     fi

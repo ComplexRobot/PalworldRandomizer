@@ -1,10 +1,10 @@
-# Usage: bash .github/checks/desktop_publish.sh <Windows, Linux or macOS> [<first or again> [<folder for a copy>]]
+# Usage: bash .github/checks/desktop_publish.sh <Windows, Linux or macOS> [<first or again> <folder for a copy>]
 # first publishes the desktop app with the publish profile of the system into .publish/<system>, and copies the app
-# into the folder of the last argument, if any. Fails when .publish/<system> then holds anything but one file, the host,
+# into the folder of the last argument. Fails when .publish/<system> then holds anything but one file, the host,
 # which carries the .NET program of the app. Fails on Windows when the file properties of the host name another version
 # than Directory.Build.props. again then empties .publish/<system> and publishes the app again without a change. Fails
-# when .publish/<system> then does not hold the one file again, or another one than the copy, if any, and when that
-# compiles the Rust host again or does not run Cargo once. Does both without the second argument.
+# when .publish/<system> then does not hold the one file again, or another one than the copy, and when that compiles
+# the Rust host again or does not run Cargo once. Without the second argument, does both and makes no copy.
 set -euo pipefail
 publish=(dotnet publish PalworldRandomizer.Desktop -p:PublishProfile="$1")
 ending=""
@@ -31,7 +31,7 @@ publish_first() {
 
     if [[ "$1" == Windows ]]; then
         version=$(dotnet msbuild PalworldRandomizer.Desktop -getProperty:Version | tr -d '\r')
-        properties="(Get-Item '.publish/$1/PalworldRandomizer$ending').VersionInfo"
+        properties="(Get-Item '.publish/$1/$expected').VersionInfo"
         shown=$(powershell -NoProfile -Command "$properties.FileVersion, $properties.ProductVersion" | tr -d '\r')
         echo "The file properties of the host name the versions ${shown//$'\n'/ and }."
 
@@ -69,12 +69,9 @@ publish_again() {
 case "${2:-both}" in
     first)
         publish_first "$1"
-
-        if [[ -n "${3:-}" ]]; then
-            cp -R ".publish/$1" "$3"
-        fi
+        cp -R ".publish/$1" "$3"
         ;;
-    again) publish_again "$1" "${3:-}" ;;
+    again) publish_again "$1" "$3" ;;
     both)
         publish_first "$1"
         publish_again "$1"

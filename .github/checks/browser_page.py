@@ -31,8 +31,8 @@ def on_one_line(expression):
 # A page in a browser context of its own.
 class Page:
     # Makes the page in the size of PAGE_WIDTH by PAGE_HEIGHT. Runs LIST_EVERY_FILE before every document, and then the
-    # script when one is given.
-    def __init__(self, chromium, script=None):
+    # script.
+    def __init__(self, chromium, script):
         self._chromium = chromium
         self._clock = Clock()
         self._context = chromium.send("Target.createBrowserContext")["browserContextId"]
@@ -45,7 +45,7 @@ class Page:
 
         self.set_size()
 
-        for source in filter(None, (LIST_EVERY_FILE, script)):
+        for source in (LIST_EVERY_FILE, script):
             self.send("Page.addScriptToEvaluateOnNewDocument", {"source": source})
 
     # Closes the page and its browser context, which gives back their memory.
@@ -84,7 +84,7 @@ class Page:
             return str(error)
 
     # Whether the expression gives the value within the seconds, for a caller that reports the answer.
-    def waits_for(self, expression, value, seconds=STATE_SECONDS):
+    def waits_for(self, expression, value, seconds):
         try:
             self.wait_for(expression, value, seconds)
         except StepFailure:

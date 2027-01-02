@@ -27,13 +27,20 @@ const _loadingState: GameDataState = { Kind: "Loading", GameVersion: "1.0" };
 /** The state after the loading ended with an error. */
 const _failedState: GameDataState = { Kind: "LoadingFailed", GameVersion: "1.0", Error: "planted" };
 
+/** The state after a test that refused a file. */
+const _refusedState: GameDataState =
+    { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.0", Error: null };
+
+/** The state once the game data is there. */
+const _readyState: GameDataState = { Kind: "Ready", GameVersion: "1.0", Lists: SmallGame };
+
 /** The states in which the game data comes without a step of the user. */
 const _runningStates: readonly GameDataState[] = [{ Kind: "Waiting" }, { Kind: "Testing" }, _loadingState];
 
 /** The states in which the user has to do something first. */
 const _endedStates: readonly GameDataState[] = [
     { Kind: "Stopped" },
-    { Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.0", Error: null },
+    _refusedState,
     _failedState,
 ];
 
@@ -83,7 +90,7 @@ await test("the note says that the app is loading the files from the first look 
         tell(state);
         RequireLoading(state.Kind);
     });
-    tell({ Kind: "Ready", GameVersion: "1.0", Lists: SmallGame });
+    tell(_readyState);
     Assert.equal(Notes().length, 0);
     Assert.ok(screen.getByRole("searchbox"));
 });
@@ -102,9 +109,9 @@ await test("the note leads to Setup after a test or a loading that ended without
 
 await test("refused files after a loaded game drop its lists and bring the note back", async () => {
     const { Randomizer: randomizer, Tell: tell } = await Draw();
-    tell({ Kind: "Ready", GameVersion: "1.0", Lists: SmallGame });
+    tell(_readyState);
     Assert.deepEqual([Notes().length, randomizer.Lists.getState()], [0, SmallGame]);
-    tell({ Kind: "Refused", Archive: "Passed", Mappings: "OutOfDate", GameVersion: "1.0", Error: null });
+    tell(_refusedState);
     RequireMissing("after the refusal");
     Assert.deepEqual([randomizer.Lists.getState(), randomizer.Members.getState()], [null, null]);
 });

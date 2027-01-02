@@ -5,13 +5,19 @@ from pathlib import Path
 CHECKS_FOLDER = Path(__file__).resolve().parents[1]
 sys.path.append(str(CHECKS_FOLDER))
 
+import check_part
+import check_system
 import report
 import step_notes
 import text_files
 
 ENCODING = text_files.ENCODING
 print_error = report.print_error
+print_quietly = report.print_quietly
 print_warning = report.print_warning
+
+Part = check_part.Part
+System = check_system.System
 
 APP_STATE = step_notes.APP_STATE
 BASE_APP = step_notes.BASE_APP

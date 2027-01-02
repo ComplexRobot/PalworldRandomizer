@@ -10,7 +10,7 @@ PAGE_ARGUMENT = "--type=renderer"
 
 
 # The processes that the app started. None once the app ended.
-def started_processes(app: psutil.Process) -> list[psutil.Process]:
+def _started_processes(app: psutil.Process) -> list[psutil.Process]:
     try:
         return app.children(recursive=True)
     except psutil.NoSuchProcess:
@@ -19,12 +19,12 @@ def started_processes(app: psutil.Process) -> list[psutil.Process]:
 
 # The processes that run the pages of the app. None once the app ended.
 def page_processes(app: psutil.Process) -> list[psutil.Process]:
-    return _accepted(started_processes(app), _runs_page)
+    return _accepted(_started_processes(app), _runs_page)
 
 
-# The .NET programs that the process and those below it started and that still run.
-def dotnet_programs(process: psutil.Process) -> list[psutil.Process]:
-    return _accepted(process.children(recursive=True), lambda child: child.name().startswith(PROGRAM))
+# The .NET programs that the app and the processes below it started and that still run. None once the app ended.
+def dotnet_programs(app: psutil.Process) -> list[psutil.Process]:
+    return _accepted(_started_processes(app), lambda child: child.name().startswith(PROGRAM))
 
 
 # Whether the process runs a page.

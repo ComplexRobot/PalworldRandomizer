@@ -4,6 +4,7 @@
 # that does not need it.
 import contextlib
 import os
+import platform
 import signal
 import subprocess
 import time
@@ -11,7 +12,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from string import Template
 
-from check_step import LINUX, MACOS, Step
+from check_step import Step
+from check_system import System
 from file_kinds import CHECKS
 from report import fail, print_error
 from step_notes import STEP_OUTPUT, SUMMARY_FILE, Note, write_note
@@ -49,8 +51,7 @@ class _RunningStep:
         minutes = self.step.minutes or BESIDE_MINUTES
 
         if self.exit_code() is None and time.monotonic() - self.started > minutes * 60:
-            end_tree(self.process.pid)
-            self.process.wait()
+            end_step(self.process)
 
             with open(self.output, "a", encoding=ENCODING) as output:
                 output.write(limit_text(self.step, minutes))
@@ -59,7 +60,7 @@ class _RunningStep:
 # One run of steps on a system.
 class StepRun:
     # Takes the name of the system, the open file for the notes and the folder that RUNNER_TEMP names.
-    def __init__(self, system: str, notes, folder: Path) -> None:
+    def __init__(self, system: System, notes, folder: Path) -> None:
         self._system = system
         self._notes = notes
         self._folder = folder
@@ -73,7 +74,7 @@ class StepRun:
 
     # Runs the steps, and returns the names of those that failed.
     def run(self, steps: list[Step]) -> list[str]:
-        beside = [step for step in steps if step.beside is not None and self._system == MACOS]
+        beside = [step for step in steps if step.beside is not None and self._system == System.MACOS]
         alone = [step for step in steps if step not in beside]
         require_known_names(beside, alone)
         self._run_beside(beside)
@@ -83,7 +84,8 @@ class StepRun:
 
         return self._failed
 
-    # Runs the step alone, unless a step that it needs did not pass.
+    # Runs the step alone, unless a step that it needs did not pass. Ends it with the processes that it started when its
+    # time is over.
     def _run_alone(self, step: Step) -> None:
         if (step.needs_all and self._failed) or any(name not in self._passed for name in step.needs):
             self._leave_out(step)
@@ -93,12 +95,13 @@ class StepRun:
         print(f"::group::{step.name}", flush=True)
         started = time.monotonic()
 
-        try:
-            exit_code = subprocess.run(self._command(step), cwd=step.folder, env=self._environment(step),
-                timeout=None if step.minutes is None else step.minutes * 60).returncode
-        except subprocess.TimeoutExpired:
-            print(limit_text(step, step.minutes), flush=True)
-            exit_code = 1
+        with subprocess.Popen(self._command(step), cwd=step.folder, env=self._environment(step)) as process:
+            try:
+                exit_code = process.wait(None if step.minutes is None else step.minutes * 60)
+            except subprocess.TimeoutExpired:
+                end_step(process)
+                print(limit_text(step, step.minutes), flush=True)
+                exit_code = 1
 
         self._end(step, exit_code, started)
 
@@ -181,7 +184,7 @@ class StepRun:
     # The command of the step with the variables of the earlier ones, after that of the desktop session when it runs in
     # one.
     def _command(self, step: Step) -> list[str]:
-        has_session = step.session is not None and self._system == LINUX
+        has_session = step.session is not None and self._system == System.LINUX
         session = [BASH, SESSION_SCRIPT, step.session] if has_session else []
         environment = self._environment(step)
         return [Template(argument).safe_substitute(environment) for argument in (*session, *step.command)]
@@ -212,13 +215,28 @@ def limit_text(step: Step, minutes: float) -> str:
     return f"{step.name} did not end within {minutes} minutes."
 
 
+# Ends the process of a step with every one that it started. Kills the process once more by itself, because taskkill can
+# fail. That does nothing when the process is gone.
+def end_step(process: subprocess.Popen) -> None:
+    end_tree(process.pid)
+    process.kill()
+    process.wait()
+
+
 # Kills the process with the ID and every one that it started, also those with a group of their own, as the app of the
-# host questions has.
+# host questions has. On macOS and Linux, prints each one that stays because this user may not kill it.
 def end_tree(process: int) -> None:
+    if platform.system() == System.WINDOWS:
+        subprocess.run(["taskkill", "/F", "/T", "/PID", str(process)])
+        return
+
     children = subprocess.run(["pgrep", "-P", str(process)], capture_output=True, text=True).stdout.split()
 
-    with contextlib.suppress(ProcessLookupError):
-        os.kill(process, signal.SIGKILL)
+    try:
+        with contextlib.suppress(ProcessLookupError):
+            os.kill(process, signal.SIGKILL)
+    except PermissionError:
+        print(f"This user may not kill process {process}.", flush=True)
 
     for child in children:
         end_tree(int(child))

@@ -11,7 +11,7 @@
 #   result          the file with the result
 #   result-name     the name of the artifact for the result
 #   checkout        the folder with the tested files
-#   app-state       the folder with the state of the desktop app at the first failed test
+#   app-state       the folder with the state of the desktop app at the first failed try of a check
 #   app-folder      the folder with the app that the tests built
 #   base-folder     the folder with the app of the base commit
 #   crates-folder   the folder with the crates that stay on this Mac
@@ -27,9 +27,9 @@ import folders
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
 from checks import APP_STATE, BASE_APP, DOWNLOADS_END, ENCODING, NOTES_FILE, STEP_OUTPUT, SUMMARY_FILE, \
-    Note, noted_steps, print_warning, running_steps
+    Note, Part, System, noted_steps, print_warning, running_steps
 from commands import FAULTS
-from downloads import Downloads
+from downloads import Downloads, end_path
 from github_hub import GitHubHub
 from handover import end_work, set_output
 from limits import SPARE_MINUTES, TEST_MINUTES, WAIT_MINUTES
@@ -101,15 +101,15 @@ class HeadTest:
         downloads = Downloads()
 
         try:
-            self._run_checks("desktop", downloads)
-            self._run_checks("platform", downloads)
+            self._run_checks(Part.DESKTOP, downloads)
+            self._run_checks(Part.PLATFORM, downloads)
             downloads.wait()
         finally:
             downloads.end()
 
     # Runs the part of the checks and waits for its end. Fails when it ends with an error that no step explains.
-    def _run_checks(self, part: str, downloads: Downloads) -> None:
-        command = [sys.executable, "-B", SCRIPT, "macOS", part]
+    def _run_checks(self, part: Part, downloads: Downloads) -> None:
+        command = [sys.executable, "-B", SCRIPT, System.MACOS, part]
 
         with open(self._log, "ab") as output:
             process = subprocess.Popen(command, cwd=folders.CHECKOUT, env=environment(),
@@ -180,8 +180,8 @@ def steps_with(note: Note) -> list[str]:
 # those of the job.
 def environment() -> dict[str, str]:
     kept = {name: value for name, value in os.environ.items() if not name.startswith(HIDDEN)}
-    return {**kept, "GITHUB_ACTIONS": "true", "GITHUB_WORKSPACE": str(folders.CHECKOUT), "RUNNER_OS": "macOS",
-        "RUNNER_TEMP": str(folders.TEMP), "PYTHONUTF8": "1", DOWNLOADS_END: str(folders.TEMP / DOWNLOADS_END)}
+    return {**kept, "GITHUB_ACTIONS": "true", "GITHUB_WORKSPACE": str(folders.CHECKOUT), "RUNNER_OS": System.MACOS,
+        "RUNNER_TEMP": str(folders.TEMP), "PYTHONUTF8": "1", DOWNLOADS_END: str(end_path())}
 
 
 # The start of the log of the test with the title: its result, and what the tests wrote into their summary.

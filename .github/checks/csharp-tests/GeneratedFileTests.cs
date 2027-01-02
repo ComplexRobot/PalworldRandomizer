@@ -10,7 +10,8 @@ namespace CSharpTests;
 /// Tests of the files that a generation and a backup save, in a temporary folder. Each generation and each backup has a
 /// number, which is the name of its only area and the random seed of the generation, so that a file tells whose it is.
 /// </summary>
-public sealed class GeneratedFileTests : TemporaryFolderTests {
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class GeneratedFileTests : TemporaryFolder {
     /// <summary>The folder of the generations.</summary>
     private const string _generations = "Log";
 
@@ -60,7 +61,7 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
         int[] weights = [.. settings.IntList(SettingNames.WeightCustom)];
         Data data = GameData(1);
         AreaFiles.SaveGeneration(data, settings, data.AreaDataCopy(), Store(), _sameName);
-        JsonElement saved = SavedSetting(Path.Combine(Folder, _generations, _sameJsonName), SettingNames.WeightCustom);
+        JsonElement saved = SavedSetting(PathOf(Path.Combine(_generations, _sameJsonName)), SettingNames.WeightCustom);
         Assert.That(saved.EnumerateArray().Select(weight => weight.GetInt32()),
             Is.EqualTo(weights.Select(weight => Math.Max(1, weight))));
         Assert.That(settings.IntList(SettingNames.WeightCustom), Is.EqualTo(weights).And.Member(0));
@@ -134,7 +135,7 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     public void TheNewestFileIsRestored(string newest, int number) {
         Generate(1, _sameName);
         BackUp(2, _sameName);
-        File.SetLastWriteTime(Path.Combine(Folder, newest, _sameCsvName), DateTime.Now.AddDays(1));
+        File.SetLastWriteTime(PathOf(Path.Combine(newest, _sameCsvName)), DateTime.Now.AddDays(1));
         Assert.That(AreaFiles.RestoreNewest(GameData(number), [], Store()).Select(area => area.Filename),
             Is.EqualTo([$"{number}"]));
     }
@@ -179,7 +180,7 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// <summary>
     /// A new store in the folder of the test, as each copy of the app has one.
     /// </summary>
-    private GeneratedFileStore Store() => new(Folder);
+    private GeneratedFileStore Store() => new(PathOf(""));
 
     /// <summary>
     /// Calls <paramref name="save"/> with each number from 0 on, on one thread for each copy of the app, which all
@@ -208,7 +209,7 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// Writes a file with <see cref="_olderText"/> and returns its path.
     /// </summary>
     private string WriteOlderFile(string folder, string name) {
-        string path = Path.Combine(Directory.CreateDirectory(Path.Combine(Folder, folder)).FullName, name);
+        string path = Path.Combine(Directory.CreateDirectory(PathOf(folder)).FullName, name);
         File.WriteAllText(path, _olderText);
         return path;
     }
@@ -216,14 +217,14 @@ public sealed class GeneratedFileTests : TemporaryFolderTests {
     /// <summary>
     /// The names of all files in the folder <paramref name="folder"/>, in the order of their characters.
     /// </summary>
-    private IEnumerable<string> FileNames(string folder) => new DirectoryInfo(Path.Combine(Folder, folder)).GetFiles()
+    private IEnumerable<string> FileNames(string folder) => new DirectoryInfo(PathOf(folder)).GetFiles()
         .Select(file => file.Name)
         .Order(StringComparer.Ordinal);
 
     /// <summary>
     /// The paths of the CSV files in the folder <paramref name="folder"/>.
     /// </summary>
-    private string[] CsvPaths(string folder) => Directory.GetFiles(Path.Combine(Folder, folder), "*.csv");
+    private string[] CsvPaths(string folder) => Directory.GetFiles(PathOf(folder), "*.csv");
 
     /// <summary>
     /// The number in the CSV file at <paramref name="path"/>, whose second line names the cage.

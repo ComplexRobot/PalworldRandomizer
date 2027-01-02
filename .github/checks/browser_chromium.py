@@ -1,4 +1,4 @@
-# The control of a headless Chromium over the DevTools protocol on a pipe, for the checks of the browser app.
+# The control of a headless Chromium over the DevTools protocol on a pipe, for browser_speed.py.
 import fcntl
 import json
 import os
@@ -34,15 +34,14 @@ def moved_up(descriptor):
 
 # Headless Chromium on a DevTools pipe.
 class Chromium:
-    # Starts Chromium with the further arguments and writes its log to the file log_name.
-    def __init__(self, log_name, *arguments):
+    # Starts Chromium and writes its log to the file log_name.
+    def __init__(self, log_name):
         to_chromium_read, to_chromium = (moved_up(end) for end in os.pipe())
         from_chromium, from_chromium_write = (moved_up(end) for end in os.pipe())
         self._log = open(log_name, "w")
         self._process = subprocess.Popen(
             ["bash", "-c", 'exec "${@:3}" 3<&"$1" 4>&"$2"', "bash", str(to_chromium_read), str(from_chromium_write),
-                "chromium", "--headless", "--no-sandbox", "--enable-logging=stderr", "--remote-debugging-pipe",
-                *arguments],
+                "chromium", "--headless", "--no-sandbox", "--enable-logging=stderr", "--remote-debugging-pipe"],
             pass_fds=(to_chromium_read, from_chromium_write), stderr=self._log)
         os.close(to_chromium_read)
         os.close(from_chromium_write)

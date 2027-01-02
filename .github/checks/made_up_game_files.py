@@ -25,17 +25,9 @@ def constants(name):
     return dict(re.findall(r'const string (\w+) =\s*"([^"]*)";', source))
 
 
-# The names of the files that other Python files use too. FILES tells what each of them holds.
+# The names of the two files that kept_files.py of the platform tests uses too. FILES tells what each of them holds.
 ARCHIVE_FILE = "archive.pak"
-LATER_ARCHIVE_FILE = "archive_later_version.pak"
-UPDATED_ARCHIVE_FILE = "archive_updated.pak"
-CUT_ARCHIVE_FILE = "archive_cut_short.pak"
-ARCHIVE_WITHOUT_CAGES_FILE = "archive_without_cages.pak"
-BROKEN_ICONS_ARCHIVE_FILE = "archive_broken_icons.pak"
-BROKEN_LISTS_ARCHIVE_FILE = "archive_broken_lists.pak"
 MAPPINGS_FILE = "mappings.usmap"
-OLD_MAPPINGS_FILE = "mappings_old.usmap"
-DAMAGED_MAPPINGS_FILE = "mappings_damaged.usmap"
 
 # The game version in an archive, and that in one of a later version.
 GAME_VERSION = "1.2.3.4"
@@ -636,24 +628,6 @@ def changed_archive_with(changes):
     return archive_of({**made_up_files(GAME_VERSION, character_columns(), {}), **changes})
 
 
-# The files that give each Pal of the names an icon of its own.
-def own_icons(names):
-    folder = PAL_ICON.rpartition("/")[0]
-    icons = {name: f"{folder}/{name}.{name}" for name in names}
-    paths = {name: {"Path": path} for name, path in {PAL: PAL_ICON, **icons}.items()}
-    table = table_at(structs({}), ASSETS["CharacterIconTable"], PATH_ROW, paths)
-    return dict([table]) | picture_files(*map(package_path, icons.values()))
-
-
-# An archive that passes the test and has as many more Pals as the count says, each with an icon of its own, so that the
-# loading lasts until the app has saved them all. FILES leaves it out, because most checks write every file of that
-# table, and this one is large.
-def archive_with_icons(version, count):
-    names = [f"{PAL}{number}" for number in range(count)]
-    files = {**tested_files(version, character_columns(), {name: {"IsPal": 1} for name in names}), **loaded_files()}
-    return archive(files | own_icons(names))
-
-
 # The pictures that only the archives for the tests of the icons hold: that of the species that the second choice names,
 # that of a human, that of a human boss and that of the last weapon among the choices.
 SPECIES_ICON = "/Game/Pal/Texture/PalIcon/Normal/T_MadeUpSpecies.T_MadeUpSpecies"
@@ -817,11 +791,14 @@ def language_folders():
 # The number of Pals in each cage of the large archive, about the mean of the areas of the real game.
 LARGE_CAGE_PALS = 7
 
+# The number of the last Pal in archive_many_pals.pak.
+LAST_OF_MANY_PALS = 9999
+
 
 # An archive that passes the test and the loading and has as many areas and characters as the counts say. Each Pal has a
 # name of its own in each language of the app and two element types. The bits of a number, which counts the Pals after
 # PAL from 0, choose their kinds of work suitability. Most areas are cages with LARGE_CAGE_PALS Pals each, beside which
-# stand one spawner and one egg. FILES leaves the archive out for the same reason as archive_with_icons.
+# stand one spawner and one egg. FILES leaves the archive out, because the caller chooses the counts.
 def large_archive(area_count, character_count):
     pals = [PAL, *(f"{PAL}{number}" for number in range(2, character_count))]
     cages = {f"{number}_{place}": cage(pals[(number + place) % len(pals)], f"MadeUpField{number}")
@@ -854,12 +831,12 @@ FILES = {
     # That settings file before the compression.
     "settings.ini": lambda: settings(GAME_VERSION),
     # The same with another game version and a settings file that is not compressed.
-    LATER_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION),
+    "archive_later_version.pak": lambda: made_up_archive(LATER_VERSION),
     # Passes the test and the loading, which lasts because of the many Pals.
-    "archive_many_pals.pak": lambda: made_up_archive(later_pals={f"MadeUpPal{number}": {"IsPal": 1,
-        "ZukanIndex": number, "Hp": 70} for number in range(2, 10000)}),
+    "archive_many_pals.pak": lambda: made_up_archive(later_pals={f"{PAL}{number}": {"IsPal": 1,
+        "ZukanIndex": number, "Hp": 70} for number in range(2, LAST_OF_MANY_PALS + 1)}),
     # As after an update of the game: another version, and a new column that only the row of the second Pal uses.
-    UPDATED_ARCHIVE_FILE: lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
+    "archive_updated.pak": lambda: made_up_archive(LATER_VERSION, {NEW_COLUMN: NUMBER},
         {"MadeUpLaterPal": {"IsPal": 1, NEW_COLUMN: 1}}),
     # Passes the test and the loading, and has areas of every kind.
     "archive_areas.pak": areas_archive,
@@ -872,14 +849,14 @@ FILES = {
     # Passes the test and the loading, and has each kind of character that the interface shows in a way of its own.
     "archive_kinds.pak": kinds_archive,
     # Lacks its last byte.
-    CUT_ARCHIVE_FILE: lambda: made_up_archive()[:-1],
+    "archive_cut_short.pak": lambda: made_up_archive()[:-1],
     # The settings file is missing, has no version or holds a line that is no setting.
     "archive_without_settings.pak": lambda: changed_archive(ARCHIVE["ConfigPath"]),
     "archive_without_version.pak": lambda: changed_archive(ARCHIVE["ConfigPath"],
         settings("").replace(ARCHIVE["ProjectVersionKey"].encode("ascii"), b"Other")),
     "archive_damaged_settings.pak": lambda: changed_archive(ARCHIVE["ConfigPath"], settings("") + b"no setting\n"),
     # Passes the test, but the loading fails, because the table of the cages is missing.
-    ARCHIVE_WITHOUT_CAGES_FILE: lambda: changed_archive(ASSETS["CapturedCageTable"]),
+    "archive_without_cages.pak": lambda: changed_archive(ASSETS["CapturedCageTable"]),
     # As after an update of the game that changes only the table of the cages: passes the test, but the loading fails,
     # because the row of a cage uses a column that the mapping file lacks.
     "archive_updated_cages.pak": lambda: changed_archive(*cage_table(has_new_column=True)),
@@ -903,12 +880,12 @@ FILES = {
     # The table of the human bosses is missing.
     "archive_without_boss_icon_table.pak": lambda: icons_archive({ASSETS["BossNpcIconTable"]: None}),
     # Pictures are missing or cannot be read, first those of single characters and weapons, then the general ones.
-    BROKEN_ICONS_ARCHIVE_FILE: lambda: icons_archive(broken_pictures()),
+    "archive_broken_icons.pak": lambda: icons_archive(broken_pictures()),
     "archive_without_general_icons.pak": lambda: icons_archive(
         dict.fromkeys([ASSETS["UnknownIcon"], ASSETS["CommonHumanIcon"]])),
     "archive_missing_pictures.pak": missing_pictures_archive,
     # Passes the test and the loading, although much of what only the lists of the page need is missing or damaged.
-    BROKEN_LISTS_ARCHIVE_FILE: lambda: changed_archive_with(broken_lists()),
+    "archive_broken_lists.pak": lambda: changed_archive_with(broken_lists()),
     # Pass the test and the loading with each other, although columns for the lists of the page are missing.
     "archive_without_list_columns.pak": archive_without_list_columns,
     "mappings_without_list_columns.usmap": lambda: made_up_mappings(columns=columns_without_list_columns(),
@@ -928,11 +905,11 @@ FILES = {
     # Passes the test and the loading.
     MAPPINGS_FILE: made_up_mappings,
     # As from before an update of the game: the last column is missing.
-    OLD_MAPPINGS_FILE: lambda: made_up_mappings(missing=1),
+    "mappings_old.usmap": lambda: made_up_mappings(missing=1),
     # Has only its first half.
     "mappings_cut_short.usmap": lambda: made_up_mappings()[:len(made_up_mappings()) // 2],
     # Its first byte is wrong.
-    DAMAGED_MAPPINGS_FILE: lambda: b"?" + made_up_mappings()[1:],
+    "mappings_damaged.usmap": lambda: b"?" + made_up_mappings()[1:],
 }
 
 

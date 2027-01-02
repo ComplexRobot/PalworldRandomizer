@@ -52,9 +52,9 @@ class JobResult(NamedTuple):
     def has_failed(self):
         return self.conclusion in FAILURES
 
-    # Why the job starts again, by the messages of its annotations, or None when it stays as it is.
+    # Why the job, which failed, starts again, by the messages of its annotations, or None when it stays as it is.
     def restart_reason(self, messages):
-        if not self.has_failed() or self.conclusion == CANCELED_END and tells_cancel(messages):
+        if self.conclusion == CANCELED_END and tells_cancel(messages):
             return None
 
         if any(NO_MACHINE_TEXT in message for message in messages):

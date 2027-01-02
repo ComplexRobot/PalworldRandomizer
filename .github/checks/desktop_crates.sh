@@ -7,8 +7,10 @@
 # before, or else gets it from the newest run that has it. It sets the outputs crates, the name, and crates-found to yes
 # after it unpacked them while a run has them. The name holds the version of the runner's image, which brings Rust, and
 # the hash of Cargo.toml and Cargo.lock of both. tar keeps the times of the files, by which Cargo tells that nothing
-# has changed. Passes without an artifact.
+# has changed. Passes without an artifact. Ends a download or an unpacking as time_limit.sh says. An unpacking that
+# fails leaves no crate behind, because Cargo would take one that was unpacked in part for a whole one.
 set -euo pipefail
+source "$(dirname "$0")/time_limit.sh"
 folder=$2
 compiled=$(< "$(dirname "$0")/CargoFolder.txt")
 lint_crates=$(< "$(dirname "$0")/LintCratesFolder.txt")
@@ -34,12 +36,12 @@ pack() {
 download() {
     local run
     echo "crates=$name" >> "$GITHUB_OUTPUT"
-    run=$(bash "$(dirname "$0")/artifact_run.sh" "$name")
+    run=$(limited bash "$(dirname "$0")/artifact_run.sh" "$name")
 
     if [[ -n "$run" && ! -f "$archive" ]]; then
         # The archive gets its place only when all of it is there, so that no later head takes a part for the whole.
         rm -rf "$folder/part" "$crates"
-        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$folder/part"
+        limited gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$folder/part"
         mv "$folder/part" "$crates"
     fi
 
@@ -48,9 +50,9 @@ download() {
         exit
     fi
 
-    if ! zstd -dc "$archive" | tar -xP; then
-        rm -rf "$compiled" "$crates"
-        echo "::error::The crates $name are damaged."
+    if ! limited bash -o pipefail -c 'zstd -dc "$1" | tar -xP' bash "$archive"; then
+        rm -rf ~/.cargo/registry "$compiled" "$crates"
+        echo "::error::The crates $name are damaged or took too long to unpack."
         exit 1
     fi
 

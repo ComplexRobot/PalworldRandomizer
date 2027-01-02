@@ -61,14 +61,9 @@ def window_class(handle: int) -> str:
     return class_name.value
 
 
-# The window that owns the window, as a window owns its pop-ups, 0 when none does.
-def owner_of(handle: int) -> int:
-    return _get_window(handle, OWNER) or 0
-
-
-# Whether another window owns the window.
+# Whether another window owns the window, as a window owns its pop-ups.
 def is_owned(handle: int) -> bool:
-    return owner_of(handle) != 0
+    return bool(_get_window(handle, OWNER))
 
 
 # Asks the window to close; the default window procedure then destroys it.

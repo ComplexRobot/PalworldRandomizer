@@ -25,6 +25,11 @@ def entries(folders: list[Path]) -> dict[str, list[str]]:
     return listed
 
 
+# Removes the file or folder at the path, also one of root. Prints its errors, unless these go to another place.
+def remove(path: Path, errors: int | None = None) -> None:
+    subprocess.run(["sudo", "rm", "-rf", str(path)], stderr=errors)
+
+
 # Removes each entry that is not among the known ones of its folder and has no path among the kept, and prints it.
 # Returns those that are still there, without the ones of macOS.
 def remove_new(known: dict[str, list[str]], kept: set[Path]) -> list[Path]:
@@ -33,7 +38,7 @@ def remove_new(known: dict[str, list[str]], kept: set[Path]) -> list[Path]:
 
     for path in new:
         print(f"Removing {path}", flush=True)
-        subprocess.run(["sudo", "rm", "-rf", str(path)], stderr=subprocess.DEVNULL)
+        remove(path, subprocess.DEVNULL)
 
     return [path for path in new if os.path.lexists(path) and not path.name.startswith(SYSTEM_NAME)]
 
@@ -55,7 +60,7 @@ def clone(source: Path, place: Path) -> bool:
     is_cloned = ctypes.CDLL(None).clonefile(os.fsencode(source), os.fsencode(place), 0) == 0
 
     if not is_cloned and os.path.lexists(place):
-        subprocess.run(["sudo", "rm", "-rf", str(place)])
+        remove(place)
 
     return is_cloned
 
@@ -64,7 +69,7 @@ def clone(source: Path, place: Path) -> bool:
 # old one stayed or a part of the new one is missing.
 def replace(folder: Path, original: Path) -> list[Path]:
     print(f"Replacing {folder}", flush=True)
-    subprocess.run(["sudo", "rm", "-rf", str(folder)])
+    remove(folder)
     return [] if not os.path.lexists(folder) and copy(original, folder) else [folder]
 
 

@@ -23,6 +23,8 @@ provide_base_app() {
     if [[ -d "$3" ]]; then
         echo "An earlier run built the app to compare with."
     else
+        # A download that failed can leave the name of the commit whose app it did not bring.
+        rm -f "$3.commit"
         git worktree add --detach "$1" "$base" || fail "the base commit $base could not be checked out."
         publish_in "$1" || fail "the app of the base commit $base could not be published."
         mv "$1/$2" "$3"

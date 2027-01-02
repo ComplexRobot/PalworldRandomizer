@@ -11,7 +11,7 @@ import restart_jobs
 from fake_attempts import FakeAttempts
 from job_result import CANCELED_END, FAILED_END, FIRST_STEP, PREPARATION, SKIPPED_END
 from macos_jobs import TESTS_WORKFLOW, WORKFLOWS, jobs_of
-from restart_jobs import MOST_RESTARTS, is_run_canceled, main, request_for, restarts
+from restart_jobs import MOST_RESTARTS, is_run_canceled, main, reasons_of, request_for, restarts
 
 PASSED_END = "success"
 
@@ -38,14 +38,13 @@ COMMIT = "0123abc"
 
 
 # The reasons of the failed jobs at the end of the last attempt.
-def reasons_of(attempts):
-    return {result: result.restart_reason(attempts.messages_of(result.first_id)) for result in attempts.results()
-        if result.has_failed()}
+def last_reasons(attempts):
+    return reasons_of(attempts.results(), attempts.messages_of)
 
 
 # The names of the jobs that start again after the last attempt when nobody canceled it.
 def restarted(attempts):
-    return [result.name for result in restarts(reasons_of(attempts))]
+    return [result.name for result in restarts(last_reasons(attempts))]
 
 
 # The paths to which the script posts after the first attempt of a run with the jobs, and the IDs of the jobs whose
@@ -144,10 +143,10 @@ class RestartCases(unittest.TestCase):
     # One request restarts all failed jobs, unless one of them must stay. Then it restarts one job, by its newest ID.
     def test_a_job_whose_test_failed_is_not_in_the_request(self):
         stopped = ("Two", FAILED_END, NOT_READY)
-        reasons = reasons_of(FakeAttempts().add(("One", FAILED_END, NOT_READY), stopped))
+        reasons = last_reasons(FakeAttempts().add(("One", FAILED_END, NOT_READY), stopped))
         self.assertEqual(f"actions/runs/{RUN_ID}/rerun-failed-jobs", request_for(RUN_ID, restarts(reasons), reasons))
         attempts = FakeAttempts().add(("One", FAILED_END, TEST_FAILED), stopped, ("Three", FAILED_END, NOT_READY))
-        reasons = reasons_of(attempts.add(("Three", PASSED_END, READY)))
+        reasons = last_reasons(attempts.add(("Three", PASSED_END, READY)))
         self.assertEqual("actions/jobs/5/rerun", request_for(RUN_ID, restarts(reasons), reasons))
 
     # Somebody or a newer push canceled the run. Nothing starts again, not even a job that had failed before, and the

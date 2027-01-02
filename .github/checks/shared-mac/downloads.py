@@ -2,6 +2,7 @@
 import os
 import subprocess
 import time
+from pathlib import Path
 
 import folders
 from checks import BASE_APP, CHECKS_FOLDER, DOWNLOADS_END
@@ -15,7 +16,12 @@ SCRIPT = CHECKS_FOLDER / "shared-mac/downloads.sh"
 POLL_SECONDS = 0.2
 
 
-# One run of downloads.sh in the checkout of the head, which makes the file DOWNLOADS_END of folders.TEMP at its end.
+# The path of the file that downloads.sh makes at its end, which the tests find in the variable DOWNLOADS_END.
+def end_path() -> Path:
+    return folders.TEMP / DOWNLOADS_END
+
+
+# One run of downloads.sh in the checkout of the head, which makes the file at end_path at its end.
 class Downloads:
     # Starts the downloads in a process group of their own. Their outputs go to a file first.
     def __init__(self) -> None:
@@ -23,7 +29,7 @@ class Downloads:
         self._outputs.touch()
         self._ends = time.monotonic() + DOWNLOAD_SECONDS
         self._process = subprocess.Popen(["bash", str(SCRIPT), str(folders.CRATES), BASE_APP,
-            str(folders.TEMP / DOWNLOADS_END)], cwd=folders.CHECKOUT,
+            str(end_path())], cwd=folders.CHECKOUT,
             env={**os.environ, "GITHUB_OUTPUT": str(self._outputs)}, start_new_session=True)
 
     # Raises Stopped when the downloads run longer than DOWNLOAD_SECONDS, so that the head is tested again.

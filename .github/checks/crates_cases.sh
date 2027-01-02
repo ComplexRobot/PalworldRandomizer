@@ -31,6 +31,7 @@ cd PalworldRandomizer.Desktop
 planted=(Cargo.toml Cargo.lock deny.toml SystemDisk.rs)
 fault="Stack overflow in rustc_serialize when parsing deeply nested JSON"
 place="file=PalworldRandomizer.Desktop/Cargo.lock,title=Known fault in a crate"
+warned="$faulty $faulty_version, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
 
 # Adds the crate that the arguments name to Cargo.toml, as cargo add takes them, and then to Cargo.lock. Records a
 # failure when Cargo cannot add it, because a case without its crate can still pass.
@@ -78,7 +79,7 @@ check_command=(bash ../.github/checks/crate_faults.sh)
 compared="cargo-deny compared the crates with the list of known faults."
 add_crate "$faulty@=$faulty_version"
 run_planted_case "Crate with a known fault" pass planted "$compared" \
-    "::warning $place::$faulty $faulty_version, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
+    "::warning $place::$warned"
 set_fault_list https://localhost:9/list
 run_planted_case "List of known faults out of reach" pass planted \
     "::warning::A network fault kept cargo-deny from the list of known faults. This run compared no crate with it."
@@ -92,7 +93,7 @@ check_command=(bash ../../crate_faults.sh)
 place="${place/PalworldRandomizer.Desktop/.github/checks/real-app-tests/native}"
 add_crate "$faulty@=$faulty_version"
 run_planted_case "Crate with a known fault in a second package" pass planted "$compared" \
-    "::warning $place::$faulty $faulty_version, vulnerability: $fault. https://rustsec.org/advisories/RUSTSEC-2022-0004"
+    "::warning $place::$warned"
 
 end_cases "cases of cargo-shear, cargo-deny and crate_faults.sh" \
     "Every case of cargo-shear, cargo-deny and crate_faults.sh passed or failed as it must, with each line once."

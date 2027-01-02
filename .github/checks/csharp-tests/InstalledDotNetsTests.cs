@@ -8,7 +8,8 @@ namespace CSharpTests;
 /// Tests of what the app's process does with each .NET that the desktop app installed for itself, on folders in a
 /// temporary folder.
 /// </summary>
-public sealed class InstalledDotNetsTests : TemporaryFolderTests {
+[FixtureLifeCycle(LifeCycle.InstancePerTestCase)]
+public sealed class InstalledDotNetsTests : TemporaryFolder {
     /// <summary>
     /// Only the .NET that the app no longer needs goes, with everything in its folder.
     /// </summary>
@@ -35,7 +36,7 @@ public sealed class InstalledDotNetsTests : TemporaryFolderTests {
         using (new InstalledDotNets { Used = mark, Unneeded = [] }.Hold()) {
             installed.RemoveUnneeded(TextWriter.Null);
             Assert.That(File.Exists(mark));
-            Assert.That(File.Exists(Path.Combine(Folder, "older", "library.dll")));
+            Assert.That(File.Exists(PathOf(Path.Combine("older", "library.dll"))));
         }
 
         installed.RemoveUnneeded(TextWriter.Null);
@@ -96,7 +97,7 @@ public sealed class InstalledDotNetsTests : TemporaryFolderTests {
     /// Puts a complete .NET into the folder <paramref name="name"/> and returns the path of its mark.
     /// </summary>
     private string Install(string name) {
-        string folder = Directory.CreateDirectory(Path.Combine(Folder, name)).FullName;
+        string folder = Directory.CreateDirectory(PathOf(name)).FullName;
         string mark = Path.Combine(folder, "mark");
         File.WriteAllText(Path.Combine(folder, "library.dll"), "");
         File.WriteAllText(mark, "");
@@ -106,7 +107,7 @@ public sealed class InstalledDotNetsTests : TemporaryFolderTests {
     /// <summary>
     /// The names of the folders that are left, in alphabetical order.
     /// </summary>
-    private IEnumerable<string> FolderNames() => new DirectoryInfo(Folder).GetDirectories()
+    private IEnumerable<string> FolderNames() => new DirectoryInfo(PathOf("")).GetDirectories()
         .Select(folder => folder.Name)
         .Order(StringComparer.Ordinal);
 }

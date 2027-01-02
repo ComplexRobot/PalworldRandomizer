@@ -86,6 +86,12 @@ jobs:
       - name: C# style cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/csharp_style_cases.sh
+      # Runs in PowerShell, because the script of the cases runs in Git Bash, where it can end in success before its
+      # first line ran. The log is that of its last case.
+      - name: Last of the C# style cases
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: Get-Item "$env:RUNNER_TEMP/csharp-style-cases/Private-method-that-nothing-calls.log"
   generated-files:
     runs-on: windows-latest
     timeout-minutes: 20
@@ -771,7 +777,7 @@ jobs:
         run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev
       - name: "Prepare: install the Python packages from PyPI"
         timeout-minutes: 5
-        run: python3 -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
+        run: *pip
         env:
           PACKAGES: tree-sitter tree-sitter-rust
       - name: "Prepare: install the Rust targets of the other systems"
