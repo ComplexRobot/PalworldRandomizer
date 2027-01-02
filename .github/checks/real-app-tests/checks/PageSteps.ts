@@ -132,7 +132,7 @@ export async function PressInPage(app: App<ISystem>, selector: string, name: str
 }
 
 /** Presses the button that tests the files again. */
-export async function TestAgain(app: App): Promise<void> {
+export async function TestAgain(app: App<ISystem>): Promise<void> {
     await CloseToasts(app);
     await PressInPage(app, ".files-status button", "Test again");
 }

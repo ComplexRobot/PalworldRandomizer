@@ -82,7 +82,7 @@ export const FileChecks: readonly ICheck[] = [
             const app = await stage.Start(user);
             await PressSetupButton(app);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            user.PutGameFile("Archive", stage.MadeUpFile(MadeUpFiles.LaterArchive));
             await TestAgain(app);
             await WaitForToast(app, `The game now has the version ${LaterVersion}.`);
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
@@ -99,7 +99,7 @@ export const FileChecks: readonly ICheck[] = [
             user.PutGameFile("Archive", stage.MadeUpFile("archive_without_cages.pak"));
             await TestAgain(app);
             await WaitForToast(app, "The game data could not be loaded");
-            user.PutGameFile("Archive", stage.MadeUpFile("archive_later_version.pak"));
+            user.PutGameFile("Archive", stage.MadeUpFile(MadeUpFiles.LaterArchive));
             await TestAgain(app);
             await WaitForStatus(app, `${LoadedStatus}${LaterVersion}.`);
         },

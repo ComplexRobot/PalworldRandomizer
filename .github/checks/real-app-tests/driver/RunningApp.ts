@@ -185,6 +185,11 @@ export abstract class RunningApp implements IDesktopSystem {
         return Within(Limits.Load, "the end of the app", this.Ended);
     }
 
+    /** The processes that the system started for the app, which Family leaves out. Only macOS has one. */
+    public ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+        return Promise.resolve([]);
+    }
+
     /** Counts the requests of the page to the app from now on, where EndRequests needs that. */
     public WatchRequests(): Promise<void> {
         return Promise.resolve();

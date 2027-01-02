@@ -2,7 +2,8 @@ import type { Stage } from "./Stage.ts";
 
 /**
  * What a check needs: the window manager of the system, input alone, or neither. A check without input runs apart from
- * the others and beside them, or alone when it measures a time, which other apps on the machine would change.
+ * the others and beside them, or alone when other apps on the machine would change the time that it measures, or
+ * when its message covers theirs.
  */
 type CheckKind = "Window" | "Input" | "Apart" | "Alone";
 

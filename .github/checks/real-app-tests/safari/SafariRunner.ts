@@ -9,8 +9,8 @@ import type { SafariMachine } from "./SafariMachine.ts";
 import { SafariStage } from "./SafariStage.ts";
 
 /**
- * The most milliseconds that a try of a check may take. Two checks that stand still at each try then end within the
- * limit of the step, and the report names them.
+ * The most milliseconds that a try of a check may take. All tries of a check that stands still at each one then end
+ * before the deadline of the report.
  */
 const _checkLimit = 60_000;
 

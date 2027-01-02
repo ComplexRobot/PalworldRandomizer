@@ -56,7 +56,7 @@ pub(super) struct Input {
     /// The number and the place of each event since the last press, release or key, or since the app took all input.
     /// The app can get only moves in a row as one.
     _sent: Vec<(i64, CGPoint)>,
-    /// Whether the pointer moved with the pressed button and `TakeDrag` did not tell that after the release yet.
+    /// Whether the pointer moved with the pressed button and `NoteRest` did not come after the release yet.
     _isDrag: bool,
     /// The number of the last event.
     _number: i64,

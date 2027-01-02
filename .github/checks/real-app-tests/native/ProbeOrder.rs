@@ -23,8 +23,9 @@ pub(crate) enum ProbeOrder {
     /// On macOS, nothing tells during the drag of a file or a text when the app heard of the last move. The order then
     /// waits until the window server has it, and gives the app 40 milliseconds more.
     ///
-    /// On macOS the order fails while a file dialog has the keyboard, because macOS shows that in a process of its own,
-    /// which takes the keys. The chosen file in the state then tells that a key arrived.
+    /// On macOS, a file dialog lies in a process of its own. While one has the keyboard, the order fails when the last
+    /// input went to the dialog, as each key does. The chosen file in the state then tells that a key arrived. The
+    /// order passes when the app itself took the last input, such as a move over its window.
     #[serde(rename = "S")]
     Settle,
     /// Selects the file of the path in the open dialog.

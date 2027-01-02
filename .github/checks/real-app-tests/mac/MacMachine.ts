@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import type { IAppStart } from "../driver/IAppStart.ts";
@@ -6,6 +5,7 @@ import type { IMachine } from "../driver/IMachine.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { MacApp } from "./MacApp.ts";
 import { MacDragSource } from "./MacDragSource.ts";
+import { RunTool } from "./RunTool.ts";
 
 /** Where the checks find the app and their tools. */
 interface IMacPaths {
@@ -82,8 +82,8 @@ export class MacMachine implements IMachine {
      */
     public Renew(): Promise<void> {
         this._mustRelease = true;
-        spawnSync("killall", ["-KILL", "UserNotificationCenter"]);
         this.Source.Renew();
+        RunTool("killall", ["-KILL", "UserNotificationCenter"]);
         return Promise.resolve();
     }
 

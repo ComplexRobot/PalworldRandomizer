@@ -3,11 +3,13 @@ import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
+import { CountAnswers, WaitForAnswers } from "../checks/HostAnswers.ts";
 import { MinimizedWindow, RequireAnswersWhileMinimized } from "../checks/MinimizedWindow.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
 import { Overshoot, PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
+import { EndProcess } from "../driver/EndProcess.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
@@ -24,6 +26,9 @@ const _program = "PalworldRandomizer.AppProcess";
 
 /** What the error log says when the process of the page ended. */
 const _pageEnded = "The process of the page ended.";
+
+/** What the message and the error log say about a page that does not answer. */
+const _noAnswer = "Palworld Randomizer does not respond.";
 
 /** The middle of the green button over a window in full screen. The window itself reports another place there. */
 const _fullScreenButton = [62, 46] as const;
@@ -199,8 +204,12 @@ export const MacChecks: readonly ICheck[] = [
             await moves.DoubleClickStrip();
             await app.Window("the maximized window", state => state.IsMaximized && state.Width > place[2]);
             await app.Until("the page in the maximized window", () => innerWidth === screen.availWidth);
-            // The app gets no press while macOS still brings the window to its new size.
-            await app.Settled();
+            // The second click must not restore the window at once. The app also gets no press while macOS still brings
+            // the window to its new size.
+            await app.Until("both clicks on the page", () =>
+                probe.Heard.filter(event => event.Type === "mouseup").length === 2);
+            const { IsMaximized: isMaximized } = await app.Settled();
+            Assert.ok(isMaximized, "the double click enlarged the window and restored it again");
             await moves.DoubleClickStrip();
             await moves.IsAt("a second double click", place);
             await OpenTab(app);
@@ -299,7 +308,10 @@ export const MacChecks: readonly ICheck[] = [
         Kind: "Apart",
         LoggedErrors: [_pageEnded],
 
-        /** Ends the process of the page. */
+        /**
+         * Ends the process of the page. The app asks the new page every two seconds whether it still runs, and shows
+         * its message after ten seconds without an answer.
+         */
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const app = await stage.Start(user);
@@ -317,7 +329,33 @@ export const MacChecks: readonly ICheck[] = [
                 const after = await ProgramsOf(system);
                 return after.length === 1 && after[0] !== before[0];
             });
+            await CountAnswers(app);
+            await WaitForAnswers(app, Limits.Step);
             Assert.equal(user.LoggedErrors.length, 1, `the entries of ${user.ErrorLog}`);
+        },
+    },
+    {
+        Name: "An app whose page hangs shows a message, whose button Restart brings a working page",
+        Kind: "Alone",
+        LoggedErrors: [_noAnswer],
+
+        /** Stops the process of the page. macOS shows the message over every window. */
+        async Run(stage) {
+            const system = MacAppOf(await stage.Start(stage.NewUserWithFiles()));
+            await system.Phase("AppAnswered");
+            const page = await system.PageProcess();
+            await system.Hold(page, true);
+
+            try {
+                await system.PressInMessage(_noAnswer, "Restart");
+                Assert.equal(await system.End(), 0, "the exit code of the app");
+            } finally {
+                // A process that stands still cannot end with its app.
+                EndProcess(page);
+            }
+
+            await LookFor("the answer of .NET to the page of the new app", () =>
+                system.PhaseCount("AppAnswered") === 2, () => system.Output, Limits.Load);
         },
     },
 ];

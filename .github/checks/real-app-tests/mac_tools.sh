@@ -3,7 +3,8 @@
 # cleaned: names the folder of its .NET to the later steps, refuses the alert about local networks that can lie over the
 # app, closes each message that an app left there, and makes the icons in the Dock small. On an Intel Mac, on which the
 # tests in Safari run, it also switches off the programs of macOS that crash there, and opens Safari once. Fails when
-# the Dock stays as high as before, or when one of the programs or Safari still runs after wait_seconds.
+# the Dock stays as high as before, when one of the programs or Safari still runs after wait_seconds, or when Safari
+# shows no page.
 set -euo pipefail
 tools=$1
 wait_seconds=30
@@ -43,6 +44,11 @@ is_gone() {
     ((code == 113))
 }
 
+# Passes when the program of the number, which this script started, has ended.
+has_ended() {
+    ! kill -0 "$1" 2> /dev/null
+}
+
 # Passes when no program has the name.
 is_closed() {
     ! pgrep -x "$1" > /dev/null
@@ -78,8 +84,11 @@ if [[ $(uname -m) == x86_64 ]]; then
     port=8847
     headers='HTTP/1.1 200 OK\r\nContent-Type: text/html\r\nContent-Length: 20\r\nConnection: close\r\n\r\n'
     printf "$headers<title>Ready</title>" | nc -l 127.0.0.1 "$port" > /dev/null &
+    server=$!
     open -a Safari "http://127.0.0.1:$port"
-    wait $!
+    wait_seconds=90
+    wait_until "The first page in Safari" has_ended "$server"
+    wait "$server"
     killall Safari
     wait_until "The end of Safari" is_closed Safari
 fi

@@ -313,6 +313,8 @@ export const WindowChecks: readonly ICheck[] = [
             await app.Until("the first page docked beside the second", () => probe.Pages().endsWith("one* | two"));
             const [fromLeft, fromTop] = await app.Spot("[role=tab]");
             await app.Press([fromLeft, fromTop - shift]);
+            // A system that drags the window by the tab takes the drag over only after this time.
+            await app.Input({ Pause: app.System.DragPause + 1 });
             await app.Input(...QuickParts.flatMap((part): readonly InputStep[] => [{ Pause: 2 }, { Move: [
                 Math.round(fromLeft + (left + width / 2 - fromLeft) * part),
                 Math.round(fromTop + (middle - fromTop) * part),

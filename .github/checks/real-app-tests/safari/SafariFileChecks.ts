@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import { BoxOf, DropAddress, DropFrom } from "../checks/DroppedFile.ts";
-import { GameVersion, LoadedStatus, MoveToFile, WaitForFiles, WaitForStatus } from "../checks/PageSteps.ts";
+import { GameVersion, LoadedStatus, MoveToFile, TestAgain, WaitForFiles, WaitForStatus } from "../checks/PageSteps.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { ChordSteps } from "../driver/TypedText.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
@@ -26,9 +26,9 @@ const _closeLimit = 600;
  */
 export const SafariFileChecks: readonly ISafariCheck[] = [
     {
-        Name: "Dropped files load, a dropped address changes nothing, and the browser keeps the icons of the archive",
+        Name: "Dropped files load, a dropped address and a later change of the archive do not, and the icons are kept",
 
-        /** Drops both files, and between them the address of another page. */
+        /** Drops both files, and between them the address of another page. Then replaces the archive. */
         async Run(stage) {
             const { App: app, Source: source } = stage;
             await stage.Open();
@@ -48,6 +48,12 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
                 };
             });`);
             Assert.ok(Number(iconCount) > 0, "the browser keeps no icon of the archive");
+            // Each browser has an error of its own for a file that changed after the choice.
+            stage.ReplaceArchive();
+            await TestAgain(app);
+            await app.Until("the warning about the changed archive", (text: string) =>
+                document.querySelector("[data-game-file=Archive] .warning-button")?.getAttribute("aria-label") === text,
+            `${DiskName("Archive")} has changed since you chose it. Choose the file again now.`);
         },
     },
     {

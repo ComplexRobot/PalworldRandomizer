@@ -11,8 +11,8 @@ ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
 # The value that tells the window manager that a message comes from a taskbar.
 FROM_TASKBAR = 2
 
-# The message with which a taskbar asks the window manager to show a window again, with its value, that the message comes
-# from a taskbar.
+# The message with which a taskbar asks the window manager to show a window again, with its value, which says that the
+# message comes from a taskbar.
 RESTORE = (ACTIVE_WINDOW, FROM_TASKBAR)
 
 # The property that holds the states of a window, which is also the message that changes them, the states of a maximized

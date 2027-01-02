@@ -118,7 +118,8 @@ def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
     return [
         release_step("Release each key and mouse button and empty the clipboard"),
         Step(NATIVE_PART, [BASH, f"{REAL_APP_TESTS}/native_part.sh", native_part], systems=(MACOS,), needs=PUBLISH),
-        Step(READY_MAC, [BASH, f"{REAL_APP_TESTS}/tools.sh", native_part], systems=(MACOS,), needs=NATIVE_PART),
+        Step(READY_MAC, [BASH, f"{REAL_APP_TESTS}/tools.sh", native_part], systems=(MACOS,), needs=NATIVE_PART,
+            minutes=5),
         Step("First start of the app on the Mac", [BASH, f"{REAL_APP_TESTS}/mac_first_start.sh", app_folder],
             systems=(MACOS,), needs=READY_MAC),
     ]

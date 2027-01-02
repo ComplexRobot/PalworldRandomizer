@@ -1,8 +1,10 @@
-import { spawnSync } from "node:child_process";
+import type { ChildProcess } from "node:child_process";
+import Path from "node:path";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
+import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
@@ -11,6 +13,7 @@ import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
 import { CountScript, LeaveScript } from "./PageRequests.ts";
 import { ReadMacWindowState } from "./ReadMacWindowState.ts";
+import { RunTool } from "./RunTool.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -26,8 +29,8 @@ const _processLine = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 
 /** The processes that the one of the number started, and those that they started, each with its program. */
 function DescendantsOf(id: number): readonly Readonly<{ Id: number; Name: string }>[] {
-    const { stdout } = spawnSync("ps", ["-axo", "pid=,ppid=,comm="], { encoding: "utf8" });
-    const processes = stdout.split("\n").map(line => _processLine.exec(line) ?? [])
+    const { Output: output } = RunTool("ps", ["-axo", "pid=,ppid=,comm="]);
+    const processes = output.split("\n").map(line => _processLine.exec(line) ?? [])
         .map(([, own, parent, name]) => ({ Id: Number(own), Parent: Number(parent), Name: name ?? "" }));
 
     /** The descendants of one process. */
@@ -38,6 +41,9 @@ function DescendantsOf(id: number): readonly Readonly<{ Id: number; Name: string
 
     return Below(id).filter(process => process.Name !== "ps");
 }
+
+/** The most milliseconds for the press of a button in a message. The program that does it tries for ten seconds. */
+const _pressLimit = 20_000;
 
 /** Whether the probe of macOS told the state. */
 function IsMacState(state: IWindowState): state is IMacWindowState {
@@ -64,11 +70,21 @@ export class MacApp extends ConnectedApp {
     /** IDesktopSystem. */
     public readonly TitleBarShift = 6;
 
+    /** The folder with the files of native_part.sh. */
+    private readonly _tools: string;
+
+    /** Listens to the process, and finds the native tools in the folder. */
+    private constructor(process: ChildProcess, tools: string) {
+        super(process);
+        this._tools = tools;
+    }
+
     /** Starts the app and waits until its probe answers. */
     public static Start(start: IMacStart): Promise<MacApp> {
         return this.Connect({ ...start, Environment: { ...start.Environment, HOME: start.Home,
             CFFIXED_USER_HOME: start.Home, DYLD_INSERT_LIBRARIES: start.Probe,
-            ...start.IsBehind ? { PROBE_BEHIND: "1" } : {} } }, process => new MacApp(process));
+            ...start.IsBehind ? { PROBE_BEHIND: "1" } : {} } },
+        process => new MacApp(process, Path.dirname(start.Probe)));
     }
 
     /** IDesktopSystem. */
@@ -108,6 +124,25 @@ export class MacApp extends ConnectedApp {
         await this.Order(ProbeOrder.BringToFront, "\n");
     }
 
+    /**
+     * Presses the button in the message of the app with the text once it shows. A program of macOS shows the message,
+     * and the main thread of the app waits for that, so the probe cannot help.
+     */
+    public async PressInMessage(text: string, button: string): Promise<void> {
+        let errors = "";
+        await LookFor(`the button ${button} in the message "${text}"`, () => {
+            const [owner = ""] = RunTool("pgrep", ["-x", "UserNotificationCenter"]).Output.split("\n");
+
+            if (owner === "") {
+                return false;
+            }
+
+            const press = RunTool(Path.join(this._tools, "DragSource"), ["alerts", owner, text, button], _pressLimit);
+            errors = press.Errors;
+            return press.Output.includes("Pressed");
+        }, () => `${errors}\n${this.Output}`, Limits.Load);
+    }
+
     /** The kind of the control at the point of the screen, as the accessibility interface names it. */
     public KindAt(point: readonly [number, number]): Promise<string> {
         return this.Order(ProbeOrder.TellKind, `${point.join(",")}\n`);
@@ -128,6 +163,11 @@ export class MacApp extends ConnectedApp {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
     }
 
+    /** RunningApp. The system starts the process of the page for the app. */
+    public override async ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+        return [{ Id: await this.PageProcess(), Name: "the process of the page" }];
+    }
+
     /** RunningApp. */
     public WindowsAbove(): Promise<string> {
         return Promise.resolve(this.State.IsOnTop ? "" : "A window that the probe does not name covers the middle.\n");
@@ -135,7 +175,7 @@ export class MacApp extends ConnectedApp {
 
     /** RunningApp. */
     public IsRunning(id: number): boolean {
-        return spawnSync("ps", ["-p", String(id)]).status === 0;
+        return RunTool("ps", ["-p", String(id)]).Code === 0;
     }
 
     /** RunningApp. */

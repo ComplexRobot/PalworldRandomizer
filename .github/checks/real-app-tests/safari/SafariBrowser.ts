@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { EndProcess } from "../driver/EndProcess.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { InWords } from "../driver/InWords.ts";
@@ -8,6 +7,7 @@ import { Limits } from "../driver/Limits.ts";
 import { Listeners } from "../driver/Listeners.ts";
 import { WaitForChange } from "../driver/WaitForChange.ts";
 import { LookFor } from "../driver/Waits.ts";
+import { RunTool } from "../mac/RunTool.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
 import type { PageLink } from "./PageLink.ts";
 import { SafariHelper } from "./SafariHelper.ts";
@@ -24,7 +24,7 @@ const _historyLength = 25;
 
 /** The number of the process of Safari, or null when it does not run. */
 function FindSafari(): number | null {
-    const [id = ""] = spawnSync("pgrep", ["-x", "Safari"], { encoding: "utf8" }).stdout.split("\n");
+    const [id = ""] = RunTool("pgrep", ["-x", "Safari"]).Output.split("\n");
     return id === "" ? null : Number(id);
 }
 
@@ -44,7 +44,12 @@ async function StartSafari(link: PageLink, address: string): Promise<number> {
     await EndSafari();
     const before = link.PageCount;
     const settings = _textChecks.flatMap(name => [`-${name}`, "NO"]);
-    spawnSync("open", ["-F", "-a", "Safari", address, "--args", ...settings]);
+    const { Code: code, Errors: errors } = RunTool("open", ["-F", "-a", "Safari", address, "--args", ...settings]);
+
+    if (code !== 0) {
+        throw new Error(`open did not start Safari: ${errors}`);
+    }
+
     await WaitForChange(link, Limits.Load, () => link.PageCount > before,
         () => `the first page in Safari: not within ${String(Limits.Load)} ms`);
     const safari = FindSafari();

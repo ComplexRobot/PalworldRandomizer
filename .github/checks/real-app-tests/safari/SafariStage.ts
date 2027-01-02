@@ -36,6 +36,9 @@ export class SafariStage {
     /** The machine. */
     private readonly _machine: SafariMachine;
 
+    /** The folder with the made-up files of the game. */
+    private readonly _madeUpFiles: string;
+
     /** What the app may write into its error log. */
     private readonly _loggedErrors: readonly string[];
 
@@ -57,6 +60,7 @@ export class SafariStage {
     /** Opens the stage of one try of a check. */
     public constructor(machine: SafariMachine, madeUpFiles: string, loggedErrors: readonly string[] = []) {
         this._machine = machine;
+        this._madeUpFiles = madeUpFiles;
         this._loggedErrors = loggedErrors;
         copyFileSync(Path.join(madeUpFiles, MadeUpFiles.Archive), this.GameFile("Archive"));
         copyFileSync(Path.join(madeUpFiles, MadeUpFiles.Mappings), this.GameFile("Mappings"));
@@ -91,6 +95,11 @@ export class SafariStage {
     /** The path of the file of the game. */
     public GameFile(name: GameFileName): string {
         return this.PathOf(DiskName(name));
+    }
+
+    /** Puts the archive of a later version in the place of the one before, as an update of the game does. */
+    public ReplaceArchive(): void {
+        copyFileSync(Path.join(this._madeUpFiles, MadeUpFiles.LaterArchive), this.GameFile("Archive"));
     }
 
     /** The path of the file of the name in the folder with the files of the game. */

@@ -243,7 +243,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             const running = await stage.Launch(stage.NewUserWithFiles());
             await running.Phase("AppAnswered");
             await ProcessesOf(running, DotNetProgram);
-            const family = await running.Family();
+            const family = [...await running.Family(), ...await running.ProcessesOfSystem()];
             running.Process.kill("SIGKILL");
             await running.End();
             await LookFor("the end of all processes", () => family.every(({ Id: id }) => !running.IsRunning(id)),
