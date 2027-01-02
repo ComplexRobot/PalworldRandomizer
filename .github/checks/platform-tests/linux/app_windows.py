@@ -11,9 +11,8 @@ ACTIVE_WINDOW = "_NET_ACTIVE_WINDOW"
 # The value that tells the window manager that a message comes from a taskbar.
 FROM_TASKBAR = 2
 
-# The messages with which a taskbar asks the window manager to minimize a window and to show it again, each with its
-# value: the state of a minimized window, and that the message comes from a taskbar.
-MINIMIZE = ("WM_CHANGE_STATE", 3)
+# The message with which a taskbar asks the window manager to show a window again, with its value, that the message comes
+# from a taskbar.
 RESTORE = (ACTIVE_WINDOW, FROM_TASKBAR)
 
 # The property that holds the states of a window, which is also the message that changes them, the states of a maximized
@@ -24,8 +23,7 @@ REMOVE = 0
 
 
 # Finds the top-level windows of a process among the windows the window manager manages, by the process id that the
-# process writes on each of its windows, and asks the window manager to minimize them, to show them again and to place
-# them.
+# process writes on each of its windows, and asks the window manager to show them again and to place them.
 class AppWindows:
     # Reads from the X server and sends the messages through it.
     def __init__(self, server: XServer) -> None:
@@ -46,10 +44,6 @@ class AppWindows:
                 f"found {len(windows)}: {', '.join(f'{window:#x}' for window in windows) or 'none'}")
 
         return windows[0]
-
-    # Asks the window manager to minimize the one managed window of the process.
-    def minimize(self, process_id: int) -> None:
-        self._ask(MINIMIZE, self.only_window(process_id))
 
     # Asks the window manager to show the one managed window of the process again, in front of the others.
     def restore(self, process_id: int) -> None:

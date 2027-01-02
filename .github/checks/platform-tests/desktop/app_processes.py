@@ -1,6 +1,5 @@
 import sys
 from collections.abc import Callable
-from pathlib import Path
 
 import psutil
 
@@ -45,12 +44,6 @@ def browser_processes(app: psutil.Process) -> list[psutil.Process]:
 # The folders of the running pages on Windows.
 def page_folders() -> set[str]:
     return {argument for process in _running_processes() for argument in _read(process, _folder_arguments, [])}
-
-
-# The running processes of each app of the executable and of the web views of all apps.
-def app_processes(executable: Path) -> list[psutil.Process]:
-    return _accepted(_running_processes(),
-        lambda process: process.name() == PAGE_PROCESS or process.exe() == str(executable))
 
 
 # Whether the process runs a page.

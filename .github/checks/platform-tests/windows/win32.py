@@ -94,7 +94,6 @@ _get_foreground_window = declare(_user32.GetForegroundWindow, wintypes.HWND)
 _get_gui_thread_info = declare(_user32.GetGUIThreadInfo, wintypes.BOOL, wintypes.DWORD, ctypes.c_void_p)
 _is_hung_app_window = declare(_user32.IsHungAppWindow, wintypes.BOOL, wintypes.HWND)
 _set_foreground_window = declare(_user32.SetForegroundWindow, wintypes.BOOL, wintypes.HWND)
-_show_window = declare(_user32.ShowWindow, wintypes.BOOL, wintypes.HWND, ctypes.c_int)
 _set_window_pos = declare(_user32.SetWindowPos, wintypes.BOOL, wintypes.HWND, wintypes.HWND, ctypes.c_int, ctypes.c_int,
     ctypes.c_int, ctypes.c_int, wintypes.UINT)
 _get_sys_color = declare(_user32.GetSysColor, wintypes.DWORD, ctypes.c_int)
@@ -339,11 +338,6 @@ def post_close(handle: int) -> None:
 def post_quit(thread_id: int) -> None:
     if not _post_thread_message(thread_id, QUIT, 0, 0):
         raise _fail("PostThreadMessageW of WM_QUIT")
-
-
-# Shows the window with the show command, such as SW_MAXIMIZE.
-def show_window(handle: int, command: int) -> None:
-    _show_window(handle, command)
 
 
 # Gives the window the bounds, which include the invisible resize borders. A window can keep a larger least size.

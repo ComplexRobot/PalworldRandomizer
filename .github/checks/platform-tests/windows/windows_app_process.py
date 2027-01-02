@@ -22,9 +22,6 @@ FOREGROUND_LIMIT_SECONDS = 5
 # The seconds after which Windows is asked again to bring the window to the foreground.
 FOREGROUND_REPEAT_SECONDS = 1
 
-# The show command of Windows that minimizes a window.
-MINIMIZE = 6
-
 # The line of the app's output with the milliseconds since 1970 at which the whole UI showed.
 UI_SHOWN_TIME = re.compile(rf"^{UI_SHOWN}(\d+)$", re.MULTILINE)
 
@@ -52,10 +49,6 @@ class WindowsAppProcess(LaunchedDesktopApp):
         wait_until(self._clock, "bring the window to the foreground", f"window {handle} in the foreground",
             request.repeating_read(win32.foreground_window, is_shown), is_shown, FOREGROUND_LIMIT_SECONDS,
             self._process.require_running)
-
-    # DesktopApp: asks Windows to minimize the app's window.
-    def minimize(self) -> None:
-        win32.show_window(self.window_handle(), MINIMIZE)
 
     # DesktopApp: clicks the app's button in the taskbar, which shows its minimized window in front of the other
     # windows.

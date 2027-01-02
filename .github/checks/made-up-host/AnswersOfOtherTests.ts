@@ -15,6 +15,9 @@ interface IOtherAnswer {
 /** The check that chooses files in the dialogs of Windows and Linux, and cancels one. */
 const _dialogCheck = "real-app-tests/checks/FileChecks.ts: A new user chooses both files in the dialogs of the system";
 
+/** The check that does the same in the dialog of macOS. */
+const _macDialogCheck = "real-app-tests/mac/MacChecks.ts: A new user chooses both files in the dialog of macOS";
+
 /**
  * The kinds of answers of the made-up host that no question can bring about, because only the hand of a user chooses a
  * file in a dialog of the system, and only then Chromium hands the page one that it can remember.
@@ -22,14 +25,8 @@ const _dialogCheck = "real-app-tests/checks/FileChecks.ts: A new user chooses bo
 export const AnswersOfOtherTests: readonly IOtherAnswer[] = [
     { Kind: "GameFiles.Choose gives a file", Systems: ["Windows", "Linux"], Test: _dialogCheck },
     { Kind: "GameFiles.Choose gives null", Systems: ["Windows", "Linux"], Test: _dialogCheck },
-    {
-        Kind: "GameFiles.Choose gives a file", Systems: ["Mac"],
-        Test: "platform-tests/live_game_files.py: test_the_dialog_chooses_each_file",
-    },
-    {
-        Kind: "GameFiles.Choose gives null", Systems: ["Mac"],
-        Test: "platform-tests/live_game_files.py: test_a_dialog_can_stay_open_and_be_canceled",
-    },
+    { Kind: "GameFiles.Choose gives a file", Systems: ["Mac"], Test: _macDialogCheck },
+    { Kind: "GameFiles.Choose gives null", Systems: ["Mac"], Test: _macDialogCheck },
     {
         Kind: "GameFiles.Choose gives a file", Systems: ["Chromium"],
         Test: "platform-tests/browsers/file_checks.py: check_remembered_files",
