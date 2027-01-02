@@ -1,7 +1,9 @@
-import { execFileSync, spawnSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 import { closeSync, openSync, rmSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import Path from "node:path";
+import { HasCode } from "../real-app-tests/driver/HasCode.ts";
+import { CommandLimit, OutputOf } from "./OutputOf.ts";
 
 /** The size of the disk, which holds every settings file of the questions. */
 const _size = "256k";
@@ -15,6 +17,20 @@ const _blockSize = 4096;
 /** The code of the error of a full disk. */
 const _full = "ENOSPC";
 
+/** What ends a command of root after 5 seconds. Node cannot, because it runs as another user. */
+const _limited: readonly string[] = ["timeout", "--kill-after=1", "5"];
+
+/** Whether a disk is mounted at the folder. */
+function IsMounted(folder: string): boolean {
+    const { error, status } = spawnSync("mountpoint", ["-q", folder], { timeout: CommandLimit, killSignal: "SIGKILL" });
+
+    if (error !== undefined) {
+        throw error;
+    }
+
+    return status === 0;
+}
+
 /** A disk in the memory of Linux in the place of a folder, which can be full. */
 export class SmallDisk {
     /** The folder. */
@@ -24,12 +40,9 @@ export class SmallDisk {
     public constructor(folder: string) {
         this._folder = folder;
 
-        while (spawnSync("mountpoint", ["-q", folder]).status === 0) {
-            this.Unmount();
-        }
-
-        execFileSync("sudo", ["mount", "-t", "tmpfs", "-o", `size=${_size},mode=700,uid=${String(userInfo().uid)}`,
-            "tmpfs", folder]);
+        this.Unmount();
+        OutputOf("sudo", [..._limited, "mount", "-t", "tmpfs", "-o",
+            `size=${_size},mode=700,uid=${String(userInfo().uid)}`, "tmpfs", folder]);
     }
 
     /** Fills the disk to its last block. */
@@ -42,7 +55,7 @@ export class SmallDisk {
                 writeSync(file, block);
             }
         } catch (error: unknown) {
-            if (!(error instanceof Error && "code" in error && error.code === _full)) {
+            if (!HasCode(error, _full)) {
                 throw error;
             }
         } finally {
@@ -55,8 +68,10 @@ export class SmallDisk {
         rmSync(Path.join(this._folder, _filler), { force: true });
     }
 
-    /** Takes the disk out of the folder. */
+    /** Takes each disk out of the folder, if one is still there. */
     public Unmount(): void {
-        execFileSync("sudo", ["umount", "--lazy", this._folder]);
+        while (IsMounted(this._folder)) {
+            OutputOf("sudo", [..._limited, "umount", "--lazy", this._folder]);
+        }
     }
 }

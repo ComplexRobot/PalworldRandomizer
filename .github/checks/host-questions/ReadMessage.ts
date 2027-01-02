@@ -1,13 +1,10 @@
 import {
     FieldsOf, IsNumber, IsText, IsTextOrNull, type MessageFields, ValueOf,
 } from "../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
-import type { FileAccess } from "../made-up-host/FileAccess.ts";
+import { type FileAccess, FileAccesses } from "../made-up-host/FileAccess.ts";
 import type { Deed } from "./Deed.ts";
 import type { IAnswer } from "./IAnswer.ts";
 import type { PageMessage } from "./PageMessage.ts";
-
-/** What the system can let the app do with a settings file. */
-const _accesses: readonly FileAccess[] = ["Free", "ReadOnly", "FullDisk", "Locked"];
 
 /** Whether the value is a list of texts. */
 export function IsTextList(value: unknown): value is readonly string[] {
@@ -16,7 +13,7 @@ export function IsTextList(value: unknown): value is readonly string[] {
 
 /** Whether the value names what the system lets the app do. */
 function IsAccess(value: unknown): value is FileAccess {
-    return _accesses.some(access => access === value);
+    return FileAccesses.some(access => access === value);
 }
 
 /** The deed in the fields. Throws for one of an unknown kind and for one with a missing or a wrong field. */
@@ -44,11 +41,11 @@ function ReadDeed(fields: MessageFields): Deed {
     }
 }
 
-/** The answer in the value. JSON leaves out an answer that is undefined, which counts as null. */
+/** The answer in the value. */
 function ReadAnswer(value: unknown): IAnswer {
     const fields = FieldsOf(value);
     return {
-        Name: ValueOf(fields, "Name", IsText), Answer: fields.Answer ?? null,
+        Name: ValueOf(fields, "Name", IsText), Answer: fields.Answer,
         Failure: ValueOf(fields, "Failure", IsTextOrNull), Milliseconds: ValueOf(fields, "Milliseconds", IsNumber),
         Limit: ValueOf(fields, "Limit", IsNumber),
     };

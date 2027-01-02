@@ -1,13 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
+import { type GameFileKind, GameFiles } from "./GameFileKind.ts";
+import { PreparationLimit } from "./OutputOf.ts";
 import { GameFileScript, WorkFolder } from "./Paths.ts";
-import { FileNames, GameFileKinds, OtherFiles } from "./QuestionFileNames.ts";
+import { FileNames, OtherFiles } from "./QuestionFileNames.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
-import { Allow, FileMode, Refuse } from "./SystemRights.ts";
+import { Allow, FileMode, RefuseReading } from "./SystemRights.ts";
 
 /** The file of made_up_game_files.py for each kind of game file. */
-const _sources: Readonly<Record<keyof typeof GameFileKinds, string>> = {
+const _sources: Readonly<Record<GameFileKind, string>> = {
     Archive: "archive.pak",
     Kinds: "archive_kinds.pak",
     NoCages: "archive_without_cages.pak",
@@ -23,18 +25,18 @@ export class QuestionFiles {
     /** Has Python write the made-up game files, copies those of the questions and writes the other files. */
     public constructor(python: string) {
         const written = Path.join(WorkFolder, "game-files");
-        execFileSync(python, ["-B", GameFileScript, written], { stdio: "inherit" });
+        execFileSync(python, ["-B", GameFileScript, written], { stdio: "inherit", timeout: PreparationLimit });
         RemoveFolder(this.Folder);
         mkdirSync(this.PathOf(FileNames.Folder), { recursive: true });
-        (["Archive", "Kinds", "NoCages", "Mappings", "OldMappings"] as const).forEach(kind => {
-            GameFileKinds[kind].forEach(name => {
+        GameFiles.forEach(([kind, names]) => {
+            names.forEach(name => {
                 copyFileSync(Path.join(written, _sources[kind]), this.PathOf(name));
             });
         });
         OtherFiles.forEach(name => {
             this.Replace(name);
         });
-        Refuse(this.PathOf(FileNames.Locked), "R", 0);
+        RefuseReading(this.PathOf(FileNames.Locked));
     }
 
     /** The path of the file. */

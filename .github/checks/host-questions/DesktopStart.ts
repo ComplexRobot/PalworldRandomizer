@@ -1,4 +1,4 @@
-import { type ChildProcess, execFileSync, spawn } from "node:child_process";
+import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import Path from "node:path";
 import { createInterface } from "node:readline";
@@ -12,6 +12,7 @@ import { AskingApp } from "./AskingApp.ts";
 import type { Deed } from "./Deed.ts";
 import { LineTag, ReplyName } from "./DesktopNames.ts";
 import { DesktopSystem } from "./DesktopSystem.ts";
+import { EndDotNet, EndPrograms } from "./EndPrograms.ts";
 import type { INumberedMessage } from "./INumberedMessage.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
@@ -20,29 +21,15 @@ import { KeptFileNames } from "./QuestionFileNames.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
 import { ReadMessage } from "./ReadMessage.ts";
 import type { Situation } from "./Situation.ts";
+import { StartLimit } from "./StartLimit.ts";
 import { StartRecord } from "./StartRecord.ts";
 import { ReadWindowTitle } from "./WindowTitle.ts";
-
-/** The name of the .NET program of the app. */
-const _program = "PalworldRandomizer.AppProcess";
-
-/** The milliseconds after which a start of the app with all questions counts as stuck. */
-const _startLimit = 90_000;
 
 /** The milliseconds in which the app ends once the page closed the window. */
 const _endLimit = 10_000;
 
 /** The variable that names a file with code that .NET runs before the program. .NET crashes without the file. */
 const _hooks = "DOTNET_STARTUP_HOOKS";
-
-/** Ends the .NET program of the app. */
-function EndDotNet(): void {
-    if (process.platform === "win32") {
-        execFileSync("taskkill", ["/F", "/IM", `${_program}.exe`], { stdio: "ignore" });
-    } else {
-        execFileSync("pkill", ["-KILL", "-f", _program]);
-    }
-}
 
 /** The message of the questions in a line of the output of the app, or null for another line. */
 function MessageIn(line: string): INumberedMessage | null {
@@ -104,16 +91,18 @@ export class DesktopStart {
         this.Prepare();
         const app = this.Spawn();
         const end = once(app, "exit").then(() => [], (error: unknown) => [ErrorText(error)]);
-        const stop = setTimeout(() => app.kill("SIGKILL"), _startLimit);
 
         try {
             const problem = await this.Follow(app).then(() => null, ErrorText);
             const late = problem === null ? await EndProblems(app) : [];
-            app.kill("SIGKILL");
+
+            if (problem !== null || late.length > 0) {
+                EndPrograms(app);
+            }
+
             const failed = await end;
             return this._record.Outcome(problem, [...late, ...failed], this._data.ReadLog());
         } finally {
-            clearTimeout(stop);
             this._data.RemoveFaults();
         }
     }
@@ -136,24 +125,32 @@ export class DesktopStart {
         this._data.PlantFault(this._situation);
     }
 
-    /** Starts the program of the app. */
+    /** Starts the program of the app, on Linux and macOS as the first one of a group, which ends as a whole. */
     private Spawn(): ChildProcess {
         const hooks = this._situation === "CrashingDotNet" ? { [_hooks]: this._data.At("MissingHook.dll") } : {};
         return spawn(AskingApp, [], {
-            stdio: ["ignore", "pipe", "pipe"],
+            stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32",
             env: { ...process.env, ...hooks, ...PageOpenerVariables(), XDG_DATA_HOME: DataHome },
         });
     }
 
-    /** Answers each message of the page until its last one. */
+    /**
+     * Answers each message of the page until its last one. Fails when the output of the app ends before, and when the
+     * start takes too long. The output can stay open after the end of the app, as long as a program that it started
+     * runs.
+     */
     private async Follow(app: ChildProcess): Promise<void> {
-        if (app.stdout === null || app.stderr === null) {
-            throw new Error("The app has no output.");
+        const { pid: id, stdout: output, stderr: errors } = app;
+
+        if (id === undefined || output === null || errors === null) {
+            throw new Error("The app did not start.");
         }
 
-        createInterface(app.stderr).on("line", line => this._output.push(line));
+        createInterface(errors).on("line", line => this._output.push(line));
 
-        for await (const line of createInterface(app.stdout)) {
+        const signal = AbortSignal.timeout(StartLimit);
+
+        for await (const line of createInterface({ input: output, signal })) {
             const numbered = MessageIn(line);
 
             if (numbered === null) {
@@ -162,17 +159,18 @@ export class DesktopStart {
             }
 
             const { Number: number, Message: message } = numbered;
-            this.Reply(number, this.AnswerTo(message, app.pid ?? 0));
+            this.Reply(number, this.AnswerTo(message, id));
 
             if (message.Kind === "End") {
                 // Takes the later output, so that the app never waits for a reader.
-                app.stdout.resume();
+                output.resume();
                 return;
             }
         }
 
-        throw new Error(`The app ended, or was ended after ${String(_startLimit)} ms, before it had all answers. `
-            + `Its output:\n${this._output.join("\n")}`);
+        const reason = signal.aborted ? `The app did not have all answers after ${String(StartLimit)} ms.`
+            : "The app ended before it had all answers.";
+        throw new Error(`${reason} Its output:\n${this._output.join("\n")}`);
     }
 
     /** Writes the reply to the message of the number into the file that the page reads. */
@@ -180,7 +178,7 @@ export class DesktopStart {
         this._data.SaveSettings(ReplyName, JSON.stringify({ Number: number, Reply: reply }));
     }
 
-    /** Does what the message asks for and gives the reply. */
+    /** Does what the message of the app with the number asks for and gives the reply. */
     private AnswerTo(message: PageMessage, id: number): unknown {
         switch (message.Kind) {
             case "Begin":
@@ -188,7 +186,7 @@ export class DesktopStart {
                     System: DesktopSystem(), Situation: this._situation, Folder: `${this._files.Folder}${Path.sep}`,
                 };
             case "Do":
-                this.Do(message.Deed);
+                this.Do(message.Deed, id);
                 return true;
             case "ReadLog":
                 return this._data.ReadLog();
@@ -212,8 +210,8 @@ export class DesktopStart {
         }
     }
 
-    /** Does the deed. */
-    private Do(deed: Deed): void {
+    /** Does the deed around the app of the number. */
+    private Do(deed: Deed, id: number): void {
         switch (deed.Kind) {
             case "SetAccess":
                 this._data.SetAccess(deed.File, deed.Access);
@@ -228,7 +226,7 @@ export class DesktopStart {
                 this._data.LockIcon();
                 break;
             case "EndDotNet":
-                EndDotNet();
+                EndDotNet(id);
                 break;
             case "Drag":
             case "Drop":

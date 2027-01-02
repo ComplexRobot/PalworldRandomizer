@@ -6,12 +6,13 @@ import { MadeUpHost } from "../../made-up-host/MadeUpHost.ts";
 import type { MadeUpItem } from "../../made-up-host/MadeUpItem.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import { CanDo, type Deed } from "../Deed.ts";
+import { type GameFileKind, GameFiles } from "../GameFileKind.ts";
 import { PointerPlace } from "../PointerPlace.ts";
-import { FileNames, GameFileKinds, KeptFileNames, OtherFiles } from "../QuestionFileNames.ts";
+import { FileNames, KeptFileNames, OtherFiles } from "../QuestionFileNames.ts";
 import type { Situation } from "../Situation.ts";
 import type { IHand } from "./IHand.ts";
 import { KindsGame } from "./KindsGame.ts";
-import { QuestionGame, QuestionIcons } from "./QuestionGame.ts";
+import { PalIcon, QuestionGame, QuestionIcons } from "./QuestionGame.ts";
 
 /** The folder of the files on the made-up disk. */
 const _folder = "/questions/";
@@ -24,16 +25,15 @@ function QuestionDisk(system: MadeUpSystem): Readonly<Record<string, MadeUpItem>
     const archive: MadeUpItem = {
         Kind: "Archive", GameVersion: _gameVersion, Game: QuestionGame(system), Icons: QuestionIcons(system),
     };
-    const items: Readonly<Record<keyof typeof GameFileKinds, MadeUpItem>> = {
+    const items: Readonly<Record<GameFileKind, MadeUpItem>> = {
         Archive: archive,
         Kinds: { ...archive, Game: KindsGame(system) },
         NoCages: { ...archive, Game: null },
         Mappings: { Kind: "Mappings", IsOld: false },
         OldMappings: { Kind: "Mappings", IsOld: true },
     };
-    const kinds = ["Archive", "Kinds", "NoCages", "Mappings", "OldMappings"] as const;
     const files: readonly (readonly [string, MadeUpItem])[] = [
-        ...kinds.flatMap(kind => GameFileKinds[kind].map(name => [name, items[kind]] as const)),
+        ...GameFiles.flatMap(([kind, names]) => names.map(name => [name, items[kind]] as const)),
         ...OtherFiles.map(name => [name, { Kind: name === FileNames.Locked ? "Locked" : "Other" }] as const),
         [FileNames.Folder, { Kind: "Folder" }],
     ];
@@ -139,8 +139,7 @@ export class MadeUpHand implements IHand {
                 dialogs.Plan(deed.File === null ? null : `${_folder}${deed.File}`);
                 break;
             case "LockIcon":
-                icons.Lock("PalIcon/T_MadeUpPal.png");
-                icons.Lock("PalIcon\\T_MadeUpPal.png");
+                icons.Lock(PalIcon(this._system));
                 break;
             case "EndDotNet":
                 dotNet.End();

@@ -158,8 +158,10 @@ export class BrowserGameFiles implements IGameFiles {
     }
 
     /**
-     * Has the browser ask the user for the permission to read those of the files that need it. Rejects without a click,
-     * because the browser then does not ask.
+     * Has the browser ask the user for the permission to read those of the files that need it, which the user gives.
+     * Rejects without a click, because the browser then does not ask. No question gets this permission. The test "One
+     * click allows the app to read both remembered files on a later visit and loads the game" in
+     * browser-version-tests/tests/FileTests.ts gives it to the app, with a made-up answer of the browser.
      */
     private async Permit(files: readonly IGameFile[]): Promise<void> {
         const asked = files.map(OwnFile).filter(file => file.CanBeKept && this._forbidden.has(file.Path));
@@ -174,10 +176,8 @@ export class BrowserGameFiles implements IGameFiles {
             throw new DOMException("The browser asks for a permission only after a click (made up).", "SecurityError");
         }
 
-        if (this._dialogs.AskPermission()) {
-            asked.forEach(file => {
-                this._forbidden.delete(file.Path);
-            });
-        }
+        asked.forEach(file => {
+            this._forbidden.delete(file.Path);
+        });
     }
 }

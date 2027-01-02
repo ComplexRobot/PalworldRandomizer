@@ -1,4 +1,5 @@
 import Path from "node:path";
+import type { BrowserContext } from "playwright-core";
 import { ErrorText } from "../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import type { MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import type { BrowserName } from "./BrowserName.ts";
@@ -31,6 +32,11 @@ export function BrowserSystem(name: BrowserName): MadeUpSystem {
         case "webkit":
             return "Safari";
     }
+}
+
+/** Ends the browser. Tells what kept it from its end. */
+async function EndProblems(browser: BrowserContext): Promise<readonly string[]> {
+    return Within("the end of the browser", browser.close()).then(() => [], (error: unknown) => [ErrorText(error)]);
 }
 
 /** Opens the published browser version in one browser. */
@@ -95,19 +101,13 @@ export class BrowserDriver implements IHostDriver {
         const browser = await LoadPackage("playwright-core")[this._name].launchPersistentContext(_profile,
             { timeout: _startLimit, ...this._name === "chromium" ? { channel: "chromium" } : {} });
         const start = { System: BrowserSystem(this._name), Situation: situation, Folder: "" };
-        let outcome: IStartOutcome | null = null;
 
         try {
-            outcome = await new PageVisit(await Within("a new page", browser.newPage()), start, this._files)
-                .Run(this._address);
-            await Within("the end of the browser", browser.close());
-            return outcome;
+            const page = await Within("a new page", browser.newPage());
+            const outcome = await new PageVisit(page, start, this._files).Run(this._address);
+            return { ...outcome, Late: [...outcome.Late, ...await EndProblems(browser)] };
         } catch (error: unknown) {
-            if (outcome === null) {
-                throw error;
-            }
-
-            return { ...outcome, Late: [...outcome.Late, ErrorText(error)] };
+            throw new Error([ErrorText(error), ...await EndProblems(browser)].join("\n"));
         }
     }
 }

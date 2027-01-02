@@ -2,10 +2,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { WorkFolder } from "./Paths.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
-import { FolderMode } from "./SystemRights.ts";
 
 /** The folder of the program and of the address that it got. */
 const _folder = Path.join(WorkFolder, "page-opener");
+
+/** The mode of a program that its owner can run. */
+const _programMode = 0o700;
 
 /** The file with the address. */
 const _opened = Path.join(_folder, "opened");
@@ -21,7 +23,7 @@ export function PageOpenerVariables(): Readonly<Record<string, string>> {
 
     RemoveFolder(_folder);
     mkdirSync(_folder, { recursive: true });
-    writeFileSync(Path.join(_folder, "xdg-open"), `#!/bin/sh\nprintf %s "$1" > '${_opened}'\n`, { mode: FolderMode });
+    writeFileSync(Path.join(_folder, "xdg-open"), `#!/bin/sh\nprintf %s "$1" > '${_opened}'\n`, { mode: _programMode });
     return { PATH: `${_folder}${Path.delimiter}${process.env.PATH ?? ""}` };
 }
 

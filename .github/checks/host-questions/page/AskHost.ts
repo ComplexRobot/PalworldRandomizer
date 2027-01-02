@@ -90,22 +90,14 @@ class QuestionPage {
     }
 
     /**
-     * Asks both hosts the next questions, as many as the count says. Leaves all others out after one that the real host
-     * let wait for its whole time, because a host in which something hangs lets each later one wait too.
+     * Asks both hosts the next questions, as many as the count says. Goes on after one without an answer, until the
+     * driver ends a start that takes too long.
      */
     private async Ask(count: number): Promise<void> {
-        const asked = this._open.slice(0, count);
-        this._open = this._open.slice(asked.length);
-
-        for (const [place, question] of asked.entries()) {
+        for (const question of this._open.slice(0, count)) {
             const pair = await AskPair(question, this._real, this._madeUp);
-            const next = asked[place + 1] ?? this._open[0];
-            await this._link.Send({ Kind: "Answered", Pair: pair, Next: next?.Name ?? null });
-
-            if (pair.Real.Failure !== null && pair.Real.Milliseconds >= pair.Real.Limit) {
-                this._open = [];
-                return;
-            }
+            this._open = this._open.slice(1);
+            await this._link.Send({ Kind: "Answered", Pair: pair, Next: this._open[0]?.Name ?? null });
         }
     }
 }

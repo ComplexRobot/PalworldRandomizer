@@ -12,6 +12,9 @@ import { AskingApp } from "./AskingApp.ts";
 import { BundleQuestions, PolicyWatch } from "./BundleQuestions.ts";
 import { CargoFolder, HostFolder, ProgramEnding, UnoptimizedHost, WorkFolder } from "./Paths.ts";
 
+/** The milliseconds that Cargo has for the build. system_checks.py ends the whole step after ten minutes. */
+const _buildLimit = 450_000;
+
 /** The start of the head of the page, before every tag in it. */
 const _head = "<head>";
 
@@ -53,7 +56,10 @@ function HostSettings(built: string, page: string): string {
 /** Builds the host with the page. */
 function BuildHost(built: string, page: string): void {
     execFileSync("cargo", ["build", "--release", "--locked", "--config", UnoptimizedHost, "--target-dir", CargoFolder],
-        { cwd: HostFolder, stdio: "inherit", env: { ...process.env, TAURI_CONFIG: HostSettings(built, page) } });
+        {
+            cwd: HostFolder, stdio: "inherit", timeout: _buildLimit,
+            env: { ...process.env, TAURI_CONFIG: HostSettings(built, page) },
+        });
 }
 
 /** Builds the app that asks. */

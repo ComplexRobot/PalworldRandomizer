@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import Path from "node:path";
+import { PreparationLimit } from "./OutputOf.ts";
 import { RendererFolder } from "./Paths.ts";
 
 /** The module that starts the UI, whose place the script of the questions takes. */
@@ -22,7 +23,7 @@ export const PolicyWatch = `${_scripts}/WatchPolicy.ts`;
 export function BundleQuestions(entry: string | null, folder: string): string {
     const module = entry ?? _questions;
     execFileSync(process.execPath, ["Bundling/Bundle.ts", "--replace", `${_replaced}=${_questions}`, "--outdir", folder,
-        module], { cwd: RendererFolder, stdio: "inherit" });
+        module], { cwd: RendererFolder, stdio: "inherit", timeout: PreparationLimit });
     // The bundler writes the folder above its own under another name.
     return Path.join(folder, module.replace("..", "_.._").replace(/\.ts$/, ".js"));
 }

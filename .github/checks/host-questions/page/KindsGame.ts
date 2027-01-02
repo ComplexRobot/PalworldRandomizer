@@ -3,7 +3,7 @@ import type { IGameArea } from "../../../../PalworldRandomizer.DomRenderer/UI/Ho
 import type { IGameCharacter } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IGameCharacter.js";
 import type { IGameLists } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/IGameLists.js";
 import type { MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
-import { IconPath, NamesAt, QuestionGame } from "./QuestionGame.ts";
+import { HumanIcon, NamesAt, PalIcon, QuestionGame } from "./QuestionGame.ts";
 
 /** The symbol of the Pal whose icon the archive holds. Its forms have that icon too. */
 const _pal = "MadeUpPal";
@@ -49,12 +49,12 @@ function Characters(system: MadeUpSystem): readonly IGameCharacter[] {
         const isNocturnal = symbol.includes("Night");
         return {
             Symbol: symbol, Group: group, IsBoss: false, Kind: null, Elements: [], IsNocturnal: isNocturnal, Rarity: 1,
-            Icon: symbol.endsWith(_pal) ? IconPath(system, "PalIcon", "T_MadeUpPal.png") : null,
+            Icon: symbol.endsWith(_pal) ? PalIcon(system) : null,
             WorkKinds: isNocturnal ? ["Watering"] : [], IsInPalpedia: group === "SpawnPals", Names: NamesAt(null),
         };
     }
 
-    const human = { Rarity: 0, Icon: IconPath(system, "PalIcon", "Human", "T_CommonHuman_icon_normal.png") };
+    const human = { Rarity: 0, Icon: HumanIcon(system) };
     return [
         { ...Plain(_pal, "SpawnPals"), Names: NamesAt(0) },
         Plain("MadeUpNightPal", "SpawnPals"),

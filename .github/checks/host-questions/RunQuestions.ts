@@ -4,15 +4,17 @@
 // the browser of Playwright. A test of the logic cannot show these faults, because it hands the code answers of the
 // system, of the browser and of .NET that it made up itself, and only a real host shows whether they are true.
 // A start with a wrong answer, an error that came late or an error of its driver is a failed try, and another start
-// asks again, as often as test-report permits.
+// asks again, as often as test-report permits. The preparation and the end of the driver have as many tries.
 import { ErrorText } from "../../../PalworldRandomizer.DomRenderer/Renderer/ErrorText.ts";
 import { IsDesktop, type MadeUpSystem } from "../made-up-host/MadeUpSystem.ts";
 import type { ICheckResult } from "../test-report/ICheckResult.ts";
+import { MostTries } from "../test-report/MostTries.ts";
 import { ReportPart } from "../test-report/ReportPart.ts";
+import { AppData } from "./AppData.ts";
 import { BrowserDriver, BrowserSystem } from "./BrowserDriver.ts";
 import { type BrowserName, BrowserNames } from "./BrowserName.ts";
 import { ProblemOf } from "./CompareAnswers.ts";
-import { CompareKinds } from "./CompareKinds.ts";
+import { UnaskedKinds, UnlistedKinds } from "./CompareKinds.ts";
 import { DesktopDriver } from "./DesktopDriver.ts";
 import { DesktopSystem } from "./DesktopSystem.ts";
 import { ExpectedEntries } from "./ExpectedEntries.ts";
@@ -30,6 +32,17 @@ const _desktopStarts = 6;
 /** The most visits of a browser that the first tries may take. The usual start takes two. */
 const _browserStarts = 8;
 
+/**
+ * The milliseconds after the start of this program from which the app does not start any more. system_checks.py ends
+ * the step after ten minutes without a report, and the last start can take two of them when it hangs.
+ */
+const _lastStart = 420_000;
+
+/** Whether the app may still start. */
+function HasTime(): boolean {
+    return performance.now() < _lastStart;
+}
+
 /** Asks the questions of one system and notes the tries of each. */
 class QuestionRun {
     /** Where the host runs. */
@@ -38,11 +51,14 @@ class QuestionRun {
     /** The questions with their tries, and the end of each start. */
     private readonly _checks: ICheckResult[] = [];
 
-    /** The kinds of the answers of the real host. */
-    private readonly _kinds = new Set<string>();
+    /** The kinds of the answers of the real host in the last start of each situation. */
+    private readonly _kinds = new Map<Situation, readonly string[]>();
 
     /** The errors of this program that nothing handles. */
     private readonly _late = new LateErrors();
+
+    /** What starts the app, or null before the preparation and after the end. */
+    private _driver: IHostDriver | null = null;
 
     /** The number of the pages or apps that the first tries started. */
     private _starts = 0;
@@ -54,12 +70,17 @@ class QuestionRun {
 
     /** Has the driver ask in each situation, ends it and reports. */
     public async Run(startDriver: () => Promise<IHostDriver>): Promise<void> {
-        await this.Try("The preparation of the questions", async () => {
-            const driver = await startDriver();
-            await this.AskAll(driver);
-            await this.Try("The end of the driver", () => {
-                driver.End();
-            });
+        const isReady = await this.Try("The preparation of the questions", async () => {
+            this.EndDriver();
+            this._driver = await startDriver();
+        });
+
+        if (isReady && this._driver !== null) {
+            await this.AskAll(this._driver);
+        }
+
+        await this.Try("The end of the driver", () => {
+            this.EndDriver();
         });
         ReportPart({
             Part: `Host questions on ${this._system}`, Starts: this._starts, RepeatedInputs: 0, Checks: this._checks,
@@ -67,8 +88,37 @@ class QuestionRun {
         });
     }
 
-    /** Does the work around the questions, and notes it as a failed check when it fails. */
-    private async Try(name: string, work: () => Promise<void> | void): Promise<void> {
+    /** Ends the driver, if one runs. */
+    private EndDriver(): void {
+        this._driver?.End();
+        this._driver = null;
+    }
+
+    /**
+     * Does the work around the questions, again after a failure and as often as test-report permits. Gives whether the
+     * last try passed, and notes the tries when one failed. The work has to begin with a clean state.
+     */
+    private async Try(name: string, work: () => Promise<void> | void): Promise<boolean> {
+        const tries: (string | null)[] = [];
+
+        while (tries.length < MostTries && tries.at(-1) !== null) {
+            const problem = await this.ProblemWith(work);
+            tries.push(problem);
+
+            if (problem !== null) {
+                console.log(`Failed in try ${String(tries.length)}: ${name}\n${problem}`);
+            }
+        }
+
+        if (tries.some(problem => problem !== null)) {
+            this._checks.push({ Name: name, Tries: tries });
+        }
+
+        return tries.at(-1) === null;
+    }
+
+    /** What is wrong with the work or came late in it, or null. */
+    private async ProblemWith(work: () => Promise<void> | void): Promise<string | null> {
         const problems: string[] = [];
 
         try {
@@ -78,42 +128,51 @@ class QuestionRun {
         }
 
         problems.push(...await this._late.Take());
-
-        if (problems.length > 0) {
-            this._checks.push({ Name: name, Tries: [problems.join("\n")] });
-        }
+        return problems.length === 0 ? null : problems.join("\n");
     }
 
     /**
-     * Asks in each situation, and then compares the kinds of the answers with the list of the made-up host. A host that
-     * leaves a question of a situation unanswered at each try gets no more situations, because each would take as long.
+     * Asks in each situation, and then looks for kinds of answers in the list of the made-up host that no question
+     * brought about. Asks in no further situation after one whose last start broke off, because each could take as
+     * long, and in none once the time is over.
      */
     private async AskAll(driver: IHostDriver): Promise<void> {
         for (const situation of SituationsOn(this._system)) {
+            if (!HasTime()) {
+                this._checks.push({
+                    Name: `The situations from ${situation} on`,
+                    Tries: [`They were left out, because the part ran longer than ${String(_lastStart)} ms.`],
+                });
+                return;
+            }
+
             if (!await this.AskIn(driver, situation)) {
                 this._checks.push({
                     Name: `The situations after ${situation}`,
-                    Tries: [`They were left out, because no start in ${situation} had all answers.`],
+                    Tries: [`They were left out, because the last start in ${situation} broke off.`],
                 });
                 return;
             }
         }
 
         this._checks.push({
-            Name: "The list of the covered answers", Tries: [CompareKinds(this._system, this._kinds)],
+            Name: "The list of the covered answers",
+            Tries: [UnaskedKinds(this._system, [...this._kinds.values()].flat())],
         });
     }
 
     /**
-     * Asks in the situation until each question has a right answer or no further try. Gives whether the last start had
-     * all answers, right or wrong.
+     * Asks in the situation until each question has a right answer or no further try, or until the time is over. Gives
+     * whether the last start got to its end, with right answers or wrong ones.
      */
     private async AskIn(driver: IHostDriver, situation: Situation): Promise<boolean> {
-        const start = `${situation}: the start of the app with all answers, its error log and its end`;
+        const start = `${situation}: the start of the app up to its last question, its error log and its end`;
         const tries = new QuestionTries(start);
         let isWhole = false;
+        let number = 0;
 
-        for (let number = 1; tries.NeedsStart; number++) {
+        do {
+            number++;
             const outcome = await this.Start(driver, situation);
             const problems = new Map([
                 [start, this.StartProblem(situation, outcome)] as const,
@@ -122,11 +181,15 @@ class QuestionRun {
             tries.Note(problems);
             isWhole = outcome.Broken === null;
             this._starts += number === 1 ? outcome.Starts : 0;
-            outcome.Kinds.forEach(kind => this._kinds.add(kind));
+            this._kinds.set(situation, outcome.Kinds);
             console.log(`${situation}, start ${String(number)}: ${String(outcome.Pairs.length)} answers`);
             [...problems].filter(([, problem]) => problem !== null).forEach(([name, problem]) => {
                 console.log(`Failed in this start: ${name}\n${String(problem)}`);
             });
+        } while (tries.NeedsStart && HasTime());
+
+        if (tries.NeedsStart) {
+            console.log(`${situation} gets no further start, because the time of the part is over.`);
         }
 
         this._checks.push(...tries.Checks);
@@ -141,11 +204,12 @@ class QuestionRun {
         return { ...outcome, Late: [...outcome.Late, ...await this._late.Take()] };
     }
 
-    /** What is wrong with the start beside the answers, or null. */
+    /** What is wrong with the start beside the answers, such as a kind of answer that the list lacks, or null. */
     private StartProblem(situation: Situation, outcome: IStartOutcome): string | null {
         const { Broken: broken, Late: late, Entries: entries } = outcome;
         const log = LogProblem(ExpectedEntries(this._system, situation), entries, broken === null);
-        const problems = [broken, ...late, log].filter(problem => problem !== null);
+        const unlisted = UnlistedKinds(this._system, outcome.Kinds);
+        const problems = [broken, ...late, log, unlisted].filter(problem => problem !== null);
         return problems.length === 0 ? null : problems.join("\n");
     }
 }
@@ -153,7 +217,8 @@ class QuestionRun {
 /** Starts the driver with the files of the questions, which it needs until its end. */
 async function StartDriver(browser: BrowserName | undefined, python: string): Promise<IHostDriver> {
     const files = new QuestionFiles(python);
-    const driver = browser === undefined ? new DesktopDriver(files) : await BrowserDriver.Start(browser, files);
+    const driver = browser === undefined ? new DesktopDriver(files, new AppData())
+        : await BrowserDriver.Start(browser, files);
     return {
         Ask: situation => driver.Ask(situation),
 

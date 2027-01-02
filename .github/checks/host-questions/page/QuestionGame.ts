@@ -31,8 +31,18 @@ const _names: Readonly<Record<string, readonly [string | null, string | null]>> 
 };
 
 /** The name of the icon on the system, whose separator .NET puts into it. */
-export function IconPath(system: MadeUpSystem, ...parts: readonly string[]): string {
+function IconPath(system: MadeUpSystem, ...parts: readonly string[]): string {
     return parts.join(system === "Windows" ? "\\" : "/");
+}
+
+/** The name of the icon of the Pal on the system. */
+export function PalIcon(system: MadeUpSystem): string {
+    return IconPath(system, "PalIcon", "T_MadeUpPal.png");
+}
+
+/** The name of the icon on the system that every human has. */
+export function HumanIcon(system: MadeUpSystem): string {
+    return IconPath(system, "PalIcon", "Human", "T_CommonHuman_icon_normal.png");
 }
 
 /** The names of the Pal or the human in the languages, or none in every one for null. */
@@ -45,11 +55,10 @@ export function NamesAt(place: 0 | 1 | null): ReadonlyMap<string, string | null>
 function Characters(system: MadeUpSystem): readonly [IGameCharacter, IGameCharacter] {
     const shared = { IsBoss: false, Kind: null, IsNocturnal: false, Rarity: 0 };
     return [{
-        ...shared, Symbol: "MadeUpPal", Group: "SpawnPals", Icon: IconPath(system, "PalIcon", "T_MadeUpPal.png"),
+        ...shared, Symbol: "MadeUpPal", Group: "SpawnPals", Icon: PalIcon(system),
         Elements: ["Leaf", "Dragon"], WorkKinds: ["Watering", "MonsterFarm"], IsInPalpedia: true, Names: NamesAt(0),
     }, {
-        ...shared, Symbol: "MadeUpHuman", Group: "SpawnAdditionalSymbols",
-        Icon: IconPath(system, "PalIcon", "Human", "T_CommonHuman_icon_normal.png"),
+        ...shared, Symbol: "MadeUpHuman", Group: "SpawnAdditionalSymbols", Icon: HumanIcon(system),
         Elements: [], WorkKinds: [], IsInPalpedia: false, Names: NamesAt(1),
     }];
 }

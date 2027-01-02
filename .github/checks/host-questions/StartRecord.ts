@@ -25,12 +25,11 @@ export class StartRecord {
         }
     }
 
-    /** What the start brought, with why it broke off, if it did, and what went wrong beside the answers. */
+    /** What the start brought, with the problem that broke it off, or null, and what went wrong beside the answers. */
     public Outcome(problem: string | null, late: readonly string[], entries: readonly string[]): IStartOutcome {
-        const reason = problem ?? (this._next === null ? null : "The start ended after a question without an answer.");
         return {
             Pairs: this._pairs, Kinds: this._kinds, Late: late, Entries: entries, Starts: 1,
-            Broken: reason && `${reason}\nIt did not get to this question: ${this._next ?? "none, only to the end"}`,
+            Broken: problem && `${problem}\nIt did not get to this question: ${this._next ?? "none, only to the end"}`,
         };
     }
 }

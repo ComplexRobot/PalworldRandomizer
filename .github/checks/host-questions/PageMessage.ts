@@ -30,7 +30,7 @@ export type PageMessage = {
     /** The name of the next question, or null after the last one. */
     readonly Next: string | null;
 } | {
-    /** The page asks nothing more, because it has all answers or because a question got none. */
+    /** The page has asked its last question. */
     readonly Kind: "End";
 
     /** The kinds of the answers of the real host, as the guard of the made-up host names them. */

@@ -9,7 +9,7 @@ import { WorkFolder } from "./Paths.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
 import type { Situation } from "./Situation.ts";
 import { SmallDisk } from "./SmallDisk.ts";
-import { Allow, FileMode, FolderMode, Refuse } from "./SystemRights.ts";
+import { Allow, FileMode, FolderMode, Refuse, RefuseReading } from "./SystemRights.ts";
 
 /** The mode of a folder in which nothing can be made or removed. */
 const _fixedFolderMode = 0o500;
@@ -130,7 +130,7 @@ export class AppData {
         this.FreeSettings();
 
         if (access === "Locked") {
-            Refuse(Path.join(this._settings, name), "R", 0);
+            RefuseReading(Path.join(this._settings, name));
         } else if (access === "ReadOnly") {
             Refuse(this._settings, _makingRights, _fixedFolderMode);
         } else if (access === "FullDisk") {
@@ -140,7 +140,7 @@ export class AppData {
 
     /** Has the system refuse the icon of the Pal. */
     public LockIcon(): void {
-        Refuse(this._lockedIcon, "R", 0);
+        RefuseReading(this._lockedIcon);
     }
 
     /** Leaves nothing of the questions in the folder. */

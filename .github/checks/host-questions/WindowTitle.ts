@@ -1,9 +1,4 @@
-import { execFileSync } from "node:child_process";
-
-/** What the command writes. */
-function OutputOf(program: string, given: readonly string[]): string {
-    return execFileSync(program, given, { encoding: "utf8" });
-}
+import { OutputOf } from "./OutputOf.ts";
 
 /** The title in the properties of a window of the process, or null when it is one of another process. */
 function TitleIn(properties: string, process: number): string | null {

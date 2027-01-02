@@ -1,4 +1,4 @@
-import { AppData } from "./AppData.ts";
+import type { AppData } from "./AppData.ts";
 import { DesktopStart } from "./DesktopStart.ts";
 import type { IHostDriver } from "./IHostDriver.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
@@ -11,11 +11,12 @@ export class DesktopDriver implements IHostDriver {
     private readonly _files: QuestionFiles;
 
     /** The data folder of the app. */
-    private readonly _data = new AppData();
+    private readonly _data: AppData;
 
-    /** Takes the files of the questions. */
-    public constructor(files: QuestionFiles) {
+    /** Takes the files of the questions and the data folder of the app. */
+    public constructor(files: QuestionFiles, data: AppData) {
         this._files = files;
+        this._data = data;
     }
 
     /** Starts the app in the situation, and settles once it has ended. */

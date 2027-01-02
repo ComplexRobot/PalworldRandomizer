@@ -5,14 +5,25 @@ import type { IAsked } from "./IAsked.ts";
 import type { IQuestion } from "./IQuestion.ts";
 import { Pause } from "./Waiting.ts";
 
+/** What came of a question: its answer, or why it has none. */
+type Outcome = Pick<IAnswer, "Answer" | "Failure">;
+
+/** Asks the host the question, which can break at once or later. */
+async function OutcomeOf(question: IQuestion, asked: IAsked): Promise<Outcome> {
+    try {
+        return { Answer: await question.Ask(asked) ?? null, Failure: null };
+    } catch (error: unknown) {
+        return { Answer: null, Failure: `The question broke: ${ErrorText(error)}` };
+    }
+}
+
 /** Asks the host the question. Waits twice the time after which an answer is late, so that a late one still shows. */
 async function AskOne(question: IQuestion, asked: IAsked): Promise<IAnswer> {
     const { Name: name, Limit: limit } = question;
     const start = performance.now();
     const outcome = await Promise.race([
-        question.Ask(asked).then((answer: unknown) => ({ Answer: answer ?? null, Failure: null }),
-            (error: unknown) => ({ Answer: null, Failure: `The question broke: ${ErrorText(error)}` })),
-        Pause(2 * limit).then(() => ({ Answer: null, Failure: `None came within ${String(2 * limit)} ms.` })),
+        OutcomeOf(question, asked),
+        Pause(2 * limit).then((): Outcome => ({ Answer: null, Failure: `None came within ${String(2 * limit)} ms.` })),
     ]);
     return { Name: name, Limit: limit, Milliseconds: Math.round(performance.now() - start), ...outcome };
 }
