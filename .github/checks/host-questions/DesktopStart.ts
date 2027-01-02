@@ -16,12 +16,13 @@ import { EndDotNet, EndPrograms } from "./EndPrograms.ts";
 import type { INumberedMessage } from "./INumberedMessage.ts";
 import type { IStartOutcome } from "./IStartOutcome.ts";
 import type { PageMessage } from "./PageMessage.ts";
-import { PageOpenerVariables, ReadOpenedPage } from "./PageOpener.ts";
+import { PageOpener } from "./PageOpener.ts";
+import { WorkFolder } from "./Paths.ts";
 import { KeptFileNames } from "./QuestionFileNames.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
 import { ReadMessage } from "./ReadMessage.ts";
 import type { Situation } from "./Situation.ts";
-import { StartLimit } from "./StartLimit.ts";
+import { StartMilliseconds } from "./StartMilliseconds.ts";
 import { StartRecord } from "./StartRecord.ts";
 import { ReadWindowTitle } from "./WindowTitle.ts";
 
@@ -72,6 +73,9 @@ export class DesktopStart {
 
     /** What the start meets. */
     private readonly _situation: Situation;
+
+    /** What opens the pages of the app on Linux. */
+    private readonly _opener = new PageOpener(Path.join(WorkFolder, "page-opener"));
 
     /** What the page told so far. */
     private readonly _record = new StartRecord();
@@ -130,7 +134,7 @@ export class DesktopStart {
         const hooks = this._situation === "CrashingDotNet" ? { [_hooks]: this._data.At("MissingHook.dll") } : {};
         return spawn(AskingApp, [], {
             stdio: ["ignore", "pipe", "pipe"], detached: process.platform !== "win32",
-            env: { ...process.env, ...hooks, ...PageOpenerVariables(), XDG_DATA_HOME: DataHome },
+            env: { ...process.env, ...hooks, ...this._opener.Install(), XDG_DATA_HOME: DataHome },
         });
     }
 
@@ -148,7 +152,7 @@ export class DesktopStart {
 
         createInterface(errors).on("line", line => this._output.push(line));
 
-        const signal = AbortSignal.timeout(StartLimit);
+        const signal = AbortSignal.timeout(StartMilliseconds);
 
         for await (const line of createInterface({ input: output, signal })) {
             const numbered = MessageIn(line);
@@ -168,7 +172,7 @@ export class DesktopStart {
             }
         }
 
-        const reason = signal.aborted ? `The app did not have all answers after ${String(StartLimit)} ms.`
+        const reason = signal.aborted ? `The app did not have all answers after ${String(StartMilliseconds)} ms.`
             : "The app ended before it had all answers.";
         throw new Error(`${reason} Its output:\n${this._output.join("\n")}`);
     }
@@ -191,7 +195,7 @@ export class DesktopStart {
             case "ReadLog":
                 return this._data.ReadLog();
             case "ReadOpenedPage":
-                return ReadOpenedPage();
+                return this._opener.Opened;
             case "ReadTitle":
                 return ReadWindowTitle(id);
             case "Answered":

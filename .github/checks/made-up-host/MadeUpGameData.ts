@@ -15,9 +15,6 @@ interface IRequest {
     /** The files. */
     readonly Files: GameFilePair;
 
-    /** The version of the game of the last loading, or empty before the first one. */
-    readonly SavedGameVersion: string;
-
     /** Takes each state. */
     readonly Changed: (state: GameDataState) => void;
 }
@@ -64,9 +61,6 @@ export class MadeUpGameData implements IGameData {
     /** Whether the page can open the file for .NET. The desktop app hands .NET the path and opens no file itself. */
     private readonly _canOpen: (file: MadeUpFile) => boolean;
 
-    /** The requests of the UI, in their order. */
-    private readonly _requests: IRequest[] = [];
-
     /** Whether .NET runs. */
     private _access: DotNetAccess = "Waiting";
 
@@ -86,11 +80,6 @@ export class MadeUpGameData implements IGameData {
         this._canOpen = canOpen;
     }
 
-    /** The requests of the UI, in their order. */
-    public get Requests(): readonly Readonly<Pick<IRequest, "Files" | "SavedGameVersion">>[] {
-        return this._requests;
-    }
-
     /** Has each state wait for a call of Next from now on, so that a test can look at the UI in between. */
     public Hold(): void {
         this._isHeld = true;
@@ -104,9 +93,8 @@ export class MadeUpGameData implements IGameData {
     }
 
     /** Ends the request before, and has .NET work on the new one, now or once it runs. */
-    public Load(files: GameFilePair, savedGameVersion: string, changed: (state: GameDataState) => void): () => void {
-        const request: IRequest = { Files: files, SavedGameVersion: savedGameVersion, Changed: changed };
-        this._requests.push(request);
+    public Load(...[files, , changed]: Parameters<IGameData["Load"]>): () => void {
+        const request: IRequest = { Files: files, Changed: changed };
         this._newest = request;
         this.Begin(request);
         return () => {

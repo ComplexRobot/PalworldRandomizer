@@ -16,14 +16,14 @@ function ProblemWith(lines: readonly string[]): string | null {
 }
 
 /** Names each kind that the real host of the system gave in a start and that the list lacks, or gives null. */
-export function UnlistedKinds(system: MadeUpSystem, kinds: readonly string[]): string | null {
+export function UnlistedProblem(system: MadeUpSystem, kinds: readonly string[]): string | null {
     const listed = ListedKinds(system);
     return ProblemWith(kinds.filter(kind => !listed.includes(kind))
         .map(kind => `Add ${system} to this answer: ${kind}`));
 }
 
 /** Names each kind that the list has for the system and that its real host gave in no start, or gives null. */
-export function UnaskedKinds(system: MadeUpSystem, kinds: readonly string[]): string | null {
+export function UnaskedProblem(system: MadeUpSystem, kinds: readonly string[]): string | null {
     return ProblemWith(ListedKinds(system).filter(kind => !kinds.includes(kind))
         .map(kind => `Remove ${system} from this answer, or ask for it: ${kind}`));
 }

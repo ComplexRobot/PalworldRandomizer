@@ -14,7 +14,7 @@ import { AppData } from "./AppData.ts";
 import { BrowserDriver, BrowserSystem } from "./BrowserDriver.ts";
 import { type BrowserName, BrowserNames } from "./BrowserName.ts";
 import { ProblemOf } from "./CompareAnswers.ts";
-import { UnaskedKinds, UnlistedKinds } from "./CompareKinds.ts";
+import { UnaskedProblem, UnlistedProblem } from "./CompareKinds.ts";
 import { DesktopDriver } from "./DesktopDriver.ts";
 import { DesktopSystem } from "./DesktopSystem.ts";
 import { ExpectedEntries } from "./ExpectedEntries.ts";
@@ -157,7 +157,7 @@ class QuestionRun {
 
         this._checks.push({
             Name: "The list of the covered answers",
-            Tries: [UnaskedKinds(this._system, [...this._kinds.values()].flat())],
+            Tries: [UnaskedProblem(this._system, [...this._kinds.values()].flat())],
         });
     }
 
@@ -208,7 +208,7 @@ class QuestionRun {
     private StartProblem(situation: Situation, outcome: IStartOutcome): string | null {
         const { Broken: broken, Late: late, Entries: entries } = outcome;
         const log = LogProblem(ExpectedEntries(this._system, situation), entries, broken === null);
-        const unlisted = UnlistedKinds(this._system, outcome.Kinds);
+        const unlisted = UnlistedProblem(this._system, outcome.Kinds);
         const problems = [broken, ...late, log, unlisted].filter(problem => problem !== null);
         return problems.length === 0 ? null : problems.join("\n");
     }

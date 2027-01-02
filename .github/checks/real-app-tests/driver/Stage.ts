@@ -3,6 +3,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import Path from "node:path";
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
+import { Within } from "../../host-questions/Within.ts";
 import { App } from "./App.ts";
 import type { IAppStart } from "./IAppStart.ts";
 import type { IDragSource } from "./IDragSource.ts";
@@ -14,13 +15,12 @@ import { MadeUpFiles } from "./MadeUpFiles.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
-import { Within } from "./Waits.ts";
 
 /** Waits for the end of the app when it crashes now, and gives why that did not come, or null. */
 async function EndOfCrash(app: RunningApp): Promise<string | null> {
     try {
         if (!app.HasEnded && await app.IsCrashing()) {
-            await Within(Limits.Load, "the end of an app that crashed", app.Ended);
+            await Within("the end of an app that crashed", app.Ended, Limits.Load);
         }
 
         return null;
@@ -145,14 +145,20 @@ export class Stage {
 
     /** Starts the app for the user, and returns before its page shows. */
     public async Launch(user: UserData, variables: Readonly<Record<string, string>> = {},
-        { IsHidden: isHidden = false, MustOpenInFront: mustOpenInFront = false }: Partial<Pick<IAppStart,
-            "IsHidden" | "MustOpenInFront">> = {}): Promise<RunningApp> {
+        { IsHidden: isHidden = false, MustOpenInFront: mustOpenInFront = false,
+            IsUncoveredLater: isUncoveredLater = false }: Partial<Pick<IAppStart,
+            "IsHidden" | "MustOpenInFront" | "IsUncoveredLater">> = {}): Promise<RunningApp> {
         await this._shared?.Close();
         const start = { User: user, Variables: variables, IsHidden: isHidden, MustOpenInFront: mustOpenInFront,
-            SaveFailed: (app: RunningApp) => this.SaveState(app) };
+            IsUncoveredLater: isUncoveredLater, SaveFailed: (app: RunningApp) => this.SaveState(app) };
         const app = await (this._isApart ? this._machine.StartApart(start) : this._machine.Start(start));
         this._apps.push(app);
         return app;
+    }
+
+    /** Uncovers the window of an app that Launch started with IsUncoveredLater. */
+    public async Uncover(running: RunningApp): Promise<void> {
+        await this._machine.Uncover(running);
     }
 
     /** Starts the app for the user, and returns once the user can use it. */
@@ -225,7 +231,7 @@ export class Stage {
             app.Kill();
         });
         const stuck = await Promise.all(this._apps.map(app =>
-            Within(Limits.Load, "the end of an app that the driver ends", app.Ended).then(() => null, InWords)));
+            Within("the end of an app that the driver ends", app.Ended, Limits.Load).then(() => null, InWords)));
         const problems = [...early, ...this.Problems(loggedErrors), ...stuck.filter(problem => problem !== null)];
 
         if (problems.length > 0) {

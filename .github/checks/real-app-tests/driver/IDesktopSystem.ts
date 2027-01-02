@@ -12,7 +12,10 @@ export interface IDesktopSystem extends ISystem {
     /** How many pixels a drag of the window may end beside its goal, because the window manager rounds. */
     readonly MoveError: number;
 
-    /** The milliseconds from a press until a fast drag of the window may begin, or 0 where that needs no pause. */
+    /**
+     * The milliseconds from a press until a fast drag of the window may begin, or 0 where that needs no pause. A system
+     * with a pause takes the drag over at the press, the others after a move.
+     */
     readonly DragPause: number;
 
     /** How far above its middle a check presses a tab, where the title bar of the system lies over that part of it. */

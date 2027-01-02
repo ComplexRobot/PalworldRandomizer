@@ -1,3 +1,4 @@
+import { Within } from "../../host-questions/Within.ts";
 import type { IDesktopSystem } from "./IDesktopSystem.ts";
 import type { IJsonReader } from "./IJsonReader.ts";
 import type { InputStep } from "./InputStep.ts";
@@ -6,10 +7,12 @@ import type { ISystem } from "./ISystem.ts";
 import { Limits } from "./Limits.ts";
 import { ChordSteps, TypingSteps } from "./TypedText.ts";
 import { WaitForChange } from "./WaitForChange.ts";
-import { Within } from "./Waits.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
+
+/** The most pixels between the place of the pointer that the page tells and the wanted one, which can be a fraction. */
+const _pointerError = 1;
 
 /** A point of the screen. */
 type ScreenPoint = readonly [number, number];
@@ -51,7 +54,7 @@ export class App<System extends ISystem = IDesktopSystem> {
         const reader: IJsonReader<Result> = JSON;
         const answer = this.System.Evaluate(
             `return JSON.stringify((${look.toString()})(...${JSON.stringify(values)})) ?? "null"`);
-        return reader.parse(await Within(Limits.Load, "an answer of the page", answer));
+        return reader.parse(await Within("an answer of the page", answer, Limits.Load));
     }
 
     /** Waits until the function gives a value in the page, which is not false or an empty text, and gives it. */
@@ -67,7 +70,7 @@ export class App<System extends ISystem = IDesktopSystem> {
         const script = `const look = ${look.toString()};
             return await probe.Until(() => look(...${JSON.stringify(values)}), ${String(limit)})`;
         // A page that stands still does not notice its own limit.
-        const answered = Within(limit + Limits.Step, "an answer of the page", this.System.Evaluate(script));
+        const answered = Within("an answer of the page", this.System.Evaluate(script), limit + Limits.Step);
         const answer = reader.parse(await answered.catch((error: unknown) => {
             throw new Error(what, { cause: error });
         }));
@@ -92,8 +95,8 @@ export class App<System extends ISystem = IDesktopSystem> {
     }
 
     /**
-     * The state of the windows once the app took all input so far. On Linux the page can hear of the last move later,
-     * for which HeardMove waits.
+     * The state of the windows once the app took all input so far. The page can hear of the last move later, for which
+     * HeardMove waits.
      */
     public async Settled(): Promise<System["State"]> {
         await this.System.Settle();
@@ -123,10 +126,11 @@ export class App<System extends ISystem = IDesktopSystem> {
     /** Waits until the page heard that the pointer moved to the point of the screen, where it was not before. */
     public async HeardMove([left, top]: ScreenPoint): Promise<void> {
         const { Left: windowLeft, Top: windowTop } = this.System.State;
-        await this.Until("the last move of the pointer on the page", (wantedLeft: number, wantedTop: number) =>
-            probe.Pointer !== null && Math.abs(probe.Pointer.Left - wantedLeft) <= 1
-            && Math.abs(probe.Pointer.Top - wantedTop) <= 1, (left - windowLeft) / this.Scale,
-        (top - windowTop) / this.Scale);
+        await this.Until("the last move of the pointer on the page",
+            (wantedLeft: number, wantedTop: number, error: number) => probe.Pointer !== null
+                && Math.abs(probe.Pointer.Left - wantedLeft) <= error
+                && Math.abs(probe.Pointer.Top - wantedTop) <= error,
+            (left - windowLeft) / this.Scale, (top - windowTop) / this.Scale, _pointerError);
     }
 
     /**

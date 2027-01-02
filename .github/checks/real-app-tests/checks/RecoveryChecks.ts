@@ -14,7 +14,7 @@ import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
+import { DotNetProcessesOf, ProcessesOf } from "./AppProcesses.ts";
 import { GameVersion, LoadedStatus, PressSetupButton, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
@@ -125,7 +125,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             const running = await stage.Launch(user);
             const app = await stage.Use(running);
             await running.Phase("AppAnswered");
-            (await ProcessesOf(running, DotNetProgram)).forEach(id => process.kill(id, "SIGKILL"));
+            (await DotNetProcessesOf(running)).forEach(id => process.kill(id, "SIGKILL"));
             await WaitForToast(app, "The app cannot work on the game files");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 1, "the tabs");
             await LookFor("the end in the error log", () => user.ErrorLog.includes(_programEnded));
@@ -242,7 +242,7 @@ export const RecoveryChecks: readonly ICheck[] = [
         async Run(stage) {
             const running = await stage.Launch(stage.NewUserWithFiles());
             await running.Phase("AppAnswered");
-            await ProcessesOf(running, DotNetProgram);
+            await DotNetProcessesOf(running);
             const family = [...await running.Family(), ...await running.ProcessesOfSystem()];
             running.Process.kill("SIGKILL");
             await running.End();

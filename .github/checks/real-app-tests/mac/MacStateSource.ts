@@ -3,10 +3,11 @@ import { homedir } from "node:os";
 import Path from "node:path";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { ICrashReport } from "../driver/ICrashReport.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import type { IStateSource } from "../driver/IStateSource.ts";
 import { RecentFiles } from "../driver/RecentFiles.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
-import { RunTool } from "./RunTool.ts";
+import { RunTool } from "../driver/RunTool.ts";
 
 /** A line of launchctl with the number of a running process of WebKit and its name. */
 const _webKitLine = /^\s*([1-9]\d*)\s+\S+\s+(com\.apple\.WebKit\.[A-Za-z]+)/u;
@@ -31,14 +32,14 @@ export class MacStateSource implements IStateSource {
     }
 
     /** IStateSource. The system starts the processes of the web view, and names them as services of the app. */
-    public async ProcessesOf(app: RunningApp): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public async ProcessesOf(app: RunningApp): Promise<readonly IProcess[]> {
         const { Output: services } = RunTool("sudo", ["launchctl", "print", `pid/${String(app.Process.pid)}`]);
         const webKit = services.split("\n").map(line => _webKitLine.exec(line)).filter(found => found !== null);
         return [...await app.Family(), ...webKit.map(([, id, name]) => ({ Id: Number(id), Name: name ?? "" }))];
     }
 
     /** IStateSource. macOS lets root alone read another process. */
-    public ProcessCommand({ Id: id }: Readonly<{ Id: number; Name: string }>): ICommand {
+    public ProcessCommand({ Id: id }: IProcess): ICommand {
         return { Program: "sudo", Arguments: ["sample", String(id), String(_sampleTime)] };
     }
 

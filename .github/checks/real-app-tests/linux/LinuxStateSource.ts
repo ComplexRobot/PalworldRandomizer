@@ -2,6 +2,7 @@ import { readdirSync } from "node:fs";
 import Path from "node:path";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { ICrashReport } from "../driver/ICrashReport.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import type { IStateSource } from "../driver/IStateSource.ts";
 import { RecentFiles } from "../driver/RecentFiles.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
@@ -28,12 +29,12 @@ export class LinuxStateSource implements IStateSource {
     }
 
     /** IStateSource. */
-    public ProcessesOf(app: RunningApp): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public ProcessesOf(app: RunningApp): Promise<readonly IProcess[]> {
         return app.Family();
     }
 
     /** IStateSource. Linux lets root alone read a process that the debugger did not start. */
-    public ProcessCommand({ Id: id }: Readonly<{ Id: number; Name: string }>): ICommand {
+    public ProcessCommand({ Id: id }: IProcess): ICommand {
         const name = readdirSync(_programs).filter(file => _debugger.test(file)).toSorted().at(-1) ?? "lldb";
         return { Program: "sudo", Arguments: [name, "--batch", "--attach-pid", String(id), "--one-line",
             "thread backtrace all"] };

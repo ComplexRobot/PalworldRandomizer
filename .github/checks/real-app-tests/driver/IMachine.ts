@@ -29,8 +29,11 @@ export interface IMachine {
      */
     Rest(): Promise<void>;
 
-    /** Starts an app that gets input, and returns once its probe answers. */
+    /** Starts an app that gets input, and returns once its probe answers. Uncovers its window unless told otherwise. */
     Start(start: IAppStart): Promise<RunningApp>;
+
+    /** Takes away what covers the window of the app, and gives the window the keys. Only Windows needs this. */
+    Uncover(app: RunningApp): Promise<void>;
 
     /** Starts an app that gets no input, and returns once its probe answers. */
     StartApart(start: IAppStart): Promise<RunningApp>;

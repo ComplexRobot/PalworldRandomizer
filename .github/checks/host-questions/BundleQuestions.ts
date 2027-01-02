@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import Path from "node:path";
-import { PreparationLimit } from "./OutputOf.ts";
 import { RendererFolder } from "./Paths.ts";
+import { PreparationLimit } from "./PreparationLimit.ts";
 
 /** The module that starts the UI, whose place the script of the questions takes. */
 const _replaced = "UI/StartUI.tsx";

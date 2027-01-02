@@ -1,9 +1,10 @@
 // The app downloads .NET from Microsoft, writes it to the disk and starts its program on it. A test of the logic makes
 // up all three, so it cannot show that the files of Microsoft and those on the disk run.
 import Assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, truncateSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, truncateSync } from "node:fs";
 import Path from "node:path";
 import { DotNetVersion } from "../../../../PalworldRandomizer.DomRenderer/Tauri/DotNetVersion.ts";
+import { PageOpener } from "../../host-questions/PageOpener.ts";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -216,14 +217,8 @@ export const DotNetChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const variables = WithoutComputerDotNet(user);
-            const opened = Path.join(user.Home, "opened.txt");
-            const programs = Path.join(user.Home, "Programs");
-            mkdirSync(programs);
-            // Linux opens a page through this program, which here writes down the address.
-            writeFileSync(Path.join(programs, "xdg-open"), `#!/bin/sh\necho "$1" > '${opened}'\n`);
-            chmodSync(Path.join(programs, "xdg-open"), 0o755);
-            const running = await stage.Launch(user, { ...variables, ..._offline,
-                PATH: `${programs}${Path.delimiter}${process.env.PATH ?? ""}` });
+            const opener = new PageOpener(Path.join(user.Home, "Programs"));
+            const running = await stage.Launch(user, { ...variables, ..._offline, ...opener.Install() });
             const app = await stage.Use(running);
             await app.UntilFor(Limits.Load, "a toast with both ways out", () =>
                 ["Try again", "Open download page"].every(name => probe.Named(".toast button", name)));
@@ -231,8 +226,7 @@ export const DotNetChecks: readonly ICheck[] = [
 
             if (process.platform === "linux") {
                 await PressInPage(app, ".toast button", "Open download page");
-                await LookFor(`the opened page ${_downloadPage}`, () =>
-                    existsSync(opened) && readFileSync(opened, "utf8").trim() === _downloadPage);
+                await LookFor(`the opened page ${_downloadPage}`, () => opener.Opened === _downloadPage);
             }
 
             await PressInPage(app, ".close-toast");

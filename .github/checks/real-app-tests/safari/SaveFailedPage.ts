@@ -1,9 +1,9 @@
 import { writeFileSync } from "node:fs";
 import { mkdir } from "node:fs/promises";
 import Path from "node:path";
+import { Within } from "../../host-questions/Within.ts";
 import { InWords } from "../driver/InWords.ts";
 import { RunIntoFile } from "../driver/RunIntoFile.ts";
-import { Within } from "../driver/Waits.ts";
 import { ScreenCapture } from "../mac/ScreenCapture.ts";
 import type { SafariStage } from "./SafariStage.ts";
 
@@ -47,8 +47,8 @@ export async function SaveFailedPage(stage: SafariStage, label: string): Promise
         Try("the picture", () => RunIntoFile(ScreenCapture(`${label}.png`), _folder,
             Path.join(_folder, `${label}-picture.txt`), AbortSignal.timeout(SaveLimit))),
         Try("the page", async () => {
-            const told = await Within(SaveLimit, "the state of the page",
-                stage.App.Page(LookAtPage, _partLength));
+            const told = await Within("the state of the page", stage.App.Page(LookAtPage, _partLength),
+                SaveLimit);
             writeFileSync(Path.join(_folder, `${label}-page.txt`), told.join("\n\n"));
         }),
     ]);

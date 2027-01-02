@@ -2,12 +2,12 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { rmSync } from "node:fs";
 import { createServer, type Socket } from "node:net";
 import { createInterface } from "node:readline";
+import { Within } from "../../host-questions/Within.ts";
 import { EndProcess } from "./EndProcess.ts";
 import type { IConnectedStart } from "./IConnectedStart.ts";
 import { Limits } from "./Limits.ts";
 import { ProbeOrder } from "./ProbeOrder.ts";
 import { RunningApp } from "./RunningApp.ts";
-import { Within } from "./Waits.ts";
 
 /** An app with a probe inside its process, which connects itself to a socket of the driver. */
 export abstract class ConnectedApp extends RunningApp {
@@ -63,8 +63,8 @@ export abstract class ConnectedApp extends RunningApp {
             ...start.Environment, PROBE_SCRIPT: start.Script, PROBE_SOCKET: start.Socket } }));
 
         try {
-            app.Attach(await Within(Limits.Load, "the page or a message of the app",
-                Promise.race([connected, app.EndBefore()])));
+            app.Attach(await Within("the page or a message of the app",
+                Promise.race([connected, app.EndBefore()]), Limits.Load));
         } catch (error: unknown) {
             await start.SaveFailed(app);
             app.Kill();

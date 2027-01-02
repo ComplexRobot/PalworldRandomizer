@@ -276,14 +276,15 @@ export const WindowChecks: readonly ICheck[] = [
         Name: "A window that the user minimizes during the splash comes back complete",
         Kind: "Window",
 
-        /** Minimizes the window before the page shows. */
+        /** Minimizes the window before the page shows, and has it uncovered only after that, which can take longer. */
         async Run(stage) {
-            const running = await stage.Launch(stage.NewUserWithFiles());
+            const running = await stage.Launch(stage.NewUserWithFiles(), {}, { IsUncoveredLater: true });
             await running.Phase("SplashShown");
             await ControlsOf(running).Minimize();
             Assert.equal(running.PhaseCount("UIShown"), 0, "the page showed before the window was minimized");
             await running.Phase("PageAnswered");
             await ControlsOf(running).Restore();
+            await stage.Uncover(running);
             const app = await stage.Use(running);
             Assert.deepEqual([app.System.State.Width, app.System.State.Height], StartSize);
             await OpenTab(app);

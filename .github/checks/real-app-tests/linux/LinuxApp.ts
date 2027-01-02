@@ -6,6 +6,7 @@ import { HasCode } from "../driver/HasCode.ts";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { LookFor } from "../driver/Waits.ts";
@@ -47,7 +48,7 @@ function ReadProcess<Result>(read: () => Result, gone: Result): Result {
 }
 
 /** The processes that the one of the number started, and those that they started, each with its program. */
-function DescendantsOf(id: number): readonly Readonly<{ Id: number; Name: string }>[] {
+function DescendantsOf(id: number): readonly IProcess[] {
     const children = ReadProcess(() => ProcessFile(id, `task/${String(id)}/children`), "").trim();
     return children.split(" ").filter(child => child !== "").map(Number).flatMap(child => [
         { Id: child, Name: ReadProcess(() => ProcessFile(child, "cmdline"), "").split("\0")[0] ?? "" },
@@ -96,7 +97,7 @@ export class LinuxApp extends ConnectedApp {
     }
 
     /** RunningApp. */
-    public Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public Family(): Promise<readonly IProcess[]> {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
     }
 

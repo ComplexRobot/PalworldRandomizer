@@ -1,9 +1,9 @@
+import { Within } from "../../host-questions/Within.ts";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { InWords } from "../driver/InWords.ts";
 import type { IPartRunner } from "../driver/IPartRunner.ts";
 import type { LateFailures } from "../driver/LateFailures.ts";
 import { TriesOfChecks } from "../driver/TriesOfChecks.ts";
-import { Within } from "../driver/Waits.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
 import type { SafariMachine } from "./SafariMachine.ts";
 import { SafariStage } from "./SafariStage.ts";
@@ -126,14 +126,14 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
         const { Link: link } = this._machine;
         const faultCount = link.Faults.length;
         const stage = new SafariStage(this._machine, this._madeUpFiles, other.LoggedErrors);
-        const failure = await Within(_checkLimit, "the whole check", this._late.Follow(attempt, async () => {
+        const failure = await Within("the whole check", this._late.Follow(attempt, async () => {
             if (this._hasFailed || check === _start) {
                 await this._machine.Renew();
             }
 
             await other.Run(stage);
             await stage.Leave();
-        })).then(() => null, (error: unknown) => InWords(error));
+        }), _checkLimit).then(() => null, (error: unknown) => InWords(error));
 
         if (failure !== null) {
             attempt.Fail(`${failure}\nThe last inputs and dialogs:\n${this._machine.History}`);

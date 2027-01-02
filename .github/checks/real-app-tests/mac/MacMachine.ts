@@ -4,10 +4,10 @@ import { AppStateSaver } from "../driver/AppStateSaver.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
+import { RunTool } from "../driver/RunTool.ts";
 import { MacApp } from "./MacApp.ts";
 import { MacDragSource } from "./MacDragSource.ts";
 import { MacStateSource } from "./MacStateSource.ts";
-import { RunTool } from "./RunTool.ts";
 
 /** Where the checks find the app and their tools. */
 interface IMacPaths {
@@ -77,6 +77,11 @@ export class MacMachine implements IMachine {
         }
 
         return app;
+    }
+
+    /** IMachine. macOS has no Explorer. */
+    public Uncover(): Promise<void> {
+        return Promise.resolve();
     }
 
     /** IMachine. */

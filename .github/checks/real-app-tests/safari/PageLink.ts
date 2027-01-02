@@ -1,11 +1,11 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
+import { Within } from "../../host-questions/Within.ts";
 import { LocalServer } from "../../web-server/LocalServer.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import { Limits } from "../driver/Limits.ts";
 import { Listeners } from "../driver/Listeners.ts";
 import { OpenOrders } from "../driver/OpenOrders.ts";
-import { Within } from "../driver/Waits.ts";
 import type { IPageMessage } from "./IPageMessage.ts";
 import type { IPageScript } from "./IPageScript.ts";
 
@@ -81,10 +81,10 @@ export class PageLink {
             return Promise.reject(new Error(PageGone));
         }
 
-        return Within(_answerLimit, "the answer of the page", this._scripts.Add(number => {
+        return Within("the answer of the page", this._scripts.Add(number => {
             const script: IPageScript = { Id: number, Body: body };
             page.write(`data: ${JSON.stringify(script)}\n\n`);
-        }));
+        }), _answerLimit);
     }
 
     /** Calls the listener after each new page and each fault until the returned call. */

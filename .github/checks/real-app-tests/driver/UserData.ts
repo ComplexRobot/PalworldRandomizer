@@ -3,6 +3,7 @@ import Path from "node:path";
 import { FieldsOf, type MessageFields } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
+import { TimedEntries } from "../../host-questions/ErrorEntries.ts";
 
 /** The path from the folder of the user to that with the data of all apps, on each system. */
 const _dataPaths: ReadonlyMap<NodeJS.Platform, string> = new Map([["darwin", "Library/Application Support"],
@@ -13,9 +14,6 @@ const _appFolder = "Palworld-Randomizer";
 
 /** The name of the folder in it with the logs. */
 const _logFolder = "Logs";
-
-/** The start of each entry of the error log: a line with the time. */
-const _entryStart = /^(?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\r?$)/mu;
 
 /** The folders of a user who is new to the app, and what the app keeps there. */
 export class UserData {
@@ -59,9 +57,9 @@ export class UserData {
         return this.Read(Path.join(_logFolder, "errors.log"));
     }
 
-    /** The entries of the error log. */
+    /** The entries of the error log, each with its time. */
     public get LoggedErrors(): readonly string[] {
-        return this.ErrorLog.split(_entryStart).filter(entry => entry !== "");
+        return TimedEntries(this.ErrorLog);
     }
 
     /** Puts a made-up file in the place of a file of the game. */

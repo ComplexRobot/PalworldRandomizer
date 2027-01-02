@@ -30,6 +30,10 @@ const _followLimit = 60;
 /** The least distance between two presses that no system takes for a double-click. */
 const _pressDistance = 10;
 
+/** How far to the right of a quick press the pointer goes right after the release, and how far in a later move. */
+const _wayAfterRelease = 40;
+const _laterWay = 45;
+
 /** How far a drag goes before it waits for the system, beyond the reach of a click. */
 const _firstMove = 10;
 
@@ -130,10 +134,10 @@ export class WindowMoves {
         await this._app.Press([left, top]);
         // The release follows the move at once, so that it is there before the app asks for the button.
         await this._app.Input({ Move: [left + distance, top + distance] }, { Up: 1 }, { Pause: 1 },
-            { Move: [left + 40, top] });
+            { Move: [left + _wayAfterRelease, top] });
         const goal = Moved(before, [way, way]);
         await this.IsAt(`a quick press by ${String(distance)}`, goal);
-        const last = [left + way + 45, top + way] as const;
+        const last = [left + way + _laterWay, top + way] as const;
         await this._app.Input({ Move: last });
         await this._app.HeardMove(last);
         await this.IsAt(`a move after a quick press by ${String(distance)}`, goal);
@@ -258,9 +262,9 @@ export class WindowMoves {
     }
 
     /**
-     * Waits until the app handed the drag over, for which it moves the window from its place. The pointer could
-     * otherwise be beyond the quick steps by then, at a point to which Mutter would not bring the window back. On
-     * macOS the app hands the drag over at the press.
+     * Waits until the window left its place, which shows that the app or the web view handed the drag over. The pointer
+     * could otherwise be beyond the quick steps by then, at a point to which Mutter would not bring the window back.
+     * On macOS the app hands the drag over at the press.
      */
     private async HandOver(what: string, place: WindowPlace): Promise<void> {
         if (this._app.System.DragPause === 0) {

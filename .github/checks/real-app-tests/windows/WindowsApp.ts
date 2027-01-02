@@ -4,6 +4,7 @@ import { HasCode } from "../driver/HasCode.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { InputStep } from "../driver/InputStep.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
@@ -160,7 +161,7 @@ export class WindowsApp extends RunningApp {
     }
 
     /** RunningApp. */
-    public async Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public async Family(): Promise<readonly IProcess[]> {
         const answer = await this.Order(HelperOrder.ListProcesses, "\n");
         return answer.split(";").filter(entry => entry !== "").map(entry => {
             const [id, ...name] = entry.split(" ");

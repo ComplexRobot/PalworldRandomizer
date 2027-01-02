@@ -1,11 +1,11 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { Within } from "../../host-questions/Within.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OpenOrders } from "../driver/OpenOrders.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
-import { Within } from "../driver/Waits.ts";
 import { MacKeyCode } from "../mac/MacKeyCode.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
 
@@ -75,7 +75,7 @@ export class SafariHelper {
         const done = this._orders.Add(number => {
             this._process.stdin?.write(`${kind} ${String(number)} ${rest}\n`);
         });
-        await Within(Limits.Load, `the order ${kind} to the program beside Safari`, done);
+        await Within(`the order ${kind} to the program beside Safari`, done, Limits.Load);
     }
 
     /** Takes a line of the program. */

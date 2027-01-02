@@ -73,6 +73,9 @@ const _files: Readonly<Record<string, () => Promise<void>>> = {
     Unended: FileWith(() => {
         new EndlessChannel().port1.on("message", () => undefined);
         SkipLastTimer();
+        // StartTests.ts then tells that the process went on, which would look like a fault in the log of this job. The
+        // end of the file resets each mock before that.
+        Reflect.set(process.stderr, "write", () => true);
     }),
     WrongMessage: FileWith(() => {
         process.send?.({ Kind: "TestEnded" });

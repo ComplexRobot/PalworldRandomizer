@@ -1,9 +1,9 @@
-import { spawnSync } from "node:child_process";
 import { closeSync, openSync, rmSync, writeSync } from "node:fs";
 import { userInfo } from "node:os";
 import Path from "node:path";
 import { HasCode } from "../real-app-tests/driver/HasCode.ts";
-import { CommandLimit, OutputOf } from "./OutputOf.ts";
+import { RunTool } from "../real-app-tests/driver/RunTool.ts";
+import { OutputOf } from "./OutputOf.ts";
 
 /** The size of the disk, which holds every settings file of the questions. */
 const _size = "256k";
@@ -22,13 +22,7 @@ const _limited: readonly string[] = ["timeout", "--kill-after=1", "5"];
 
 /** Whether a disk is mounted at the folder. */
 function IsMounted(folder: string): boolean {
-    const { error, status } = spawnSync("mountpoint", ["-q", folder], { timeout: CommandLimit, killSignal: "SIGKILL" });
-
-    if (error !== undefined) {
-        throw error;
-    }
-
-    return status === 0;
+    return RunTool("mountpoint", ["-q", folder]).Code === 0;
 }
 
 /** A disk in the memory of Linux in the place of a folder, which can be full. */

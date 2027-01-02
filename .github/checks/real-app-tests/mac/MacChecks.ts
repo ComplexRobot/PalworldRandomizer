@@ -9,6 +9,7 @@ import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab
     from "../checks/PageSteps.ts";
 import { Overshoot, PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
+import { DotNetName } from "../driver/DotNetName.ts";
 import { EndProcess } from "../driver/EndProcess.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
@@ -20,9 +21,6 @@ import { MacApp } from "./MacApp.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
-
-/** The name of the .NET program of the app. */
-const _program = "PalworldRandomizer.AppProcess";
 
 /** What the error log says when the process of the page ended. */
 const _pageEnded = "The process of the page ended.";
@@ -148,7 +146,7 @@ async function CloseDialog(app: App, system: MacApp, key: string, onRepeat: (pro
 /** The numbers of the .NET programs of the app. */
 async function ProgramsOf(app: MacApp): Promise<readonly number[]> {
     const family = await app.Family();
-    return family.filter(({ Name: name }) => name.includes(_program)).map(({ Id: id }) => id);
+    return family.filter(({ Name: name }) => name.includes(DotNetName)).map(({ Id: id }) => id);
 }
 
 /** The checks of what only macOS has. */

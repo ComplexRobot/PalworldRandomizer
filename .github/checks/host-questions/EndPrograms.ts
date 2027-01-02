@@ -1,13 +1,11 @@
 import { type ChildProcess, spawnSync } from "node:child_process";
+import { DotNetName } from "../real-app-tests/driver/DotNetName.ts";
 import { EndProcess } from "../real-app-tests/driver/EndProcess.ts";
 import { CommandLimit, OutputOf } from "./OutputOf.ts";
 
-/** The name of the .NET program of the app. */
-const _dotNet = "PalworldRandomizer.AppProcess";
-
 /** The numbers of the .NET programs that the app of the number started. Windows knows them also after its end. */
 function DotNetsOnWindows(app: number): readonly number[] {
-    const query = `ParentProcessId=${String(app)} AND Name=''${_dotNet}.exe''`;
+    const query = `ParentProcessId=${String(app)} AND Name=''${DotNetName}.exe''`;
     const command = `(Get-CimInstance Win32_Process -Filter '${query}').ProcessId`;
     return (OutputOf("powershell", ["-NoProfile", "-Command", command]).match(/\d+/g) ?? []).map(Number);
 }
@@ -18,9 +16,9 @@ function DotNetsOnWindows(app: number): readonly number[] {
  */
 export function EndDotNet(app: number): void {
     if (process.platform === "win32") {
-        OutputOf("taskkill", ["/F", "/IM", `${_dotNet}.exe`]);
+        OutputOf("taskkill", ["/F", "/IM", `${DotNetName}.exe`]);
     } else {
-        OutputOf("pkill", ["-KILL", "-g", String(app), "-f", _dotNet]);
+        OutputOf("pkill", ["-KILL", "-g", String(app), "-f", DotNetName]);
     }
 }
 

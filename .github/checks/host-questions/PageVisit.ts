@@ -11,7 +11,7 @@ import { PickDropped, ReplacePicker } from "./PickDropped.ts";
 import { PointerPlace } from "./PointerPlace.ts";
 import type { QuestionFiles } from "./QuestionFiles.ts";
 import { ReadMessage } from "./ReadMessage.ts";
-import { StartLimit } from "./StartLimit.ts";
+import { StartMilliseconds } from "./StartMilliseconds.ts";
 import { StartRecord } from "./StartRecord.ts";
 import { Within } from "./Within.ts";
 
@@ -54,7 +54,7 @@ export class PageVisit {
         await Within("the preparation of the page", this.Prepare());
         const problem = await Within("the questions", Promise.all([
             this._end.promise, Within("the load of the page", this._page.goto(address, { waitUntil: "commit" })),
-        ]), StartLimit).then(() => null, (error: unknown) =>
+        ]), StartMilliseconds).then(() => null, (error: unknown) =>
             [ErrorText(error), "The errors in the console of the page:", ...this._errors].join("\n"));
         const entries = await this.ReadLog().catch((error: unknown) => {
             this._late.push(`The error log cannot be read: ${ErrorText(error)}`);

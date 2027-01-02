@@ -18,6 +18,12 @@ export interface IAppStart {
      */
     readonly MustOpenInFront: boolean;
 
+    /**
+     * Whether the check itself has the machine uncover the window later. The page can show while the driver on Windows
+     * looks for what covers it.
+     */
+    readonly IsUncoveredLater: boolean;
+
     /** Saves the state of an app whose start failed. The driver calls it before it ends the app. */
     readonly SaveFailed: (app: RunningApp) => Promise<void>;
 }

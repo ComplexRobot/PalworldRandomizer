@@ -1,6 +1,7 @@
 import Path from "node:path";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { ICrashReport } from "../driver/ICrashReport.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import type { IStateSource } from "../driver/IStateSource.ts";
 import { RecentFiles } from "../driver/RecentFiles.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
@@ -38,7 +39,7 @@ export class WindowsStateSource implements IStateSource {
     }
 
     /** IStateSource. */
-    public ProcessesOf(app: RunningApp): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public ProcessesOf(app: RunningApp): Promise<readonly IProcess[]> {
         return app.Family();
     }
 
@@ -47,7 +48,7 @@ export class WindowsStateSource implements IStateSource {
      * own, because the names of its functions stand only there, and not the code of WebView2, which would be ten times
      * as large. The debugger of the Windows SDK can take more than 30 seconds for its first start on a busy machine.
      */
-    public ProcessCommand({ Id: id, Name: name }: Readonly<{ Id: number; Name: string }>, label: string): ICommand {
+    public ProcessCommand({ Id: id, Name: name }: IProcess, label: string): ICommand {
         const words = name.endsWith(_page) ? [_withMemory] : [];
         return { Program: this._helper, Arguments: [`${label}.dmp`, String(id), ...words] };
     }

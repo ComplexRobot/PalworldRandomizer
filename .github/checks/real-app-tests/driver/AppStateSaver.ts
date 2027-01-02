@@ -1,15 +1,17 @@
 import { existsSync } from "node:fs";
 import { copyFile, cp, mkdir, readdir, writeFile } from "node:fs/promises";
 import Path from "node:path";
+import { Within } from "../../host-questions/Within.ts";
 import { TimeLeft } from "../../test-report/Deadline.ts";
 import { InWords } from "./InWords.ts";
 import type { ICrashReport } from "./ICrashReport.ts";
+import type { IProcess } from "./IProcess.ts";
 import type { IStateSource } from "./IStateSource.ts";
 import { Limits } from "./Limits.ts";
 import { RunIntoFile } from "./RunIntoFile.ts";
 import type { RunningApp } from "./RunningApp.ts";
 import type { UserData } from "./UserData.ts";
-import { LookFor, Within } from "./Waits.ts";
+import { LookFor } from "./Waits.ts";
 
 /** The folder that tests.yml uploads, and the shared Mac as APP_STATE of step_notes.py. */
 const _folder = Path.resolve(".build", "app-state");
@@ -37,7 +39,7 @@ function HasCrashed({ Process: { exitCode: code, signalCode: signal } }: Running
 }
 
 /** The label of the process, which no other process has. */
-function LabelOf({ Id: id, Name: name }: Readonly<{ Id: number; Name: string }>): string {
+function LabelOf({ Id: id, Name: name }: IProcess): string {
     return `${Path.basename(name).replaceAll(/[^\w.]+/gu, "-")}-${String(id)}`;
 }
 
@@ -80,8 +82,8 @@ export class AppStateSaver {
         this._apps = apps;
         const start = performance.now();
         const limit = Math.round(Math.min(_limit, TimeLeft() * _shareOfTime));
-        await this.Try("everything", () => Within(limit, "the state of the app",
-            this.SaveAll(users, screenOutput, AbortSignal.timeout(Math.round(limit * _shareOfPrograms)))));
+        await this.Try("everything", () => Within("the state of the app",
+            this.SaveAll(users, screenOutput, AbortSignal.timeout(Math.round(limit * _shareOfPrograms))), limit));
         const files = existsSync(_folder) ? await readdir(_folder) : [];
         console.log(`Saved the state of the app at the first failed try in ${String(Math.round(performance.now()
             - start))} of at most ${String(limit)} ms: ${files.join(", ")}`);
@@ -133,13 +135,13 @@ export class AppStateSaver {
     private async SaveApp(app: RunningApp, end: AbortSignal): Promise<void> {
         const own = { Id: app.Process.pid ?? 0, Name: this._source.Program };
         const label = LabelOf(own);
-        const others: Readonly<{ Id: number; Name: string }>[] = [];
+        const others: IProcess[] = [];
         await this.Try("the history", () => writeFile(Path.join(_folder, `${label}-history.txt`),
             `${app.History}\n\nThe whole output:\n${app.Output}`));
 
         if (!app.HasEnded) {
             await this.Try("the list of processes", async () => {
-                others.push(...await Within(Limits.Step, "the processes of the app", this._source.ProcessesOf(app)));
+                others.push(...await Within("the processes of the app", this._source.ProcessesOf(app), Limits.Step));
             });
         }
 

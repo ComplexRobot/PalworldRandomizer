@@ -103,6 +103,11 @@ export class LinuxMachine implements IMachine {
         return this.StartOn(this._screen, start, this._manager === "Mutter");
     }
 
+    /** IMachine. No other program shows a window on the screen over that of the app. */
+    public Uncover(): Promise<void> {
+        return Promise.resolve();
+    }
+
     /** IMachine. */
     public StartApart(start: IAppStart): Promise<RunningApp> {
         return this.StartOn(this._apart, start, false);

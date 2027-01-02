@@ -4,17 +4,18 @@ import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
 import { ProbeOrder } from "../driver/ProbeOrder.ts";
+import { RunTool } from "../driver/RunTool.ts";
 import { ChordSteps, TypingSteps } from "../driver/TypedText.ts";
 import { LookFor } from "../driver/Waits.ts";
 import type { IMacWindowState } from "./IMacWindowState.ts";
 import { MacKeyCode } from "./MacKeyCode.ts";
 import { CountScript, LeaveScript } from "./PageRequests.ts";
 import { ReadMacWindowState } from "./ReadMacWindowState.ts";
-import { RunTool } from "./RunTool.ts";
 import { ScreenCapture } from "./ScreenCapture.ts";
 
 /** What a start of the app on macOS takes. */
@@ -30,13 +31,13 @@ interface IMacStart extends IConnectedStart {
 const _processLine = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 
 /** The processes that the one of the number started, and those that they started, each with its program. */
-function DescendantsOf(id: number): readonly Readonly<{ Id: number; Name: string }>[] {
+function DescendantsOf(id: number): readonly IProcess[] {
     const { Output: output } = RunTool("ps", ["-axo", "pid=,ppid=,comm="]);
     const processes = output.split("\n").map(line => _processLine.exec(line) ?? [])
         .map(([, own, parent, name]) => ({ Id: Number(own), Parent: Number(parent), Name: name ?? "" }));
 
     /** The descendants of one process. */
-    function Below(parent: number): readonly Readonly<{ Id: number; Name: string }>[] {
+    function Below(parent: number): readonly IProcess[] {
         return processes.filter(process => process.Parent === parent)
             .flatMap(process => [process, ...Below(process.Id)]);
     }
@@ -161,12 +162,12 @@ export class MacApp extends ConnectedApp {
     }
 
     /** RunningApp. */
-    public Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public Family(): Promise<readonly IProcess[]> {
         return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
     }
 
     /** RunningApp. The system starts the process of the page for the app. */
-    public override async ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public override async ProcessesOfSystem(): Promise<readonly IProcess[]> {
         return [{ Id: await this.PageProcess(), Name: "the process of the page" }];
     }
 

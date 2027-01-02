@@ -5,6 +5,7 @@ import { ErrorLogKey } from "../../../../PalworldRandomizer.DomRenderer/Renderer
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
 import type { GameFileName } from "../../../../PalworldRandomizer.DomRenderer/UI/Host/GameFileName.js";
 import { ErrorEntries } from "../../host-questions/ErrorEntries.ts";
+import { Within } from "../../host-questions/Within.ts";
 import { App } from "../driver/App.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IJsonReader } from "../driver/IJsonReader.ts";
@@ -14,7 +15,6 @@ import { Limits } from "../driver/Limits.ts";
 import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
 import { WaitForChange } from "../driver/WaitForChange.ts";
-import { Within } from "../driver/Waits.ts";
 import { PageGone } from "./PageLink.ts";
 import type { SafariBrowser } from "./SafariBrowser.ts";
 import type { SafariMachine } from "./SafariMachine.ts";
@@ -156,7 +156,7 @@ export class SafariStage {
         await this.RequireNoError();
         const { Link: link } = this._machine;
         const before = link.PageCount;
-        await Within(Limits.Load, "the order to load a page", act()).catch(IgnoreEndOfPage);
+        await Within("the order to load a page", act(), Limits.Load).catch(IgnoreEndOfPage);
         await this.WaitForPage(() => link.PageCount > before);
     }
 

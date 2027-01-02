@@ -86,7 +86,9 @@ export class WindowsMachine implements IMachine {
         const app = await WindowsApp.Start(this._program, this._helper, start);
 
         try {
-            await this.Uncover(app);
+            if (!start.IsUncoveredLater) {
+                await this.Uncover(app);
+            }
         } catch (error: unknown) {
             throw await EndFailedStart(app, start, error);
         }
@@ -94,18 +96,12 @@ export class WindowsMachine implements IMachine {
         return app;
     }
 
-    /** IMachine. */
-    public StartApart(start: IAppStart): Promise<RunningApp> {
-        return WindowsApp.Start(this._program, this._helper, start);
-    }
+    /** IMachine. Waits for the splash, and replaces an Explorer that covers the window. */
+    public async Uncover(app: RunningApp): Promise<void> {
+        if (!(app instanceof WindowsApp)) {
+            throw new TypeError("This machine runs only the app on Windows.");
+        }
 
-    /** Ends the helper. */
-    public Close(): void {
-        this.Source.Close();
-    }
-
-    /** Puts the window of the app in front once its splash shows, and replaces an Explorer that covers it. */
-    private async Uncover(app: WindowsApp): Promise<void> {
         await app.Phase("SplashShown");
         const above = await app.WindowsAbove();
 
@@ -120,6 +116,16 @@ export class WindowsMachine implements IMachine {
         if (!app.State.IsActive) {
             await app.BringToFront();
         }
+    }
+
+    /** IMachine. */
+    public StartApart(start: IAppStart): Promise<RunningApp> {
+        return WindowsApp.Start(this._program, this._helper, start);
+    }
+
+    /** Ends the helper. */
+    public Close(): void {
+        this.Source.Close();
     }
 
     /**

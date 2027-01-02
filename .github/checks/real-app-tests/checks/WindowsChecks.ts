@@ -7,6 +7,7 @@ import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFile
 import { SettingsName } from "../../../../PalworldRandomizer.DomRenderer/UI/Settings/SettingsName.ts";
 import { App } from "../driver/App.ts";
 import { ControlsOf } from "../driver/ControlsOf.ts";
+import { DotNetName } from "../driver/DotNetName.ts";
 import { HasCode, HeldCodes } from "../driver/HasCode.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
@@ -43,7 +44,7 @@ const _largeText = 1.5;
 const _unansweredFile = `\\\\192.0.2.1\\share\\${DiskName("Archive")}`;
 
 /** The file of the .NET program that the app writes at its first start. */
-const _programFile = "PalworldRandomizer.AppProcess.exe";
+const _programFile = `${DotNetName}.exe`;
 
 /** What the error log says about a file that the app cannot remove. */
 const _notRemoved = "The app cannot remove";

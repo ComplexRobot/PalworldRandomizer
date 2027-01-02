@@ -3,7 +3,7 @@
 import { rmSync } from "node:fs";
 import type { ICheck } from "../driver/ICheck.ts";
 import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
-import { DotNetProgram, ProcessesOf } from "./AppProcesses.ts";
+import { DotNetProcessesOf } from "./AppProcesses.ts";
 import { GameVersion, LaterVersion, LoadedStatus, PressSetupButton, TestAgain, WaitForStatus } from "./PageSteps.ts";
 
 /** What Setup says while the app loads the files. */
@@ -23,7 +23,7 @@ export const ArchiveChecks: readonly ICheck[] = [
             const app = await stage.Use(running);
             await PressSetupButton(app);
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
-            const programs = await ProcessesOf(running, DotNetProgram);
+            const programs = await DotNetProcessesOf(running);
             await TestAgain(app);
             await WaitForStatus(app, _loading);
             await Promise.all(programs.map(id => running.Hold(id, true)));

@@ -1,9 +1,11 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import { Within } from "../../host-questions/Within.ts";
 import type { ICommand } from "./ICommand.ts";
 import type { IDesktopSystem } from "./IDesktopSystem.ts";
 import type { InputStep } from "./InputStep.ts";
+import type { IProcess } from "./IProcess.ts";
 import type { IWindowState } from "./IWindowState.ts";
 import { Limits } from "./Limits.ts";
 import { Listeners } from "./Listeners.ts";
@@ -14,7 +16,6 @@ import { ReadProbeLine } from "./ReadProbeLine.ts";
 import { ReadWindowState } from "./ReadWindowState.ts";
 import { StateInWords } from "./StateInWords.ts";
 import { WaitForChange } from "./WaitForChange.ts";
-import { Within } from "./Waits.ts";
 
 /** The state of an app whose probe told none yet. */
 const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: false, IsActive: false,
@@ -129,7 +130,7 @@ export abstract class RunningApp implements IDesktopSystem {
     public abstract EvaluateInApp(script: string): Promise<string>;
 
     /** The processes that the app and its own processes started, with their names. */
-    public abstract Family(): Promise<readonly Readonly<{ Id: number; Name: string }>[]>;
+    public abstract Family(): Promise<readonly IProcess[]>;
 
     /** What the open message of the app says, as a user reads it. */
     public abstract MessageText(): Promise<string>;
@@ -186,11 +187,11 @@ export abstract class RunningApp implements IDesktopSystem {
     /** Waits until the app ended, and gives its exit code, null after a signal. */
     public End(): Promise<number | null> {
         this._isEndExpected = true;
-        return Within(Limits.Load, "the end of the app", this.Ended);
+        return Within("the end of the app", this.Ended, Limits.Load);
     }
 
     /** The processes that the system started for the app, which Family leaves out. Only macOS has one. */
-    public ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
+    public ProcessesOfSystem(): Promise<readonly IProcess[]> {
         return Promise.resolve([]);
     }
 
@@ -239,7 +240,7 @@ export abstract class RunningApp implements IDesktopSystem {
             this.Send(`${kind} ${String(number)} ${rest}`);
         });
         // App limits the scripts in the page, some of which wait for something.
-        return _scriptKinds.includes(kind) ? answer : Within(Limits.Load, `the answer to the order ${kind}`, answer);
+        return _scriptKinds.includes(kind) ? answer : Within(`the answer to the order ${kind}`, answer, Limits.Load);
     }
 
     /** The state of the windows in the value. */

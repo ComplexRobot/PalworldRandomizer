@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { Limits } from "../driver/Limits.ts";
+import { Limits } from "./Limits.ts";
 
 /**
  * Runs the program of the name until it ends, and gives its exit code and what it wrote. Fails when it takes longer

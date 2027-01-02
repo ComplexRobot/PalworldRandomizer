@@ -42,19 +42,12 @@ pub(super) fn IsUnderWay(app: u32, windows: &AppWindows) -> Result<bool> {
 /// Whether the program of Windows works on the process of the number.
 fn IsReported(number: u32) -> Result<bool> {
     let number = number.to_string();
-
-    for entry in AllProcesses()? {
-        if TextToZero(&entry.szExeFile) != _reporter {
-            continue;
-        }
-
+    let entries = AllProcesses()?.into_iter();
+    let reporters = entries.filter(|entry| TextToZero(&entry.szExeFile) == _reporter);
+    let mut answers = reporters.map(|entry| {
         let line = Process::Ask(entry.th32ProcessID, Process::CommandLine)?.unwrap_or_default();
         let words: Vec<_> = line.split_whitespace().collect();
-
-        if words.windows(2).any(|pair| pair == [_numberStart, number.as_str()]) {
-            return Ok(true);
-        }
-    }
-
-    Ok(false)
+        Ok(words.windows(2).any(|pair| pair == [_numberStart, number.as_str()]))
+    });
+    answers.find(|answer| *answer != Ok(false)).unwrap_or(Ok(false))
 }

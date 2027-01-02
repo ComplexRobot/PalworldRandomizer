@@ -6,7 +6,7 @@ import { MadeUpHost } from "../../made-up-host/MadeUpHost.ts";
 import type { MadeUpItem } from "../../made-up-host/MadeUpItem.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import { CanDo, type Deed } from "../Deed.ts";
-import { type GameFileKind, GameFiles } from "../GameFileKind.ts";
+import { type GameFileKind, FilesByKind } from "../GameFileKind.ts";
 import { PointerPlace } from "../PointerPlace.ts";
 import { FileNames, KeptFileNames, OtherFiles } from "../QuestionFileNames.ts";
 import type { Situation } from "../Situation.ts";
@@ -33,7 +33,7 @@ function QuestionDisk(system: MadeUpSystem): Readonly<Record<string, MadeUpItem>
         OldMappings: { Kind: "Mappings", IsOld: true },
     };
     const files: readonly (readonly [string, MadeUpItem])[] = [
-        ...GameFiles.flatMap(([kind, names]) => names.map(name => [name, items[kind]] as const)),
+        ...FilesByKind.flatMap(([kind, names]) => names.map(name => [name, items[kind]] as const)),
         ...OtherFiles.map(name => [name, { Kind: name === FileNames.Locked ? "Locked" : "Other" }] as const),
         [FileNames.Folder, { Kind: "Folder" }],
     ];

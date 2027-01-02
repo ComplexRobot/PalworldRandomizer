@@ -1,3 +1,4 @@
+import { Within } from "../../host-questions/Within.ts";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import type { CheckTry } from "./CheckTry.ts";
 import { GetsInput } from "./GetsInput.ts";
@@ -8,7 +9,6 @@ import type { LateFailures } from "./LateFailures.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
 import { TriesOfChecks } from "./TriesOfChecks.ts";
-import { Within } from "./Waits.ts";
 
 /** The most milliseconds that a try of a check may take. */
 const _checkLimit = 90_000;
@@ -181,8 +181,8 @@ export class CheckRunner {
     private async Try(check: ICheck, stage: Stage, shared?: SharedApp): Promise<CheckTry> {
         const attempt = this._tries.Begin(check);
         const start = performance.now();
-        const failure = await Within(_checkLimit, "the whole check", this._late.Follow(attempt, () =>
-            check.Run(stage))).then(() => null, (error: unknown) => InWords(error));
+        const failure = await Within("the whole check", this._late.Follow(attempt, () =>
+            check.Run(stage)), _checkLimit).then(() => null, (error: unknown) => InWords(error));
 
         if (failure !== null) {
             const above = `${await shared?.WindowsAbove() ?? ""}${await stage.WindowsAbove()}`;

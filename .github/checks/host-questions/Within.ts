@@ -1,18 +1,18 @@
-import { setTimeout as Pause } from "node:timers/promises";
+import { LateError } from "../real-app-tests/driver/LateError.ts";
 
-/** The milliseconds that a call to a browser or a page has unless it says otherwise. */
+/** The milliseconds that the work has unless the caller says otherwise. */
 const _usualLimit = 10_000;
 
-/** Settles as the work does, or fails with its name once the milliseconds are over, because a page can hang. */
+/** Settles as the work does, or fails with its name once the milliseconds are over, because a page or app can hang. */
 export async function Within<Value>(name: string, work: Promise<Value>, limit = _usualLimit): Promise<Value> {
-    const end = new AbortController();
-    const late = Pause(limit, null, { signal: end.signal }).then(() => {
-        throw new Error(`The browser did not end this within ${String(limit)} ms: ${name}.`);
-    });
+    const { promise: over, reject } = Promise.withResolvers<never>();
+    const timer = setTimeout(() => {
+        reject(new LateError(`${name}: not within ${String(limit)} ms`));
+    }, limit);
 
     try {
-        return await Promise.race([work, late]);
+        return await Promise.race([work, over]);
     } finally {
-        end.abort();
+        clearTimeout(timer);
     }
 }

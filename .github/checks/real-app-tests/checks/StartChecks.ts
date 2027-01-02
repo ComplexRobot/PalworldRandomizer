@@ -3,6 +3,7 @@
 import Assert from "node:assert/strict";
 import type { App } from "../driver/App.ts";
 import type { ICheck } from "../driver/ICheck.ts";
+import type { IProcess } from "../driver/IProcess.ts";
 import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
@@ -10,7 +11,7 @@ import { LeastSize } from "../driver/WindowSizes.ts";
 import { OpenTab } from "./PageSteps.ts";
 
 /** Closes the app with the button of its window, and gives the processes that it had. */
-async function CloseWithButton(app: App, running: RunningApp): Promise<Readonly<{ Id: number; Name: string }>[]> {
+async function CloseWithButton(app: App, running: RunningApp): Promise<IProcess[]> {
     await running.Phase("AppAnswered");
     const processes = await running.Family();
     Assert.notEqual(processes.length, 0, "the processes of the app");

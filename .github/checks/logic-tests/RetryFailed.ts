@@ -41,7 +41,8 @@ function TryOf(outcome: Outcome): string | null {
 /**
  * The tries of each check. The first ones are given by the names of the checks: null for one that passed, and else why
  * it failed. Each check that failed runs again until it passes or has no try left. Writes the failures before that,
- * because the job can reach its time limit during many slow retries.
+ * because the job can reach its time limit during many slow retries. When more than 20 checks failed, none of them runs
+ * again and this writes nothing.
  */
 export function RetryFailed(first: ReadonlyMap<string, string | null>, again: (name: string) => Outcome,
     write = WriteLog): readonly ICheckResult[] {

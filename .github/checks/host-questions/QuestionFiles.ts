@@ -1,9 +1,9 @@
 import { execFileSync } from "node:child_process";
 import { copyFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
-import { type GameFileKind, GameFiles } from "./GameFileKind.ts";
-import { PreparationLimit } from "./OutputOf.ts";
+import { FilesByKind, type GameFileKind } from "./GameFileKind.ts";
 import { GameFileScript, WorkFolder } from "./Paths.ts";
+import { PreparationLimit } from "./PreparationLimit.ts";
 import { FileNames, OtherFiles } from "./QuestionFileNames.ts";
 import { RemoveFolder } from "./RemoveFolder.ts";
 import { Allow, FileMode, RefuseReading } from "./SystemRights.ts";
@@ -28,7 +28,7 @@ export class QuestionFiles {
         execFileSync(python, ["-B", GameFileScript, written], { stdio: "inherit", timeout: PreparationLimit });
         RemoveFolder(this.Folder);
         mkdirSync(this.PathOf(FileNames.Folder), { recursive: true });
-        GameFiles.forEach(([kind, names]) => {
+        FilesByKind.forEach(([kind, names]) => {
             names.forEach(name => {
                 copyFileSync(Path.join(written, _sources[kind]), this.PathOf(name));
             });
