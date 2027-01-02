@@ -13,7 +13,7 @@ use crate::Windows::DragSource::DragSource;
 use crate::Windows::HelperOrder::HelperOrder;
 use crate::Windows::Process::Process;
 use crate::Windows::Relative::{FamilyOf, Relative};
-use crate::Windows::Window::{Ask, Describe, KindOf, WindowAt};
+use crate::Windows::Window::{Ask, Describe, Halves, KindOf, WindowAt};
 use crate::Windows::{Crash, HeldFile, Input, Machine};
 use std::error::Error;
 use std::fs::File;
@@ -24,12 +24,6 @@ use windows::Win32::UI::WindowsAndMessaging::WM_NCHITTEST;
 
 /// The most milliseconds of the wait for a window that tells its part at a point.
 const _partWait: u32 = 1000;
-
-/// The bits of half of a value that a message carries.
-const _half: i32 = 0xFFFF;
-
-/// The number of those bits.
-const _halfBits: i32 = 16;
 
 /// The app of the helper.
 struct App {
@@ -45,6 +39,20 @@ impl App {
     /// The app and the processes that it started.
     fn Family(&self) -> windows::core::Result<Vec<Relative>> {
         FamilyOf(self.Number, &self.Process)
+    }
+
+    /// Ends the app and the processes that it started. Prints each failure, because the driver does not wait for the
+    /// answer.
+    fn End(&self) -> windows::core::Result<()> {
+        let family = self.Family().inspect_err(|failure| {
+            eprintln!("The helper ends no process of the app, because it cannot list them: {failure}");
+        })?;
+        family.iter().for_each(|relative| {
+            if let Err(failure) = Process::End(relative.Number) {
+                eprintln!("The process {} of the app goes on: {failure}", relative.Number);
+            }
+        });
+        Ok(())
     }
 }
 
@@ -112,19 +120,16 @@ impl Helper {
                 let app = self.App()?;
                 return Ok(u8::from(Crash::IsUnderWay(app.Number, &app.Windows)?).to_string());
             }
-            // One of the processes can have ended by itself meanwhile.
-            HelperOrder::EndProcesses => self.App()?.Family()?.iter().for_each(|relative| {
-                Process::End(relative.Number).unwrap_or_default();
-            }),
-            HelperOrder::Settle => self.App()?.Windows.Settle()?,
-            HelperOrder::SelectFile => self.App()?.Windows.SelectFile(rest)?,
-            HelperOrder::ChooseType => self.App()?.Windows.ChooseType(rest)?,
-            HelperOrder::ClickButton => self.App()?.Windows.ClickButton(rest)?,
-            HelperOrder::ReadMessage => return Ok(self.App()?.Windows.MessageText()?),
-            HelperOrder::ListAbove => return Ok(self.App()?.Windows.Above()?),
-            HelperOrder::Minimize => self.App()?.Windows.Minimize()?,
-            HelperOrder::Restore => self.App()?.Windows.Restore()?,
-            HelperOrder::BringToFront => self.App()?.Windows.BringToFront()?,
+            HelperOrder::EndProcesses => self.App()?.End()?,
+            HelperOrder::Settle => self.Windows()?.Settle()?,
+            HelperOrder::SelectFile => self.Windows()?.SelectFile(rest)?,
+            HelperOrder::ChooseType => self.Windows()?.ChooseType(rest)?,
+            HelperOrder::ClickButton => self.Windows()?.ClickButton(rest)?,
+            HelperOrder::ReadMessage => return Ok(self.Windows()?.MessageText()?),
+            HelperOrder::ListAbove => return Ok(self.Windows()?.Above()?),
+            HelperOrder::Minimize => self.Windows()?.Minimize()?,
+            HelperOrder::Restore => self.Windows()?.Restore()?,
+            HelperOrder::BringToFront => self.Windows()?.BringToFront()?,
         }
 
         Ok(Nothing.to_owned())
@@ -133,6 +138,11 @@ impl Helper {
     /// The app that the driver named.
     fn App(&self) -> Result<&App, Box<dyn Error>> {
         Ok(self._app.as_ref().ok_or("The driver named no app.")?)
+    }
+
+    /// The windows of that app.
+    fn Windows(&self) -> Result<&AppWindows, Box<dyn Error>> {
+        Ok(&self.App()?.Windows)
     }
 
     /// Tells the driver of the windows of the process from now on, and has Windows write a dump when it crashes.
@@ -178,8 +188,8 @@ fn PartsAt(points: &str) -> Answer {
     points
         .split_whitespace()
         .map(|text| {
-            let (left, top) = ReadPoint(text)?;
-            let place = (top & _half) << _halfBits | (left & _half);
+            let (left, top) = ReadPoint::<i32>(text)?;
+            let place = Halves(left as u32, top as u32);
             let window = WindowAt((left, top));
             let part = Ask(window, WM_NCHITTEST, 0, place as isize, _partWait);
             let part = part.ok_or_else(|| format!("The window at {text} tells nothing: {}", Describe(window)))? as i32;

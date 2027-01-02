@@ -10,10 +10,17 @@ ObjC.import("CoreGraphics");
 /** The mouse buttons, each with the event of its release. */
 const buttons = [[0, $.kCGEventLeftMouseUp], [1, $.kCGEventRightMouseUp], [2, $.kCGEventOtherMouseUp]];
 
+/** The keys have the numbers below this one. */
+const keyCount = 128;
+
+/** How often the script looks whether all are up, and the seconds before each look. */
+const mostLooks = 100;
+const lookPause = 0.05;
+
 /** The numbers of the keys and the buttons that are down. */
 function held() {
     const session = $.kCGEventSourceStateCombinedSessionState;
-    const keys = Array.from({ length: 128 }, (_, key) => key).filter(key => $.CGEventSourceKeyState(session, key));
+    const keys = Array.from({ length: keyCount }, (_, key) => key).filter(key => $.CGEventSourceKeyState(session, key));
     return { keys, buttons: buttons.filter(([button]) => $.CGEventSourceButtonState(session, button)) };
 }
 
@@ -27,8 +34,8 @@ first.buttons.forEach(([button, release]) => {
 });
 let left = held();
 
-for (let looks = 0; looks < 100 && left.keys.length + left.buttons.length > 0; looks++) {
-    delay(0.05);
+for (let looks = 0; looks < mostLooks && left.keys.length + left.buttons.length > 0; looks++) {
+    delay(lookPause);
     left = held();
 }
 

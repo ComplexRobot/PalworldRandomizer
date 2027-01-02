@@ -1,14 +1,15 @@
-import { spawnSync } from "node:child_process";
 import Path from "node:path";
 import { AppStateSaver } from "../driver/AppStateSaver.ts";
+import { EndFailedStart } from "../driver/EndFailedStart.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { Limits } from "../driver/Limits.ts";
 import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
+import { RunTool } from "../driver/RunTool.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { EndFailedStart } from "./EndFailedStart.ts";
 import { HelperOrder } from "./HelperOrder.ts";
+import { SnapLayoutsKind } from "./SnapLayoutsKind.ts";
 import { WindowsApp } from "./WindowsApp.ts";
 import { WindowsHelper } from "./WindowsHelper.ts";
 import { WindowsStateSource } from "./WindowsStateSource.ts";
@@ -16,23 +17,20 @@ import { WindowsStateSource } from "./WindowsStateSource.ts";
 /** The steps that let go of the left and the right button and of the keys Control and Shift. */
 const _release = "u1 u3 K17 K16";
 
-/** A move of the pointer to a point beside the window of the app and above the taskbar. */
-const _rest = "m1018,700";
-
-/** The point, for the order that names the window there. */
+/** A point beside the window of the app and above the taskbar. */
 const _restPoint = "1018,700";
+
+/** The step that moves the pointer there. */
+const _rest = `m${_restPoint}`;
 
 /** The kinds of windows that Explorer shows as the desktop. */
 const _desktopKinds: readonly string[] = ["SysListView32", "SHELLDLL_DefView", "WorkerW", "Progman"];
 
 /** The kinds of the popups of Explorer: the snap layouts, and one that stayed open in the tests. */
-const _popupKinds: readonly string[] = ["Xaml_WindowedPopupClass", "Microsoft.UI.Content.PopupWindowSiteBridge"];
+const _popupKinds: readonly string[] = [SnapLayoutsKind, "Microsoft.UI.Content.PopupWindowSiteBridge"];
 
 /** The one screen of a machine with Windows. */
 export class WindowsMachine implements IMachine {
-    /** IMachine. */
-    public Source: WindowsHelper;
-
     /** IMachine. WebView2 opens on no other desktop than that of the user, so nothing can hide an app. */
     public readonly HidesApps = false;
 
@@ -41,6 +39,9 @@ export class WindowsMachine implements IMachine {
 
     /** IMachine. */
     public readonly StateSaver: AppStateSaver;
+
+    /** What Source gives. */
+    private _source: WindowsHelper;
 
     /** What Notes gives. */
     private readonly _notes: string[] = [];
@@ -56,7 +57,12 @@ export class WindowsMachine implements IMachine {
         this._program = program;
         this._helper = Path.join(tools, "Helper.exe");
         this.StateSaver = new AppStateSaver(new WindowsStateSource(program, this._helper));
-        this.Source = new WindowsHelper(this._helper);
+        this._source = new WindowsHelper(this._helper);
+    }
+
+    /** IMachine. */
+    public get Source(): WindowsHelper {
+        return this._source;
     }
 
     /** IMachine. */
@@ -68,7 +74,7 @@ export class WindowsMachine implements IMachine {
     public async Renew(): Promise<void> {
         // The old helper can hang or have ended, so nothing asks it for anything.
         this.Source.Close();
-        this.Source = new WindowsHelper(this._helper);
+        this._source = new WindowsHelper(this._helper);
         await this.Source.Order(ProbeOrder.SendInput, _release);
         await this.Rest();
         await this.Source.Order(HelperOrder.SetScale, "0");
@@ -98,10 +104,6 @@ export class WindowsMachine implements IMachine {
 
     /** IMachine. Waits for the splash, and replaces an Explorer that covers the window. */
     public async Uncover(app: RunningApp): Promise<void> {
-        if (!(app instanceof WindowsApp)) {
-            throw new TypeError("This machine runs only the app on Windows.");
-        }
-
         await app.Phase("SplashShown");
         const above = await app.WindowsAbove();
 
@@ -134,11 +136,11 @@ export class WindowsMachine implements IMachine {
      * starts, so this waits until it waits for input.
      */
     private async RenewExplorer(): Promise<void> {
-        spawnSync("taskkill", ["/F", "/IM", "explorer.exe"], { timeout: Limits.Step });
-        spawnSync("powershell.exe", ["-NoProfile", "-Command",
-            `(Start-Process explorer.exe -PassThru).WaitForInputIdle(${String(Limits.Step)})`],
-        { timeout: Limits.Load });
+        const { Errors: endErrors } = RunTool("taskkill", ["/F", "/IM", "explorer.exe"]);
+        const { Errors: startErrors } = RunTool("powershell.exe", ["-NoProfile", "-Command",
+            `(Start-Process explorer.exe -PassThru).WaitForInputIdle(${String(Limits.Step)})`], Limits.Load);
         await LookFor("the desktop of a new Explorer", async () =>
-            _desktopKinds.includes(await this.Source.Order(HelperOrder.TellKind, _restPoint)), () => "", Limits.Load);
+            _desktopKinds.includes(await this.Source.Order(HelperOrder.TellKind, _restPoint)),
+        () => `The programs that replace it wrote: ${endErrors}${startErrors}`, Limits.Load);
     }
 }

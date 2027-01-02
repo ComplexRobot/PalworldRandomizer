@@ -7,8 +7,9 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
+import { LateError } from "../driver/LateError.ts";
 import { LeastSize, StartSize } from "../driver/WindowSizes.ts";
-import { MinimizedWindow, RequireAnswersWhileMinimized } from "./MinimizedWindow.ts";
+import { MinimizedWindowCheck, RequireAnswersWhileMinimized } from "./MinimizedWindow.ts";
 import { FreeScreen, OpenTab, WaitForText } from "./PageSteps.ts";
 import { PlaceOf, QuickParts, WindowMoves } from "./WindowMoves.ts";
 import type { WindowPlace } from "./WindowPlace.ts";
@@ -22,7 +23,10 @@ const _quickWays: readonly (readonly [number, number])[] = [[0, 10], [1, -10], [
 /** The distance of the fast drags. */
 const _fastWay = 20;
 
-/** The sides and corners of the window, each as the shares of a drag that go to its left, top, width and height. */
+/**
+ * The sides and corners of the window, each with its side along both axes: -1 for left or top, 1 for right or bottom,
+ * and 0 for neither.
+ */
 const _edges: readonly (readonly [string, readonly [number, number]])[] = [
     ["Left", [-1, 0]], ["Top", [0, -1]], ["Right", [1, 0]], ["Bottom", [0, 1]], ["Left Top", [-1, -1]],
     ["Right Top", [1, -1]], ["Left Bottom", [-1, 1]], ["Right Bottom", [1, 1]],
@@ -98,7 +102,7 @@ async function DragEdges(app: App, moves: WindowMoves): Promise<void> {
             const goal = Resized(place, sides, way);
             await moves.DragEdge(what, from, way, goal);
             await app.Input({ Up: 1 });
-            await moves.IsAt(what, goal);
+            await moves.RequirePlace(what, goal);
         }
     }
 }
@@ -111,10 +115,16 @@ async function RequireMaximized(app: App): Promise<void> {
         && Math.abs(innerWidth * scale - screen.availWidth * devicePixelRatio) <= 2 * scale, app.Scale);
 }
 
+/** How many pixels the window may lie beside the corner of the screen when it fills the left half. */
+const _halfPlaceError = 8;
+
+/** How many pixels its width and its height may then differ from those of the half. */
+const _halfSizeError = 16;
+
 /** Whether the window fills the left half of the free area of the size. */
 function IsHalf(state: IWindowState, [width, height]: readonly [number, number]): boolean {
-    return !state.IsMouseHeld && Math.abs(state.Left) <= 8 && state.Top <= 8
-        && Math.abs(state.Width - width / 2) <= 16 && Math.abs(state.Height - height) <= 16;
+    return !state.IsMouseHeld && Math.abs(state.Left) <= _halfPlaceError && state.Top <= _halfPlaceError
+        && Math.abs(state.Width - width / 2) <= _halfSizeError && Math.abs(state.Height - height) <= _halfSizeError;
 }
 
 /**
@@ -140,7 +150,7 @@ async function FillLeftHalf(app: App, moves: WindowMoves, [width, height]: reado
                 _halfLimit);
             return;
         } catch (error: unknown) {
-            if (steps >= _mostEdgeSteps) {
+            if (steps >= _mostEdgeSteps || !(error instanceof LateError)) {
                 throw error;
             }
 
@@ -194,7 +204,7 @@ export const WindowChecks: readonly ICheck[] = [
             await app.Input({ Move: [corner[0] + way[0] - _edgeWay, corner[1] + way[1] - _edgeWay] });
             await app.Settled();
             await app.Input({ Up: 1 });
-            await moves.IsAt("a drag beyond the least size", goal);
+            await moves.RequirePlace("a drag beyond the least size", goal);
         },
     },
     {
@@ -216,11 +226,11 @@ export const WindowChecks: readonly ICheck[] = [
             await app.Until("the first tab after a click on the top edge above it", () =>
                 probe.All("[role=tab]")[0]?.getAttribute("aria-selected") === "true");
             await app.ClickWindowButton("Restore");
-            await moves.IsAt("a click on the button Restore", before);
+            await moves.RequirePlace("a click on the button Restore", before);
             await moves.DoubleClickStrip();
             await RequireMaximized(app);
             await moves.DoubleClickStrip();
-            await moves.IsAt("a second double-click", before);
+            await moves.RequirePlace("a second double-click", before);
             const area = await app.Spot(".move-area");
 
             // Windows takes these presses itself, and the page hears of none.
@@ -262,7 +272,7 @@ export const WindowChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: MinimizedWindow,
+        Name: MinimizedWindowCheck,
         Kind: "Window",
 
         /** Minimizes the window with its button. */
@@ -276,7 +286,10 @@ export const WindowChecks: readonly ICheck[] = [
         Name: "A window that the user minimizes during the splash comes back complete",
         Kind: "Window",
 
-        /** Minimizes the window before the page shows, and has it uncovered only after that, which can take longer. */
+        /**
+         * Minimizes the window before the page shows. The driver looks for what covers it only after the restore,
+         * because that can take longer than the splash.
+         */
         async Run(stage) {
             const running = await stage.Launch(stage.NewUserWithFiles(), {}, { IsUncoveredLater: true });
             await running.Phase("SplashShown");
@@ -370,8 +383,8 @@ export const WindowChecks: readonly ICheck[] = [
             for (const [key, presses, scale] of [["=", 6, 2], ["-", 11, 0.5], ["0", 1, 1]] as const) {
                 await app.Shortcut(...Array.from({ length: presses }, () => key));
                 await app.WaitForScale(scale);
-                await moves.FastDrag(20);
-                await moves.FastDrag(-20);
+                await moves.FastDrag(_fastWay);
+                await moves.FastDrag(-_fastWay);
                 await app.Click(".strip-button[data-next]");
             }
 

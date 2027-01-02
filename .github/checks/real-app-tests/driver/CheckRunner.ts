@@ -5,6 +5,7 @@ import { GetsInput } from "./GetsInput.ts";
 import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
+import type { IPartRunner } from "./IPartRunner.ts";
 import type { LateFailures } from "./LateFailures.ts";
 import { SharedApp } from "./SharedApp.ts";
 import { Stage } from "./Stage.ts";
@@ -17,7 +18,7 @@ const _checkLimit = 90_000;
 const _togetherCount = 4;
 
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
-export class CheckRunner {
+export class CheckRunner implements IPartRunner<ICheck> {
     /** The machine. */
     private readonly _machine: IMachine;
 
@@ -46,27 +47,27 @@ export class CheckRunner {
         this._late = late;
     }
 
-    /** How often the app started for the first tries. A start in place of one that a failure spoiled counts too. */
+    /** IPartRunner. A start in place of one that a failure spoiled counts too. */
     public get StartCount(): number {
         return this._startCount;
     }
 
-    /** The check of each input that a window drag or a dialog of the system lost and that went out again, and why. */
+    /** IPartRunner. */
     public get RepeatedInputs(): readonly string[] {
         return this._repeatedInputs;
     }
 
-    /** The tries of each check so far. */
+    /** IPartRunner. */
     public get Results(): readonly ICheckResult[] {
         return this._tries.Results;
     }
 
-    /** Starts no other try from now on. */
+    /** IPartRunner. */
     public Stop(): void {
         this._isOver = true;
     }
 
-    /** Runs the checks until each one passed or has no try left. */
+    /** IPartRunner. */
     public async Run(checks: readonly ICheck[]): Promise<void> {
         const start = performance.now();
         this._tries = new TriesOfChecks(checks);
@@ -100,7 +101,7 @@ export class CheckRunner {
                     return;
                 }
 
-                const stage = new Stage(this._machine, this._madeUpFiles, true);
+                const stage = this.StageApart();
                 await this.Try(check, stage);
                 this._startCount += stage.StartCount;
             }
@@ -116,7 +117,7 @@ export class CheckRunner {
                 break;
             }
 
-            const stage = new Stage(this._machine, this._madeUpFiles, false, shared);
+            const stage = this.StageWithInput(shared);
             const attempt = await this.Try(check, stage, shared);
             this._startCount += stage.StartCount;
 
@@ -135,8 +136,7 @@ export class CheckRunner {
      */
     private async RunAlone(check: ICheck): Promise<void> {
         const shared = this.NewShared();
-        const stage = GetsInput(check) ? new Stage(this._machine, this._madeUpFiles, false, shared)
-            : new Stage(this._machine, this._madeUpFiles, true);
+        const stage = GetsInput(check) ? this.StageWithInput(shared) : this.StageApart();
         const attempt = await this.Try(check, stage, shared);
 
         if (attempt.Outcome === null && shared.IsOpen) {
@@ -151,9 +151,19 @@ export class CheckRunner {
         await this.StartAnew(attempt, shared);
     }
 
+    /** A stage for a check whose apps get no input. */
+    private StageApart(): Stage {
+        return new Stage(this._machine, this._madeUpFiles, true);
+    }
+
+    /** A stage for a check with input, with the app that it can share, or for that app itself. */
+    private StageWithInput(shared: SharedApp | null = null): Stage {
+        return new Stage(this._machine, this._madeUpFiles, false, shared);
+    }
+
     /** An app for checks that share one. */
     private NewShared(): SharedApp {
-        return new SharedApp(() => new Stage(this._machine, this._madeUpFiles, false), this._late);
+        return new SharedApp(() => this.StageWithInput(), this._late);
     }
 
     /** Closes the app that the check shared and makes the screen as new. */

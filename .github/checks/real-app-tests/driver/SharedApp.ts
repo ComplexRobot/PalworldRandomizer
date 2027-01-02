@@ -181,9 +181,7 @@ export class SharedApp implements ISharedApp {
         try {
             const user = stage.NewUserWithFiles();
             const running = await stage.Launch(user);
-            await running.Phase("UIShown");
-            const app = new App(running);
-            await WaitForUse(app, running);
+            const app = await stage.Use(running);
             await running.WatchRequests();
             this._app = { Running: running, User: user, Stage: stage, Start: await RestingState(running),
                 Tries: new Set() };

@@ -210,6 +210,6 @@ export class SafariStage {
         await this.App.Input({ Move: point }, { Move: [point[0] + 1, point[1]] });
         const place = await this.App.Until("the place of the page", () => document.documentElement.dataset.place);
         const reader: IJsonReader<readonly [number, number]> = JSON;
-        this.Browser.PlacePage(...reader.parse(place), width, height);
+        this.Browser.NotePagePlace(...reader.parse(place), width, height);
     }
 }

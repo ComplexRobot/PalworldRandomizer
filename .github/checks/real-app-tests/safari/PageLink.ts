@@ -1,15 +1,15 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { text } from "node:stream/consumers";
+import { FieldsOf, IsText, ValueOf } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import { Within } from "../../host-questions/Within.ts";
 import { LocalServer } from "../../web-server/LocalServer.ts";
-import type { IJsonReader } from "../driver/IJsonReader.ts";
 import { Limits } from "../driver/Limits.ts";
 import { Listeners } from "../driver/Listeners.ts";
 import { OpenOrders } from "../driver/OpenOrders.ts";
-import type { IPageMessage } from "./IPageMessage.ts";
+import { ReadAnswer } from "../driver/ReadAnswer.ts";
 import type { IPageScript } from "./IPageScript.ts";
 
-/** The most milliseconds until the answer of a script, which can itself wait for as long as a step may take. */
+/** The most milliseconds until the answer of a script, which can itself wait for as long as a load may take. */
 const _answerLimit = Limits.Load + Limits.Step;
 
 /** How a script ends whose page went away before the answer. */
@@ -47,7 +47,7 @@ export class PageLink {
             this.Serve(request, response).catch((error: unknown) => {
                 // A page that goes away can break its last message off.
                 if (!request.readableAborted) {
-                    this.Take({ Fault: String(error) });
+                    this.TakeFault(String(error));
                 }
             });
         });
@@ -119,8 +119,7 @@ export class PageLink {
             return;
         }
 
-        const reader: IJsonReader<IPageMessage> = JSON;
-        const message = reader.parse(await text(request));
+        const message = await text(request);
         response.end();
         this.Take(message);
     }
@@ -142,14 +141,21 @@ export class PageLink {
         this._listeners.Tell();
     }
 
-    /** Takes the message of a page. */
-    private Take({ Id: id, Fault: fault, ...answer }: IPageMessage): void {
-        if (id !== undefined) {
-            this._scripts.Take({ Id: id, ...answer });
-            return;
-        }
+    /** Takes the message of a page, an IPageMessage. Throws for one with a missing or a wrong field. */
+    private Take(message: string): void {
+        const value: unknown = JSON.parse(message);
+        const fields = FieldsOf(value);
 
-        this._faults.push(fault ?? "");
+        if ("Fault" in fields) {
+            this.TakeFault(ValueOf(fields, "Fault", IsText));
+        } else {
+            this._scripts.Take(ReadAnswer(fields));
+        }
+    }
+
+    /** Takes an error of a page. */
+    private TakeFault(fault: string): void {
+        this._faults.push(fault);
         this._listeners.Tell();
     }
 }

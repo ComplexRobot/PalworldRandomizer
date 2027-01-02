@@ -28,7 +28,7 @@ export const PageChecks: readonly ICheck[] = [
             }
 
             await app.Click("details.licenses summary");
-            await app.Until("the licenses", () => probe.All("textarea.licenses-text, .licenses-text").length > 0);
+            await app.Until("the licenses", () => probe.All(".licenses-text").length > 0);
             Assert.deepEqual(await app.Page(() => probe.Blocked), [], "what the policy blocked of the app");
             await app.System.EvaluateInApp(
                 "new Image().src = 'data:image/gif;base64,R0lGODlhAQABAAAAACw='; return '';");

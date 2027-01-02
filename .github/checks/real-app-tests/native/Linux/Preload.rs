@@ -2,7 +2,7 @@
 //! library before theirs. They start the probe in the app.
 
 use crate::Linux::Probe::Probe;
-use crate::Probing::{Report, SocketVariable, World};
+use crate::Probing::{Report, SocketVariable};
 use gtk::ffi::GtkDialog;
 use gtk::gdk::Display;
 use gtk::glib::thread_guard::ThreadGuard;
@@ -17,6 +17,9 @@ use std::ptr::NonNull;
 use std::sync::Arc;
 use webkit2gtk::WebView;
 use webkit2gtk::ffi::WebKitWebView;
+
+/// The name of the probe among the data of the display.
+const _probeData: &str = "real-app-probe";
 
 /// The probe as the display of GTK holds it. The display lives as long as the app, and only the main thread uses it.
 type Held = Arc<ThreadGuard<Probe>>;
@@ -82,7 +85,11 @@ fn Provide() -> Result<Option<Held>, Box<dyn Error>> {
     gtk::init()?;
     let display = Display::default().ok_or("GTK has no display.")?;
     // SAFETY: Only the code below puts a value of this name there, and it has this type.
-    let held = unsafe { display.data::<Held>(World).map(|held| NonNull::as_ref(&held).clone()) };
+    let held = unsafe {
+        display
+            .data::<Held>(_probeData)
+            .map(|held| NonNull::as_ref(&held).clone())
+    };
 
     if held.is_some() {
         return Ok(held);
@@ -92,7 +99,7 @@ fn Provide() -> Result<Option<Held>, Box<dyn Error>> {
 
     // SAFETY: Nothing reads the value with another type.
     unsafe {
-        display.set_data(World, Arc::clone(&probe));
+        display.set_data(_probeData, Arc::clone(&probe));
     }
 
     Ok(Some(probe))

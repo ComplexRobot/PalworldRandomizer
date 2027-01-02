@@ -1,7 +1,8 @@
 import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
+import { IconDatabaseName } from "../../../../PalworldRandomizer.DomRenderer/Browser/IconDatabaseName.ts";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
-import { BoxOf, DropAddress, DropFrom } from "../checks/DroppedFile.ts";
+import { BoxOf, DropAddress, DropFrom } from "../checks/Drops.ts";
 import { GameVersion, LoadedStatus, MoveToFile, TestAgain, WaitForFiles, WaitForStatus } from "../checks/PageSteps.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { ChordSteps } from "../driver/TypedText.ts";
@@ -40,7 +41,7 @@ export const SafariFileChecks: readonly ISafariCheck[] = [
             });
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             const iconCount = await app.System.Evaluate(`return await new Promise((resolve, reject) => {
-                const opening = indexedDB.open("Palworld-Randomizer-Icons");
+                const opening = indexedDB.open("${IconDatabaseName}");
                 opening.onerror = reject;
                 opening.onsuccess = () => {
                     const count = opening.result.transaction("Images").objectStore("Images").count();

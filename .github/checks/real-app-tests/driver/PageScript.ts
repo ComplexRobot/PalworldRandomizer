@@ -12,6 +12,12 @@ const _lookPause = 4;
 /** For how many milliseconds a page that keeps the keys has had them. A window that comes back takes them twice. */
 const _keysRest = 50;
 
+/** How many characters of the element that got an event the probe keeps. */
+const _targetLength = 80;
+
+/** How many of the last events the text of a failure shows. */
+const _shownEvents = 12;
+
 /** The text of the element without the spaces around it. */
 function TextOf(element: Element | null | undefined): string {
     return (element?.textContent ?? "").trim();
@@ -19,8 +25,8 @@ function TextOf(element: Element | null | undefined): string {
 
 /** Tells when the page last changed, in frames, and calls the listeners after each change and each input. */
 class PageChanges {
-    /** The input that the page heard. */
-    public readonly Heard: IPageProbe["Heard"] = [];
+    /** What Heard gives. */
+    private readonly _heard: IPageProbe["Heard"][number][] = [];
 
     /** What to call after a change. */
     private readonly _listeners = new Set<() => void>();
@@ -48,6 +54,11 @@ class PageChanges {
             this._changed = this._frame;
             this.Tell();
         }).observe(document, { subtree: true, childList: true, attributes: true, characterData: true });
+    }
+
+    /** The input that the page heard since the last call of ForgetHeard. */
+    public get Heard(): IPageProbe["Heard"] {
+        return this._heard;
     }
 
     /** The number of frames so far. */
@@ -89,6 +100,11 @@ class PageChanges {
         });
     }
 
+    /** Empties the list of the input. */
+    public ForgetHeard(): void {
+        this._heard.length = 0;
+    }
+
     /** Records the input. */
     private Hear(event: Event): void {
         if (event.type === "blur" || event.type === "focus") {
@@ -97,8 +113,8 @@ class PageChanges {
 
         const [left, top] = event instanceof MouseEvent ? [event.clientX, event.clientY] : [-1, -1];
         const key = event instanceof KeyboardEvent ? event.key : "";
-        const target = event.target instanceof Element ? event.target.outerHTML.slice(0, 80) : "";
-        this.Heard.push({ Type: event.type, Left: left, Top: top, Key: key, Target: target });
+        const target = event.target instanceof Element ? event.target.outerHTML.slice(0, _targetLength) : "";
+        this._heard.push({ Type: event.type, Left: left, Top: top, Key: key, Target: target });
         queueMicrotask(() => {
             this.Tell();
         });
@@ -153,6 +169,11 @@ class PageProbe implements IPageProbe {
     }
 
     /** IPageProbe. */
+    public ForgetHeard(): void {
+        this._changes.ForgetHeard();
+    }
+
+    /** IPageProbe. */
     public Until(test: () => unknown, limit: number): Promise<string> {
         return new Promise(resolve => {
             const start = performance.now();
@@ -178,13 +199,6 @@ class PageProbe implements IPageProbe {
     public All(selector: string): readonly HTMLElement[] {
         return [...document.querySelectorAll<HTMLElement>(selector)]
             .filter(element => element.checkVisibility({ visibilityProperty: true }));
-    }
-
-    /** IPageProbe. */
-    public NameOf(element: Element): string {
-        const [first] = element.getAttribute("aria-labelledby")?.split(" ") ?? [];
-        return element.getAttribute("aria-label") ?? TextOf(first === undefined ? element
-            : document.getElementById(first));
     }
 
     /** IPageProbe. */
@@ -255,10 +269,17 @@ class PageProbe implements IPageProbe {
             .map(box => box.value);
     }
 
+    /** The name that the element has for the user. */
+    private NameOf(element: Element): string {
+        const [first] = element.getAttribute("aria-labelledby")?.split(" ") ?? [];
+        return element.getAttribute("aria-label") ?? TextOf(first === undefined ? element
+            : document.getElementById(first));
+    }
+
     /** What the page shows, for the text of a failure. */
     private Describe(): readonly unknown[] {
         return [document.title, this.Pages(), this.FilesStatus(), this.FileBoxes(), this.Toasts(),
-            document.hasFocus() ? "with the keys" : "without the keys", this.Heard.slice(-12)];
+            document.hasFocus() ? "with the keys" : "without the keys", this.Heard.slice(-_shownEvents)];
     }
 
     /** The value of the test, null for none yet, and the error that it threw. */

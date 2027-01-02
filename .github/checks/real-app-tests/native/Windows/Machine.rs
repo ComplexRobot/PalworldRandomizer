@@ -19,6 +19,9 @@ const _readScale: DISPLAYCONFIG_DEVICE_INFO_TYPE = DISPLAYCONFIG_DEVICE_INFO_TYP
 /// The packet that sets the scale.
 const _setScale: DISPLAYCONFIG_DEVICE_INFO_TYPE = DISPLAYCONFIG_DEVICE_INFO_TYPE(-4);
 
+/// The contrast theme, as the function for it takes the name.
+const _contrastTheme: &str = "High Contrast Black\0";
+
 /// The most active displays.
 const _pathLimit: usize = 8;
 
@@ -53,7 +56,7 @@ pub(super) fn ShowWindowsInDrags() -> Result<()> {
 /// Turns the contrast theme on or off.
 pub(super) fn SetContrast(isOn: bool) -> Result<()> {
     let size = size_of::<HIGHCONTRASTW>() as u32;
-    let mut name: Vec<u16> = "High Contrast Black\0".encode_utf16().collect();
+    let mut name: Vec<u16> = _contrastTheme.encode_utf16().collect();
     let mut theme = HIGHCONTRASTW {
         cbSize: size,
         dwFlags: HCF_AVAILABLE

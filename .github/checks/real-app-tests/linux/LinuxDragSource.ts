@@ -1,6 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { pathToFileURL } from "node:url";
+import type { DraggedValue } from "../driver/DraggedValue.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
@@ -32,7 +33,7 @@ export class LinuxDragSource implements IDragSource {
     }
 
     /** IDragSource. */
-    public async Show(value: Parameters<IDragSource["Show"]>[0]): Promise<readonly [number, number]> {
+    public async Show(value: DraggedValue): Promise<readonly [number, number]> {
         const { Left: left, Top: top, Size: size } = _place;
         const offer = "File" in value ? `address ${pathToFileURL(value.File).href}` : `text ${value.Text}`;
         this._process.stdin?.write(`show ${[left, top, size].join(" ")} ${offer}\n`);

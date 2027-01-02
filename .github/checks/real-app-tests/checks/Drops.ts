@@ -91,7 +91,7 @@ async function DropText(source: IDragSource, app: App<ISystem>, text: string, is
     const { Left: left, Top: top, Width: width, Height: height } = app.System.State;
     const goal = [Math.round(left + width / 2), Math.round(top + height / 2)] as const;
     await app.Page(() => {
-        probe.Heard.length = 0;
+        probe.ForgetHeard();
     });
     await PickUp(source, app, { Text: text });
     await app.Input({ Move: goal }, { Pause: 4 }, { Move: [goal[0] + 1, goal[1]] });
@@ -130,7 +130,7 @@ export async function DropAddress(source: IDragSource, app: App<ISystem>, isHear
 export async function DropOn(stage: Stage, app: App, value: DraggedValue, className: string): Promise<void> {
     const [left, top] = await app.Spot(`.${className}`);
     await app.Page(() => {
-        probe.Heard.length = 0;
+        probe.ForgetHeard();
     });
     await PickUp(stage.Source, app, value);
     let step = 0;

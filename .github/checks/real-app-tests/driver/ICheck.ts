@@ -16,8 +16,8 @@ export interface ICheck {
     readonly Kind: CheckKind;
 
     /**
-     * Whether macOS or its web view can fail the check alone, so that it runs on a Mac too. Every check runs on Windows
-     * or Linux.
+     * Whether macOS or its web view can fail the check alone, so that it runs on a Mac too. The checks in MacChecks.ts
+     * run only there and leave this out.
      */
     readonly IsForMac?: true;
 

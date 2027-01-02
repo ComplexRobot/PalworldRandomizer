@@ -9,7 +9,7 @@ export interface IAppStart {
     /** More variables of its environment. */
     readonly Variables: Readonly<Record<string, string>>;
 
-    /** Whether the start asks for a window that does not show, as a shortcut of Windows can. */
+    /** Whether the start asks for a window that does not show, as a program of Windows that starts the app can. */
     readonly IsHidden: boolean;
 
     /**

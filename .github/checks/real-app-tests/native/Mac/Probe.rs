@@ -159,8 +159,8 @@ impl Probe {
         }
     }
 
-    /// Runs the script of the order as the body of an async function in the world of the page, and answers with the
-    /// text that it gives, or null when it gives none.
+    /// Runs the script of the order as the body of an async function in the world, and answers with the text that it
+    /// gives, or null when it gives none.
     fn Evaluate(&self, order: &Order<ProbeOrder>, world: &WKContentWorld) {
         let (driver, number) = (Arc::clone(&self._driver), order.Number);
         let done = RcBlock::new(move |value: *mut AnyObject, failure: *mut NSError| {
@@ -213,8 +213,8 @@ fn Hear(probe: &Held, name: &NSNotificationName, action: fn(&Probe)) {
     }
 }
 
-/// Does an order that has to go on while the main thread is busy. That thread answers the accessibility interface, so H
-/// asks from here.
+/// Does an order that has to go on while the main thread is busy. That thread answers the accessibility interface, so
+/// `TellKind` asks from here.
 fn ObeyBeside(probe: &Held, (input, watch): &mut (Input, InputWatch), order: &Order<ProbeOrder>) -> Option<Answer> {
     let done = match order.Kind {
         ProbeOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),

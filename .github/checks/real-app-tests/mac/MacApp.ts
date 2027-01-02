@@ -1,5 +1,4 @@
 import type { ChildProcess } from "node:child_process";
-import Path from "node:path";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import type { ICommand } from "../driver/ICommand.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
@@ -23,6 +22,9 @@ interface IMacStart extends IConnectedStart {
     /** The folder that the app takes for that of the user. */
     readonly Home: string;
 
+    /** The program of native/Mac/DragSource.rs, which also presses the buttons of messages. */
+    readonly DragSource: string;
+
     /** Whether the app stays behind the windows of others and leaves them the keys. */
     readonly IsBehind: boolean;
 }
@@ -30,23 +32,12 @@ interface IMacStart extends IConnectedStart {
 /** A line of ps with the number of a process, that of its parent and its program. */
 const _processLine = /^\s*(\d+)\s+(\d+)\s+(.*)$/;
 
-/** The processes that the one of the number started, and those that they started, each with its program. */
-function DescendantsOf(id: number): readonly IProcess[] {
-    const { Output: output } = RunTool("ps", ["-axo", "pid=,ppid=,comm="]);
-    const processes = output.split("\n").map(line => _processLine.exec(line) ?? [])
-        .map(([, own, parent, name]) => ({ Id: Number(own), Parent: Number(parent), Name: name ?? "" }));
-
-    /** The descendants of one process. */
-    function Below(parent: number): readonly IProcess[] {
-        return processes.filter(process => process.Parent === parent)
-            .flatMap(process => [process, ...Below(process.Id)]);
-    }
-
-    return Below(id).filter(process => process.Name !== "ps");
-}
-
 /** The most milliseconds for the press of a button in a message. The program that does it tries for ten seconds. */
 const _pressLimit = 20_000;
+
+/** What macOS adds to the state, for an app whose probe told none yet. */
+const _noMacState = { IsFullScreen: false, IsOnTop: false, HasPathBox: false, CloseButton: null,
+    ZoomButton: null } as const;
 
 /** Whether the probe of macOS told the state. */
 function IsMacState(state: IWindowState): state is IMacWindowState {
@@ -73,13 +64,13 @@ export class MacApp extends ConnectedApp {
     /** IDesktopSystem. */
     public readonly TitleBarShift = 6;
 
-    /** The folder with the files of native_part.sh. */
-    private readonly _tools: string;
+    /** The program that presses the buttons of messages. */
+    private readonly _dragSource: string;
 
-    /** Listens to the process, and finds the native tools in the folder. */
-    private constructor(process: ChildProcess, tools: string) {
+    /** Listens to the process, and presses the buttons of its messages with the program. */
+    private constructor(process: ChildProcess, dragSource: string) {
         super(process);
-        this._tools = tools;
+        this._dragSource = dragSource;
     }
 
     /** Starts the app and waits until its probe answers. */
@@ -87,18 +78,13 @@ export class MacApp extends ConnectedApp {
         return this.Connect({ ...start, Environment: { ...start.Environment, HOME: start.Home,
             CFFIXED_USER_HOME: start.Home, DYLD_INSERT_LIBRARIES: start.Probe,
             ...start.IsBehind ? { PROBE_BEHIND: "1" } : {} } },
-        process => new MacApp(process, Path.dirname(start.Probe)));
+        process => new MacApp(process, start.DragSource));
     }
 
     /** IDesktopSystem. */
     public override get State(): IMacWindowState {
         const state = super.State;
-
-        if (!IsMacState(state)) {
-            throw new Error("The probe of another system told the state.");
-        }
-
-        return state;
+        return IsMacState(state) ? state : { ...state, ..._noMacState };
     }
 
     /** RunningApp. */
@@ -108,7 +94,7 @@ export class MacApp extends ConnectedApp {
 
     /** The number of the process that runs the page. */
     public async PageProcess(): Promise<number> {
-        return Number(await this.Order(ProbeOrder.TellPageProcess, "\n"));
+        return Number(await this.Order(ProbeOrder.TellPageProcess));
     }
 
     /** RunningApp. */
@@ -122,9 +108,9 @@ export class MacApp extends ConnectedApp {
             async () => await this.EvaluateInApp(LeaveScript) === "true");
     }
 
-    /** Brings the app to the front. */
-    public async BringToFront(): Promise<void> {
-        await this.Order(ProbeOrder.BringToFront, "\n");
+    /** RunningApp. */
+    public override async BringToFront(): Promise<void> {
+        await this.Order(ProbeOrder.BringToFront);
     }
 
     /**
@@ -140,7 +126,7 @@ export class MacApp extends ConnectedApp {
                 return false;
             }
 
-            const press = RunTool(Path.join(this._tools, "DragSource"), ["alerts", owner, text, button], _pressLimit);
+            const press = RunTool(this._dragSource, ["alerts", owner, text, button], _pressLimit);
             errors = press.Errors;
             return press.Output.includes("Pressed");
         }, () => `${errors}\n${this.Output}`, Limits.Load);
@@ -148,7 +134,7 @@ export class MacApp extends ConnectedApp {
 
     /** The kind of the control at the point of the screen, as the accessibility interface names it. */
     public KindAt(point: readonly [number, number]): Promise<string> {
-        return this.Order(ProbeOrder.TellKind, `${point.join(",")}\n`);
+        return this.Order(ProbeOrder.TellKind, point.join(","));
     }
 
     /** Presses the keys that open the box for a path in the dialog. */
@@ -159,11 +145,6 @@ export class MacApp extends ConnectedApp {
     /** Types the path into the box, and closes the box with Enter. */
     public async TypePath(path: string): Promise<void> {
         await this.Input([...TypingSteps(path), ...ChordSteps([], "Enter")]);
-    }
-
-    /** RunningApp. */
-    public Family(): Promise<readonly IProcess[]> {
-        return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
     }
 
     /** RunningApp. The system starts the process of the page for the app. */
@@ -184,6 +165,21 @@ export class MacApp extends ConnectedApp {
     /** RunningApp. */
     public IsRunning(id: number): boolean {
         return RunTool("ps", ["-p", String(id)]).Code === 0;
+    }
+
+    /** ConnectedApp. */
+    protected DescendantsOf(id: number): readonly IProcess[] {
+        const { Output: output } = RunTool("ps", ["-axo", "pid=,ppid=,comm="]);
+        const processes = output.split("\n").map(line => _processLine.exec(line) ?? [])
+            .map(([, own, parent, name]) => ({ Id: Number(own), Parent: Number(parent), Name: name ?? "" }));
+
+        /** The descendants of one process. */
+        function Below(parent: number): readonly IProcess[] {
+            return processes.filter(process => process.Parent === parent)
+                .flatMap(process => [process, ...Below(process.Id)]);
+        }
+
+        return Below(id);
     }
 
     /** RunningApp. */

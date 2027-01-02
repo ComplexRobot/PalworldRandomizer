@@ -14,8 +14,6 @@ pub(super) struct AppWindow {
     _server: XServer,
     /// A window that never shows.
     _hidden: u32,
-    /// The property with the window in front.
-    _active: u32,
     /// The property with the states of a window.
     _states: u32,
     /// The two states of a maximized window. One that fills half of the screen has only that of its height.
@@ -32,7 +30,6 @@ impl AppWindow {
         let server = XServer::Open()?;
         Ok(Self {
             _hidden: server.HiddenWindow(&CreateWindowAux::new())?,
-            _active: server.Atom("_NET_ACTIVE_WINDOW")?,
             _states: server.Atom("_NET_WM_STATE")?,
             _maximized: [
                 server.Atom("_NET_WM_STATE_MAXIMIZED_VERT")?,
@@ -48,7 +45,7 @@ impl AppWindow {
     pub(super) fn State(&self, window: u32) -> Result<WindowState, ReplyError> {
         let server = &self._server;
         let states = server.Property(window, self._states)?;
-        let active = server.WindowInFront(self._active)?;
+        let active = server.WindowInFront()?;
         let (left, top, width, height) = server.PlaceOf(window)?;
         Ok(WindowState {
             Left: left.into(),

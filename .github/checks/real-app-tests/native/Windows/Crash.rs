@@ -3,9 +3,7 @@
 
 use crate::Clock::LookPause;
 use crate::Windows::AppWindows::AppWindows;
-use crate::Windows::Process::Process;
-use crate::Windows::Relative::AllProcesses;
-use crate::Windows::Text::TextToZero;
+use crate::Windows::Process::{AllProcesses, IsOfProgram, Process};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 use windows::core::Result;
@@ -43,9 +41,9 @@ pub(super) fn IsUnderWay(app: u32, windows: &AppWindows) -> Result<bool> {
 fn IsReported(number: u32) -> Result<bool> {
     let number = number.to_string();
     let entries = AllProcesses()?.into_iter();
-    let reporters = entries.filter(|entry| TextToZero(&entry.szExeFile) == _reporter);
+    let reporters = entries.filter(|entry| IsOfProgram(entry, _reporter));
     let mut answers = reporters.map(|entry| {
-        let line = Process::Ask(entry.th32ProcessID, Process::CommandLine)?.unwrap_or_default();
+        let line = Process::CommandLineOf(entry.th32ProcessID)?;
         let words: Vec<_> = line.split_whitespace().collect();
         Ok(words.windows(2).any(|pair| pair == [_numberStart, number.as_str()]))
     });

@@ -1,6 +1,6 @@
 // Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, system, files, dotnet or start>
-// Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
-// would take a new machine of GitHub longer than the 60 seconds that a job may take.
+// Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. Each part
+// is a job of its own, so that its tests take about a minute on a new machine of GitHub.
 import Path from "node:path";
 import { ArchiveChecks } from "./checks/ArchiveChecks.ts";
 import { DotNetChecks } from "./checks/DotNetChecks.ts";

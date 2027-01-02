@@ -1,8 +1,8 @@
 import { Within } from "../../host-questions/Within.ts";
-import type { IAppStart } from "../driver/IAppStart.ts";
-import { InWords } from "../driver/InWords.ts";
-import { Limits } from "../driver/Limits.ts";
-import type { RunningApp } from "../driver/RunningApp.ts";
+import type { IAppStart } from "./IAppStart.ts";
+import { InWords } from "./InWords.ts";
+import { Limits } from "./Limits.ts";
+import type { RunningApp } from "./RunningApp.ts";
 
 /** Ends an app whose start failed, which no check knows, and gives the error with what the app told. */
 export async function EndFailedStart(app: RunningApp, start: IAppStart, error: unknown): Promise<Error> {

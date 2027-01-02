@@ -11,9 +11,9 @@ pub(crate) struct DragOffer {
     pub Top: i32,
     /// The width and the height of the window.
     pub Size: i32,
-    /// Whether the value is a text. It tells of a file otherwise.
+    /// Whether the value is a text. Otherwise it names a file, or on macOS also a page of the web.
     pub IsText: bool,
-    /// The text, or the path or address of the file.
+    /// The text, the path of the file, or the address of the file or the page.
     pub Value: String,
 }
 

@@ -30,8 +30,10 @@ const _followLimit = 60;
 /** The least distance between two presses that no system takes for a double-click. */
 const _pressDistance = 10;
 
-/** How far to the right of a quick press the pointer goes right after the release, and how far in a later move. */
+/** How many pixels to the right of the press the pointer goes at once after the release of a quick press. */
 const _wayAfterRelease = 40;
+
+/** How many pixels to the right of the pressed place, which moved with the window, a later move goes. */
 const _laterWay = 45;
 
 /** How far a drag goes before it waits for the system, beyond the reach of a click. */
@@ -108,7 +110,7 @@ export class WindowMoves {
     }
 
     /** Requires that the window comes to the place, and is still there once everything so far had its effect. */
-    public async IsAt(what: string, place: WindowPlace): Promise<void> {
+    public async RequirePlace(what: string, place: WindowPlace): Promise<void> {
         const text = `${what}: the window at ${place.join(", ")}`;
         await this._app.Window(text, now => this.IsNear(now, place) && !now.IsMouseHeld);
         const state = await this._app.Settled();
@@ -136,11 +138,11 @@ export class WindowMoves {
         await this._app.Input({ Move: [left + distance, top + distance] }, { Up: 1 }, { Pause: 1 },
             { Move: [left + _wayAfterRelease, top] });
         const goal = Moved(before, [way, way]);
-        await this.IsAt(`a quick press by ${String(distance)}`, goal);
+        await this.RequirePlace(`a quick press by ${String(distance)}`, goal);
         const last = [left + way + _laterWay, top + way] as const;
         await this._app.Input({ Move: last });
         await this._app.HeardMove(last);
-        await this.IsAt(`a move after a quick press by ${String(distance)}`, goal);
+        await this.RequirePlace(`a move after a quick press by ${String(distance)}`, goal);
     }
 
     /**
@@ -228,9 +230,10 @@ export class WindowMoves {
     }
 
     /**
-     * Drags once. Returns whether the window came to the goal, and fails instead at the last try. The app puts the
-     * window under the pointer before the window manager takes the drag over, so the window goes first to a place near
-     * the goal, which only the window manager can do. A release before leaves xfwm4 in a drag without a button (#568).
+     * Drags once. Returns whether the window came to the goal in time, and fails instead at the last try. The app puts
+     * the window under the pointer before the window manager takes the drag over, so the window goes first to a place
+     * near the goal, which only the window manager can do. A release before leaves xfwm4 in a drag without a button
+     * (#568).
      */
     private async TryFastDrag(distance: number, isLast: boolean): Promise<boolean> {
         const place = PlaceOf(await this._app.Settled());
@@ -247,7 +250,7 @@ export class WindowMoves {
                     state => this.IsNear(state, goal));
             }
         } catch (error: unknown) {
-            if (isLast) {
+            if (isLast || !(error instanceof LateError)) {
                 throw error;
             }
 
@@ -257,7 +260,7 @@ export class WindowMoves {
             await this._app.Input({ Up: 1 });
         }
 
-        await this.IsAt(what, Moved(place, [distance + Overshoot, distance + Overshoot]));
+        await this.RequirePlace(what, Moved(place, [distance + Overshoot, distance + Overshoot]));
         return true;
     }
 
@@ -290,7 +293,8 @@ export class WindowMoves {
 
         while (!await this.MoveOnce(what, [left, top], patience, test)) {
             if (performance.now() > end) {
-                throw new Error(`${what}: not within ${String(limit)} ms, but ${StateInWords(this._app.System.State)}`);
+                throw new LateError(
+                    `${what}: not within ${String(limit)} ms, but ${StateInWords(this._app.System.State)}`);
             }
 
             patience *= 2;

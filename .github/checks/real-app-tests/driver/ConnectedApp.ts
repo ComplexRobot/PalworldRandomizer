@@ -5,6 +5,7 @@ import { createInterface } from "node:readline";
 import { Within } from "../../host-questions/Within.ts";
 import { EndProcess } from "./EndProcess.ts";
 import type { IConnectedStart } from "./IConnectedStart.ts";
+import type { IProcess } from "./IProcess.ts";
 import { Limits } from "./Limits.ts";
 import { ProbeOrder } from "./ProbeOrder.ts";
 import { RunningApp } from "./RunningApp.ts";
@@ -16,12 +17,18 @@ export abstract class ConnectedApp extends RunningApp {
 
     /** ISystem. */
     public Evaluate(script: string): Promise<string> {
-        return this.Order(ProbeOrder.Evaluate, `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.Evaluate, String(Buffer.byteLength(script)), script);
     }
 
     /** RunningApp. */
     public MessageText(): Promise<string> {
         return Promise.resolve(this.State.Dialogs[0]?.Text ?? "");
+    }
+
+    /** RunningApp. */
+    public Family(): Promise<readonly IProcess[]> {
+        const { pid: id } = this.Process;
+        return Promise.resolve(id === undefined ? [] : this.DescendantsOf(id));
     }
 
     /** RunningApp. */
@@ -32,8 +39,11 @@ export abstract class ConnectedApp extends RunningApp {
 
     /** IDesktopSystem. */
     public EvaluateInApp(script: string): Promise<string> {
-        return this.Order(ProbeOrder.EvaluateInApp, `${String(Buffer.byteLength(script))}\n${script}`);
+        return this.Order(ProbeOrder.EvaluateInApp, String(Buffer.byteLength(script)), script);
     }
+
+    /** The processes that the one of the number started, and those that they started, each with its program. */
+    protected abstract DescendantsOf(id: number): readonly IProcess[];
 
     /** RunningApp. */
     protected EndAll(): void {

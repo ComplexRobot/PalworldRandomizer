@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 /// The kind of an order for a probe, with its letter. Each needs what its line says, if anything.
-#[derive(Clone, Copy, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Deserialize)]
 pub(crate) enum ProbeOrder {
     /// Runs the script in the world of the probe. The line has the length of the script in bytes, which follows it.
     #[serde(rename = "E")]
@@ -21,7 +21,7 @@ pub(crate) enum ProbeOrder {
     /// next frame of the window. There the order also fails when the probe cannot see the windows.
     ///
     /// On macOS, nothing tells during the drag of a file or a text when the app heard of the last move. The order then
-    /// waits until the window server has it, and gives the app 40 milliseconds more.
+    /// waits until the window server has it, and then gives the app the time in which a window comes to rest.
     ///
     /// On macOS, a file dialog lies in a process of its own. While one has the keyboard, the order fails when the last
     /// input went to the dialog, as each key does. The chosen file in the state then tells that a key arrived. The

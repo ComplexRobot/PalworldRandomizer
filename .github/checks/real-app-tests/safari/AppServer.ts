@@ -17,7 +17,7 @@ export class AppServer {
     /** The folder of the publication. */
     private readonly _publication: string;
 
-    /** The script element that links a page to the driver. */
+    /** The script element that puts the probe into a page and links the page to the driver. */
     private readonly _scripts: string;
 
     /** The page of the app with that element. */

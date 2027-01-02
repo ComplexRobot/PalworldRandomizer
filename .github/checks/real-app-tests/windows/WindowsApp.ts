@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import { EndFailedStart } from "../driver/EndFailedStart.ts";
 import { HasCode } from "../driver/HasCode.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { ICommand } from "../driver/ICommand.ts";
@@ -7,12 +8,12 @@ import type { InputStep } from "../driver/InputStep.ts";
 import type { IProcess } from "../driver/IProcess.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { ProbeOrder } from "../driver/ProbeOrder.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { WindowControls } from "../driver/WindowControls.ts";
 import { BrowserPage } from "./BrowserPage.ts";
-import { EndFailedStart } from "./EndFailedStart.ts";
 import { HelperOrder } from "./HelperOrder.ts";
 import { LogLostHelper } from "./LogLostHelper.ts";
 import { PageAddress } from "./PageAddress.ts";
@@ -93,7 +94,7 @@ export class WindowsApp extends RunningApp {
             startTime);
 
         try {
-            await app.Order(HelperOrder.Watch, `${String(running.pid)}\n`);
+            await app.Order(HelperOrder.Watch, String(running.pid));
             await app.Settle();
         } catch (error: unknown) {
             throw await EndFailedStart(app, start, error);
@@ -112,9 +113,9 @@ export class WindowsApp extends RunningApp {
         return (await this.Page()).Evaluate(script, true);
     }
 
-    /** Brings the window to the front, where Windows can leave another program at the start. */
-    public async BringToFront(): Promise<void> {
-        await this.Order(HelperOrder.BringToFront, "\n");
+    /** RunningApp. */
+    public override async BringToFront(): Promise<void> {
+        await this.Order(ProbeOrder.BringToFront);
     }
 
     /**
@@ -123,7 +124,7 @@ export class WindowsApp extends RunningApp {
      */
     public async PartsAt(points: readonly (readonly [number, number])[]):
     Promise<readonly Readonly<{ Part: number; Window: string }>[]> {
-        const answer = await this.Order(HelperOrder.TellParts, `${points.map(point => point.join(",")).join(" ")}\n`);
+        const answer = await this.Order(HelperOrder.TellParts, points.map(point => point.join(",")).join(" "));
         return answer.trimEnd().split("\n").map(line => {
             const [part, ...found] = line.split("\t");
             return { Part: Number(part), Window: found.join(" ") };
@@ -132,37 +133,37 @@ export class WindowsApp extends RunningApp {
 
     /** RunningApp. */
     public async WindowsAbove(): Promise<string> {
-        return (await this.Order(HelperOrder.ListAbove, "\n")).replaceAll("\t", " ");
+        return (await this.Order(HelperOrder.ListAbove)).replaceAll("\t", " ");
     }
 
     /** The kind of the window at the point of the screen. */
     public KindAt(point: readonly [number, number]): Promise<string> {
-        return this.Order(HelperOrder.TellKind, `${point.join(",")}\n`);
+        return this.Order(HelperOrder.TellKind, point.join(","));
     }
 
     /** Sets the scale of the display, in steps from the one that Windows recommends. */
     public async SetDisplayScale(step: number): Promise<void> {
-        await this.Order(HelperOrder.SetScale, `${String(step)}\n`);
+        await this.Order(HelperOrder.SetScale, String(step));
     }
 
     /** Turns the contrast theme of Windows on or off. */
     public async SetContrast(isOn: boolean): Promise<void> {
-        await this.Order(HelperOrder.SetContrast, `${String(Number(isOn))}\n`);
+        await this.Order(HelperOrder.SetContrast, String(Number(isOn)));
     }
 
     /** Opens the file that the pattern finds as soon as it exists, so that no program can rename or remove it. */
     public async HoldFile(pattern: string): Promise<void> {
-        await this.Order(HelperOrder.HoldFile, `${pattern}\n`);
+        await this.Order(HelperOrder.HoldFile, pattern);
     }
 
     /** Closes that file. */
     public async LetGoOfFile(): Promise<void> {
-        await this.Order(HelperOrder.ReleaseFile, "\n");
+        await this.Order(HelperOrder.ReleaseFile);
     }
 
     /** RunningApp. */
     public async Family(): Promise<readonly IProcess[]> {
-        const answer = await this.Order(HelperOrder.ListProcesses, "\n");
+        const answer = await this.Order(HelperOrder.ListProcesses);
         return answer.split(";").filter(entry => entry !== "").map(entry => {
             const [id, ...name] = entry.split(" ");
             return { Id: Number(id), Name: name.join(" ") };
@@ -171,13 +172,13 @@ export class WindowsApp extends RunningApp {
 
     /** RunningApp. */
     public override async IsCrashing(): Promise<boolean> {
-        return await this.Order(HelperOrder.TellCrash, "\n") === "1";
+        return await this.Order(HelperOrder.TellCrash) === "1";
     }
 
     /** RunningApp. A message of Windows tells its text only through the interface for screen readers. */
     public MessageText(): Promise<string> {
         return LookFor("the text of the message", async () => {
-            const text = await this.Order(HelperOrder.ReadMessage, "\n");
+            const text = await this.Order(HelperOrder.ReadMessage);
             return text === "" ? null : text;
         });
     }
@@ -202,7 +203,7 @@ export class WindowsApp extends RunningApp {
 
     /** RunningApp. */
     public async Hold(id: number, isHeld: boolean): Promise<void> {
-        await this.Order(isHeld ? HelperOrder.StopProcess : HelperOrder.ContinueProcess, `${String(id)}\n`);
+        await this.Order(isHeld ? HelperOrder.StopProcess : HelperOrder.ContinueProcess, String(id));
     }
 
     /** RunningApp. */
@@ -222,8 +223,8 @@ export class WindowsApp extends RunningApp {
     }
 
     /** RunningApp. */
-    protected override Order(kind: string, rest: string): Promise<string> {
-        return Promise.race([super.Order(kind, rest), this._helperEnd]);
+    protected override Order(kind: string, rest = "", script = ""): Promise<string> {
+        return Promise.race([super.Order(kind, rest, script), this._helperEnd]);
     }
 
     /** RunningApp. */

@@ -1,10 +1,9 @@
-import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import { AppStateSaver } from "../driver/AppStateSaver.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
-import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
+import { WritePageScript } from "../driver/WritePageScript.ts";
 import { LinuxApp } from "./LinuxApp.ts";
 import { LinuxDragSource } from "./LinuxDragSource.ts";
 import { LinuxScreen } from "./LinuxScreen.ts";
@@ -26,9 +25,6 @@ interface ILinuxPaths {
 /** The screens on Linux: one with a window manager for the app with the input, and one for all others. */
 export class LinuxMachine implements IMachine {
     /** IMachine. */
-    public Source: LinuxDragSource;
-
-    /** IMachine. */
     public readonly HidesApps = true;
 
     /** IMachine. */
@@ -36,6 +32,9 @@ export class LinuxMachine implements IMachine {
 
     /** IMachine. */
     public readonly StateSaver: AppStateSaver;
+
+    /** What Source gives. */
+    private _source: LinuxDragSource;
 
     /** The screen of the app with the input. */
     private _screen: LinuxScreen;
@@ -53,7 +52,7 @@ export class LinuxMachine implements IMachine {
     private readonly _script: string;
 
     /** The number of starts so far. */
-    private _count = 0;
+    private _starts = 0;
 
     /** Takes the screens. */
     private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, manager: WindowManager) {
@@ -62,9 +61,8 @@ export class LinuxMachine implements IMachine {
         this._screen = screen;
         this._apart = apart;
         this._manager = manager;
-        this._script = Path.join(paths.Sessions, "PageScript.js");
-        writeFileSync(this._script, ReadPageScript());
-        this.Source = this.OpenSource();
+        this._script = WritePageScript(paths.Sessions);
+        this._source = this.OpenSource();
     }
 
     /** Opens the screens, or none of them when one does not open. */
@@ -80,6 +78,11 @@ export class LinuxMachine implements IMachine {
     }
 
     /** IMachine. */
+    public get Source(): LinuxDragSource {
+        return this._source;
+    }
+
+    /** IMachine. */
     public get ScreenOutput(): string {
         return `The screen with ${this._manager}:\n${this._screen.Output}\nThe screen of the other apps:\n${
             this._apart.Output}`;
@@ -90,7 +93,7 @@ export class LinuxMachine implements IMachine {
         this.Source.Close();
         this._screen.Close();
         this._screen = await LinuxScreen.Open(this._manager, this._paths.Sessions);
-        this.Source = this.OpenSource();
+        this._source = this.OpenSource();
     }
 
     /** IMachine. No system of Linux opens anything below a pointer that rests. */
@@ -129,12 +132,12 @@ export class LinuxMachine implements IMachine {
     /** Starts the app on the screen. */
     private StartOn(screen: LinuxScreen, start: IAppStart, isUnderMutter: boolean): Promise<RunningApp> {
         const { User: user, Variables: variables } = start;
-        this._count++;
+        this._starts++;
         return LinuxApp.Start({
             Program: this._paths.Program,
             Probe: Path.join(this._paths.Tools, "Probe.so"),
             Script: this._script,
-            Socket: Path.join(this._paths.Sessions, `probe-${String(this._count)}`),
+            Socket: Path.join(this._paths.Sessions, `probe-${String(this._starts)}`),
             Environment: { ...screen.Environment, HOME: user.Home, XDG_DATA_HOME: user.AllApps, ...variables },
             IsUnderMutter: isUnderMutter,
             SaveFailed: start.SaveFailed,

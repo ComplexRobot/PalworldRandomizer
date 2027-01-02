@@ -26,6 +26,8 @@ pub(super) struct XServer {
     _connection: RustConnection,
     /// The window behind all others.
     _root: u32,
+    /// The property of that window with the window in front.
+    _active: u32,
 }
 
 impl XServer {
@@ -39,6 +41,7 @@ impl XServer {
             .ok_or("The X server has no screen.")?
             .root;
         Ok(Self {
+            _active: AtomOn(&connection, "_NET_ACTIVE_WINDOW")?,
             _connection: connection,
             _root: root,
         })
@@ -123,7 +126,7 @@ impl XServer {
 
     /// The number of the name.
     pub(super) fn Atom(&self, name: &str) -> Result<u32, ReplyError> {
-        Ok(self._connection.intern_atom(false, name.as_bytes())?.reply()?.atom)
+        AtomOn(&self._connection, name)
     }
 
     /// The numbers in the property of the window.
@@ -135,9 +138,9 @@ impl XServer {
         Ok(reply.value32().into_iter().flatten().collect())
     }
 
-    /// The window in front, which the property of the name on the window behind all others tells, or none.
-    pub(super) fn WindowInFront(&self, name: u32) -> Result<Option<u32>, ReplyError> {
-        Ok(self.Property(self._root, name)?.first().copied())
+    /// The window in front, which a property of the window behind all others tells, or none.
+    pub(super) fn WindowInFront(&self) -> Result<Option<u32>, ReplyError> {
+        Ok(self.Property(self._root, self._active)?.first().copied())
     }
 
     /// The distance of the window from the left side and the top of the screen, its width and its height.
@@ -157,4 +160,9 @@ impl XServer {
             .create_window(depth, window, self._root, 0, 0, 1, 1, 0, class, 0, settings)?;
         Ok(window)
     }
+}
+
+/// The number of the name on the connection.
+fn AtomOn(connection: &RustConnection, name: &str) -> Result<u32, ReplyError> {
+    Ok(connection.intern_atom(false, name.as_bytes())?.reply()?.atom)
 }

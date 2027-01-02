@@ -3,7 +3,7 @@
 use serde::Deserialize;
 
 /// The kind of an order, with its letter. Each needs what its line says.
-#[derive(Clone, Copy, Deserialize)]
+#[derive(Deserialize)]
 pub(super) enum SafariOrder {
     /// Sends the steps of input.
     #[serde(rename = "I")]

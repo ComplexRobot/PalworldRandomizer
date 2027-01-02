@@ -14,6 +14,11 @@ function Find(xml: string, pattern: RegExp): string {
     return Decode(pattern.exec(xml)?.[1] ?? "");
 }
 
+/** The attribute of the name that stands first in the XML, or an empty text when none does. */
+function AttributeOf(xml: string, name: string): string {
+    return Find(` ${xml}`, new RegExp(` ${name}="([^"]*)"`));
+}
+
 /** The name of the test without the values of its case. */
 export function MethodOf(name: string): string {
     return name.replace(/\(.*$/s, "");
@@ -22,22 +27,23 @@ export function MethodOf(name: string): string {
 /** The class of each test, by the ID of the test. */
 function ReadClasses(xml: string): ReadonlyMap<string, string> {
     return new Map(xml.split("<UnitTest ").slice(1).map(test =>
-        [Find(test, / id="([^"]*)"/), Find(test, / className="([^"]*)"/)] as const));
+        [AttributeOf(test, "id"), AttributeOf(test, "className")] as const));
 }
 
 /** Why the case failed, with its values, or null when it passed. */
 function FailureOf(result: string): string | null {
     const lines = [
-        Find(result, / testName="([^"]*)"/), Find(result, /<Message>(.*?)<\/Message>/s),
+        AttributeOf(result, "testName"), Find(result, /<Message>(.*?)<\/Message>/s),
         Find(result, /<StackTrace>(.*?)<\/StackTrace>/s),
     ];
-    return Find(result, / outcome="([^"]*)"/) === "Passed" ? null : lines.join("\n");
+    return AttributeOf(result, "outcome") === "Passed" ? null : lines.join("\n");
 }
 
-/** The errors of the run itself, which belong to no test. */
-function ReadAbort(xml: string): string {
-    return xml.split("<RunInfo ").slice(1).filter(info => Find(` ${info}`, / outcome="([^"]*)"/) === "Error")
+/** The errors of the run itself, which belong to no test, or null without one. */
+function ReadAbort(xml: string): string | null {
+    const errors = xml.split("<RunInfo ").slice(1).filter(info => AttributeOf(info, "outcome") === "Error")
         .map(info => Find(info, /<Text>(.*?)<\/Text>/s)).join("\n");
+    return errors === "" ? null : errors;
 }
 
 /**
@@ -47,8 +53,8 @@ function ReadAbort(xml: string): string {
 export function ReadCSharpResults(xml: string): ICSharpRun {
     const classes = ReadClasses(xml);
     const results = xml.split("<UnitTestResult ").slice(1).map(result => {
-        const id = Find(` ${result}`, / testId="([^"]*)"/);
-        const name = `${classes.get(id) ?? ""}.${MethodOf(Find(result, / testName="([^"]*)"/))}`;
+        const id = AttributeOf(result, "testId");
+        const name = `${classes.get(id) ?? ""}.${MethodOf(AttributeOf(result, "testName"))}`;
         return [name, FailureOf(result)] as const;
     });
     return { Failures: MergeResults(results), Abort: ReadAbort(xml) };

@@ -49,6 +49,9 @@ export class Stage {
     /** The apps that the check started. */
     private readonly _apps: RunningApp[] = [];
 
+    /** How often the check started the app, a start that failed included. */
+    private _startCount = 0;
+
     /** The users. */
     private readonly _users: UserData[] = [];
 
@@ -79,9 +82,9 @@ export class Stage {
         return this._repeats;
     }
 
-    /** How often the check started the app. */
+    /** How often the check started the app, a start that failed included. */
     public get StartCount(): number {
-        return this._apps.length;
+        return this._startCount;
     }
 
     /** Whether the state of the apps was saved, which stopped them for a while. Then no other check can use them. */
@@ -151,6 +154,7 @@ export class Stage {
         await this._shared?.Close();
         const start = { User: user, Variables: variables, IsHidden: isHidden, MustOpenInFront: mustOpenInFront,
             IsUncoveredLater: isUncoveredLater, SaveFailed: (app: RunningApp) => this.SaveState(app) };
+        this._startCount++;
         const app = await (this._isApart ? this._machine.StartApart(start) : this._machine.Start(start));
         this._apps.push(app);
         return app;
@@ -162,8 +166,8 @@ export class Stage {
     }
 
     /** Starts the app for the user, and returns once the user can use it. */
-    public async Start(user: UserData, variables: Readonly<Record<string, string>> = {}): Promise<App> {
-        return this.Use(await this.Launch(user, variables));
+    public async Start(user: UserData): Promise<App> {
+        return this.Use(await this.Launch(user));
     }
 
     /** Returns once the user can use the app that Launch started. */
@@ -204,7 +208,7 @@ export class Stage {
      * each app that ended by itself. An entry that comes after the state of the apps was saved does not count. A
      * debugger then stops their processes one by one, and the app can say that its page does not respond.
      */
-    public Problems(loggedErrors: readonly string[] = []): readonly string[] {
+    public Problems(loggedErrors: readonly string[]): readonly string[] {
         const entries = this._entriesAtSave ?? this.LoggedEntries();
         const ends = this._apps.map(app => app.EndProblem).filter(problem => problem !== null);
         const [newEntries = [], newEnds = []] = [entries, ends].map(texts =>

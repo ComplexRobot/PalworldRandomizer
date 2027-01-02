@@ -27,6 +27,9 @@ export interface ISystem {
     /** Calls the listener after each change of the state until the returned call. */
     Follow(listener: () => void): () => void;
 
-    /** Returns once the app and the window manager handled everything that came before. */
+    /**
+     * Returns once the app and the window manager handled everything that came before. In a browser it returns once the
+     * page answers, which does not tell whether the page got the input before.
+     */
     Settle(): Promise<void>;
 }

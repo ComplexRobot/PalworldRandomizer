@@ -15,11 +15,12 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
 
-/// The name of Mutter's interface for remote desktops.
-const _interface: &str = "org.gnome.Mutter.RemoteDesktop";
-
-/// The object of that interface.
-const _path: &str = "/org/gnome/Mutter/RemoteDesktop";
+/// The name of Mutter on the bus, and the object and the interface through which it starts sessions.
+const _remoteDesktop: (&str, &str, &str) = (
+    "org.gnome.Mutter.RemoteDesktop",
+    "/org/gnome/Mutter/RemoteDesktop",
+    "org.gnome.Mutter.RemoteDesktop",
+);
 
 /// The interface of a session.
 const _session: &str = "org.gnome.Mutter.RemoteDesktop.Session";
@@ -122,9 +123,13 @@ impl MutterPointer {
         })?;
         // The end of the subscription would end the count, and the probe counts as long as the app runs.
         forget(subscription);
-        let mut pointer = Self {
+        TakeMarkKey(&bus)?;
+        let answer = Call(&bus, _remoteDesktop, "CreateSession", None)?;
+        let session = answer.child_value(0);
+        let session = session.str().ok_or("Mutter started no session.")?;
+        let pointer = Self {
             _bus: bus,
-            _path: _path.to_owned(),
+            _path: session.to_owned(),
             _left: 0,
             _top: 0,
             _held: 0,
@@ -135,14 +140,7 @@ impl MutterPointer {
             _handledCount: handledCount,
             _context: context,
         };
-        pointer.TakeMarkKey()?;
-        let answer = pointer.Call(_interface, "CreateSession", None)?;
-        pointer._path = answer
-            .child_value(0)
-            .str()
-            .ok_or("Mutter started no session.")?
-            .to_owned();
-        pointer.Call(_session, "Start", None)?;
+        pointer.Order("Start", None)?;
         Ok(pointer)
     }
 
@@ -179,8 +177,7 @@ impl MutterPointer {
             self._isButtonDown.store(true, Ordering::Relaxed);
         }
 
-        self.Call(_session, "NotifyPointerButton", Some(&(code, isDown).to_variant()))?;
-        Ok(())
+        self.Order("NotifyPointerButton", Some(&(code, isDown).to_variant()))
     }
 
     /// Whether the last button went up and Mutter did not handle that yet.
@@ -209,23 +206,12 @@ impl MutterPointer {
         self._isMoving = false;
     }
 
-    /// Has Mutter hand the key of the marks to the probe alone. Mutter allows that a moment after the probe has the
-    /// name of the screen reader.
-    fn TakeMarkKey(&self) -> Result<(), Box<dyn Error>> {
-        let name = (_screenReader, _shareName).to_variant();
-        self.CallAt(_busItself, "RequestName", Some(&name))?;
-        let keys = (Vec::<u32>::new(), vec![(_markLetter, 0_u32)]).to_variant();
-        Repeat(_markLimit, || self.CallAt(_keyMonitor, "SetKeyGrabs", Some(&keys)))?;
-        Ok(())
-    }
-
     /// Presses and releases the key of the marks. Mutter takes all input from one line, and gives the key to no window.
     fn SendMark(&mut self) -> Result<(), GlibError> {
-        for isDown in [true, false] {
+        [true, false].into_iter().try_for_each(|isDown| {
             let key = (_markKey, isDown).to_variant();
-            self.Call(_session, "NotifyKeyboardKeycode", Some(&key))?;
-        }
-
+            self.Order("NotifyKeyboardKeycode", Some(&key))
+        })?;
         self._sentCount += 1;
         Ok(())
     }
@@ -272,33 +258,44 @@ impl MutterPointer {
     /// Moves the pointer by the distance, because the interface takes a place only on a recorded screen.
     fn MoveBy(&self, right: i32, down: i32) -> Result<(), GlibError> {
         let way = (f64::from(right), f64::from(down)).to_variant();
-        self.Call(_session, "NotifyPointerMotionRelative", Some(&way))?;
+        self.Order("NotifyPointerMotionRelative", Some(&way))
+    }
+
+    /// Calls the method of the session, which has nothing to tell.
+    fn Order(&self, method: &str, values: Option<&Variant>) -> Result<(), GlibError> {
+        let (name, _, _) = _remoteDesktop;
+        Call(&self._bus, (name, &self._path, _session), method, values)?;
         Ok(())
     }
+}
 
-    /// Calls the method of the present path and gives its answer.
-    fn Call(&self, interface: &str, method: &str, values: Option<&Variant>) -> Result<Variant, GlibError> {
-        self.CallAt((_interface, &self._path, interface), method, values)
-    }
+/// Has Mutter hand the key of the marks to the probe alone. Mutter allows that a moment after the probe has the name of
+/// the screen reader.
+fn TakeMarkKey(bus: &DBusConnection) -> Result<(), GlibError> {
+    let name = (_screenReader, _shareName).to_variant();
+    Call(bus, _busItself, "RequestName", Some(&name))?;
+    let keys = (Vec::<u32>::new(), vec![(_markLetter, 0_u32)]).to_variant();
+    Repeat(_markLimit, || Call(bus, _keyMonitor, "SetKeyGrabs", Some(&keys)))?;
+    Ok(())
+}
 
-    /// Calls the method of the interface, which the program of the name has at the path, and gives its answer.
-    fn CallAt(
-        &self,
-        (name, path, interface): (&str, &str, &str),
-        method: &str,
-        values: Option<&Variant>,
-    ) -> Result<Variant, GlibError> {
-        let flags = DBusCallFlags::NONE;
-        self._bus.call_sync(
-            Some(name),
-            path,
-            interface,
-            method,
-            values,
-            None,
-            flags,
-            _callLimit,
-            Cancellable::NONE,
-        )
-    }
+/// Calls the method of the interface, which the program of the name has at the path, and gives its answer.
+fn Call(
+    bus: &DBusConnection,
+    (name, path, interface): (&str, &str, &str),
+    method: &str,
+    values: Option<&Variant>,
+) -> Result<Variant, GlibError> {
+    let flags = DBusCallFlags::NONE;
+    bus.call_sync(
+        Some(name),
+        path,
+        interface,
+        method,
+        values,
+        None,
+        flags,
+        _callLimit,
+        Cancellable::NONE,
+    )
 }

@@ -62,13 +62,13 @@ function RunTests(...choice: readonly string[]): ICSharpRun {
     const run = existsSync(file) ? ReadCSharpResults(readFileSync(file, "utf8"))
         : { Failures: new Map<string, null>(), Abort: "It left no results." };
     const expected = FailedTests(run.Failures) === null ? 0 : _failed;
-    const isTold = status === expected || run.Abort !== "";
+    const isTold = status === expected || run.Abort !== null;
     return isTold ? run : { ...run, Abort: `It ended with ${String(status)}.\n${stdout}` };
 }
 
 /** Why the run did not come to its end, or null when it did. */
 function AbortOf(run: ICSharpRun): string | null {
-    return run.Abort === "" ? null : `${run.Abort}\nThe tests without a result:\n${ListOpen(run)}`;
+    return run.Abort === null ? null : `${run.Abort}\nThe tests without a result:\n${ListOpen(run)}`;
 }
 
 /** Runs the test alone, or all tests again after a run that was aborted. Those then all have to pass. */
@@ -81,7 +81,7 @@ function RunAgain(name: string): string | null | undefined {
     const place = name.lastIndexOf(".");
     const { Failures: failures, Abort: abort } = RunTests(
         `NUnit.Where=class == '${name.slice(0, place)}' and method == '${name.slice(place + 1)}'`);
-    return abort === "" ? failures.get(name) : abort;
+    return abort ?? failures.get(name);
 }
 
 const _run = RunTests();

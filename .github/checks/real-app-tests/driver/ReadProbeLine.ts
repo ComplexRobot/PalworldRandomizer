@@ -1,8 +1,7 @@
-import {
-    FieldsOf, IsNumber, IsText, ValueOf,
-} from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
+import { FieldsOf, IsText, ValueOf } from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import type { IProbeLine } from "./IProbeLine.ts";
 import type { IWindowState } from "./IWindowState.ts";
+import { ReadAnswer } from "./ReadAnswer.ts";
 
 /** The line in the text, whose state the function reads. Throws for one with a missing or a wrong field. */
 export function ReadProbeLine(text: string, readState: (value: unknown) => IWindowState): IProbeLine {
@@ -17,7 +16,5 @@ export function ReadProbeLine(text: string, readState: (value: unknown) => IWind
         return { Source: ValueOf(fields, "Source", IsText) };
     }
 
-    const number = ValueOf(fields, "Id", IsNumber);
-    return "Error" in fields ? { Id: number, Error: ValueOf(fields, "Error", IsText) }
-        : { Id: number, Value: ValueOf(fields, "Value", IsText) };
+    return ReadAnswer(fields);
 }

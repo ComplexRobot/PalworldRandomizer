@@ -1,6 +1,6 @@
-// Each check ends, stops or blocks a real process or folder. The tests of the logic start the .NET program, but none of
-// them has the host or the web view, so they cannot show that the host notices a page that hangs, brings a new app up
-// and leaves nothing behind.
+// Most of the checks end, stop or block a real process or folder. The tests of the logic start the .NET program, but
+// none of them has the host or the web view, so they cannot show that the host notices a page that hangs, brings a new
+// app up and leaves nothing behind.
 import Assert from "node:assert/strict";
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from "node:fs";
 import Path from "node:path";
@@ -15,15 +15,13 @@ import { Limits } from "../driver/Limits.ts";
 import type { RunningApp } from "../driver/RunningApp.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { DotNetProcessesOf, ProcessesOf } from "./AppProcesses.ts";
+import { NoAnswer } from "./HostAnswers.ts";
 import { GameVersion, LoadedStatus, PressSetupButton, WaitForStatus, WaitForToast } from "./PageSteps.ts";
 
 /** The probe, for the functions that run in the page. */
 declare const probe: IPageProbe;
 
-/** What the message says about a page that does not answer. */
-const _noAnswer = "Palworld Randomizer does not respond.";
-
-/** What it says when the app cannot start, and why. */
+/** What the message says when the app cannot start, and why. */
 const _notStarted = "Palworld Randomizer could not start. The app cannot write to";
 
 /** The processes that run a page, by the ends of their names. */
@@ -75,7 +73,7 @@ export const RecoveryChecks: readonly ICheck[] = [
     {
         Name: "An app whose page crashed offers a restart, which brings a working page",
         Kind: "Apart",
-        LoggedErrors: [_noAnswer],
+        LoggedErrors: [NoAnswer],
 
         /** Ends the process of the page. */
         async Run(stage) {
@@ -85,16 +83,16 @@ export const RecoveryChecks: readonly ICheck[] = [
             (await ProcessesOf(running, _pageProcess)).forEach(id => process.kill(id, "SIGKILL"));
             const { Buttons: buttons } = await Message(running);
             const text = await running.MessageText();
-            Assert.ok(text.includes(_noAnswer), text);
+            Assert.ok(text.includes(NoAnswer), text);
             Assert.deepEqual(buttons.toSorted(), ["Restart", "Wait"]);
-            Assert.equal(CountOf(user.ErrorLog, _noAnswer), 1, "entries of the error log");
+            Assert.equal(CountOf(user.ErrorLog, NoAnswer), 1, "entries of the error log");
             await Restart(running);
         },
     },
     {
         Name: "An app whose page hangs goes on when the user waits, and restarts when it hangs again",
         Kind: "Apart",
-        LoggedErrors: [_noAnswer],
+        LoggedErrors: [NoAnswer],
 
         /** Stops the process of the page twice, and lets it go on after the first time. */
         async Run(stage) {
@@ -108,7 +106,7 @@ export const RecoveryChecks: readonly ICheck[] = [
             await ControlsOf(running).ClickMessageButton("Wait");
             await app.Window("no message", state => state.Dialogs.length === 0);
             await app.Until("the page", () => probe.All("[role=tab]").length === 1);
-            Assert.equal(CountOf(user.ErrorLog, _noAnswer), 1, "entries of the error log");
+            Assert.equal(CountOf(user.ErrorLog, NoAnswer), 1, "entries of the error log");
             await Promise.all(pages.map(id => running.Hold(id, true)));
             await Message(running);
             await Restart(running);
@@ -269,7 +267,7 @@ export const LongChecks: readonly ICheck[] = [
     {
         Name: "An app whose page hangs before it shows offers a restart, which brings a working page",
         Kind: "Apart",
-        LoggedErrors: [_noAnswer],
+        LoggedErrors: [NoAnswer],
 
         /** Stops the process of the page as soon as it runs. */
         async Run(stage) {

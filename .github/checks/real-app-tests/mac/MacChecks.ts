@@ -2,17 +2,18 @@ import Assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import { DiskName } from "../../../../PalworldRandomizer.DomRenderer/UI/GameFiles/GameFileNames.ts";
-import { DropAddress, RefusedFiles } from "../checks/DroppedFile.ts";
-import { CountAnswers, WaitForAnswers } from "../checks/HostAnswers.ts";
-import { MinimizedWindow, RequireAnswersWhileMinimized } from "../checks/MinimizedWindow.ts";
+import { DotNetProcessesOf, PresentDotNetProcessesOf } from "../checks/AppProcesses.ts";
+import { DropAddress, RefusedFiles } from "../checks/Drops.ts";
+import { CountAnswers, NoAnswer, WaitForAnswers } from "../checks/HostAnswers.ts";
+import { MinimizedWindowCheck, RequireAnswersWhileMinimized } from "../checks/MinimizedWindow.ts";
 import { CloseToasts, GameVersion, LoadedStatus, MoveToFile, OpenDialog, OpenTab, WaitForFiles, WaitForStatus }
     from "../checks/PageSteps.ts";
 import { Overshoot, PlaceOf, WindowMoves } from "../checks/WindowMoves.ts";
 import type { App } from "../driver/App.ts";
-import { DotNetName } from "../driver/DotNetName.ts";
 import { EndProcess } from "../driver/EndProcess.ts";
 import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
+import { LateError } from "../driver/LateError.ts";
 import { Limits } from "../driver/Limits.ts";
 import { RepeatInput } from "../driver/RepeatInput.ts";
 import type { Stage } from "../driver/Stage.ts";
@@ -24,9 +25,6 @@ declare const probe: IPageProbe;
 
 /** What the error log says when the process of the page ended. */
 const _pageEnded = "The process of the page ended.";
-
-/** What the message and the error log say about a page that does not answer. */
-const _noAnswer = "Palworld Randomizer does not respond.";
 
 /** The middle of the green button over a window in full screen. The window itself reports another place there. */
 const _fullScreenButton = [62, 46] as const;
@@ -61,10 +59,10 @@ const _pathBoxLimit = 1500;
 /** The most milliseconds until the title bar shows after these moves. */
 const _titleBarLimit = 1000;
 
-/** The app as macOS runs it. */
-function MacAppOf(app: App): MacApp {
+/** The app with what only macOS offers. */
+function OnMac(app: App): MacApp {
     if (!(app.System instanceof MacApp)) {
-        throw new Error("The check runs only on macOS.");
+        throw new TypeError("This check needs macOS.");
     }
 
     return app.System;
@@ -77,6 +75,10 @@ async function LeaveFullScreen(stage: Stage, app: App, system: MacApp): Promise<
         await app.Input(..._heightsToTop.flatMap(top => [{ Move: [400, top] }, { Pause: 5 }] as const));
         return LookFor("the green button", async () => _greenKinds.includes(await system.KindAt(_fullScreenButton)),
             () => "", _titleBarLimit).catch((error: unknown) => {
+            if (!(error instanceof LateError)) {
+                throw error;
+            }
+
             stage.CountRepeat(error);
             return false;
         });
@@ -97,12 +99,10 @@ async function RequireRoomForButtons(app: App, system: MacApp): Promise<void> {
 /** Has the app end by the act, and fails unless its .NET and its page end with it. */
 async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promise<void>): Promise<void> {
     const app = await stage.NewPage();
-    const system = MacAppOf(app);
+    const system = OnMac(app);
     const page = await system.PageProcess();
-    const programs = await LookFor("the .NET program", async () => {
-        const family = await system.Family();
-        return family.length > 0 && family;
-    }, () => system.Output, Limits.Load);
+    await DotNetProcessesOf(system, Limits.Load);
+    const programs = await system.Family();
     await act(app, system);
     Assert.equal(await system.End(), 0, "the exit code of the app");
     await LookFor("the end of each process", () => ![page, ...programs.map(program => program.Id)]
@@ -116,7 +116,7 @@ async function RequireEnd(stage: Stage, act: (app: App, system: MacApp) => Promi
  */
 async function ChooseFile(stage: Stage, app: App, path: string,
     ...moves: readonly (readonly [string, string])[]): Promise<void> {
-    const system = MacAppOf(app);
+    const system = OnMac(app);
 
     /** Counts an input that the new dialog lost. */
     function CountRepeat(problem: unknown): void {
@@ -143,12 +143,6 @@ async function CloseDialog(app: App, system: MacApp, key: string, onRepeat: (pro
     await app.Window("the window on top with the keys", state => state.IsActive && system.State.IsOnTop);
 }
 
-/** The numbers of the .NET programs of the app. */
-async function ProgramsOf(app: MacApp): Promise<readonly number[]> {
-    const family = await app.Family();
-    return family.filter(({ Name: name }) => name.includes(DotNetName)).map(({ Id: id }) => id);
-}
-
 /** The checks of what only macOS has. */
 export const MacChecks: readonly ICheck[] = [
     {
@@ -158,7 +152,7 @@ export const MacChecks: readonly ICheck[] = [
         /** Enlarges the page, and clicks the green button twice, with a shortcut in between. */
         async Run(stage) {
             const app = await stage.NewPage();
-            const system = MacAppOf(app);
+            const system = OnMac(app);
             await RequireRoomForButtons(app, system);
             const { CloseButton: close, ZoomButton: zoom } = system.State;
             // A tab stands at the bottom of its row, and the buttons in the middle of it.
@@ -185,7 +179,7 @@ export const MacChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "The empty strip moves the window exactly, a click there leaves it, and a double click fills the screen",
+        Name: "The empty strip moves the window exactly, a click there leaves it, and a double-click fills the screen",
         Kind: "Window",
 
         /** Clicks and drags the strip there and back, and clicks it twice in each size of the window. */
@@ -207,20 +201,20 @@ export const MacChecks: readonly ICheck[] = [
             await app.Until("both clicks on the page", () =>
                 probe.Heard.filter(event => event.Type === "mouseup").length === 2);
             const { IsMaximized: isMaximized } = await app.Settled();
-            Assert.ok(isMaximized, "the double click enlarged the window and restored it again");
+            Assert.ok(isMaximized, "the double-click enlarged the window and restored it again");
             await moves.DoubleClickStrip();
-            await moves.IsAt("a second double click", place);
+            await moves.RequirePlace("a second double-click", place);
             await OpenTab(app);
         },
     },
     {
-        Name: MinimizedWindow,
+        Name: MinimizedWindowCheck,
         Kind: "Window",
 
         /** Minimizes the window with the yellow button, which lies in the middle between the red and the green one. */
         async Run(stage) {
             const app = await stage.NewPage();
-            const system = MacAppOf(app);
+            const system = OnMac(app);
             const { CloseButton: close, ZoomButton: zoom } = system.State;
             Assert.ok(close !== null && zoom !== null, "the window has no buttons");
             await RequireAnswersWhileMinimized(app,
@@ -291,7 +285,7 @@ export const MacChecks: readonly ICheck[] = [
             await WaitForStatus(app, `${LoadedStatus}${GameVersion}.`);
             await CloseToasts(app);
             await OpenDialog(app, DiskName("Archive"));
-            await CloseDialog(app, MacAppOf(app), "Escape", problem => {
+            await CloseDialog(app, OnMac(app), "Escape", problem => {
                 stage.CountRepeat(problem);
             });
             await app.Click(".all-files-switch input");
@@ -313,10 +307,10 @@ export const MacChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const app = await stage.Start(user);
-            const system = MacAppOf(app);
+            const system = OnMac(app);
             await system.WatchRequests();
             await system.Phase("AppAnswered");
-            const before = await ProgramsOf(system);
+            const before = await PresentDotNetProcessesOf(system);
             Assert.equal(before.length, 1, "the .NET programs before");
             const page = await system.PageProcess();
             await system.EndRequests();
@@ -324,7 +318,7 @@ export const MacChecks: readonly ICheck[] = [
             await system.Phase("AppAnswered", 2);
             await app.Until("the tab of the new page", () => probe.All("[role=tab]").length === 1);
             await LookFor("one new .NET program", async () => {
-                const after = await ProgramsOf(system);
+                const after = await PresentDotNetProcessesOf(system);
                 return after.length === 1 && after[0] !== before[0];
             });
             await CountAnswers(app);
@@ -335,17 +329,17 @@ export const MacChecks: readonly ICheck[] = [
     {
         Name: "An app whose page hangs shows a message, whose button Restart brings a working page",
         Kind: "Alone",
-        LoggedErrors: [_noAnswer],
+        LoggedErrors: [NoAnswer],
 
         /** Stops the process of the page. macOS shows the message over every window. */
         async Run(stage) {
-            const system = MacAppOf(await stage.Start(stage.NewUserWithFiles()));
+            const system = OnMac(await stage.Start(stage.NewUserWithFiles()));
             await system.Phase("AppAnswered");
             const page = await system.PageProcess();
             await system.Hold(page, true);
 
             try {
-                await system.PressInMessage(_noAnswer, "Restart");
+                await system.PressInMessage(NoAnswer, "Restart");
                 Assert.equal(await system.End(), 0, "the exit code of the app");
             } finally {
                 // A process that stands still cannot end with its app.

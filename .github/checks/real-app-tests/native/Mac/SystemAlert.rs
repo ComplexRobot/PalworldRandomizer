@@ -26,7 +26,8 @@ pub fn Refuse(process: i32) -> Result<(), Box<dyn Error>> {
 
 /// Presses the button of the title on each alert with the text of the process that shows the alerts of macOS, until
 /// none is left, and prints a line for each press. Passes without an alert, and when the process ended, which it does
-/// after its last alert at times. Fails when a process that runs does not tell in time whether an alert shows.
+/// after its last alert at times. Fails when a process that runs does not tell in time whether an alert shows,
+/// when an alert has no such button, and when one is still there after the limit.
 pub fn Press(process: i32, text: &str, title: &str) -> Result<(), Box<dyn Error>> {
     let program = Control::OfProcess(process);
     let start = Instant::now();

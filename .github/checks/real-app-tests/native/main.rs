@@ -3,7 +3,7 @@
 use NativePart::Program;
 use std::error::Error;
 
-/// Follows the orders of the driver until it ends.
+/// Does what `Program` has for this system and the arguments.
 fn main() -> Result<(), Box<dyn Error>> {
     Program::Run()
 }

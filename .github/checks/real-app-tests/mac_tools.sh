@@ -3,20 +3,24 @@
 # cleaned: names the folder of its .NET to the later steps, refuses the alert about local networks that can lie over the
 # app, closes each message that an app left there, and makes the icons in the Dock small. On an Intel Mac, on which the
 # tests in Safari run, it also switches off the programs of macOS that crash there, and opens Safari once. Fails when
-# the Dock stays as high as before, when one of the programs or Safari still runs after wait_seconds, or when Safari
-# shows no page.
+# the Dock stays as high as before, when one of the programs or Safari still runs at the end of its time, or when
+# Safari shows no page.
 set -euo pipefail
 tools=$1
 wait_seconds=30
+safari_seconds=90
 icon_size=24
 
-# Waits until the command after the description passes.
-wait_until() {
-    local end=$((SECONDS + wait_seconds))
+# The code with which launchctl says that it does not know a program.
+unknown_program=113
 
-    until "${@:2}"; do
+# Waits for the seconds of the first argument until the command after the description passes.
+wait_until() {
+    local end=$((SECONDS + $1))
+
+    until "${@:3}"; do
         if ((SECONDS > end)); then
-            echo "::error::$1: not within $wait_seconds seconds."
+            echo "::error::$2: not within $1 seconds."
             exit 1
         fi
 
@@ -41,7 +45,7 @@ is_dock_lower() {
 is_gone() {
     local code=0
     launchctl print "$1" > /dev/null 2>&1 || code=$?
-    ((code == 113))
+    ((code == unknown_program))
 }
 
 # Passes when the program of the number, which this script started, has ended.
@@ -68,7 +72,7 @@ fi
 height=$(dock_height)
 defaults write com.apple.dock tilesize -int "$icon_size"
 killall Dock
-wait_until "A Dock lower than $height points" is_dock_lower "$height"
+wait_until "$wait_seconds" "A Dock lower than $height points" is_dock_lower "$height"
 
 # iconservicesagent and Spotlight crash on these Macs again and again when they draw. While macOS waits to start the
 # first one again (actions/runner-images#14751), no dialog for a file opens and no drag with an icon ends. Spotlight
@@ -77,7 +81,7 @@ if [[ $(uname -m) == x86_64 ]]; then
     for program in com.apple.iconservices.iconservicesagent com.apple.Spotlight; do
         service=gui/$UID/$program
         launchctl bootout "$service" || echo "launchctl did not switch off $program at once."
-        wait_until "The end of $program" is_gone "$service"
+        wait_until "$wait_seconds" "The end of $program" is_gone "$service"
     done
 
     # The first start of Safari on a new Mac takes up to 40 seconds, and each later one a second.
@@ -86,9 +90,8 @@ if [[ $(uname -m) == x86_64 ]]; then
     printf "$headers<title>Ready</title>" | nc -l 127.0.0.1 "$port" > /dev/null &
     server=$!
     open -a Safari "http://127.0.0.1:$port"
-    wait_seconds=90
-    wait_until "The first page in Safari" has_ended "$server"
+    wait_until "$safari_seconds" "The first page in Safari" has_ended "$server"
     wait "$server"
     killall Safari
-    wait_until "The end of Safari" is_closed Safari
+    wait_until "$safari_seconds" "The end of Safari" is_closed Safari
 fi

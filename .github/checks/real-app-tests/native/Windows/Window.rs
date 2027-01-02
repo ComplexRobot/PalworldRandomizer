@@ -3,20 +3,26 @@
 use crate::Windows::Process::Process;
 use crate::Windows::Text::TextIn;
 use std::ptr::from_mut;
-use windows::Win32::Foundation::{HWND, LPARAM, POINT, RECT, WPARAM};
+use windows::Win32::Foundation::{ERROR_TIMEOUT, HWND, LPARAM, POINT, RECT, WPARAM};
 use windows::Win32::Graphics::Dwm::{DWMWA_CLOAKED, DwmGetWindowAttribute};
 use windows::Win32::UI::WindowsAndMessaging::{
     EnumChildWindows, EnumWindows, FindWindowExW, GUITHREADINFO, GetClassNameW, GetForegroundWindow, GetGUIThreadInfo,
     GetWindowRect, GetWindowThreadProcessId, IsWindowVisible, SMTO_ABORTIFHUNG, SendMessageTimeoutW, WM_GETTEXT,
     WNDENUMPROC, WindowFromPoint,
 };
-use windows::core::{BOOL, HSTRING, PCWSTR, Result};
+use windows::core::{BOOL, Error, HSTRING, PCWSTR, Result};
 
 /// The most letters of a text that count.
 const _textLimit: usize = 4096;
 
 /// The most milliseconds of the wait for a text.
 const _textWait: u32 = 200;
+
+/// The bits of half of a value that a message carries.
+const _half: u32 = 0xFFFF;
+
+/// The number of those bits.
+const _halfBits: u32 = 16;
 
 /// The windows of all programs, from front to back.
 pub(super) fn TopWindows() -> Result<Vec<HWND>> {
@@ -86,7 +92,7 @@ pub(super) fn ThreadOf(window: HWND) -> u32 {
 }
 
 /// The kind of the window, the name of its program and its left, top, right and bottom on the screen, with a tab
-/// between them. A person reads them after a failure.
+/// between them. The driver splits this at the tabs and looks for kinds in it, and shows it in the text of a failure.
 pub(super) fn Describe(window: HWND) -> String {
     let RECT {
         left,
@@ -94,8 +100,7 @@ pub(super) fn Describe(window: HWND) -> String {
         right,
         bottom,
     } = PlaceOf(window).unwrap_or_default();
-    let program = Process::Open(ProcessOf(window)).and_then(|process| process.ProgramPath());
-    let program = program.map_or_else(
+    let program = Process::ProgramOf(ProcessOf(window)).map_or_else(
         |failure| failure.message(),
         |path| path.rsplit('\\').next().unwrap_or_default().to_owned(),
     );
@@ -173,9 +178,15 @@ pub(super) fn Ask(window: HWND, message: u32, word: usize, data: isize, limit: u
     (result.0 != 0).then_some(answer)
 }
 
-/// The text of the window.
-pub(super) fn TextOf(window: HWND) -> String {
+/// The value of a message with the lower bits of the two numbers as its lower and its upper half.
+pub(super) fn Halves(lower: u32, upper: u32) -> u32 {
+    (upper & _half) << _halfBits | (lower & _half)
+}
+
+/// The text of the window. Gives an error when the window is gone or does not answer in time.
+pub(super) fn TextOf(window: HWND) -> Result<String> {
     let mut text = vec![0_u16; _textLimit];
     let length = Ask(window, WM_GETTEXT, _textLimit, text.as_mut_ptr() as isize, _textWait);
-    TextIn(&text, length.unwrap_or_default())
+    let length = length.ok_or_else(|| Error::new(ERROR_TIMEOUT.to_hresult(), "A window does not tell its text."))?;
+    Ok(TextIn(&text, length))
 }

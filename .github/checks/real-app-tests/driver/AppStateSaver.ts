@@ -60,7 +60,10 @@ export class AppStateSaver {
     /** The apps whose state Save saved. */
     private _apps: readonly RunningApp[] = [];
 
-    /** The numbers of their processes. */
+    /**
+     * The numbers of their processes. It also holds null, so that a report about the web view of a user counts as one
+     * about a saved process.
+     */
     private readonly _processes = new Set<number | null>([null]);
 
     /** Saves as the source says. */
@@ -169,11 +172,18 @@ export class AppStateSaver {
     }
 
     /**
-     * The name of the copy of the report. It tells when the crashed process was none of the saved ones. That is a
-     * program that a check crashed on purpose, or one of the saved app that ended before the save.
+     * The name of the copy of the report. It tells when the crashed process was none of the saved ones, and when the
+     * report does not name it. One that was not saved is a program that a check crashed on purpose, or one of the saved
+     * app that ended before the save.
      */
     private NameOf({ File: file, Process: id }: ICrashReport): string {
-        return `${this._processes.has(id) ? "Crash" : "Crash-of-no-saved-process"}-${Path.basename(file)}`;
+        const name = Path.basename(file);
+
+        if (id === "Unknown") {
+            return `Crash-of-unknown-process-${name}`;
+        }
+
+        return `${this._processes.has(id) ? "Crash" : "Crash-of-no-saved-process"}-${name}`;
     }
 
     /** Does the act, and notes why it failed. */

@@ -31,6 +31,12 @@ use webkit2gtk::{
 };
 use x11rb::errors::ReplyError;
 
+/// The variable that names what moves the pointer.
+const _pointerVariable: &str = "PROBE_POINTER";
+
+/// The value of that variable when Mutter does. XTEST does otherwise.
+const _mutter: &str = "mutter";
+
 /// What the probe knows of the app. Only the main thread uses it, on which alone GTK and WebKitGTK run.
 pub(super) struct Probe {
     /// The connection to the driver.
@@ -65,7 +71,7 @@ impl Probe {
 
             ControlFlow::Continue
         });
-        let isUnderMutter = var_os("PROBE_POINTER").is_some_and(|pointer| pointer == "mutter");
+        let isUnderMutter = var_os(_pointerVariable).is_some_and(|pointer| pointer == _mutter);
         Listen(
             stream,
             driver,
@@ -131,16 +137,15 @@ impl Probe {
         })
     }
 
-    /// Does what the order asks for, and answers. The answer to a click goes first, because the click can end the app.
+    /// Does what the order asks for, and answers.
     fn Obey(&self, order: &Order<ProbeOrder>) {
-        let button = Dialogs::MessageButton(&order.Rest);
         let done = match order.Kind {
             ProbeOrder::Evaluate => return self.Evaluate(order, Some(World)),
             ProbeOrder::EvaluateInApp => return self.Evaluate(order, None),
             ProbeOrder::Settle => self.Look().map_err(|failure| NoSight(&failure).into()),
             ProbeOrder::SelectFile => SelectFile(&order.Rest),
             ProbeOrder::ChooseType => ChooseType(&order.Rest),
-            ProbeOrder::ClickButton => button.as_ref().map(|_| ()).ok_or_else(|| NoButton.into()),
+            ProbeOrder::ClickButton => return self.ClickButton(order),
             ProbeOrder::Minimize => self.Window().map(|window| window.iconify()),
             ProbeOrder::Restore => self.Window().map(|window| {
                 window.deiconify();
@@ -150,10 +155,16 @@ impl Probe {
             ProbeOrder::SendInput => return,
         };
         self._driver.Answer(order.Number, done.map(|()| Nothing.to_owned()));
+    }
 
-        if let Some(button) = button.filter(|_| order.Kind == ProbeOrder::ClickButton) {
-            button.emit_clicked();
-        }
+    /// Clicks the button with the label of the order in the open message. The answer goes first, because the click can
+    /// end the app.
+    fn ClickButton(&self, order: &Order<ProbeOrder>) {
+        let Some(button) = Dialogs::MessageButton(&order.Rest) else {
+            return self._driver.Answer(order.Number, Err(NoButton));
+        };
+        self._driver.Answer::<&str>(order.Number, Ok(Nothing.to_owned()));
+        button.emit_clicked();
     }
 
     /// The window of the app.
@@ -183,7 +194,7 @@ fn NoSight(failure: &ReplyError) -> String {
     format!("The probe cannot see the window: {failure}")
 }
 
-/// Does an order that needs no main thread. S goes on to that thread once the window manager is done.
+/// Does an order that needs no main thread. `Settle` goes on to that thread once the window manager is done.
 fn ObeyBeside(input: &mut Input, order: &Order<ProbeOrder>) -> Option<Answer> {
     let done = match order.Kind {
         ProbeOrder::SendInput => InputStep::ReadAll(&order.Rest).and_then(|steps| input.Send(&steps)),

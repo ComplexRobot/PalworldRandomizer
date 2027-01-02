@@ -1,5 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import type { DraggedValue } from "../driver/DraggedValue.ts";
 import type { IDragSource } from "../driver/IDragSource.ts";
 import type { IProbeLine } from "../driver/IProbeLine.ts";
 import { ReadProbeLine } from "../driver/ReadProbeLine.ts";
@@ -10,9 +11,6 @@ import { LogLostHelper } from "./LogLostHelper.ts";
 
 /** The place of the window of the drags, in the corner that the window of the app leaves free. */
 const _place = { Left: 1, Top: 1, Size: 60 } as const;
-
-/** The number of an order whose answer nobody reads. */
-const _unread = "0";
 
 /**
  * The program of native/Windows/Helper.rs without an app: the window from which the driver drags, and changes of the
@@ -57,10 +55,10 @@ export class WindowsHelper implements IDragSource {
     }
 
     /** IDragSource. */
-    public async Show(value: Parameters<IDragSource["Show"]>[0]): Promise<readonly [number, number]> {
+    public async Show(value: DraggedValue): Promise<readonly [number, number]> {
         const { Left: left, Top: top, Size: size } = _place;
         const offer = "File" in value ? `file ${value.File}` : `text ${value.Text}`;
-        this._process.stdin?.write(`${HelperOrder.ShowSource} ${_unread} ${[left, top, size].join(" ")} ${offer}\n`);
+        await this.Order(HelperOrder.ShowSource, `${[left, top, size].join(" ")} ${offer}`);
         await this.Hear("ready");
         return [left + size / 2, top + size / 2];
     }
@@ -73,7 +71,7 @@ export class WindowsHelper implements IDragSource {
     /** IDragSource. */
     public async End(): Promise<void> {
         await this.Hear("ended");
-        this._process.stdin?.write(`${HelperOrder.ShowSource} ${_unread} 0 0 0 text none\n`);
+        await this.Order(HelperOrder.ShowSource, "0 0 0 text none");
         await this.Hear("hidden");
     }
 

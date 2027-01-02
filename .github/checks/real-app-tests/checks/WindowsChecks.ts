@@ -16,8 +16,9 @@ import { Limits } from "../driver/Limits.ts";
 import type { UserData } from "../driver/UserData.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { SetTextSize } from "../windows/SetTextSize.ts";
+import { SnapLayoutsKind } from "../windows/SnapLayoutsKind.ts";
 import { WindowsApp } from "../windows/WindowsApp.ts";
-import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
+import { BoxOf, DropFile, RefusedFiles } from "./Drops.ts";
 import { FreeScreen, OpenDialog, OpenSetup, WaitForFiles, WaitForNoDialog } from "./PageSteps.ts";
 import { WindowMoves } from "./WindowMoves.ts";
 
@@ -29,7 +30,7 @@ const _maximizeButton = 9;
 const _topEdge = 12;
 
 /** The class of the window that holds the snap layouts, and how far below the button the test looks for it. */
-const _snapLayouts = { Class: "Xaml_WindowedPopupClass", Distance: 100 } as const;
+const _snapLayouts = { Class: SnapLayoutsKind, Distance: 100 } as const;
 
 /** How far below the top of the window a point lies in the maximize button of the window and of the maximized one. */
 const _sharedDepth = 14;
@@ -211,7 +212,7 @@ export const WindowsChecks: readonly ICheck[] = [
         },
     },
     {
-        Name: "A shortcut that asks for a minimized window opens the app all the same",
+        Name: "A start that asks for a hidden window shows the window of the app all the same",
         Kind: "Apart",
 
         /** Starts the app with that wish. */

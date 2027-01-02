@@ -27,11 +27,14 @@ interface IPagePoint {
 
 /** What the scripts of the driver find in the page, in a script world that the app cannot see. */
 export interface IPageProbe {
-    /** The input that the page heard since the last press of the driver. */
-    readonly Heard: IHeardEvent[];
+    /** The input that the page heard since the last call of ForgetHeard. */
+    readonly Heard: readonly IHeardEvent[];
 
     /** Where the pointer was at the last move that the page heard, or null before the first. */
     readonly Pointer: IPagePoint | null;
+
+    /** Empties the list Heard, so that it then tells only of the input that follows. */
+    ForgetHeard(): void;
 
     /**
      * Looks again after each change of the page and each input until the test gives a value, for at most as many
@@ -48,9 +51,6 @@ export interface IPageProbe {
     /** The elements of the selector that show. */
     All(selector: string): readonly HTMLElement[];
 
-    /** The name that the element has for the user. */
-    NameOf(element: Element): string;
-
     /** The first element of the selector that shows and has the name. */
     Named(selector: string, name: string): HTMLElement | undefined;
 
@@ -58,8 +58,8 @@ export interface IPageProbe {
     Labeled(label: string): HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement | undefined;
 
     /**
-     * The middle of the element once a click there reaches it: the element rests, nothing covers it, and the page did
-     * not change for two frames. Null until then.
+     * Scrolls the element into view, and gives its middle once a click there reaches it: the element rests, nothing
+     * covers it, and the page did not change for two frames. Null until then.
      */
     SpotOf(element: Element): IPagePoint | null;
 

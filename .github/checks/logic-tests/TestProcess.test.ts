@@ -6,7 +6,7 @@ import type { IProcessEnd } from "../../../PalworldRandomizer.DomRenderer/TestRu
 import { TestProcess } from "../../../PalworldRandomizer.DomRenderer/TestRunner/TestProcess.ts";
 
 /** The module with the test files. */
-const _files = Path.join(import.meta.dirname, "LateFailures.ts");
+const _files = Path.join(import.meta.dirname, "ProcessTestFiles.ts");
 
 /** How each test file failed beside its tests, and how the process ended after the last one. */
 interface IRun {

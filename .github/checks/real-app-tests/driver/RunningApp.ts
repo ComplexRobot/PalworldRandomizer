@@ -11,6 +11,7 @@ import { Limits } from "./Limits.ts";
 import { Listeners } from "./Listeners.ts";
 import { OpenOrders } from "./OpenOrders.ts";
 import type { PhaseName } from "./PhaseName.ts";
+import { LeftPress } from "./OrderOfStep.ts";
 import { ProbeOrder } from "./ProbeOrder.ts";
 import { ReadProbeLine } from "./ReadProbeLine.ts";
 import { ReadWindowState } from "./ReadWindowState.ts";
@@ -110,7 +111,7 @@ export abstract class RunningApp implements IDesktopSystem {
     /** IDesktopSystem. */
     public get History(): string {
         const { BeforePress: before, FromPress: after, Last: last } = _historyLengths;
-        const press = this._history.findLastIndex(entry => entry.includes(" d1"));
+        const press = this._history.findLastIndex(entry => entry.includes(` ${LeftPress}`));
         const start = press < 0 ? 0 : Math.max(0, press - before);
         const end = press < 0 ? after : press + after;
         return [...this._history.slice(start, end), ...this._history.slice(end).slice(-last),
@@ -161,7 +162,7 @@ export abstract class RunningApp implements IDesktopSystem {
         const orders = steps.map(step => this.OrderOf(step)).join(" ");
         this.Note(`input ${orders}`);
         const { HasEnded: hadEnded } = this;
-        await this.Order(ProbeOrder.SendInput, `${orders}\n`).catch((error: unknown) => {
+        await this.Order(ProbeOrder.SendInput, orders).catch((error: unknown) => {
             if (hadEnded || !this.HasEnded) {
                 throw error;
             }
@@ -170,7 +171,7 @@ export abstract class RunningApp implements IDesktopSystem {
 
     /** ISystem. */
     public async Settle(): Promise<void> {
-        await this.Order(ProbeOrder.Settle, "\n");
+        await this.Order(ProbeOrder.Settle);
     }
 
     /** ISystem. */
@@ -201,6 +202,14 @@ export abstract class RunningApp implements IDesktopSystem {
      */
     public IsCrashing(): Promise<boolean> {
         return Promise.resolve(false);
+    }
+
+    /**
+     * Brings the window to the front, where Windows and macOS can leave another program at the start. The window
+     * managers of Linux put each new window there.
+     */
+    public BringToFront(): Promise<void> {
+        return Promise.resolve();
     }
 
     /** Counts the requests of the page to the app from now on, where EndRequests needs that. */
@@ -234,10 +243,10 @@ export abstract class RunningApp implements IDesktopSystem {
             this.Output].join(" "));
     }
 
-    /** Sends the order of the letter, and gives its answer. */
-    protected Order(kind: string, rest: string): Promise<string> {
+    /** Sends the order of the letter with the rest of its line and the script below that, and gives its answer. */
+    protected Order(kind: string, rest = "", script = ""): Promise<string> {
         const answer = this._orders.Add(number => {
-            this.Send(`${kind} ${String(number)} ${rest}`);
+            this.Send(`${kind} ${String(number)} ${rest}\n${script}`);
         });
         // App limits the scripts in the page, some of which wait for something.
         return _scriptKinds.includes(kind) ? answer : Within(`the answer to the order ${kind}`, answer, Limits.Load);

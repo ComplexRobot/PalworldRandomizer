@@ -6,9 +6,6 @@ export const HelperOrder = {
     /** Gives what the open message says. */
     ReadMessage: "Q",
 
-    /** Brings the window to the front. */
-    BringToFront: "F",
-
     /** Gives the processes that the app started. */
     ListProcesses: "P",
 

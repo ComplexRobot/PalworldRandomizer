@@ -14,6 +14,9 @@ const _answerLimit: Duration = Duration::from_secs(5);
 /// The time between two looks for its answer.
 const _lookPause: Duration = Duration::from_micros(50);
 
+/// The selection that belongs to the window manager of the screen.
+pub const ManagerSelection: &str = "WM_S0";
+
 /// Asks the window manager. It answers each request for the size of a frame, also for a window that never shows.
 pub(super) struct WindowManager {
     /// The window for which this asks.
@@ -22,10 +25,8 @@ pub(super) struct WindowManager {
     _request: u32,
     /// The property that takes the answer.
     _answer: u32,
-    /// The selection that belongs to the window manager of the screen.
+    /// The number of `ManagerSelection`.
     _ownership: u32,
-    /// The property with the window in front.
-    _active: u32,
     /// The number of requests without an answer so far.
     _openCount: u32,
 }
@@ -38,8 +39,7 @@ impl WindowManager {
             _asking: server.HiddenWindow(&settings)?,
             _request: server.Atom("_NET_REQUEST_FRAME_EXTENTS")?,
             _answer: server.Atom("_NET_FRAME_EXTENTS")?,
-            _ownership: server.Atom("WM_S0")?,
-            _active: server.Atom("_NET_ACTIVE_WINDOW")?,
+            _ownership: server.Atom(ManagerSelection)?,
             _openCount: 0,
         })
     }
@@ -72,7 +72,7 @@ impl WindowManager {
     /// Returns once the window in front rests. The window that a pointer drags is the one in front.
     pub(super) fn WaitForRest(&self, server: &XServer) -> Result<(), Box<dyn Error>> {
         Probing::WaitForRest(|| {
-            let active = server.WindowInFront(self._active)?;
+            let active = server.WindowInFront()?;
             Ok(active.map(|window| server.PlaceOf(window)).transpose()?)
         })
     }

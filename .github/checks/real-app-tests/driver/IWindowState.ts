@@ -18,7 +18,10 @@ export interface IWindowState extends IPagePlace {
     /** Whether the window is minimized. */
     readonly IsMinimized: boolean;
 
-    /** Whether a program holds the mouse, so that a press reaches that program alone. */
+    /**
+     * Whether a press can go to another window than the one below the pointer: a button is down, the window moves with
+     * the pointer, or on Linux a program holds the mouse.
+     */
     readonly IsMouseHeld: boolean;
 
     /** Whether the system moves or sizes the window with the pointer, or null where the system does not tell that. */

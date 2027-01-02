@@ -9,7 +9,7 @@ import { PlaceOf } from "./WindowMoves.ts";
 declare const probe: IPageProbe;
 
 /** The name of the check of the minimized window on each system. */
-export const MinimizedWindow = "The minimized window answers the app and comes back at its place with the keys";
+export const MinimizedWindowCheck = "The minimized window answers the app and comes back at its place with the keys";
 
 /** Minimizes the window and brings it back by the acts, and requires that the page answers the host in between. */
 export async function RequireAnswersWhileMinimized(app: App, minimize: () => Promise<void>,

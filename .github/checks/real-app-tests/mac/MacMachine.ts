@@ -1,10 +1,10 @@
-import { writeFileSync } from "node:fs";
 import Path from "node:path";
 import { AppStateSaver } from "../driver/AppStateSaver.ts";
+import { EndFailedStart } from "../driver/EndFailedStart.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
-import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { RunTool } from "../driver/RunTool.ts";
+import { WritePageScript } from "../driver/WritePageScript.ts";
 import { MacApp } from "./MacApp.ts";
 import { MacDragSource } from "./MacDragSource.ts";
 import { MacStateSource } from "./MacStateSource.ts";
@@ -47,6 +47,9 @@ export class MacMachine implements IMachine {
     /** The file with the script of the probe. */
     private readonly _script: string;
 
+    /** The program with the window of the drags. */
+    private readonly _dragSource: string;
+
     /** Whether the next app has to release the mouse first. */
     private _mustRelease = false;
 
@@ -57,23 +60,27 @@ export class MacMachine implements IMachine {
     public constructor(paths: IMacPaths) {
         this._paths = paths;
         this.StateSaver = new AppStateSaver(new MacStateSource(paths.Program));
-        this._script = Path.join(paths.Sockets, "PageScript.js");
-        writeFileSync(this._script, ReadPageScript());
-        this.Source = new MacDragSource(Path.join(paths.Tools, "DragSource"), _sourcePlace);
+        this._script = WritePageScript(paths.Sockets);
+        this._dragSource = Path.join(paths.Tools, "DragSource");
+        this.Source = new MacDragSource(this._dragSource, _sourcePlace);
     }
 
     /** IMachine. */
     public async Start(start: IAppStart): Promise<MacApp> {
         const app = await this.Open(start, false);
 
-        if (!start.MustOpenInFront) {
-            // An app that another program starts can stay behind the window that had the keys before.
-            await app.BringToFront();
-        }
+        try {
+            if (!start.MustOpenInFront) {
+                // An app that another program starts can stay behind the window that had the keys before.
+                await app.BringToFront();
+            }
 
-        if (this._mustRelease) {
-            await app.Input([{ Up: 1 }]);
-            this._mustRelease = false;
+            if (this._mustRelease) {
+                await app.Input([{ Up: 1 }]);
+                this._mustRelease = false;
+            }
+        } catch (error: unknown) {
+            throw await EndFailedStart(app, start, error);
         }
 
         return app;
@@ -120,6 +127,7 @@ export class MacMachine implements IMachine {
             Script: this._script,
             Socket: Path.join(sockets, `${String(process.pid)}-${String(++this._starts)}`),
             Home: start.User.Home,
+            DragSource: this._dragSource,
             Environment: { ...process.env, ...start.Variables },
             IsBehind: isBehind,
             SaveFailed: start.SaveFailed,

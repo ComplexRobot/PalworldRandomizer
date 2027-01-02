@@ -1,24 +1,28 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
+import {
+    FieldsOf, IsTextOrNull, ValueOf,
+} from "../../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import { Within } from "../../host-questions/Within.ts";
-import type { IJsonReader } from "../driver/IJsonReader.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OpenOrders } from "../driver/OpenOrders.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
+import { ReadAnswer } from "../driver/ReadAnswer.ts";
+import { IsYesOrNo } from "../driver/ReadWindowState.ts";
 import { MacKeyCode } from "../mac/MacKeyCode.ts";
 import type { ISafariDialog } from "./ISafariDialog.ts";
+import { SafariOrder } from "./SafariOrder.ts";
 
-/** A line of the helper: what the watched dialog shows now, or the end of the order with the number. */
-interface IHelperLine {
-    /** The dialog, or null when none is open. */
-    readonly Dialog?: ISafariDialog | null;
+/** The dialog in the value, or null when none is open. Throws for one with a missing or a wrong field. */
+function ReadDialog(value: unknown): ISafariDialog | null {
+    if (value === null) {
+        return null;
+    }
 
-    /** The number of the order. */
-    readonly Id?: number;
-
-    /** Why the order failed. */
-    readonly Error?: string;
+    const fields = FieldsOf(value);
+    return { HasPathBox: ValueOf(fields, "HasPathBox", IsYesOrNo), IsReady: ValueOf(fields, "IsReady", IsYesOrNo),
+        File: ValueOf(fields, "File", IsTextOrNull) };
 }
 
 /** The program of native/Mac/SafariHelper.rs. */
@@ -52,17 +56,17 @@ export class SafariHelper {
 
     /** Sends the steps as input. */
     public Input(steps: readonly InputStep[]): Promise<void> {
-        return this.Order("I", steps.map(step => OrderOfStep(step, MacKeyCode)).join(" "));
+        return this.Order(SafariOrder.SendInput, steps.map(step => OrderOfStep(step, MacKeyCode)).join(" "));
     }
 
     /** Gives the window in front the place, as its left, top, width and height. */
     public Place(place: readonly [number, number, number, number]): Promise<void> {
-        return this.Order("W", place.join(" "));
+        return this.Order(SafariOrder.PlaceWindow, place.join(" "));
     }
 
     /** Watches the dialog from now on, or no longer. */
     public WatchDialog(isWatched: boolean): Promise<void> {
-        return this.Order("D", isWatched ? "1" : "0");
+        return this.Order(SafariOrder.WatchDialog, isWatched ? "1" : "0");
     }
 
     /** Ends the program. */
@@ -78,16 +82,21 @@ export class SafariHelper {
         await Within(`the order ${kind} to the program beside Safari`, done, Limits.Load);
     }
 
-    /** Takes a line of the program. */
+    /**
+     * Takes a line of the program: what the watched dialog shows now, or the answer to an order. Throws for one with a
+     * missing or a wrong field.
+     */
     private Take(text: string): void {
-        const reader: IJsonReader<IHelperLine> = JSON;
-        const { Id: id, Error: error, Dialog: dialog = null } = reader.parse(text);
+        const line: unknown = JSON.parse(text);
+        const fields = FieldsOf(line);
 
-        if (id === undefined) {
-            this._onDialog(dialog);
-        } else {
-            const failure = error === undefined ? {} : { Error: `The program beside Safari failed: ${error}` };
-            this._orders.Take({ Id: id, ...failure });
+        if ("Dialog" in fields) {
+            this._onDialog(ReadDialog(fields.Dialog));
+            return;
         }
+
+        const { Error: error, ...answer } = ReadAnswer(fields);
+        const failure = error === undefined ? {} : { Error: `The program beside Safari failed: ${error}` };
+        this._orders.Take({ ...answer, ...failure });
     }
 }

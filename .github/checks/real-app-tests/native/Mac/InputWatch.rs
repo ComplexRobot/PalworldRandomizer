@@ -1,7 +1,7 @@
 //! Hears what becomes of the input of `Input`: which events the app takes, and which marks the window server does.
 
 use crate::Mac::Input::Input;
-use crate::Mac::Method::{Find, Replace};
+use crate::Mac::Method::{ImplementationOf, Replace};
 use crate::Mac::TakenEvent::TakenEvent;
 use block2::RcBlock;
 use objc2::runtime::{Bool, Imp, Sel};
@@ -98,9 +98,9 @@ impl InputWatch {
 /// takes it, and keeps the marks from the app.
 fn HearApp(sender: Sender<TakenEvent>) -> Result<(), Box<dyn Error>> {
     let selector = sel!(nextEventMatchingMask:untilDate:inMode:dequeue:);
-    let method = Find(NSApplication::class(), selector)?;
+    let method = ImplementationOf(NSApplication::class(), selector)?;
     // SAFETY: AppKit declares the method with these types.
-    let next = unsafe { transmute::<Imp, Take>(method.implementation()) };
+    let next = unsafe { transmute::<Imp, Take>(method) };
     let take = RcBlock::new(
         move |app: *mut NSApplication, kinds: NSEventMask, end: *mut NSDate, mode: *mut NSString, isTaken: Bool| {
             loop {

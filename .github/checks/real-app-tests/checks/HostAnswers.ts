@@ -1,5 +1,8 @@
 import type { App } from "../driver/App.ts";
 
+/** What the message and the error log say about a page that does not answer the host. */
+export const NoAnswer = "Palworld Randomizer does not respond.";
+
 /** Has the page count its answers to the host, which asks every few seconds whether the page still runs. */
 export async function CountAnswers(app: App): Promise<void> {
     await app.System.EvaluateInApp(`const handler = __TAURI_INTERNALS__.transformCallback(() => {

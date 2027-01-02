@@ -9,7 +9,7 @@ import type { ICheck } from "../driver/ICheck.ts";
 import type { IPageProbe } from "../driver/IPageProbe.ts";
 import { MadeUpFiles } from "../driver/MadeUpFiles.ts";
 import { LookFor } from "../driver/Waits.ts";
-import { BoxOf, DropFile, RefusedFiles } from "./DroppedFile.ts";
+import { BoxOf, DropFile, RefusedFiles } from "./Drops.ts";
 import { ChooseFile, CloseToasts, GameVersion, LaterVersion, LoadedStatus, OpenDialog, OpenSetup, OpenTab,
     PressSetupButton, TestAgain, WaitForFiles, WaitForNoDialog, WaitForStatus, WaitForText,
     WaitForToast } from "./PageSteps.ts";
@@ -166,8 +166,7 @@ export const FileChecks: readonly ICheck[] = [
             await WaitForText(app, "two");
             Assert.equal(await app.Page(() => probe.All("[role=tab]").length), 2, "the tabs");
             // The dialog for printing takes the keys from the window. macOS does not list it among those for files.
-            await app.Window("the window with the keys and without a dialog", state => state.IsActive
-                && state.Dialogs.length === 0);
+            await WaitForNoDialog(app);
         },
     },
     {

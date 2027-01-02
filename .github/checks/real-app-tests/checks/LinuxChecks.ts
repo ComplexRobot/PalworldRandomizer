@@ -13,7 +13,7 @@ import { Limits } from "../driver/Limits.ts";
 import { LookFor } from "../driver/Waits.ts";
 import { StartSize } from "../driver/WindowSizes.ts";
 import { LinuxApp } from "../linux/LinuxApp.ts";
-import { DropOn } from "./DroppedFile.ts";
+import { DropOn } from "./Drops.ts";
 import { OpenTab, WaitForText } from "./PageSteps.ts";
 
 /** The rows that a panel at the bottom takes, which leave less than the usual height. */

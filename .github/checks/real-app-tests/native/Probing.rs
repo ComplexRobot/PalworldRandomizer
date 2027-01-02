@@ -18,6 +18,9 @@ use std::time::{Duration, Instant};
 /// The variable with the socket on which the driver listens.
 pub const SocketVariable: &str = "PROBE_SOCKET";
 
+/// The variable with the path of the script of the driver.
+const _scriptVariable: &str = "PROBE_SCRIPT";
+
 /// The script world that the probe and the driver share, which the app cannot see.
 pub const World: &str = "probe";
 
@@ -37,7 +40,7 @@ pub(crate) fn Report(result: Result<(), Box<dyn Error>>) {
 /// The script of the driver, which each page gets in the world of the probe.
 pub(crate) fn ReadScript() -> Result<String, Box<dyn Error>> {
     Ok(read_to_string(
-        var_os("PROBE_SCRIPT").ok_or("The driver named no script.")?,
+        var_os(_scriptVariable).ok_or("The driver named no script.")?,
     )?)
 }
 
@@ -91,12 +94,17 @@ fn Follow<Tools>(
 ) -> Result<(), Box<dyn Error>> {
     let mut reader = BufReader::new(stream);
 
-    while let Some(mut order) = Order::<ProbeOrder>::Read(&mut reader)? {
-        if matches!(order.Kind, ProbeOrder::Evaluate | ProbeOrder::EvaluateInApp) {
+    while let Some(order) = Order::<ProbeOrder>::Read(&mut reader)? {
+        let order = if matches!(order.Kind, ProbeOrder::Evaluate | ProbeOrder::EvaluateInApp) {
             let mut script = vec![0; order.Rest.parse()?];
             reader.read_exact(&mut script)?;
-            order.Rest = String::from_utf8(script)?;
-        }
+            Order {
+                Rest: String::from_utf8(script)?,
+                ..order
+            }
+        } else {
+            order
+        };
 
         if let Some(answer) = obey(&mut tools, &order) {
             driver.Answer(order.Number, answer);

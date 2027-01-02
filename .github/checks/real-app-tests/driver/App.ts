@@ -165,7 +165,7 @@ export class App<System extends ISystem = IDesktopSystem> {
      */
     public async Press(point: ScreenPoint): Promise<void> {
         await this.Page(() => {
-            probe.Heard.length = 0;
+            probe.ForgetHeard();
         });
         await this.Input({ Move: point }, { Down: 1 });
         await this.Until("the press on the page", () => probe.Heard.some(event => event.Type === "mousedown"));

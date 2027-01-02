@@ -11,13 +11,13 @@ import { LeastSize } from "../driver/WindowSizes.ts";
 import { OpenTab } from "./PageSteps.ts";
 
 /** Closes the app with the button of its window, and gives the processes that it had. */
-async function CloseWithButton(app: App, running: RunningApp): Promise<IProcess[]> {
+async function CloseWithButton(app: App, running: RunningApp): Promise<readonly IProcess[]> {
     await running.Phase("AppAnswered");
     const processes = await running.Family();
     Assert.notEqual(processes.length, 0, "the processes of the app");
     await app.ClickWindowButton("Close");
     Assert.equal(await running.End(), 0, "the exit code");
-    return [...processes];
+    return processes;
 }
 
 /** The checks of the start of the app and of its end. */
@@ -33,11 +33,11 @@ export const StartChecks: readonly ICheck[] = [
         async Run(stage) {
             const user = stage.NewUserWithFiles();
             const first = await stage.Launch(user);
-            const processes = await CloseWithButton(await stage.Use(first), first);
+            const before = await CloseWithButton(await stage.Use(first), first);
             const second = await stage.Launch(user);
             const next = await stage.Use(second);
             await OpenTab(next);
-            processes.push(...await CloseWithButton(next, second));
+            const processes = [...before, ...await CloseWithButton(next, second)];
             await LookFor("the end of all processes", () => processes.every(({ Id: id }) => !second.IsRunning(id)),
                 () => processes.filter(({ Id: id }) => second.IsRunning(id)).map(({ Name: name }) => name).join(", "),
                 Limits.Load);

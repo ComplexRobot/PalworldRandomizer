@@ -33,8 +33,8 @@ const _mutter = "mutter";
 
 /** A screen of its own with a session bus, on which apps run as clients of X11. */
 export class LinuxScreen {
-    /** The variables that put a program on the screen. */
-    public readonly Environment: NodeJS.ProcessEnv;
+    /** What Environment gives. */
+    private readonly _environment: NodeJS.ProcessEnv;
 
     /** What manages the windows. */
     private readonly _manager: ScreenManager;
@@ -52,7 +52,7 @@ export class LinuxScreen {
     private constructor(manager: ScreenManager, folder: string) {
         this._manager = manager;
         this._folder = mkdtempSync(Path.join(folder, "screen-"));
-        this.Environment = { ...process.env, GDK_BACKEND: "x11", NO_AT_BRIDGE: "1", XDG_CONFIG_HOME: this._folder,
+        this._environment = { ...process.env, GDK_BACKEND: "x11", NO_AT_BRIDGE: "1", XDG_CONFIG_HOME: this._folder,
             XDG_RUNTIME_DIR: this._folder };
     }
 
@@ -72,6 +72,11 @@ export class LinuxScreen {
         return screen;
     }
 
+    /** The variables that put a program on the screen. */
+    public get Environment(): Readonly<NodeJS.ProcessEnv> {
+        return this._environment;
+    }
+
     /** What the X server and the window manager wrote, and their ends. */
     public get Output(): string {
         return this.OutputOf([...this._output.keys()].filter(name => name !== _bus));
@@ -87,7 +92,7 @@ export class LinuxScreen {
     /** Starts the bus, the X server and the window manager. */
     private async Start(): Promise<void> {
         const [, bus] = this.Run(_bus, ["--session", "--nofork", "--print-address=3"]);
-        this.Environment.DBUS_SESSION_BUS_ADDRESS = await this.Read("the session bus", bus);
+        this._environment.DBUS_SESSION_BUS_ADDRESS = await this.Read("the session bus", bus);
 
         if (this._manager === "Mutter") {
             await this.StartMutter();
@@ -95,7 +100,7 @@ export class LinuxScreen {
             // Without -noreset, the server closes for a moment whenever its last client leaves it.
             const [, display] = this.Run("Xvfb", ["-displayfd", "3", "-screen", "0", `${_size}x24`, "-nolisten", "tcp",
                 "-noreset"]);
-            this.Environment.DISPLAY = `:${await this.Read("the X server", display)}`;
+            this._environment.DISPLAY = `:${await this.Read("the X server", display)}`;
         }
 
         if (this._manager === "xfwm4") {
@@ -113,7 +118,7 @@ export class LinuxScreen {
         // sessions. xfwm4 probably gives them for the time of the last event, and X11 refuses too early a time.
         if (this._manager === "xfwm4") {
             execFileSync("xprop", ["-root", "-format", "_REAL_APP_TESTS", "8s", "-set", "_REAL_APP_TESTS", "ready"],
-                { env: this.Environment, timeout: Limits.Step });
+                { env: this._environment, timeout: Limits.Step });
         }
     }
 
@@ -122,11 +127,11 @@ export class LinuxScreen {
         const settings = Path.join(this._folder, "glib-2.0", "settings");
         mkdirSync(settings, { recursive: true });
         writeFileSync(Path.join(settings, "keyfile"), _mutterSettings);
-        this.Environment.GSETTINGS_BACKEND = "keyfile";
+        this._environment.GSETTINGS_BACKEND = "keyfile";
         this.Run(_mutter, ["--headless", "--wayland", "--virtual-monitor", _size]);
-        this.Environment.DISPLAY = await LookFor("the display of Xwayland", () =>
+        this._environment.DISPLAY = await LookFor("the display of Xwayland", () =>
             /Using public X11 display (:\d+),/.exec(this._output.get(_mutter) ?? "")?.[1], () => "", Limits.Load);
-        this.Environment.XAUTHORITY = await LookFor("the key to the display", () => {
+        this._environment.XAUTHORITY = await LookFor("the key to the display", () => {
             const name = readdirSync(this._folder).find(file => file.startsWith(".mutter-Xwaylandauth."));
             return name === undefined ? null : Path.join(this._folder, name);
         }, () => "", Limits.Load);
@@ -139,14 +144,14 @@ export class LinuxScreen {
     private async WaitForManager(): Promise<void> {
         await LookFor(`${this._manager} on the screen`, () => {
             const { stdout } = spawnSync("xprop", ["-root", "_NET_SUPPORTING_WM_CHECK", "_NET_ACTIVE_WINDOW"],
-                { env: this.Environment, encoding: "utf8", timeout: Limits.Step });
+                { env: this._environment, encoding: "utf8", timeout: Limits.Step });
             return stdout.split("window id").length > (this._manager === "xfwm4" ? 2 : 1);
         }, () => "", Limits.Load);
     }
 
     /** Starts the program, whose third stream the driver can read, and keeps what it writes. */
     private Run(name: string, values: readonly string[]): readonly [ChildProcess, Readable] {
-        const program = spawn(name, values, { env: this.Environment, stdio: ["ignore", "pipe", "pipe", "pipe"] });
+        const program = spawn(name, values, { env: this._environment, stdio: ["ignore", "pipe", "pipe", "pipe"] });
         const [, output, errors, extra] = program.stdio;
         this._programs.push(program);
         this._output.set(name, "");
@@ -184,7 +189,9 @@ export class LinuxScreen {
         stream.on("data", (text: Buffer) => {
             answer.Text += text.toString();
         });
-        return LookFor(what, () => answer.Text.includes("\n") ? answer.Text.trim() : null, () => "",
-            Limits.Load);
+        return LookFor(what, () => {
+            const [line, rest] = answer.Text.split("\n");
+            return rest === undefined ? null : line;
+        }, () => "", Limits.Load);
     }
 }

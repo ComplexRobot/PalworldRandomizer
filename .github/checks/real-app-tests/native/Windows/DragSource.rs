@@ -132,17 +132,11 @@ fn Follow(window: HWND, offers: &Receiver<DragOffer>, driver: &Driver<Stdout>) {
             let dragged = Drag(window, &offer).map(|()| SourceWord::Ended);
 
             // An order during the drag ended it. The loop of the drag took the message of that order.
-            if let Some(next) = offers.try_iter().last() {
-                offer = next;
-                Tell(driver, Place(window, &offer));
-            } else {
+            if !TakeOrder(window, offers, &mut offer, driver) {
                 Tell(driver, dragged);
             }
         } else if message.message == _offerMessage {
-            if let Some(next) = offers.try_iter().last() {
-                offer = next;
-                Tell(driver, Place(window, &offer));
-            }
+            TakeOrder(window, offers, &mut offer, driver);
         } else {
             // SAFETY: The message is the one that Windows gave.
             unsafe {
@@ -150,6 +144,16 @@ fn Follow(window: HWND, offers: &Receiver<DragOffer>, driver: &Driver<Stdout>) {
             }
         }
     }
+}
+
+/// Does the last order that waits, whose offer then is that of the window. Gives whether an order waited.
+fn TakeOrder(window: HWND, offers: &Receiver<DragOffer>, offer: &mut DragOffer, driver: &Driver<Stdout>) -> bool {
+    let Some(next) = offers.try_iter().last() else {
+        return false;
+    };
+    *offer = next;
+    Tell(driver, Place(window, offer));
+    true
 }
 
 /// Tells the driver the word.

@@ -16,13 +16,23 @@ use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetP
 #[cfg(target_os = "windows")]
 const _withMemory: &str = "memory";
 
+/// The word before the number of the process that shows the alerts.
+#[cfg(target_os = "macos")]
+const _alerts: &str = "alerts";
+
+/// The failure of a start with arguments that mean nothing here.
+#[cfg(not(target_os = "linux"))]
+fn Unknown(values: &[String]) -> Box<dyn Error> {
+    format!("The program does not know what to do with {values:?}.").into()
+}
+
 /// Shows the window from which the driver drags, until the driver ends.
 #[cfg(target_os = "linux")]
 pub fn Run() -> Result<(), Box<dyn Error>> {
     DragSource::Run()
 }
 
-/// Refuses the alerts about local networks when it gets the word "alerts" and the number of the process that shows
+/// Refuses the alerts about local networks when it gets the word _alerts and the number of the process that shows
 /// them. With a text and the title of a button behind them, presses that button on the alerts with the text. Helps the
 /// driver with Safari until the driver ends when it gets the number of its process alone. Shows the window from which
 /// the driver drags without any argument.
@@ -33,8 +43,9 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     match values.as_slice() {
         [] => DragSource::Run(),
         [safari] => SafariHelper::Run(safari.parse()?),
-        [_, alerts, text, title] => SystemAlert::Press(alerts.parse()?, text, title),
-        [_, alerts, ..] => SystemAlert::Refuse(alerts.parse()?),
+        [word, alerts] if word == _alerts => SystemAlert::Refuse(alerts.parse()?),
+        [word, alerts, text, title] if word == _alerts => SystemAlert::Press(alerts.parse()?, text, title),
+        _ => Err(Unknown(&values)),
     }
 }
 
@@ -51,8 +62,10 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     let values = args().skip(1).collect::<Vec<_>>();
 
     match values.as_slice() {
-        [file, number, rest @ ..] => Dump::Save(number.parse()?, file, rest.iter().any(|word| word == _withMemory)),
-        [file] => Picture::Save(file),
         [] => Helper::Run(),
+        [file] => Picture::Save(file),
+        [file, number] => Dump::Save(number.parse()?, file, false),
+        [file, number, word] if word == _withMemory => Dump::Save(number.parse()?, file, true),
+        _ => Err(Unknown(&values)),
     }
 }

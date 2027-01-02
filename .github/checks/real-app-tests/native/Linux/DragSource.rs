@@ -3,7 +3,7 @@
 //! `SourceWord`.
 
 use crate::DragOffer::DragOffer;
-use crate::Linux::WindowManager::WindowManager;
+use crate::Linux::WindowManager::{ManagerSelection, WindowManager};
 use crate::Linux::XServer::XServer;
 use crate::SourceWord::SourceWord;
 use gdkx11::X11Window;
@@ -26,6 +26,7 @@ use std::ptr::null_mut;
 use std::rc::Rc;
 use std::sync::Arc;
 use std::thread;
+use x11rb::CURRENT_TIME;
 
 /// The window with its offer.
 struct Source {
@@ -175,7 +176,8 @@ impl Source {
 /// hears of the drag, and the X server hands it its events in their order, so its answer comes after that.
 fn AskManager(window: Window) {
     idle_add_local_once(move || {
-        selection_convert(&window, &Atom::intern("WM_S0"), &Atom::intern("TIMESTAMP"), 0);
+        let (selection, target) = (Atom::intern(ManagerSelection), Atom::intern("TIMESTAMP"));
+        selection_convert(&window, &selection, &target, CURRENT_TIME);
     });
 }
 

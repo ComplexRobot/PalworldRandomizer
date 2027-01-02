@@ -6,7 +6,6 @@ use std::error::Error;
 use std::ptr::{NonNull, null};
 
 /// A control, a window or a program.
-#[derive(Clone)]
 pub(super) struct Control {
     /// What the system calls it by.
     _element: CFRetained<AXUIElement>,

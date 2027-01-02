@@ -13,9 +13,9 @@ const _programFolder: &str = "Program";
 
 /// Finds the program that the exe carries. Returns the name of the folder of its version and that of its file. The exe
 /// that a build puts beside the program carries none, because its page starts the program there.
-fn FindProgram(app: &impl ICarriedFiles) -> Option<(String, String)> {
+fn FindProgram(exe: &impl ICarriedFiles) -> Option<(String, String)> {
     let carried = format!("/{_programFolder}/");
-    app.Paths().iter().find_map(|path| {
+    exe.Paths().iter().find_map(|path| {
         let (version, name) = path.strip_prefix(&carried)?.split_once('/')?;
         Some((version.to_owned(), name.to_owned()))
     })
@@ -52,11 +52,11 @@ fn Save(disk: &impl IDisk, program: &[u8], path: &Path) -> Result<(), Box<dyn Er
 /// Writes the file into the app's data folder when it is missing there. Returns the path that the file of each other
 /// version of the app has or had. Does nothing when the exe carries no program.
 pub(crate) fn Provide(
-    app: &impl ICarriedFiles,
+    exe: &impl ICarriedFiles,
     disk: &impl IDisk,
     data: &Path,
 ) -> Result<Vec<PathBuf>, Box<dyn Error>> {
-    let Some((version, name)) = FindProgram(app) else {
+    let Some((version, name)) = FindProgram(exe) else {
         return Ok(Vec::new());
     };
 
@@ -64,7 +64,7 @@ pub(crate) fn Provide(
     let path = folder.join(&name);
 
     if !disk.Holds(&path) {
-        let program = app.Unpack(&format!("/{_programFolder}/{version}/{name}"))?;
+        let program = exe.Unpack(&format!("/{_programFolder}/{version}/{name}"))?;
         disk.MakeFolder(&folder)?;
         Save(disk, &program, &path)?;
     }
@@ -78,8 +78,8 @@ pub(crate) fn Provide(
 
 /// Removes the folder of the file in the app's data folder with everything in it, also what a failed write left there.
 /// Does nothing when the exe carries no program.
-pub(crate) fn Remove(app: &impl ICarriedFiles, disk: &impl IDisk, data: &Path) -> Result<(), Box<dyn Error>> {
-    let Some((version, _)) = FindProgram(app) else {
+pub(crate) fn Remove(exe: &impl ICarriedFiles, disk: &impl IDisk, data: &Path) -> Result<(), Box<dyn Error>> {
+    let Some((version, _)) = FindProgram(exe) else {
         return Ok(());
     };
 

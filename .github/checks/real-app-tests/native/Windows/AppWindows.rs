@@ -1,7 +1,7 @@
 //! The windows of the app, as Windows tells other programs of them.
 
 use crate::Clock::Repeat;
-use crate::Dialog::{NoButton, NoFileDialog};
+use crate::Dialog::{Dialog, NoButton, NoFileDialog};
 use crate::Driver::Driver;
 use crate::InputStep::InputStep;
 use crate::LastTold::LastTold;
@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
-use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
+use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_F24, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
     GUI_INMOVESIZE, GW_OWNER, GetClientRect, GetWindow, GetWindowTextW, IsHungAppWindow, IsIconic, IsZoomed,
     SC_RESTORE, SW_MINIMIZE, SetForegroundWindow, ShowWindowAsync, WM_NULL, WM_SYSCOMMAND,
@@ -32,14 +32,17 @@ const _messageKind: &str = "Tao Thread Event Target";
 /// The kind of a dialog.
 const _dialogKind: &str = "#32770";
 
+/// The kind of the window that holds the page.
+const _pageKind: &str = "WRY_WEBVIEW";
+
 /// The start of the kind of the windows in which WebView2 draws the lists of its pages.
-const _listKind: &str = "Chrome_WidgetWin_";
+const _listKindStart: &str = "Chrome_WidgetWin_";
 
-/// The number of a key that does nothing.
-const _nothing: u32 = 135;
+/// The number of the key F24, which does nothing.
+const _idleKey: u32 = VK_F24.0 as u32;
 
-/// The longest wait for the text of a message.
-const _textLimit: Duration = Duration::from_secs(1);
+/// The longest wait for the state or the text of dialogs that open and close meanwhile.
+const _dialogLimit: Duration = Duration::from_secs(1);
 
 /// The most letters of the title that count.
 const _titleLimit: usize = 256;
@@ -84,11 +87,18 @@ impl AppWindows {
         }
     }
 
-    /// Tells the driver the state of the windows when it differs from the one told last.
+    /// Tells the driver the state of the windows when it differs from the one told last. A dialog that opens or closes
+    /// at this moment gives an error for a part that is gone, so this looks again. When a dialog still does not answer,
+    /// the state says so and tells the rest.
     pub(super) fn Look(&self) -> windows::core::Result<()> {
         // Two threads look, and the later state has to come last.
         let mut told = self._told.lock().unwrap_or_else(PoisonError::into_inner);
-        told.Tell(&self._driver, StateOf(self.Find()?));
+        let state = match Repeat(_dialogLimit, || StateOf(self.Find()?, Dialogs::Describe)) {
+            Ok(state) => state,
+            // When the windows could not be found, that fails here again.
+            Err(_) => StateOf(self.Find()?, |dialog| Ok(Dialogs::DescribeAny(dialog)))?,
+        };
+        told.Tell(&self._driver, state);
         Ok(())
     }
 
@@ -124,10 +134,14 @@ impl AppWindows {
     }
 
     /// What the open message says, or nothing while none is open. One that opens or closes at this moment gives an
-    /// error for a part that is gone, so this asks again.
+    /// error for a part that is gone, so this asks again. Tells the state after it, so that the driver knows the
+    /// buttons of a message whose text it knows.
     pub(super) fn MessageText(&self) -> windows::core::Result<String> {
-        let text = Repeat(_textLimit, || self.OpenDialog()?.map(Dialogs::MessageText).transpose());
-        Ok(text?.unwrap_or_default())
+        let text = Repeat(_dialogLimit, || {
+            self.OpenDialog()?.map(Dialogs::MessageText).transpose()
+        })?;
+        self.Look()?;
+        Ok(text.unwrap_or_default())
     }
 
     /// The windows of all programs that show above that of the app, the front one first, each on a line.
@@ -142,7 +156,7 @@ impl AppWindows {
     pub(super) fn BringToFront(&self) -> io::Result<()> {
         Repeat(_frontLimit, || {
             let window = self.Window()?;
-            Input::Send(&[InputStep::Key(_nothing, true), InputStep::Key(_nothing, false)])?;
+            Input::Send(&[InputStep::Key(_idleKey, true), InputStep::Key(_idleKey, false)])?;
 
             // SAFETY: The function takes a window that is gone.
             if unsafe { SetForegroundWindow(window) }.as_bool() {
@@ -168,7 +182,8 @@ impl AppWindows {
     /// Brings the minimized window back.
     pub(super) fn Restore(&self) -> io::Result<()> {
         let window = self.Window()?;
-        Ask(window, WM_SYSCOMMAND, SC_RESTORE as usize, 0, _restoreWait);
+        Ask(window, WM_SYSCOMMAND, SC_RESTORE as usize, 0, _restoreWait)
+            .ok_or_else(|| Error::other(format!("The window did not come back within {_restoreWait} ms.")))?;
 
         if IsInFront(window) {
             return Ok(());
@@ -210,7 +225,7 @@ impl AppWindows {
         let kind = KindOf(window);
 
         if process != self._process {
-            found.PopUpCount += usize::from(kind.starts_with(_listKind) && IsList(window, process));
+            found.PopUpCount += usize::from(kind.starts_with(_listKindStart) && IsList(window, process));
         } else if kind == _dialogKind {
             found.Dialogs.push(window);
         } else if kind != _messageKind && !HasOwner(window) {
@@ -227,24 +242,28 @@ fn HasOwner(window: HWND) -> bool {
 
 /// Whether the window of the process is a list or a menu of a web view.
 fn IsList(window: HWND, process: u32) -> bool {
-    let program = Process::Open(process).and_then(|process| process.ProgramPath());
-    program.is_ok_and(|program| program.ends_with(WebView))
+    Process::ProgramOf(process).is_ok_and(|program| program.ends_with(WebView))
         && PlaceOf(window).is_some_and(|place| place.right > place.left && place.bottom > place.top)
 }
 
-/// What Windows says of the found windows. An app that could not start has only a message.
-fn StateOf(found: Found) -> WindowState {
+/// What Windows says of the found windows, with what the function tells of each dialog. An app that could not start has
+/// only a message. Gives an error when the function does.
+fn StateOf(
+    found: Found,
+    describe: impl Fn(HWND) -> windows::core::Result<Dialog>,
+) -> windows::core::Result<WindowState> {
     let state = found.Window.map(StateOfWindow).unwrap_or_default();
     // SAFETY: The function only looks up the state of the button, whose highest bit tells that it is down.
     let isPressed = unsafe { GetAsyncKeyState(VK_LBUTTON.0.into()) } < 0;
     let isDragged = state.IsDragged == Some(true);
-    WindowState {
+    let dialogs = found.Dialogs.into_iter().map(describe);
+    Ok(WindowState {
         IsMouseHeld: isDragged || isPressed,
         IsDragged: Some(isDragged),
         PopUpCount: found.PopUpCount,
-        Dialogs: found.Dialogs.into_iter().map(Dialogs::Describe).collect(),
+        Dialogs: dialogs.collect::<windows::core::Result<_>>()?,
         ..state
-    }
+    })
 }
 
 /// What Windows says of the window with the page.
@@ -274,7 +293,7 @@ fn StateOfWindow(window: HWND) -> WindowState {
     };
 
     // The web view fills the window once the splash is gone.
-    let page = ChildOf(window, "WRY_WEBVIEW").and_then(PlaceOf);
+    let page = ChildOf(window, _pageKind).and_then(PlaceOf);
     let isPageInPlace = page.is_some_and(|page| {
         (page.left, page.top) == (corner.x, corner.y)
             && (page.right - page.left, page.bottom - page.top) == (inside.right, inside.bottom)

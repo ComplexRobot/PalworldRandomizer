@@ -1,14 +1,17 @@
-//! A process of any program.
+//! The processes of any program.
 
-use crate::Windows::Text::TextIn;
+use crate::Windows::Text::{TextIn, TextToZero};
 use std::fs::File;
 use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
 use windows::Win32::Foundation::{
-    ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, NTSTATUS, STATUS_ACCESS_DENIED,
-    STATUS_PARTIAL_COPY, STATUS_PROCESS_IS_TERMINATING, UNICODE_STRING,
+    ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, ERROR_NO_MORE_FILES, FILETIME, HANDLE, NTSTATUS,
+    STATUS_ACCESS_DENIED, STATUS_PARTIAL_COPY, STATUS_PROCESS_IS_TERMINATING, UNICODE_STRING,
 };
 use windows::Win32::System::Diagnostics::Debug::{
     MiniDumpNormal, MiniDumpWithPrivateReadWriteMemory, MiniDumpWithThreadInfo, MiniDumpWriteDump,
+};
+use windows::Win32::System::Diagnostics::ToolHelp::{
+    CreateToolhelp32Snapshot, PROCESSENTRY32W, Process32FirstW, Process32NextW, TH32CS_SNAPPROCESS,
 };
 use windows::Win32::System::Threading::{
     GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_QUERY_INFORMATION,
@@ -44,7 +47,7 @@ const _usualErrorMode: u32 = 1;
 /// The most parts of eight bytes that a command line takes.
 const _commandLineLimit: usize = 8192;
 
-// The functions that the headers of Windows leave out.
+// Functions of ntdll.dll. The crate of Windows has only the first, in a part that nothing else here needs.
 link!("ntdll.dll" "system" fn NtQueryInformationProcess(
     process: HANDLE,
     kind: i32,
@@ -70,10 +73,17 @@ pub(super) struct Process {
 impl Process {
     /// Asks the process of the number. Gives none for one that ended, that ends now, or that belongs to the system.
     pub(super) fn Ask<Value>(number: u32, ask: impl FnOnce(&Self) -> Result<Value>) -> Result<Option<Value>> {
-        match Self::Open(number).and_then(|process| ask(&process)) {
-            Err(failure) if _outOfReach.contains(&failure.code()) => Ok(None),
-            answer => answer.map(Some),
-        }
+        InReach(Self::Open(number).and_then(|process| ask(&process)))
+    }
+
+    /// The command line of the process of the number, which is empty for one that `Ask` gives none for.
+    pub(super) fn CommandLineOf(number: u32) -> Result<String> {
+        Ok(Self::Ask(number, Self::CommandLine)?.unwrap_or_default())
+    }
+
+    /// The path of the program of the process of the number.
+    pub(super) fn ProgramOf(number: u32) -> Result<String> {
+        Self::Open(number)?.ProgramPath()
     }
 
     /// Opens the process of the number to look at it.
@@ -97,12 +107,13 @@ impl Process {
         status.ok()
     }
 
-    /// Ends the process of the number.
+    /// Ends the process of the number. Does nothing to one that `Ask` gives none for.
     pub(super) fn End(number: u32) -> Result<()> {
-        let process = Self::OpenFor(number, PROCESS_TERMINATE)?;
-
-        // SAFETY: The process is open for this.
-        unsafe { TerminateProcess(process.Handle(), 1) }
+        InReach(Self::OpenFor(number, PROCESS_TERMINATE).and_then(|process| {
+            // SAFETY: The process is open for this.
+            unsafe { TerminateProcess(process.Handle(), 1) }
+        }))?;
+        Ok(())
     }
 
     /// Writes a dump of the process of the number into the file, with the memory that is its own when hasMemory is set.
@@ -146,7 +157,7 @@ impl Process {
     }
 
     /// The path of the program.
-    pub(super) fn ProgramPath(&self) -> Result<String> {
+    fn ProgramPath(&self) -> Result<String> {
         let mut path = vec![0; _pathLimit];
         let mut length = _pathLimit as u32;
         let start = PWSTR(path.as_mut_ptr());
@@ -160,7 +171,7 @@ impl Process {
     }
 
     /// The command line.
-    pub(super) fn CommandLine(&self) -> Result<String> {
+    fn CommandLine(&self) -> Result<String> {
         let mut data = vec![0_u64; _commandLineLimit];
         let size = (_commandLineLimit * size_of::<u64>()) as u32;
         let mut used = 0;
@@ -186,4 +197,45 @@ impl Process {
     fn Handle(&self) -> HANDLE {
         HANDLE(self._handle.as_raw_handle())
     }
+}
+
+/// The answer of a process, or none for one that ended, that ends now, or that belongs to the system.
+fn InReach<Value>(answer: Result<Value>) -> Result<Option<Value>> {
+    match answer {
+        Err(failure) if _outOfReach.contains(&failure.code()) => Ok(None),
+        answer => answer.map(Some),
+    }
+}
+
+/// The processes of the machine now.
+pub(super) fn AllProcesses() -> Result<Vec<PROCESSENTRY32W>> {
+    let mut entry = PROCESSENTRY32W {
+        dwSize: size_of::<PROCESSENTRY32W>() as u32,
+        ..PROCESSENTRY32W::default()
+    };
+    let mut entries = Vec::new();
+
+    // SAFETY: The handle is a new one, which nothing else closes, and the functions write into the variable alone.
+    let end = unsafe {
+        let list = OwnedHandle::from_raw_handle(CreateToolhelp32Snapshot(TH32CS_SNAPPROCESS, 0)?.0);
+        let processes = HANDLE(list.as_raw_handle());
+        let mut found = Process32FirstW(processes, &raw mut entry);
+
+        while found.is_ok() {
+            entries.push(entry);
+            found = Process32NextW(processes, &raw mut entry);
+        }
+
+        found
+    };
+
+    match end {
+        Err(failure) if failure.code() != ERROR_NO_MORE_FILES.to_hresult() => Err(failure),
+        _ => Ok(entries),
+    }
+}
+
+/// Whether the process of the entry runs the program of the name.
+pub(super) fn IsOfProgram(entry: &PROCESSENTRY32W, name: &str) -> bool {
+    TextToZero(&entry.szExeFile) == name
 }

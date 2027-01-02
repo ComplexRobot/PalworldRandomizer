@@ -21,6 +21,12 @@ const _crashedProcess = /"pid"\s*:\s*(\d+)/u;
 /** The seconds in which sample looks at a process again and again. */
 const _sampleTime = 1;
 
+/** The number of the crashed process in the report of the file. */
+function CrashedProcess(file: string): ICrashReport["Process"] {
+    const [, id] = _crashedProcess.exec(readFileSync(file, "utf8")) ?? [];
+    return id === undefined ? "Unknown" : Number(id);
+}
+
 /** Saves the stacks of the processes of the app on macOS as text. */
 export class MacStateSource implements IStateSource {
     /** IStateSource. */
@@ -46,6 +52,6 @@ export class MacStateSource implements IStateSource {
     /** IStateSource. macOS writes the reports into the folder of the user who runs the tests. */
     public CrashReports(): readonly ICrashReport[] {
         return RecentFiles(Path.join(homedir(), "Library", "Logs", "DiagnosticReports"), _crashReport).map(file =>
-            ({ File: file, Process: Number(_crashedProcess.exec(readFileSync(file, "utf8"))?.[1]) }));
+            ({ File: file, Process: CrashedProcess(file) }));
     }
 }

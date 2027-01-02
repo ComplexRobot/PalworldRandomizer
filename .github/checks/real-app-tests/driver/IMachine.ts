@@ -1,15 +1,13 @@
 import type { AppStateSaver } from "./AppStateSaver.ts";
 import type { IAppStart } from "./IAppStart.ts";
+import type { IClosable } from "./IClosable.ts";
 import type { IDragSource } from "./IDragSource.ts";
 import type { RunningApp } from "./RunningApp.ts";
 
 /** A system with a screen, on which the checks start the app. */
-export interface IMachine {
+export interface IMachine extends IClosable {
     /** The window of another program. */
     readonly Source: IDragSource;
-
-    /** What the machine did beside its orders so that the checks could go on, for the summary. */
-    readonly Notes: readonly string[];
 
     /** What saves the state of the apps at the first failed try. */
     readonly StateSaver: AppStateSaver;
@@ -37,7 +35,4 @@ export interface IMachine {
 
     /** Starts an app that gets no input, and returns once its probe answers. */
     StartApart(start: IAppStart): Promise<RunningApp>;
-
-    /** Ends the programs of the driver. */
-    Close(): void;
 }

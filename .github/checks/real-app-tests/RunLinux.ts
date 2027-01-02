@@ -1,7 +1,7 @@
 // Usage: node RunLinux.ts <folder of the app> <folder that tools.sh filled> <xfwm4, Mutter or dotnet>
-// Runs a part of the checks of the real app on Linux, and fails when one of them fails each time. All parts together
-// would take a new machine of GitHub longer than the 60 seconds that a job may take. The part dotnet takes about 70,
-// because the app waits a minute for a page that hangs at the start.
+// Runs a part of the checks of the real app on Linux, and fails when one of them fails each time. Each part is
+// a job of its own, so that its tests take about a minute on a new machine of GitHub. Those of the part dotnet take
+// about 70 seconds, because the app waits a minute for a page that hangs at the start.
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";

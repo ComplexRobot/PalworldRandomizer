@@ -78,13 +78,13 @@ export class SafariBrowser implements ISystem {
     /** The last inputs and dialogs. */
     private readonly _history: string[] = [];
 
-    /** What to call after each change of the dialog. */
+    /** What to call after each change of the dialog and of the place of the page. */
     private readonly _listeners = new Listeners();
 
     /** What the watched dialog shows. */
     private _dialog: ISafariDialog | null = null;
 
-    /** The place of the page, once PlacePage told it. */
+    /** The place of the page, once NotePagePlace got it. */
     private _state: IPagePlace = { Left: 0, Top: 0, Width: 0, Height: 0 };
 
     /** Drives the Safari of the process with the program. */
@@ -160,8 +160,9 @@ export class SafariBrowser implements ISystem {
     }
 
     /** Takes the place of the page on the screen. */
-    public PlacePage(left: number, top: number, width: number, height: number): void {
+    public NotePagePlace(left: number, top: number, width: number, height: number): void {
         this._state = { Left: left, Top: top, Width: width, Height: height };
+        this._listeners.Tell();
     }
 
     /** Releases the mouse, ends Safari and the helper, and returns once Safari is gone. */

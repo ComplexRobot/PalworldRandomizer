@@ -2,7 +2,7 @@
 
 use crate::Windows::Text::TextToZero;
 use std::fs::{File, OpenOptions};
-use std::io::{Error, ErrorKind, Result};
+use std::io::{Error, Result};
 use std::os::windows::fs::OpenOptionsExt as _;
 use std::path::Path;
 use std::time::{Duration, Instant};
@@ -21,33 +21,31 @@ pub(super) fn HoldFile(pattern: &str) -> Result<(File, String)> {
     let wide = HSTRING::from(pattern);
     let end = Instant::now() + _limit;
 
-    while Instant::now() < end {
+    loop {
         let held = FirstFile(&wide).and_then(|name| {
             let sharing = FILE_SHARE_READ | FILE_SHARE_WRITE;
             let file = OpenOptions::new()
                 .read(true)
                 .share_mode(sharing.0)
-                .open(folder.join(&name));
-            Some((file.ok()?, name))
+                .open(folder.join(&name))?;
+            Ok((file, name))
         });
 
-        if let Some(held) = held {
-            return Ok(held);
+        if held.is_ok() || Instant::now() > end {
+            return held.map_err(|failure| Error::new(failure.kind(), format!("No file to hold came: {failure}")));
         }
     }
-
-    Err(Error::new(ErrorKind::NotFound, "No file to hold came."))
 }
 
 /// The name of the first file that the pattern finds.
-fn FirstFile(pattern: &HSTRING) -> Option<String> {
+fn FirstFile(pattern: &HSTRING) -> Result<String> {
     let mut found = WIN32_FIND_DATAW::default();
 
     // SAFETY: The function writes into the variable alone, and the search ends right after it.
     unsafe {
-        let search = FindFirstFileW(pattern, &raw mut found).ok()?;
-        FindClose(search).ok()?;
+        let search = FindFirstFileW(pattern, &raw mut found)?;
+        FindClose(search)?;
     }
 
-    Some(TextToZero(&found.cFileName))
+    Ok(TextToZero(&found.cFileName))
 }

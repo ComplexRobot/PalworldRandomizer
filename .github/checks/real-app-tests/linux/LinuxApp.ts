@@ -47,15 +47,6 @@ function ReadProcess<Result>(read: () => Result, gone: Result): Result {
     }
 }
 
-/** The processes that the one of the number started, and those that they started, each with its program. */
-function DescendantsOf(id: number): readonly IProcess[] {
-    const children = ReadProcess(() => ProcessFile(id, `task/${String(id)}/children`), "").trim();
-    return children.split(" ").filter(child => child !== "").map(Number).flatMap(child => [
-        { Id: child, Name: ReadProcess(() => ProcessFile(child, "cmdline"), "").split("\0")[0] ?? "" },
-        ...DescendantsOf(child),
-    ]);
-}
-
 /** The app on Linux, with the probe that LD_PRELOAD brings into it. */
 export class LinuxApp extends ConnectedApp {
     /** ISystem. */
@@ -96,22 +87,17 @@ export class LinuxApp extends ConnectedApp {
             new LinuxApp(app, start));
     }
 
-    /** RunningApp. */
-    public Family(): Promise<readonly IProcess[]> {
-        return Promise.resolve(this.Process.pid === undefined ? [] : DescendantsOf(this.Process.pid));
-    }
-
     /**
      * Has the window manager keep as many rows at the bottom of the screen free as a panel of the desktop does, as long
      * as this app runs, which has to have the only window. Gives the height that is left.
      */
     public async KeepBottomFree(rows: number): Promise<number> {
-        const [window = ""] = /0x[\da-f]+/u.exec(this.ReadProperty("-root", "_NET_CLIENT_LIST")) ?? [];
+        const [window = ""] = /0x[\da-f]+/u.exec(this.RunXprop("-root", "_NET_CLIENT_LIST")) ?? [];
         const before = this.FreeHeight;
-        this.ReadProperty("-id", window, "-format", "_NET_WM_STRUT", "32c", "-set", "_NET_WM_STRUT",
+        this.RunXprop("-id", window, "-format", "_NET_WM_STRUT", "32c", "-set", "_NET_WM_STRUT",
             `0, 0, 0, ${String(rows)}`);
         await LookFor("a smaller free area", () => this.FreeHeight === before - rows,
-            () => this.ReadProperty("-root", "_NET_WORKAREA"));
+            () => this.RunXprop("-root", "_NET_WORKAREA"));
         return before - rows;
     }
 
@@ -137,6 +123,15 @@ export class LinuxApp extends ConnectedApp {
         return ReadProcess(() => !ProcessFile(id, "stat").includes(_ended), false);
     }
 
+    /** ConnectedApp. */
+    protected DescendantsOf(id: number): readonly IProcess[] {
+        const children = ReadProcess(() => ProcessFile(id, `task/${String(id)}/children`), "").trim();
+        return children.split(" ").filter(child => child !== "").map(Number).flatMap(child => [
+            { Id: child, Name: ReadProcess(() => ProcessFile(child, "cmdline"), "").split("\0")[0] ?? "" },
+            ...this.DescendantsOf(child),
+        ]);
+    }
+
     /** RunningApp. */
     protected OrderOf(step: InputStep): string {
         return OrderOfStep(step, key => _keysyms.get(key) ?? key.charCodeAt(0));
@@ -145,11 +140,11 @@ export class LinuxApp extends ConnectedApp {
     /** The height of the screen that the panels leave free. */
     private get FreeHeight(): number {
         return Number(/_NET_WORKAREA\(CARDINAL\) = \d+, \d+, \d+, (\d+)/u.exec(
-            this.ReadProperty("-root", "_NET_WORKAREA"))?.[1]);
+            this.RunXprop("-root", "_NET_WORKAREA"))?.[1]);
     }
 
     /** Runs xprop, which reads or writes a property of a window. */
-    private ReadProperty(...order: readonly string[]): string {
+    private RunXprop(...order: readonly string[]): string {
         return execFileSync("xprop", order, { env: this._environment, encoding: "utf8", timeout: Limits.Step });
     }
 }
