@@ -13,7 +13,7 @@ import files
 import mac_settings
 import processes
 from checks import ENCODING, print_error
-from folders import CRATES, FOLDER, LAST_TEST, NOTED, STATE
+from folders import CRATES, FOLDER, LAST_TEST, NOTED, REGISTRY, STATE
 
 HOME = Path.home()
 LIBRARY = HOME / "Library"
@@ -26,7 +26,7 @@ RESTORED = ("Library/Preferences", "Library/LaunchAgents", ".dotnet", ".config")
 REPLACED = (".dotnet",)
 
 # The entries that may come during a test and stay.
-KEPT = {CRATES, HOME / ".cargo", HOME / ".cargo/registry", HOME / ".cargo/git", HOME / ".nuget", HOME / ".npm",
+KEPT = {CRATES, HOME / ".cargo", REGISTRY, HOME / ".cargo/git", HOME / ".nuget", HOME / ".npm",
     LIBRARY / "Caches/pip"}
 
 

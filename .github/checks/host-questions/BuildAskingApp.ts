@@ -1,9 +1,10 @@
-// Usage: node .github/checks/host-questions/BuildAskingApp.ts, after the publish of the desktop app
-// Builds the desktop host again, in the folder in which Cargo built the published one, with a page whose script asks
-// the questions in the place of the UI. The published app stays as it is. The app of the questions has the same Rust
-// code, settings, capabilities, policy and .NET program. It differs from the published one in the script Host.js, which
-// holds the questions and not the UI, in a script at the start of the page that notes what the policy blocks, and in
-// the optimization of its own crate, which is left out to shorten the link step.
+// Usage: node .github/checks/host-questions/BuildAskingApp.ts <folder for Cargo>, once the publish of the desktop app
+// has made its page and the settings of its host
+// Builds the desktop host again with a page whose script asks the questions in the place of the UI. The folder for
+// Cargo is the one in which the publish built its host or a copy of it. The published app stays as it is. The app of
+// the questions has the same Rust code, settings, capabilities, policy and .NET program. It differs from the published
+// one in the script Host.js, which holds the questions and not the UI, in a script at the start of the page that notes
+// what the policy blocks, and in the optimization of its own crate, which is left out to shorten the link step.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
@@ -53,23 +54,24 @@ function HostSettings(built: string, page: string): string {
     ]));
 }
 
-/** Builds the host with the page. */
-function BuildHost(built: string, page: string): void {
-    execFileSync("cargo", ["build", "--release", "--locked", "--config", UnoptimizedHost, "--target-dir", CargoFolder],
+/** Builds the host with the page in the folder. */
+function BuildHost(built: string, page: string, folder: string): void {
+    execFileSync("cargo", ["build", "--release", "--locked", "--config", UnoptimizedHost, "--target-dir", folder],
         {
             cwd: HostFolder, stdio: "inherit", timeout: _buildLimit,
             env: { ...process.env, TAURI_CONFIG: HostSettings(built, page) },
         });
 }
 
-/** Builds the app that asks. */
-function BuildAskingApp(): void {
+/** Builds the app that asks with the folder of Cargo. */
+function BuildAskingApp(cargoFolder = ""): void {
+    const folder = Path.resolve(cargoFolder);
     const built = Path.dirname(CargoFolder);
     const page = Path.join(WorkFolder, "page");
     mkdirSync(WorkFolder, { recursive: true });
     MakePage(built, page);
-    BuildHost(built, page);
-    copyFileSync(Path.join(CargoFolder, `release/PalworldRandomizer${ProgramEnding}`), AskingApp);
+    BuildHost(built, page, folder);
+    copyFileSync(Path.join(folder, `release/PalworldRandomizer${ProgramEnding}`), AskingApp);
 }
 
-BuildAskingApp();
+BuildAskingApp(...process.argv.slice(2));

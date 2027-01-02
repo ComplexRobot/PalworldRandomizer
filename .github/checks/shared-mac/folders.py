@@ -20,3 +20,6 @@ TEMP = FOLDER / "temp"
 
 # The archives of the compiled crates that one pull request leaves to the next one.
 CRATES = FOLDER / "crates"
+
+# The downloaded crates of Cargo, which every pull request leaves to the next one.
+REGISTRY = Path.home() / ".cargo/registry"

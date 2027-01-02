@@ -32,8 +32,8 @@ class StepCases(unittest.TestCase):
     # A step runs or not by its system, its part and the steps that it needs, and the notes say how each one ended.
     def test_steps_run_as_their_rules_say(self) -> None:
         failed, notes = self.run_steps(("First", "exit 1", {}), ("Needs all", "exit 0", {"needs_all": True}),
-            ("Needs the first", "exit 0", {"needs": "First"}), ("Always", "exit 0", {}),
-            ("Needs the one before", "exit 3", {"needs": "Always"}), ("Mac only", "exit 1", {"systems": ("macOS",)}),
+            ("Needs the first", "exit 0", {"needs": ("First",)}), ("Always", "exit 0", {}),
+            ("Needs the one before", "exit 3", {"needs": ("Always",)}), ("Mac only", "exit 1", {"systems": ("macOS",)}),
             ("Other part", "exit 1", {"part": "platform"}), ("Download", "exit 1", {"is_download": True}))
         self.assertEqual(["First", "Needs the one before", "Download"], failed)
         self.assertEqual(["started\tFirst", "failed\tFirst", "started\tAlways", "passed\tAlways",

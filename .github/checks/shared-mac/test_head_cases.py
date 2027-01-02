@@ -9,6 +9,7 @@ from dataclasses import replace
 from pathlib import Path
 from unittest import mock
 
+import downloads
 import folders
 import test_head
 from case_tools import runs
@@ -46,7 +47,8 @@ def failing(*notes: tuple[Note, str]) -> str:
 
 # The test of one head by test_head.py.
 class HeadCases(unittest.TestCase):
-    # Gives each case a checkout with a system_checks.py that passes, and a test with a stand-in for GitHub.
+    # Gives each case a checkout with a system_checks.py that passes, downloads that end at once without a file, and
+    # a test with a stand-in for GitHub.
     def setUp(self) -> None:
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -56,13 +58,15 @@ class HeadCases(unittest.TestCase):
 
         for patch in (*(mock.patch.object(folders, name, self.folder / place) for name, place in (("FOLDER", "."),
             ("CHECKOUT", "checkout"), ("TEMP", "temp"), ("RESULT", "result.json"))),
-            mock.patch.object(test_head, "copy"), mock.patch.object(test_head, "check_out")):
+            mock.patch.object(test_head, "copy"), mock.patch.object(test_head, "check_out"),
+            mock.patch.object(downloads, "SCRIPT", self.folder / "downloads.sh")):
             patch.start()
             self.addCleanup(patch.stop)
 
         self.script = folders.CHECKOUT / test_head.SCRIPT
         self.script.parent.mkdir(parents=True)
         self.script.write_text("")
+        downloads.SCRIPT.write_text("")
 
     # The mark and the description of the result. Leaves no temporary folder for the next round of a case.
     def result(self) -> tuple[Mark, str]:

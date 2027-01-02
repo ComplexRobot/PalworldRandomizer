@@ -1,0 +1,14 @@
+<Project>
+
+    <!--
+        Has the publish of the desktop app wait for the crates and the app that the shared Mac downloads beside it.
+        MSBuild imports this file into each project when system_checks.py names it in CustomAfterMicrosoftCommonTargets.
+        Nothing before the target RequireCargo reads or writes a crate. downloads.sh makes the file that the variable
+        names after their end, also when one of them failed, and downloads.py limits their time.
+    -->
+    <Target Name="WaitForDownloads" BeforeTargets="RequireCargo" Condition=" '$(DOWNLOADS_END)' != '' ">
+        <Message Importance="high" Text="Waiting for the downloads" />
+        <Exec Command="until [ -e &quot;$DOWNLOADS_END&quot; ]; do sleep 0.2; done" />
+    </Target>
+
+</Project>

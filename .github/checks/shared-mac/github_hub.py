@@ -124,15 +124,18 @@ class GitHubHub(MacHub, CoordinatorHub):
         return [node["id"] for page in pages for branch in page["data"]["repository"]["refs"]["nodes"]
             for node in branch["associatedPullRequests"]["nodes"]]
 
+    # Whether the Mac handed a result over for the head that it tests.
+    def has_result(self, pull_request: PullRequest) -> bool:
+        return self.artifact(pull_request.status.run, result_name(pull_request.test_name)) is not None
+
     # What the Mac handed over for the head that it tests, as read_result gives it, or None. Only the run that the
     # status names can upload under this address.
     def result(self, pull_request: PullRequest) -> tuple[Status, bool] | None:
-        run = pull_request.status.run
-        name = result_name(pull_request.test_name)
-
-        if self.artifact(run, name) is None:
+        if not self.has_result(pull_request):
             return None
 
+        run = pull_request.status.run
+        name = result_name(pull_request.test_name)
         log = self.artifact(run, log_name(pull_request.test_name))
 
         with TemporaryDirectory() as folder:

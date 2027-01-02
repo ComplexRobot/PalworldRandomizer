@@ -1,5 +1,6 @@
 # The files of this user: which entries the watched folders hold, and copies of the settings.
 import contextlib
+import ctypes
 import filecmp
 import os
 import subprocess
@@ -41,7 +42,22 @@ def remove_new(known: dict[str, list[str]], kept: set[Path]) -> list[Path]:
 # the two changes. Returns whether the place got all of it, which macOS refuses for some of its folders.
 def copy(source: Path, place: Path) -> bool:
     place.parent.mkdir(parents=True, exist_ok=True)
+
+    if sys.platform == MAC and clone(source, place):
+        return True
+
     return subprocess.run(["cp", "-cRp" if sys.platform == MAC else "-Rp", str(source), str(place)]).returncode == 0
+
+
+# Has macOS clone the file or folder to the place in one call, which for a folder takes a fraction of the time that a
+# copy of each of its files takes. Returns whether it did, and leaves nothing at the place otherwise.
+def clone(source: Path, place: Path) -> bool:
+    is_cloned = ctypes.CDLL(None).clonefile(os.fsencode(source), os.fsencode(place), 0) == 0
+
+    if not is_cloned and os.path.lexists(place):
+        subprocess.run(["sudo", "rm", "-rf", str(place)])
+
+    return is_cloned
 
 
 # Puts a new copy of the original in the place of the folder, whatever that holds. Returns the folder when a part of the

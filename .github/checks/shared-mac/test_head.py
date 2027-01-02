@@ -4,7 +4,8 @@
 # token nor the files of GitHub Actions. Ends the tests with every process of their group after TEST_MINUTES, and as
 # soon as the coordinator takes the head back. Writes the result to RESULT. Writes to the log the result, the summary of
 # the tests, which names each check that failed or needed a retry, and the output. Without a head it leaves out the rest
-# of the job. Otherwise it sets the outputs of desktop_crates.sh, those of base_app_download.sh and these:
+# of the job. Otherwise it sets the outputs of desktop_crates.sh and those of base_app_download.sh, unless these were
+# broken off, and the following ones:
 #   name            the name of the test, which no other test has
 #   log             the file with the output
 #   result          the file with the result
@@ -25,15 +26,17 @@ from pathlib import Path
 import folders
 from artifacts import log_name, result_name
 from checkout import Conflict, check_out
-from checks import APP_STATE, BASE_APP, CHECKS_FOLDER, ENCODING, NOTES_FILE, SUMMARY_FILE, Note, noted_steps, \
-    print_warning
+from checks import APP_STATE, BASE_APP, DOWNLOADS_END, ENCODING, NOTES_FILE, STEP_OUTPUT, SUMMARY_FILE, \
+    Note, noted_steps, print_warning, running_steps
 from commands import FAULTS
-from github_hub import DOWNLOAD_SECONDS, GitHubHub
+from downloads import Downloads
+from github_hub import GitHubHub
 from handover import end_work, set_output
 from limits import SPARE_MINUTES, TEST_MINUTES, WAIT_MINUTES
 from mac_hub import MacHub
 from mark import Mark
 from next_head import is_late, wait
+from process_group import end_group
 from pull_request import PullRequest
 from result import SCRIPT_ENDED, write_result
 from stopped import Stopped
@@ -84,7 +87,7 @@ class HeadTest:
 
         return mark, description
 
-    # Checks the head out and runs both parts of its tests.
+    # Checks the head out and runs both parts of its tests, beside the first of which the downloads run.
     def _run_all(self) -> None:
         merge = check_out(self._pull_request.head, self._pull_request.base, folders.CHECKOUT)
         text = f"The tested files come from this commit: {merge}."
@@ -95,18 +98,17 @@ class HeadTest:
             raise Stopped(Mark.INCOMPLETE, f"Not tested: {SCRIPT} is missing. Merge the newest default branch")
 
         folders.TEMP.mkdir()
+        downloads = Downloads()
 
-        # The tests compile the crates and build the app of the base commit when these do not give them.
-        for script, *arguments in (("desktop_crates.sh", "download", str(folders.CRATES)),
-            ("base_app_download.sh", "desktop-app", BASE_APP)):
-            subprocess.run(["bash", str(CHECKS_FOLDER / script), *arguments], cwd=folders.CHECKOUT,
-                timeout=DOWNLOAD_SECONDS)
-
-        self._run_checks("desktop")
-        self._run_checks("platform")
+        try:
+            self._run_checks("desktop", downloads)
+            self._run_checks("platform", downloads)
+            downloads.wait()
+        finally:
+            downloads.end()
 
     # Runs the part of the checks and waits for its end. Fails when it ends with an error that no step explains.
-    def _run_checks(self, part: str) -> None:
+    def _run_checks(self, part: str, downloads: Downloads) -> None:
         command = [sys.executable, "-B", SCRIPT, "macOS", part]
 
         with open(self._log, "ab") as output:
@@ -114,32 +116,40 @@ class HeadTest:
                 stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
 
         try:
-            self._wait(process)
+            self._wait(process, downloads)
         finally:
             end_group(process)
+            self._keep_output()
 
         if process.returncode and not steps_with(Note.FAILED):
             raise Stopped(Mark.FAILED, f"Failed: {SCRIPT} {part} ended with exit code {process.returncode}")
 
-    # Copies the output to the step while the process runs. Raises Stopped when the time is over or the head was taken
-    # back.
-    def _wait(self, process: subprocess.Popen) -> None:
+    # Adds the output of the steps beside others that had no end to the log.
+    def _keep_output(self) -> None:
+        with open(self._log, "ab") as log:
+            for output in sorted(folders.TEMP.glob(STEP_OUTPUT.format("*"))):
+                log.write(output.read_bytes())
+
+    # Copies the output to the step while the process runs. Raises Stopped when the time of the head or that of the
+    # downloads is over or the head was taken back.
+    def _wait(self, process: subprocess.Popen, downloads: Downloads) -> None:
         with open(self._log, "rb") as output:
             output.seek(0, os.SEEK_END)
 
             while process.poll() is None:
                 self._check_time()
+                downloads.check_time()
                 self._look()
                 time.sleep(POLL_SECONDS)
                 copy(output)
 
             copy(output)
 
-    # Raises Stopped when the time of the head is over, and names the step that ran.
+    # Raises Stopped when the time of the head is over, and names the steps that ran.
     def _check_time(self) -> None:
         if time.monotonic() > self._ends:
-            step = (steps_with(Note.STARTED) or ["The checkout"])[-1]
-            raise Stopped(Mark.FAILED, f"Failed: {step} ran into the limit of {TEST_MINUTES:g} minutes")
+            steps = ", ".join(running_steps(folders.TEMP / NOTES_FILE)) or "The checkout"
+            raise Stopped(Mark.FAILED, f"Failed: {steps} ran into the limit of {TEST_MINUTES:g} minutes")
 
     # Asks GitHub every LOOK_SECONDS whether this Mac still has its head, and raises Stopped when it does not. A look
     # that fails says nothing.
@@ -171,7 +181,7 @@ def steps_with(note: Note) -> list[str]:
 def environment() -> dict[str, str]:
     kept = {name: value for name, value in os.environ.items() if not name.startswith(HIDDEN)}
     return {**kept, "GITHUB_ACTIONS": "true", "GITHUB_WORKSPACE": str(folders.CHECKOUT), "RUNNER_OS": "macOS",
-        "RUNNER_TEMP": str(folders.TEMP), "PYTHONUTF8": "1"}
+        "RUNNER_TEMP": str(folders.TEMP), "PYTHONUTF8": "1", DOWNLOADS_END: str(folders.TEMP / DOWNLOADS_END)}
 
 
 # The start of the log of the test with the title: its result, and what the tests wrote into their summary.
@@ -185,16 +195,6 @@ def log_start(title: str, mark: Mark, description: str) -> str:
 def copy(output) -> None:
     sys.stdout.buffer.write(output.read())
     sys.stdout.flush()
-
-
-# Kills every process in the group of the process, and waits for the process.
-def end_group(process: subprocess.Popen) -> None:
-    try:
-        os.killpg(process.pid, signal.SIGKILL)
-    except (ProcessLookupError, PermissionError):
-        print("No process of the tests is left in their group.", flush=True)
-
-    process.wait()
 
 
 # Tests the head of the pull request, and hands the result to the later steps. An alarm ends this process when a call

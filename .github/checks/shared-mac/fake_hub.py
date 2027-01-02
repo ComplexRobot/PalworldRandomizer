@@ -117,6 +117,10 @@ class FakeHub(CoordinatorHub, CoordinatorHistory):
     def has_ended(self, run: int) -> bool:
         return self.mac_runs[run].has_ended
 
+    # Whether a Mac handed something over for the pull request.
+    def has_result(self, pull_request: PullRequest) -> bool:
+        return pull_request.head in self.results
+
     # What a Mac handed over for the pull request, or None. Each result comes once.
     def result(self, pull_request: PullRequest) -> tuple[Status, bool] | None:
         handed = self.results.pop(pull_request.head, None)

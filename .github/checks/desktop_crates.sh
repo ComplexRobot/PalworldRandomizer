@@ -11,6 +11,7 @@
 set -euo pipefail
 folder=$2
 compiled=$(< "$(dirname "$0")/CargoFolder.txt")
+lint_crates=$(< "$(dirname "$0")/LintCratesFolder.txt")
 native=.github/checks/real-app-tests/native
 manifests=$(git ls-tree HEAD PalworldRandomizer.Desktop/Cargo.{toml,lock} "$native"/Cargo.{toml,lock})
 name="desktop-crates-$ImageOS-$ImageVersion-$(git hash-object --stdin <<< "$manifests")"
@@ -19,6 +20,12 @@ archive="$crates/crates.tar.zst"
 
 pack() {
     mkdir -p "$crates"
+
+    # On the shared Mac, Clippy works in a copy of the crates, where it adds what it makes of them.
+    if [[ -d "$lint_crates/release" ]]; then
+        rsync -a --ignore-existing "$lint_crates/release/" "$compiled/release/"
+    fi
+
     tar -cP ~/.cargo/registry "$compiled" | zstd -T0 -q -f -o "$folder/new"
     mv "$folder/new" "$archive"
     ls -l "$crates"
@@ -30,7 +37,10 @@ download() {
     run=$(bash "$(dirname "$0")/artifact_run.sh" "$name")
 
     if [[ -n "$run" && ! -f "$archive" ]]; then
-        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$crates"
+        # The archive gets its place only when all of it is there, so that no later head takes a part for the whole.
+        rm -rf "$folder/part" "$crates"
+        gh run download "$run" --repo "$GITHUB_REPOSITORY" --name "$name" --dir "$folder/part"
+        mv "$folder/part" "$crates"
     fi
 
     if [[ ! -f "$archive" ]]; then

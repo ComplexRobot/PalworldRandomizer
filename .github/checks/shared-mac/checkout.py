@@ -29,6 +29,8 @@ def fetch_both(head: str, base: str, folder: Path) -> str:
     branch = f"refs/remotes/origin/{base}"
     folder.mkdir(parents=True)
     git(folder, "init", "--quiet")
+    # Else git packs the repo beside the tests, after the fetch or the merge.
+    git(folder, "config", "maintenance.auto", "false")
     git(folder, "remote", "add", "origin", f"https://github.com/{os.environ['GITHUB_REPOSITORY']}.git")
     fetch(folder, "origin", f"+refs/heads/{base}:{branch}", head)
     return branch

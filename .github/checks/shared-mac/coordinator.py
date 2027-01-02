@@ -19,6 +19,10 @@ from tests_state import TestsState
 # new Mac.
 LOOK_SECONDS = 45
 
+# The seconds between two questions whether a Mac handed a result over, for each head in test. Each question takes one
+# request, so these take at most 160 an hour, and none with three Macs or more.
+RESULT_SECONDS = 15
+
 # The seconds after the start of a request before the next one for the same head, longer than the start takes to appear
 # in GitHub's lists and shorter than the 15 minutes after which GitHub drops a request.
 ASK_SECONDS = 600
@@ -41,6 +45,9 @@ class Coordinator:
         self._machines: set[int] = set()
         self._ending: set[int] = set()
 
+        # The heads in test at the last look, as GitHub gave them.
+        self._tested: list[PullRequest] = []
+
     # Looks again and again until look returns that nothing is left to do, or until the end, in seconds since 1970. A
     # look that fails says nothing. Returns whether something may be left.
     def work(self, end: float) -> bool:
@@ -51,9 +58,33 @@ class Coordinator:
             except FAULTS as failure:
                 print_warning(f"A look at GitHub failed: {failure}")
 
-            time.sleep(LOOK_SECONDS)
+            self._pause()
 
         return True
+
+    # Waits LOOK_SECONDS for the next look, or until a Mac hands the result of a head over, so that its status does not
+    # wait for that look.
+    def _pause(self) -> None:
+        pause = RESULT_SECONDS * len(self._tested)
+        left = LOOK_SECONDS
+
+        while 0 < pause < left:
+            time.sleep(pause)
+            left -= pause
+
+            if self._has_result():
+                return
+
+        time.sleep(left)
+
+    # Whether a Mac handed the result of a head over that was in test at the last look. A question that fails says
+    # nothing.
+    def _has_result(self) -> bool:
+        try:
+            return any(self._hub.has_result(each) for each in self._tested)
+        except FAULTS as failure:
+            print_warning(f"GitHub did not say whether a result is there: {failure}")
+            return False
 
     # Takes what the Macs handed over, hands out the next heads, shows what changed and brings the requests for a Mac in
     # line. Returns whether a Mac works, a head waits for one or showed at the start that one tests it, or GitHub
@@ -65,6 +96,8 @@ class Coordinator:
         heads = {each.head: each for each in self._hub.pull_requests()}
         seen = Board(heads, self._history.below(set(heads)))
         board = self._hand_out(self._update(seen, macs, newest), macs)
+        self._tested = [each for head, each in seen.pull_requests.items() if each.status.mark is Mark.TESTING
+            and board.pull_requests[head].status == each.status]
         is_shown = self._show(seen, board)
         self._ask(board, newest)
         self._cancel(board, runs, newest)

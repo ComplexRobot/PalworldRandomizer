@@ -23,6 +23,9 @@ class CoordinatorHub(Protocol):
     # Whether the run ended.
     def has_ended(self, run: int) -> bool: ...
 
+    # Whether the Mac handed a result over for the head that it tests.
+    def has_result(self, pull_request: PullRequest) -> bool: ...
+
     # What the Mac handed over for the head that it tests, and whether it takes no further one, or None.
     def result(self, pull_request: PullRequest) -> tuple[Status, bool] | None: ...
 
