@@ -235,6 +235,8 @@ export class WindowMoves {
         await this.DragFast([left, top], [distance, distance]);
 
         try {
+            await this.HandOver(what, place);
+
             for (const way of [distance + 2 * Overshoot, distance + Overshoot]) {
                 const goal = Moved(place, [way, way]);
                 await this.MoveUntil(`${what}: the window at ${goal.join(", ")}`, [left + way, top + way], _dragLimit,
@@ -253,6 +255,19 @@ export class WindowMoves {
 
         await this.IsAt(what, Moved(place, [distance + Overshoot, distance + Overshoot]));
         return true;
+    }
+
+    /**
+     * Waits until the app handed the drag over, for which it moves the window from its place. The pointer could
+     * otherwise be beyond the quick steps by then, at a point to which Mutter would not bring the window back. On
+     * macOS the app hands the drag over at the press.
+     */
+    private async HandOver(what: string, place: WindowPlace): Promise<void> {
+        if (this._app.System.DragPause === 0) {
+            await this._app.Window(`${what}: the window away from ${place.join(", ")}`,
+                state => PlaceOf(state).join() !== place.join(), _dragLimit);
+            await this._app.Settled();
+        }
     }
 
     /** Whether the window is at the place, as exactly as the window manager moves it. */
