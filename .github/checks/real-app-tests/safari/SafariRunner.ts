@@ -14,7 +14,7 @@ import { SafariStage } from "./SafariStage.ts";
  */
 const _checkLimit = 60_000;
 
-/** The start of Safari, which every other check needs. Each first try and each try after a failure opens Safari. */
+/** The start of Safari, which every other check needs. Each of its tries and each try after a failure opens Safari. */
 const _start: ISafariCheck = {
     Name: "Safari opens and shows a page",
 
@@ -35,8 +35,8 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
     /** Takes what fails after a check or beside it. */
     private readonly _late: LateFailures;
 
-    /** Whether the next try has to open Safari. */
-    private _mustOpen = true;
+    /** Whether the last try failed, after which the next one opens Safari again. */
+    private _hasFailed = false;
 
     /** The tries of the start of Safari. */
     private readonly _starts = new TriesOfChecks([_start]);
@@ -86,6 +86,8 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
 
         if (this._starts.Results.every(({ Tries: tries }) => tries.at(-1) === null)) {
             await this.RunAll(checks, this._tries);
+            // An error of the start that came only during the checks can come again, so a check runs in the same try.
+            await this.RunAll([], this._starts, checks[0]);
         }
 
         console.log(`The checks and the start of Safari took ${String(Math.round(performance.now() - start))} ms.`);
@@ -96,8 +98,9 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
         this._isOver = true;
     }
 
-    /** Runs each of the checks, and then again those that failed. */
-    private async RunAll(checks: readonly ISafariCheck[], tries: TriesOfChecks<ISafariCheck>): Promise<void> {
+    /** Runs each of the checks, and then again those that failed, with the steps of the other check if given. */
+    private async RunAll(checks: readonly ISafariCheck[], tries: TriesOfChecks<ISafariCheck>,
+        other?: ISafariCheck): Promise<void> {
         for (const check of checks) {
             if (this._isOver) {
                 return;
@@ -107,23 +110,23 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
         }
 
         for (let failed = tries.ToRepeat; failed !== undefined && !this._isOver; failed = tries.ToRepeat) {
-            await this.Try(failed, tries);
+            await this.Try(failed, tries, other);
         }
     }
 
-    /** Runs the check once, and gives how often it loaded the app. */
-    private async Try(check: ISafariCheck, tries: TriesOfChecks<ISafariCheck>): Promise<number> {
+    /** Runs the check once, by the steps of the other one if given, and gives how often it loaded the app. */
+    private async Try(check: ISafariCheck, tries: TriesOfChecks<ISafariCheck>, other = check): Promise<number> {
         const attempt = tries.Begin(check);
         const start = performance.now();
         const { Link: link } = this._machine;
         const faultCount = link.Faults.length;
-        const stage = new SafariStage(this._machine, this._madeUpFiles, check.LoggedErrors);
+        const stage = new SafariStage(this._machine, this._madeUpFiles, other.LoggedErrors);
         const failure = await Within(_checkLimit, "the whole check", this._late.Follow(attempt, async () => {
-            if (this._mustOpen) {
+            if (this._hasFailed || check === _start) {
                 await this._machine.Renew();
             }
 
-            await check.Run(stage);
+            await other.Run(stage);
             await stage.Leave();
         })).then(() => null, (error: unknown) => InWords(error));
 
@@ -135,7 +138,7 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
             attempt.Fail(`The page told an error: ${fault}`);
         });
         stage.Close();
-        this._mustOpen = attempt.Outcome !== null;
+        this._hasFailed = attempt.Outcome !== null;
         this._repeatedInputs.push(...stage.RepeatedInputs.map(reason =>
             `${check.Name}: sent an input again. ${reason}`));
         attempt.End();

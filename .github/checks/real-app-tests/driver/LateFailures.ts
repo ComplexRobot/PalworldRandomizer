@@ -1,8 +1,12 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
+import { PrintError } from "../../test-report/PrintError.ts";
 import { AddToSummary } from "../../test-report/ReportPart.ts";
 import type { CheckTry } from "./CheckTry.ts";
 import { InWords } from "./InWords.ts";
+
+/** The heading for what fails after the report. */
+const _afterReport = "Failed after the report";
 
 /**
  * The failures that show only after a check ended or beside it, such as an error that the app logs late and a promise
@@ -79,7 +83,8 @@ export class LateFailures {
     /** Fails the part for what shows after its report, when no check can run again, and says so in the summary. */
     public AddAfterReport(failure: string): void {
         process.exitCode = 1;
-        AddToSummary(`#### Failed after the report\n\n- ${failure.replaceAll(/\s+/gu, " ")}`);
+        AddToSummary(`#### ${_afterReport}\n\n- ${failure.replaceAll(/\s+/gu, " ")}`);
+        PrintError(_afterReport, failure);
     }
 
     /**

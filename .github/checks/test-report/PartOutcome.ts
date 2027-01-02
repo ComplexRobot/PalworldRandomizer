@@ -1,6 +1,13 @@
+import { UnfinishedTry } from "./Deadline.ts";
 import type { ICheckResult } from "./ICheckResult.ts";
 import type { IPartReport } from "./IPartReport.ts";
 import { MostTries } from "./MostTries.ts";
+
+/** What stands for the tries of a check that did not get one. */
+const _noTry = "Did not run.";
+
+/** The most errors for the failed checks. GitHub shows ten of a step, and two can say only that the step failed. */
+const _mostErrors = 8;
 
 /** Whether the last try of the check passed. */
 function HasPassed(check: ICheckResult): boolean {
@@ -23,7 +30,7 @@ function DescribeCheck(check: ICheckResult): string {
         const text = failure ?? "Passed.";
         return `    Try ${String(index + 1)}:\n\n${text.replaceAll(/^/gm, "        ")}`;
     });
-    return [`- ${check.Name}`, ...tries.length === 0 ? ["    Did not run."] : tries].join("\n\n");
+    return [`- ${check.Name}`, ...tries.length === 0 ? [`    ${_noTry}`] : tries].join("\n\n");
 }
 
 /** The heading with the checks below it, or nothing without a check. */
@@ -54,6 +61,26 @@ export function DescribePart(report: IPartReport): string {
         ...DescribeChecks("Passed only on a later try", retried),
         ...DescribeNotes(report.Notes ?? []),
     ].join("\n\n");
+}
+
+/** Why the check failed: what its last try showed that came to its end, if any did. */
+function CauseOf({ Tries: tries }: ICheckResult): string {
+    return tries.findLast(failure => failure !== null && failure !== UnfinishedTry) ?? tries.at(-1) ?? _noTry;
+}
+
+/**
+ * The title and the text of an error for each failed check: its name and its cause. When too many checks failed, the
+ * last error names all that have none of their own.
+ */
+export function FailureErrors(report: IPartReport): readonly (readonly [title: string, text: string])[] {
+    const errors = FailedChecks(report).map(check => [check.Name, CauseOf(check)] as const);
+
+    if (errors.length <= _mostErrors) {
+        return errors;
+    }
+
+    const others = errors.slice(_mostErrors - 1).map(([name]) => name);
+    return [...errors.slice(0, _mostErrors - 1), [`${String(others.length)} more checks failed`, others.join("\n")]];
 }
 
 /** Why the part has to fail its job, with one entry for each reason, or none when it passed. */

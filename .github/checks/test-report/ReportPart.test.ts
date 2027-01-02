@@ -2,7 +2,7 @@ import Assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import Path from "node:path";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 import type { IPartReport } from "./IPartReport.ts";
 import { ReportPart } from "./ReportPart.ts";
 
@@ -15,10 +15,14 @@ const _passed: IPartReport = {
     RepeatedInputs: 0,
 };
 
-/** Reports the part, and gives the text in the summary with the message of the error, or null when none was thrown. */
+/**
+ * Reports the part, and gives the text in the summary with the message of the error, or null when none was thrown.
+ * Keeps the output from the log, in which GitHub would take the errors of the made-up checks for real ones.
+ */
 function Reported(report: IPartReport): readonly [string, string | null] {
     const folder = mkdtempSync(Path.join(tmpdir(), "test-report-"));
     const summary = Path.join(folder, "Summary.md");
+    const log = mock.method(console, "log", () => undefined);
 
     try {
         ReportPart(report, { GITHUB_STEP_SUMMARY: summary });
@@ -27,6 +31,7 @@ function Reported(report: IPartReport): readonly [string, string | null] {
         Assert.ok(error instanceof Error);
         return [readFileSync(summary, "utf8"), error.message];
     } finally {
+        log.mock.restore();
         rmSync(folder, { recursive: true });
     }
 }

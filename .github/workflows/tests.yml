@@ -245,6 +245,8 @@ jobs:
     permissions: &read
       actions: read
       contents: read
+    outputs: &publication
+      publication: ${{ steps.publication.outcome }}
     env: &windows-programs
       BASH_PROGRAM: *git-bash
       DESKTOP_PYTHON: python
@@ -263,26 +265,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
       # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
-      - name: Publish the desktop app and check its licenses
+      - name: Publish the desktop app
         shell: pwsh
         run: python -B .github/checks/system_checks.py $env:RUNNER_OS app
+      # Before the checks, so that the tests of the real app also run when one of these fails.
       - name: Upload the desktop app for its tests
-        uses: actions/upload-artifact@v7
+        id: publication
+        uses: ./.github/actions/upload-for-tests
         with:
           name: tested-desktop-app-${{ runner.os }}
           path: .publish/${{ runner.os }}
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
+      - name: Check the licenses of the desktop app and provide the app to compare the start with
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS app-checks
       # The pattern also takes the file base-app.commit, which names the commit of an app that an earlier run built.
       - name: Upload the app to compare the start with
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/upload-for-tests
         with:
           name: compared-desktop-app-${{ runner.os }}
           path: .build/base-app*
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
       # Here and not after the comparison, because the names hold the version of the image that built the apps.
       - name: Upload the desktop apps for later runs
         if: ${{ !cancelled() }}
@@ -298,6 +299,7 @@ jobs:
     timeout-minutes: 40
     name: Desktop app on Linux
     permissions: *read
+    outputs: *publication
     env: &linux-programs
       BASH_PROGRAM: bash
       DESKTOP_PYTHON: /usr/bin/python3
@@ -412,6 +414,9 @@ jobs:
   # Macs test the app for macOS.
   real-app-tests-windows:
     needs: [desktop-app-windows, native-part-windows]
+    if: >-
+      !cancelled() && needs.desktop-app-windows.outputs.publication == 'success' &&
+      needs.native-part-windows.result == 'success'
     runs-on: windows-latest
     timeout-minutes: 35
     name: Real app on Windows, ${{ matrix.part }}
@@ -446,6 +451,9 @@ jobs:
         run: node ".github/checks/real-app-tests/Run$env:RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
   real-app-tests-linux:
     needs: [desktop-app-linux, native-part-linux]
+    if: >-
+      !cancelled() && needs.desktop-app-linux.outputs.publication == 'success' &&
+      needs.native-part-linux.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 35
     name: Real app on Linux, ${{ matrix.part }}
@@ -458,8 +466,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     name: Browser app
-    outputs:
-      publication: ${{ steps.publication.outcome }}
+    outputs: *publication
     steps:
       - *checkout
       - &webassembly-tools
@@ -476,13 +483,10 @@ jobs:
         run: bash .github/checks/browser_publish.sh
       - name: Upload the browser publication
         id: publication
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/upload-for-tests
         with:
           name: browser-publication
           path: .publish/Browser
-          if-no-files-found: error
-          include-hidden-files: true
-          retention-days: 7
       - name: Licenses of everything in the browser app
         run: python3 -B .github/checks/notices.py browser
       - name: Licenses of everything in the browser app, failing cases
@@ -719,12 +723,10 @@ jobs:
       - name: Compile the native part
         run: bash .github/checks/real-app-tests/native_part.sh .build/native-part
       - name: Upload the native part for the tests
-        uses: actions/upload-artifact@v7
+        uses: ./.github/actions/upload-for-tests
         with:
           name: native-part-${{ runner.os }}
           path: .build/native-part
-          if-no-files-found: error
-          retention-days: 7
   native-part-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 20

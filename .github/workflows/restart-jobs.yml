@@ -1,4 +1,4 @@
-# Starts the jobs of a Tests run again that ended without a result because of their machine, as restart_jobs.py says.
+# Starts the jobs of a Tests run again that failed only because of their machine or an upload, as restart_jobs.py says.
 # GitHub starts this workflow at the end of each attempt of a run, also of one that it restarted itself, and takes this
 # file and the script from the default branch.
 name: Restart jobs

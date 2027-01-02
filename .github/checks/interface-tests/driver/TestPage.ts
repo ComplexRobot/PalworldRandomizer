@@ -10,6 +10,7 @@ import { OpenLimit } from "./OpenLimit.ts";
 import type { PageRequest } from "./PageRequest.ts";
 import { ReadReader } from "./ReadReader.ts";
 import { SendInput } from "./SendInput.ts";
+import { StepMark } from "./StepMark.ts";
 
 declare global {
     /** What the page and its driver offer each other. */
@@ -50,6 +51,9 @@ export class TestPage {
 
     /** The names of the tests that ran, the present one among them. */
     private readonly _tests: string[] = [];
+
+    /** The step that began last. */
+    private _step = "";
 
     /** Whether the page no longer answers. */
     private _isBroken = false;
@@ -117,6 +121,7 @@ export class TestPage {
     async Run({ Name: name, HasErrors: hasErrors }: ITestList, hasDetails: boolean): Promise<ITestEnd> {
         this.EndNotes();
         this._tests.push(name);
+        this._step = "before the first one";
         const { Failure: failure, HasError: hasError, ...end } = await Within("the test",
             this._page.evaluate(async ([test, isDetailed]) => {
                 if (window.PageTests === undefined) {
@@ -126,7 +131,7 @@ export class TestPage {
                 return window.PageTests.Run(test, isDetailed);
             }, [name, hasDetails] as const), _testLimit).catch((error: unknown): ITestEnd => {
             this._isBroken = true;
-            return { Failure: String(error), HasError: true, Starts: 1 };
+            return { Failure: `${String(error)}\n${StepMark}${this._step}`, HasError: true, Starts: 1 };
         });
         const notes = this._notes.splice(0).filter(note => !hasErrors || !note.startsWith(_consoleNote));
         const all = [...failure === null ? [] : [failure], ...notes];
@@ -198,9 +203,14 @@ export class TestPage {
         this._notes.push(note.slice(0, 600));
     }
 
-    /** Keeps an error or a warning of the console, unless a test made it up. */
+    /** Keeps the step that the page tells, and an error or a warning of the console, unless a test made it up. */
     private NoteConsole(message: ConsoleMessage): void {
         const text = message.text();
+
+        if (text.startsWith(StepMark)) {
+            this._step = text.slice(StepMark.length);
+            return;
+        }
 
         if (!this._isPictured && ["error", "warning"].includes(message.type())
             && !_allowedParts.some(part => text.includes(part))) {

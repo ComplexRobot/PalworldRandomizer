@@ -1,4 +1,4 @@
-import { Shortened } from "./Shortened.ts";
+import { Shortened } from "../../test-report/Shortened.ts";
 
 /** A step of a test that did not come about. */
 export class StepFailure extends Error {

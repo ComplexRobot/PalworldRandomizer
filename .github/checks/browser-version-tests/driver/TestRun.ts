@@ -7,6 +7,7 @@ import { BeforeDeadline } from "../../test-report/Deadline.ts";
 import { Details } from "../../test-report/Details.ts";
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import { MostTries } from "../../test-report/MostTries.ts";
+import { Shortened } from "../../test-report/Shortened.ts";
 import { HoldTimers } from "../page/HoldTimers.ts";
 import { NoteDotNet } from "../page/NoteDotNet.ts";
 import { NoteLoads } from "../page/NoteLoads.ts";
@@ -24,7 +25,6 @@ import type { IVersionTest } from "./IVersionTest.ts";
 import { Messages } from "./Messages.ts";
 import { Publication } from "./Publication.ts";
 import { Setup } from "./Setup.ts";
-import { Shortened } from "./Shortened.ts";
 import { StepFailure } from "./StepFailure.ts";
 import { Visit } from "./Visit.ts";
 
@@ -36,6 +36,12 @@ const _testLimit = 60_000;
 
 /** The milliseconds for what a failure tells of the page, which can stand still. */
 const _describeLimit = 20_000;
+
+/**
+ * The milliseconds for the error log of a page that failed. They and those for its picture fit into the ones above, so
+ * that the failure of a page that stands still names its last step.
+ */
+const _logLimit = 3_000;
 
 /** The milliseconds for a new profile, which can need a new browser, and for the page in it. */
 const _openLimit = 30_000;
@@ -231,7 +237,7 @@ export class TestRun {
         mkdirSync(this._parts.Pictures, { recursive: true });
         const picture = Path.join(this._parts.Pictures, `${name.replaceAll(/\W+/g, "-")}.png`);
         const saved = await visit.Page.screenshot({ path: picture }).then(() => Path.basename(picture), String);
-        const logged = await log.Text().catch(String);
+        const logged = await Within("the error log", log.Text(), _logLimit).catch(String);
         return [
             FailureText(error),
             `last step: ${visit.LastStep}`,

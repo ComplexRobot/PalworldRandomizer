@@ -4,6 +4,7 @@ import { MadeUpHost } from "../../made-up-host/MadeUpHost.ts";
 import type { MadeUpItem } from "../../made-up-host/MadeUpItem.ts";
 import { IsDesktop, type MadeUpSystem } from "../../made-up-host/MadeUpSystem.ts";
 import { Details } from "../../test-report/Details.ts";
+import { StepMark } from "../driver/StepMark.ts";
 import type { Clock } from "./Clock.ts";
 import type { IWorld } from "./IWorld.ts";
 import type { ListenerNotes } from "./ListenerNotes.ts";
@@ -135,7 +136,7 @@ export class TestApp extends User {
 
     /** The present step and the last inputs, for the text of a failure. */
     get Place(): string {
-        return `step: ${this._step}\nlast input: ${this.Arrived.Trail}`;
+        return `${StepMark}${this._step}\nlast input: ${this.Arrived.Trail}`;
     }
 
     /** Begins a new test, with its details if asked. Gives the list that takes the error log of each of its starts. */
@@ -149,7 +150,7 @@ export class TestApp extends User {
     /** Takes the app of the last test away, sets the world up and starts the app. */
     async Start(changes: Partial<IWorld>): Promise<void> {
         const world = { ..._usual, ...changes };
-        this._step = "the start of the app";
+        this.Enter("the start of the app");
         this._starts++;
         this.Clear();
         this._host = HostOf(world);
@@ -174,7 +175,7 @@ export class TestApp extends User {
 
     /** Does the act, and then waits until each look shows what is wanted. */
     async Step(name: string, act: (() => unknown) | null, ...sights: readonly Sight[]): Promise<void> {
-        this._step = name;
+        this.Enter(name);
         this.Arrived.Clear();
         await act?.();
 
@@ -190,7 +191,7 @@ export class TestApp extends User {
      */
     async Detail(name: string, act: (() => unknown) | null, ...sights: readonly Sight[]): Promise<void> {
         await this._details.Look(name, async () => {
-            this._step = name;
+            this.Enter(name);
             this.Arrived.Clear();
             await act?.();
         }, ...sights.map(([look, wanted]) => (milliseconds: number) => See(look, wanted, milliseconds)));
@@ -320,6 +321,12 @@ export class TestApp extends User {
     async Read(): Promise<readonly string[]> {
         const lines = await this.Ask({ Kind: "Reader" });
         return Array.isArray(lines) ? lines.map(String) : [];
+    }
+
+    /** Notes the step that begins, and tells it to the driver, which names it when the page stops answering. */
+    private Enter(step: string): void {
+        this._step = step;
+        console.debug(`${StepMark}${step}`);
     }
 
     /** Takes away what the last test left behind, and puts the elements of a fresh page in. */

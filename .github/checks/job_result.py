@@ -10,6 +10,9 @@ from restart_reason import RestartReason
 PREPARATION = "Prepare: "
 FIRST_STEP = "Set up job"
 
+# The start of the name of each step that only uploads files. A step that tests must not have such a name.
+UPLOAD = "Upload "
+
 # The conclusions of a job or a step. That of a job is CANCELED_END also when it got no machine or ran into its time
 # limit, and that of a step when it still ran at the end of its job, unless the machine was lost with it.
 FAILED_END = "failure"
@@ -59,12 +62,20 @@ class JobResult(NamedTuple):
 
         if self._ended_before_tests():
             return RestartReason.NO_TEST
-        return RestartReason.LOST_MACHINE if self._lost_machine(messages) and not self._has_failed_test() else None
+
+        if self._lost_machine(messages) and not self._has_failed_test():
+            return RestartReason.LOST_MACHINE
+        return RestartReason.NO_UPLOAD if self._has_failed_only_at_uploads() else None
 
     # Whether the first step that failed is a preparation and no test came before it.
     def _ended_before_tests(self):
         before = [*itertools.takewhile(lambda step: step.conclusion not in FAILURES, self.steps)]
         return len(before) < len(self.steps) and all(step.is_preparation() for step in self.steps[:len(before) + 1])
+
+    # Whether a step failed and each one that did only uploads files.
+    def _has_failed_only_at_uploads(self):
+        failed = [step for step in self.steps if step.conclusion in FAILURES]
+        return bool(failed) and all(step.name.startswith(UPLOAD) for step in failed)
 
     # Whether the job lost its machine. Of a machine that died, GitHub can say only that the job ran into its time
     # limit, and then it lists no step. When a machine shuts down, its runner cancels the step that runs, and the job

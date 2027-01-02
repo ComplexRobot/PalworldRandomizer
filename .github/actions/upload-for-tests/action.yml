@@ -1,0 +1,40 @@
+name: Upload files for the tests
+description: >-
+  Uploads files that later jobs of the run test or test with. Tries a failed upload once more after a minute, in which a
+  fault of GitHub or the network can end. When that fails too, restart_jobs.py starts the job again, if the name of
+  the step that uses this action starts with "Upload ".
+inputs:
+  name:
+    description: The name of the artifact
+    required: true
+  path:
+    description: The files
+    required: true
+runs:
+  using: composite
+  steps:
+    - name: Upload the files
+      id: upload
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        include-hidden-files: true
+        retention-days: 7
+    - name: Wait before the second try
+      if: steps.upload.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+    # The first try can leave an artifact of the name behind.
+    - name: Upload the files again
+      if: steps.upload.outcome == 'failure'
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.name }}
+        path: ${{ inputs.path }}
+        if-no-files-found: error
+        include-hidden-files: true
+        overwrite: true
+        retention-days: 7
