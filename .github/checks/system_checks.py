@@ -1,22 +1,23 @@
-# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <desktop, platform, built or
-# generated-files>
-# Runs the steps of the part that belong to the system, one after the other: desktop publishes and lints the desktop
-# app, asks its host the questions of host-questions, compares its start with that of an app of the base branch, and on
-# macOS runs the tests of the real app, which are jobs of their own in tests.yml on Windows and Linux. platform runs
-# the tests of the shared Python code. tests.yml runs both parts on Windows and Linux, and mac-tests.yml on macOS.
-# built starts the desktop app from the folder of a build in Debug, as Visual Studio does, in the job build of
-# tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of its own. They belong to
-# desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs the ones before it runs
-# only while none failed, and every other step runs in any case. Prints each step's output in a group of its own, notes
-# the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download as unavailable, and
-# exits 1 when a step failed.
+# Usage: python -B .github/checks/system_checks.py <Windows, Linux or macOS> <app, host, start, desktop, platform, built
+# or generated-files>
+# Runs the steps of the part that belong to the system, one after the other. Three parts test the desktop app on Windows
+# and Linux, each in a job of its own of tests.yml: app publishes it and provides the app of the base branch, host lints
+# the Rust code and asks the host the questions of host-questions, and start compares the start of both apps. On macOS,
+# desktop holds the steps of all three and the tests of the real app, which are jobs of their own in tests.yml on the
+# other systems. platform runs the tests of the shared Python code, on Windows and Linux in tests.yml. mac-tests.yml
+# runs desktop and platform on macOS. built starts the desktop app from the folder of a build in Debug, as Visual Studio
+# does, in the job build of tests.yml. generated-files runs the C# tests of the generated files on Windows, in a job of
+# its own. They belong to desktop on macOS, and the job csharp-tests of tests.yml runs them on Linux. A step that needs
+# the ones before it runs only while none failed, and every other step runs in any case. Prints each step's output in a
+# group of its own, notes the start and the end of each in the file system-checks.txt of RUNNER_TEMP, a failed download
+# as unavailable, and exits 1 when a step failed.
 # BASH_PROGRAM is the Bash that runs the scripts, by default the first on the PATH, and DESKTOP_PYTHON the Python with
 # the packages of the system, by default python3.
 import os
 import subprocess
 import sys
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 from string import Template
 
@@ -29,6 +30,9 @@ WINDOWS = "Windows"
 LINUX = "Linux"
 MACOS = "macOS"
 SYSTEMS = (WINDOWS, LINUX, MACOS)
+APP = "app"
+HOST = "host"
+START = "start"
 DESKTOP = "desktop"
 PLATFORM = "platform"
 BUILT = "built"
@@ -38,7 +42,12 @@ PLATFORM_TESTS = f"{CHECKS}/platform-tests"
 REAL_APP_TESTS = f"{CHECKS}/real-app-tests"
 BUILD = Path(".build").resolve().as_posix()
 RUST_TARGET = Path(__file__).with_name("CargoFolder.txt").read_text(encoding=ENCODING)
+
+# The setting of Cargo that leaves the crate of the host unoptimized, to shorten its link step.
+UNOPTIMIZED_HOST = Path(__file__).with_name("UnoptimizedHost.txt").read_text(encoding=ENCODING)
+
 PUBLISH = "Publish"
+UNOPTIMIZED_PUBLISH = "Publish with an unoptimized host"
 ASKING_APP = "Build the app that asks its host"
 NATIVE_PART = "Compile the native part of the tests of the real app"
 READY_MAC = "Get the Mac ready for the tests of the real app"
@@ -49,7 +58,7 @@ PYTHON = os.environ.get("DESKTOP_PYTHON", "python3")
 # The window manager of linux_session.sh, under which the app asks its host and its start is compared.
 XFWM4 = "xfwm4"
 
-# Turns the lint of the TypeScript files off, because the job build of tests.yml lints them.
+# Turns the lint of the TypeScript files off, because the job typescript-lint of tests.yml lints them.
 NO_LINT = {"LintScripts": "false"}
 
 # The classes of C# tests of the generated files, whose result depends on the system, because each system has its own
@@ -84,12 +93,28 @@ class Step:
     minutes: float | None = None
 
 
-# The steps that publish the app for the system with the given name and check its licenses, and the cases of that check.
+# The steps in the part, for which tests.yml has a job of its own on Windows and Linux. One Mac runs all of them, so on
+# macOS they stay in DESKTOP.
+def in_part(part: str, system: str, chosen: list[Step]) -> list[Step]:
+    return chosen if system == MACOS else [replace(step, part=part) for step in chosen]
+
+
+# The steps that publish the app for the system with the given name and check its licenses.
 def publish_steps(system: str) -> list[Step]:
     return [
         Step(PUBLISH, [BASH, f"{CHECKS}/desktop_publish.sh", system], needs_all=True, environment=NO_LINT),
         Step("Licenses of everything in the desktop app",
             [PYTHON, "-B", f"{CHECKS}/notices.py", DESKTOP], needs_all=True),
+    ]
+
+
+# The steps that publish the app with a host that Cargo does not optimize, which differs in nothing else, and that run
+# the cases of the check of the licenses on it. On macOS, the published app stands in for it.
+def unoptimized_steps(system: str) -> list[Step]:
+    return [
+        Step(UNOPTIMIZED_PUBLISH, ["dotnet", "publish", "PalworldRandomizer.Desktop", f"-p:PublishProfile={system}",
+            f"-p:CargoOptions=--release --locked --config {UNOPTIMIZED_HOST}"], systems=(WINDOWS, LINUX),
+            environment=NO_LINT),
         Step("Licenses of everything in the desktop app, failing cases",
             [BASH, f"{CHECKS}/notices_cases.sh", DESKTOP, PYTHON], systems=(LINUX,), needs_all=True),
     ]
@@ -110,6 +135,12 @@ def rust_steps(packages: dict[str, str]) -> list[Step]:
 # became of the other steps. clean_mac.py does neither, and a test that was killed cannot.
 def release_step(name: str) -> Step:
     return Step(name, [BASH, f"{REAL_APP_TESTS}/mac_release.sh"], systems=(MACOS,))
+
+
+# The step that provides the app of the base branch for the system with the given name.
+def base_step(system: str) -> Step:
+    return Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
+        needs_all=True, environment=NO_LINT)
 
 
 # The steps that get a Mac ready for the steps that start the app in the folder.
@@ -133,12 +164,12 @@ def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) ->
     ]
 
 
-# The steps that ask the host of the app and the made-up host of the interface tests the same questions, with the
-# variable of the folder of .NET.
-def question_steps(runtime: dict[str, str]) -> list[Step]:
+# The steps that ask the host of the app and the made-up host of the interface tests the same questions, after the step
+# with the name that published the app, with the variable of the folder of .NET.
+def question_steps(publish: str, runtime: dict[str, str]) -> list[Step]:
     questions = f"{CHECKS}/host-questions"
     return [
-        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=PUBLISH, minutes=10),
+        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts"], needs=publish, minutes=10),
         Step("Host questions", ["node", f"{questions}/RunQuestions.ts", DESKTOP, PYTHON], needs=ASKING_APP,
             session=XFWM4, environment=runtime, minutes=10),
     ]
@@ -194,17 +225,20 @@ def steps(system: str) -> list[Step]:
     # The folder in which the app finds .NET on a Mac of GitHub.
     runtime = {"DOTNET_ROOT": str(Path.home() / ".dotnet")} if system == MACOS else {}
     return [
+        # tests.yml installs them before the parts that need them.
         Step("Install SciPy, psutil and Tree-sitter from PyPI",
-            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], needs_all=True, is_download=True,
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], systems=(MACOS,), needs_all=True, is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]}),
-        *publish_steps(system),
-        *rust_steps(packages),
-        Step(PROVIDE_BASE, [BASH, f"{CHECKS}/desktop_publish_base.sh", system, ".build/base", BASE_APP],
-            needs_all=True, environment=NO_LINT),
+        *in_part(APP, system, publish_steps(system)),
+        *in_part(HOST, system, unoptimized_steps(system)),
+        *in_part(HOST, system, rust_steps(packages)),
+        *in_part(APP, system, [base_step(system)]),
         *ready_mac_steps(app_folder, native_part),
-        *question_steps(runtime),
+        *in_part(HOST, system, question_steps(PUBLISH if system == MACOS else UNOPTIMIZED_PUBLISH, runtime)),
         *mac_app_steps(app_folder, native_part, runtime),
-        *speed_steps(app, packages, runtime),
+        # The part start gets the app of the base branch from the job that ran the part app.
+        *([] if system == MACOS else in_part(START, system, [base_step(system)])),
+        *in_part(START, system, speed_steps(app, packages, runtime)),
         *built_steps(packages),
         *generated_file_steps(),
         *platform_steps(),

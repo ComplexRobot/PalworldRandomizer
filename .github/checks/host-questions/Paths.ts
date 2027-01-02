@@ -14,6 +14,9 @@ export const HostFolder = Path.join(_repo, "PalworldRandomizer.Desktop");
 export const CargoFolder =
     Path.join(_repo, readFileSync(Path.join(import.meta.dirname, "../CargoFolder.txt"), "utf8").trim());
 
+/** The setting of Cargo that leaves the crate of the host unoptimized. */
+export const UnoptimizedHost = readFileSync(Path.join(import.meta.dirname, "../UnoptimizedHost.txt"), "utf8").trim();
+
 /** The script that writes the made-up game files into a folder. */
 export const GameFileScript = Path.join(import.meta.dirname, "../made_up_game_files.py");
 

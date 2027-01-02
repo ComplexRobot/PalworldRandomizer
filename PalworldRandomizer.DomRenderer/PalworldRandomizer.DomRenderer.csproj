@@ -117,8 +117,8 @@
 
     <!--
         Lints the scripts. It has a stamp of its own, so that a build lints what a start of Visual Studio only compiled.
-        The publishes of the test workflows set LintScripts to false, because the build of the solution lints the same
-        files.
+        The other builds and the publishes of the test workflows set LintScripts to false, because the job
+        typescript-lint lints the same files.
     -->
     <Target Name="LintScripts" Condition=" '$(DesignTimeBuild)' != 'true' and '$(LintScripts)' == 'true' "
         BeforeTargets="CoreCompile" DependsOnTargets="CheckScripts"

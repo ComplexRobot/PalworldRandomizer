@@ -59,6 +59,9 @@ jobs:
   build:
     runs-on: windows-latest
     timeout-minutes: 40
+    env:
+      # The job typescript-lint lints the same files, which takes two to three minutes.
+      LintScripts: "false"
     steps:
       - &checkout
         name: "Prepare: check out the change"
@@ -136,6 +139,17 @@ jobs:
         if: ${{ !cancelled() }}
         shell: pwsh
         run: python -B .github/checks/typescript_summaries_cases.py
+  # Builds the renderer as the build of the solution does, which compiles and lints its TypeScript.
+  typescript-lint:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    name: TypeScript lint
+    steps:
+      - *checkout
+      - *npm-packages
+      - name: Compiler and lint of the TypeScript of the app
+        shell: pwsh
+        run: dotnet build PalworldRandomizer.DomRenderer -c Debug -tl:off -v:minimal
   # The tests need a page and no real system: a made-up host stands in for it, and the tests hold the clock.
   interface-tests:
     runs-on: ubuntu-latest
@@ -207,48 +221,36 @@ jobs:
         env:
           BASH_PROGRAM: ${{ matrix.bash }}
   # Each system has jobs of its own instead of a matrix, because a job that needs a matrix waits for all of its systems.
-  desktop-start-windows:
+  # The tests of the real app wait for this job, so the Rust lint, the questions to the host and the comparison of the
+  # start run in other jobs.
+  desktop-app-windows:
     runs-on: windows-latest
     timeout-minutes: 40
-    name: Desktop start on Windows
+    name: Desktop app on Windows
     permissions: &read
       actions: read
       contents: read
-    env:
+    env: &windows-programs
       BASH_PROGRAM: *git-bash
       DESKTOP_PYTHON: python
-    steps: &desktop-start
+    steps: &desktop-app
       - &checkout-with-base
         name: "Prepare: check out the change with its base commit"
         timeout-minutes: 5
         uses: actions/checkout@v7
         with:
           fetch-depth: 2
-      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK"
+      - name: "Prepare: download what the publish needs"
+        id: downloads
         timeout-minutes: *linux-packages-minutes
-        if: runner.os == 'Linux'
-        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt $LINUX_PACKAGES
-        env:
-          LINUX_PACKAGES: libwebkit2gtk-4.1-dev python3-venv
-      - name: "Prepare: download the crates that an earlier run compiled"
-        id: crates
-        continue-on-error: true
-        timeout-minutes: 5
-        run: bash .github/checks/desktop_crates.sh download .build/crates
-        env:
-          GH_TOKEN: ${{ github.token }}
-      - name: "Prepare: download the app of the base commit or an earlier one"
-        id: base-app
-        continue-on-error: true
-        timeout-minutes: 5
-        run: bash .github/checks/base_app_download.sh desktop-app .build/base-app
+        run: bash .github/checks/desktop_downloads.sh
         env: &token
           GH_TOKEN: ${{ github.token }}
       # system_checks.py holds the steps, which the Mac runs too.
       # It starts from PowerShell, because a script in Git Bash can end in success before its first line ran.
-      - name: Publish and lint the desktop app, ask its host and compare its start
+      - name: Publish the desktop app and check its licenses
         shell: pwsh
-        run: python -B .github/checks/system_checks.py $env:RUNNER_OS desktop
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS app
       - name: Upload the desktop app for its tests
         uses: actions/upload-artifact@v7
         with:
@@ -257,15 +259,63 @@ jobs:
           if-no-files-found: error
           include-hidden-files: true
           retention-days: 7
+      # The pattern also takes the file base-app.commit, which names the commit of an app that an earlier run built.
+      - name: Upload the app to compare the start with
+        uses: actions/upload-artifact@v7
+        with:
+          name: compared-desktop-app-${{ runner.os }}
+          path: .build/base-app*
+          if-no-files-found: error
+          include-hidden-files: true
+          retention-days: 7
+      # Here and not after the comparison, because the names hold the version of the image that built the apps.
       - name: Upload the desktop apps for later runs
         if: ${{ !cancelled() }}
         continue-on-error: true
         uses: ./.github/actions/compared-apps
         with:
-          app: ${{ job.status == 'success' && steps.base-app.outputs.app || '' }}
+          app: ${{ job.status == 'success' && steps.downloads.outputs.app || '' }}
           app-folder: .publish/${{ runner.os }}
-          base: ${{ steps.base-app.outputs.found != 'yes' && steps.base-app.outputs.base || '' }}
+          base: ${{ steps.downloads.outputs.found != 'yes' && steps.downloads.outputs.base || '' }}
           base-folder: .build/base-app
+  desktop-app-linux:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    name: Desktop app on Linux
+    permissions: *read
+    env: &linux-programs
+      BASH_PROGRAM: bash
+      DESKTOP_PYTHON: /usr/bin/python3
+    steps: *desktop-app
+  # Builds a host of its own, which Cargo does not optimize, so that its steps do not wait for the published app.
+  desktop-host-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    name: Rust lint and host questions on Windows
+    permissions: *read
+    env: *windows-programs
+    steps: &desktop-host
+      - *checkout
+      - name: "Prepare: install the Linux desktop tools and the build tools of WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-dev python3-venv
+      - &desktop-packages
+        name: "Prepare: install SciPy, psutil and Tree-sitter from PyPI"
+        timeout-minutes: 5
+        run: bash .github/checks/desktop_packages.sh "$DESKTOP_PYTHON"
+        env:
+          PACKAGES: .build/python-packages
+          PIP_VENV: .build/pip
+      - name: "Prepare: download the crates that an earlier run compiled"
+        id: crates
+        continue-on-error: true
+        timeout-minutes: 5
+        run: bash .github/checks/desktop_crates.sh download .build/crates
+        env: *token
+      - name: Lint the Rust code of the desktop app and ask its host
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS host
       # Only after every step passed, so that the crates hold what Clippy made too.
       - name: Pack the crates for later runs
         if: steps.crates.outputs.crates-found != 'yes'
@@ -282,35 +332,75 @@ jobs:
           include-hidden-files: true
           compression-level: 0
           retention-days: 7
-      - name: Upload the logs of the desktop sessions
+      - &desktop-sessions
+        name: Upload the logs of the desktop sessions
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         continue-on-error: true
         uses: actions/upload-artifact@v7
         with:
-          name: desktop-sessions
+          name: desktop-sessions-${{ github.job }}
           path: ${{ runner.temp }}/linux-session.*/*.txt
           if-no-files-found: ignore
           retention-days: 7
-  desktop-start-linux:
+  desktop-host-linux:
     runs-on: ubuntu-latest
     timeout-minutes: 40
-    name: Desktop start on Linux
+    name: Rust lint and host questions on Linux
     permissions: *read
-    env:
-      BASH_PROGRAM: bash
-      DESKTOP_PYTHON: /usr/bin/python3
+    env: *linux-programs
+    steps: *desktop-host
+  # Both apps come from the job that published the tested one, so that this machine can have another image.
+  desktop-start-windows:
+    needs: desktop-app-windows
+    runs-on: windows-latest
+    timeout-minutes: 30
+    name: Desktop start on Windows
+    env: *windows-programs
+    steps: &desktop-start
+      - *checkout-with-base
+      - name: "Prepare: install the Linux desktop tools and WebKitGTK"
+        timeout-minutes: *linux-packages-minutes
+        if: runner.os == 'Linux'
+        run: bash .github/checks/linux_packages.sh /etc/apt/apt-mirrors.txt libwebkit2gtk-4.1-0 python3-venv
+      - *desktop-packages
+      - name: "Prepare: download the desktop app"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: tested-desktop-app-${{ runner.os }}
+          path: .publish/${{ runner.os }}
+      - name: "Prepare: download the app to compare the start with"
+        timeout-minutes: 5
+        uses: actions/download-artifact@v8
+        with:
+          name: compared-desktop-app-${{ runner.os }}
+          path: .build
+      # An artifact of GitHub loses the right to run.
+      - name: "Prepare: let both apps run"
+        timeout-minutes: 5
+        run: chmod +x ".publish/$RUNNER_OS"/* .build/base-app/*
+      - name: Compare the start of the desktop app
+        shell: pwsh
+        run: python -B .github/checks/system_checks.py $env:RUNNER_OS start
+      - *desktop-sessions
+  desktop-start-linux:
+    needs: desktop-app-linux
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    name: Desktop start on Linux
+    env: *linux-programs
     steps: *desktop-start
   # The tests of a job take about a minute on a new machine, so that a part that grows gets a job of its own. The shared
   # Macs test the app for macOS.
   real-app-tests-windows:
-    needs: [desktop-start-windows, native-part-windows]
+    needs: [desktop-app-windows, native-part-windows]
     runs-on: windows-latest
     timeout-minutes: 35
     name: Real app on Windows, ${{ matrix.part }}
     strategy:
       fail-fast: false
       matrix:
-        part: [window, system, files, dotnet]
+        part: [window, system, files, dotnet, start]
     steps: &real-app-tests
       - *checkout
       - name: "Prepare: download the desktop app"
@@ -337,7 +427,7 @@ jobs:
         shell: pwsh
         run: node ".github/checks/real-app-tests/Run$env:RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
   real-app-tests-linux:
-    needs: [desktop-start-linux, native-part-linux]
+    needs: [desktop-app-linux, native-part-linux]
     runs-on: ubuntu-latest
     timeout-minutes: 35
     name: Real app on Linux, ${{ matrix.part }}
@@ -761,47 +851,34 @@ jobs:
       - name: Abbreviations passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/abbreviations_cases.sh
-  linux-packages:
+  # Short checks share a machine, because GitHub gives the account only about 40 at once. Each one is a step of its own,
+  # which also runs after another one failed, and the cases undo their changes.
+  package-checks:
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    name: Linux package download
+    name: Known faults, npm licenses and Linux package download
     steps:
       - *checkout
       - name: Linux package download
         run: bash .github/checks/linux_packages_cases.sh
-  npm-faults:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    name: Known faults of the npm packages
-    steps:
-      - *checkout
       - name: Known faults of the npm packages
+        if: ${{ !cancelled() }}
         run: bash .github/checks/npm_faults.sh
       - name: Known faults of the npm packages passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/npm_faults_cases.sh
-  nuget-faults:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    name: Known faults of the NuGet packages
-    steps:
-      - *checkout
-      - name: Known faults of the NuGet packages
-        run: bash .github/checks/nuget_faults.sh
-      - name: Known faults of the NuGet packages passing and failing cases
-        if: ${{ !cancelled() }}
-        run: bash .github/checks/nuget_faults_cases.sh
-  npm-licenses:
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    name: Licenses of the npm packages
-    steps:
-      - *checkout
       - name: Licenses of the npm packages
+        if: ${{ !cancelled() }}
         run: bash .github/checks/npm_licenses.sh
       - name: Licenses of the npm packages passing and failing cases
         if: ${{ !cancelled() }}
         run: bash .github/checks/npm_licenses_cases.sh
+      - name: Known faults of the NuGet packages
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/nuget_faults.sh
+      - name: Known faults of the NuGet packages passing and failing cases
+        if: ${{ !cancelled() }}
+        run: bash .github/checks/nuget_faults_cases.sh
   nuget-licenses:
     runs-on: ubuntu-latest
     timeout-minutes: 20

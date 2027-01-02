@@ -5,11 +5,11 @@
 - Run no tests locally. The checks run on the pull request from `.github/workflows/tests.yml`, those in Safari on an
     Intel Mac included, and those of the desktop app on macOS from `.github/workflows/mac-tests.yml`. Each check's
     script is in `.github/checks/`, and new checks go there. A step with more than one line of script gets its own file.
-- A test is for something that a user must be able to do. A small fault gets an issue instead of a test.
-- Test new behavior in a test of the logic: a `*.test.ts` or `*.test.tsx` file beside the code in
-    `PalworldRandomizer.DomRenderer`, `.github/checks/csharp-tests/`, or `.github/checks/rust-tests/`. A test in a
-    browser or in the real app needs a comment that says why a test of the logic cannot show the fault. The tests of the
-    interface in Chromium, Firefox and WebKit are in `.github/checks/interface-tests/`, and those of the browser app
+- Add a test only to catch a bug that would get `severity: high` or worse.
+- Write a new test as a test of the logic, in `.github/checks/csharp-tests/`, in `.github/checks/rust-tests/`, or in a
+    `*.test.ts` or `*.test.tsx` file beside the code in `PalworldRandomizer.DomRenderer`. A test in a browser or in the
+    real app needs a comment that says why a test of the logic cannot show the fault. The tests of the interface in
+    Chromium, Firefox and WebKit are in `.github/checks/interface-tests/`, and those of the browser app
     in the same engines in `.github/checks/browser-version-tests/`. Those of the real app and in Safari are in
     `.github/checks/real-app-tests/`. A test of what a host answers to the interface is a question in
     `.github/checks/host-questions/`, which the real hosts and the made-up one in `.github/checks/made-up-host/` get.
@@ -21,9 +21,7 @@
 - Reference an issue as `Part of #N.`, with no closing keyword.
 - Give each bug and each feature request that you file one `priority:` label, by the descriptions of the labels. An
     issue about tests or coding standards is always `priority: urgent`.
-- Give each bug one `severity:` label as well, or `internal` in its place. The main jobs that the descriptions name are
-    loading game files, choosing settings, running the randomizer, and saving or restoring its files. Between two
-    severities, take the higher one.
+- Give each bug one `severity:` label as well, or `internal` in its place. Between two severities, take the higher one.
 - Work on open bugs and feature requests in the order of their priority. Leave a priority that the owner chose as it is.
 - Before writing code, read `CODING_STANDARDS.md`.
 - A comment states only what the code does or why it does it. Read the code before writing it.

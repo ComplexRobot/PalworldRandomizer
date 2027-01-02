@@ -1,4 +1,4 @@
-// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, system, files or dotnet>
+// Usage: node RunWindows.ts <folder of the app> <folder that tools.sh filled> <window, system, files, dotnet or start>
 // Runs a part of the checks of the real app on Windows, and fails when one of them fails each time. All parts together
 // would take a new machine of GitHub longer than the 60 seconds that a job may take.
 import Path from "node:path";
@@ -11,16 +11,24 @@ import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
 import { WindowsChecks } from "./checks/WindowsChecks.ts";
+import { GetsInput } from "./driver/GetsInput.ts";
 import type { ICheck } from "./driver/ICheck.ts";
 import { RunPart } from "./driver/RunPart.ts";
 import { WindowsMachine } from "./windows/WindowsMachine.ts";
+
+/**
+ * The checks of .NET, the settings, the start and the page. Those with input run one after the other. Those without
+ * input run side by side, except for the kind Alone. So those with input are one part, and the others are another.
+ */
+const _startChecks: readonly ICheck[] = [...DotNetChecks, ...SettingsChecks, ...StartChecks, ...PageChecks];
 
 /** The checks of each part. */
 const _parts: ReadonlyMap<string, readonly ICheck[]> = new Map([
     ["window", [...ArchiveChecks, ...WindowChecks]],
     ["system", WindowsChecks],
     ["files", [...RecoveryChecks, ...FileChecks]],
-    ["dotnet", [...DotNetChecks, ...SettingsChecks, ...StartChecks, ...PageChecks]],
+    ["dotnet", _startChecks.filter(check => !GetsInput(check))],
+    ["start", _startChecks.filter(GetsInput)],
 ]);
 
 /** Runs the checks of the part with the native tools. */

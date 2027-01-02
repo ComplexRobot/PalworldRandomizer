@@ -13,6 +13,7 @@ import { LongChecks, RecoveryChecks } from "./checks/RecoveryChecks.ts";
 import { SettingsChecks } from "./checks/SettingsChecks.ts";
 import { StartChecks } from "./checks/StartChecks.ts";
 import { WindowChecks } from "./checks/WindowChecks.ts";
+import { GetsInput } from "./driver/GetsInput.ts";
 import type { ICheck } from "./driver/ICheck.ts";
 import { RunPart } from "./driver/RunPart.ts";
 import { LinuxMachine } from "./linux/LinuxMachine.ts";
@@ -22,20 +23,15 @@ import type { WindowManager } from "./linux/WindowManager.ts";
 const _checks: readonly ICheck[] = [...RecoveryChecks, ...StartChecks, ...WindowChecks, ...PageChecks, ...FileChecks,
     ...LinuxChecks];
 
-/** Whether the check gets input, which a window manager can change. */
-function HasInput(check: ICheck): boolean {
-    return check.Kind !== "Apart";
-}
-
 /**
- * The checks of each part, with its window manager. Both window managers run every check that gets input. The others
- * run once.
+ * The checks of each part, with its window manager. Both window managers run every check that gets input, because they
+ * can change it. The others run once.
  */
 const _parts: ReadonlyMap<string, Readonly<{ Manager: WindowManager; Checks: readonly ICheck[] }>> = new Map([
-    ["xfwm4", { Manager: "xfwm4", Checks: [..._checks, ...SettingsChecks.filter(HasInput)] }],
-    ["Mutter", { Manager: "Mutter", Checks: [..._checks, ...SettingsChecks].filter(HasInput) }],
+    ["xfwm4", { Manager: "xfwm4", Checks: [..._checks, ...SettingsChecks.filter(GetsInput)] }],
+    ["Mutter", { Manager: "Mutter", Checks: [..._checks, ...SettingsChecks].filter(GetsInput) }],
     ["dotnet", { Manager: "xfwm4", Checks: [...LongChecks, ...DotNetChecks,
-        ...SettingsChecks.filter(check => !HasInput(check))] }],
+        ...SettingsChecks.filter(check => !GetsInput(check))] }],
 ]);
 
 /** Runs the checks of the part with the native tools. */

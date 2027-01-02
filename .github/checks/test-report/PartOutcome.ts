@@ -62,7 +62,7 @@ export function PartProblems(report: IPartReport): readonly string[] {
     const failed = FailedChecks(report).map(check => check.Name);
     const tooOften = checks.filter(check => check.Tries.length > MostTries).map(check => check.Name);
     const tooManyStarts = `The part started ${String(starts)} pages or apps, and its limit is ${String(limit)}. `
-        + "Test the new behavior without a page, or in a check that has one.";
+        + "Write the new test without a page, or put it into a check that has one.";
     return [
         ...checks.length === 0 ? ["No check ran."] : [],
         ...failed.length === 0 ? [] : [`These checks failed: ${failed.join("; ")}.`],

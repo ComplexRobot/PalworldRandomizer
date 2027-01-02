@@ -1,4 +1,4 @@
-# Usage: bash .github/checks/linux_packages_cases.sh, in the Linux package download job of tests.yml.
+# Usage: bash .github/checks/linux_packages_cases.sh, in the job package-checks of tests.yml.
 # Runs linux_packages.sh once for each case below on a list of three mirrors, with a sudo, a timeout and an apt-get of
 # the cases' own. That timeout ends a download from a mirror that the case names as slow, as the real one ends it after
 # its seconds. Prints each run's log and each case that did not end as it must, and exits 1 when there was one.

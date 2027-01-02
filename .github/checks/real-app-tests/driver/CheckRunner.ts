@@ -1,5 +1,6 @@
 import type { ICheckResult } from "../../test-report/ICheckResult.ts";
 import type { CheckTry } from "./CheckTry.ts";
+import { GetsInput } from "./GetsInput.ts";
 import type { ICheck } from "./ICheck.ts";
 import type { IMachine } from "./IMachine.ts";
 import { InWords } from "./InWords.ts";
@@ -14,9 +15,6 @@ const _checkLimit = 90_000;
 
 /** How many checks without input run at once. */
 const _togetherCount = 4;
-
-/** The kinds of checks whose apps get no input. */
-const _kindsWithoutInput: readonly ICheck["Kind"][] = ["Apart", "Alone"];
 
 /** Runs the checks on a machine. A check that failed runs again alone, from new starts of the app. */
 export class CheckRunner {
@@ -73,7 +71,7 @@ export class CheckRunner {
         const start = performance.now();
         this._tries = new TriesOfChecks(checks);
         const apart = checks.filter(check => check.Kind === "Apart");
-        const withInput = checks.filter(check => !_kindsWithoutInput.includes(check.Kind));
+        const withInput = checks.filter(GetsInput);
 
         if (this._machine.HidesApps) {
             await Promise.all([this.RunTogether(apart), this.RunInTurn(withInput)]);
@@ -135,8 +133,8 @@ export class CheckRunner {
      */
     private async RunAlone(check: ICheck): Promise<void> {
         const shared = this.NewShared();
-        const stage = _kindsWithoutInput.includes(check.Kind) ? new Stage(this._machine, this._madeUpFiles, true)
-            : new Stage(this._machine, this._madeUpFiles, false, shared);
+        const stage = GetsInput(check) ? new Stage(this._machine, this._madeUpFiles, false, shared)
+            : new Stage(this._machine, this._madeUpFiles, true);
         const attempt = await this.Try(check, stage, shared);
 
         if (attempt.Outcome === null && shared.IsOpen) {
@@ -184,7 +182,7 @@ export class CheckRunner {
 
         const time = Math.round(performance.now() - start);
 
-        if (!_kindsWithoutInput.includes(check.Kind)) {
+        if (GetsInput(check)) {
             await this._machine.Rest().catch((error: unknown) => {
                 this._late.Add([attempt], InWords(error));
             });

@@ -3,17 +3,14 @@
 // the questions in the place of the UI. The published app stays as it is. The app of the questions has the same Rust
 // code, settings, capabilities, policy and .NET program. It differs from the published one in the script Host.js, which
 // holds the questions and not the UI, in a script at the start of the page that notes what the policy blocks, and in
-// the optimization of its own crate, without which the link step takes a quarter of its time.
+// the optimization of its own crate, which is left out to shorten the link step.
 import { execFileSync } from "node:child_process";
 import { copyFileSync, cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import Path from "node:path";
 import { FieldsOf } from "../../../PalworldRandomizer.DomRenderer/Renderer/MessageFields.ts";
 import { AskingApp } from "./AskingApp.ts";
 import { BundleQuestions, PolicyWatch } from "./BundleQuestions.ts";
-import { CargoFolder, HostFolder, ProgramEnding, WorkFolder } from "./Paths.ts";
-
-/** The setting of Cargo that builds the crate of the host without optimization. */
-const _unoptimized = "profile.release.package.\"palworld-randomizer\".opt-level=0";
+import { CargoFolder, HostFolder, ProgramEnding, UnoptimizedHost, WorkFolder } from "./Paths.ts";
 
 /** The start of the head of the page, before every tag in it. */
 const _head = "<head>";
@@ -55,7 +52,7 @@ function HostSettings(built: string, page: string): string {
 
 /** Builds the host with the page. */
 function BuildHost(built: string, page: string): void {
-    execFileSync("cargo", ["build", "--release", "--locked", "--config", _unoptimized, "--target-dir", CargoFolder],
+    execFileSync("cargo", ["build", "--release", "--locked", "--config", UnoptimizedHost, "--target-dir", CargoFolder],
         { cwd: HostFolder, stdio: "inherit", env: { ...process.env, TAURI_CONFIG: HostSettings(built, page) } });
 }
 
