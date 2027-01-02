@@ -30,6 +30,8 @@ pub(crate) struct WindowState {
     pub IsMouseHeld: bool,
     /// Whether the system moves or sizes the window with the pointer, or none where the system does not tell that.
     pub IsDragged: Option<bool>,
+    /// Whether the system counts the window as hung, or none where the system does not tell that.
+    pub IsHung: Option<bool>,
     /// The least width and height of the window, where the system tells other programs of it.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub LeastSize: Option<(i32, i32)>,

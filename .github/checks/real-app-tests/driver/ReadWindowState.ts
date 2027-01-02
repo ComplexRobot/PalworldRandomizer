@@ -49,7 +49,7 @@ export function ReadWindowState(value: unknown): IWindowState {
         Title: ValueOf(fields, "Title", IsText), IsVisible: ValueOf(fields, "IsVisible", IsYesOrNo),
         IsActive: ValueOf(fields, "IsActive", IsYesOrNo), IsMaximized: ValueOf(fields, "IsMaximized", IsYesOrNo),
         IsMinimized: ValueOf(fields, "IsMinimized", IsYesOrNo), IsMouseHeld: ValueOf(fields, "IsMouseHeld", IsYesOrNo),
-        IsDragged: ValueOf(fields, "IsDragged", IsYesNoOrNull),
+        IsDragged: ValueOf(fields, "IsDragged", IsYesNoOrNull), IsHung: ValueOf(fields, "IsHung", IsYesNoOrNull),
         ..."LeastSize" in fields ? { LeastSize: ValueOf(fields, "LeastSize", IsPair) } : {},
         IsPageInPlace: ValueOf(fields, "IsPageInPlace", IsYesOrNo), PopUpCount: ValueOf(fields, "PopUpCount", IsNumber),
         Dialogs: ValueOf(fields, "Dialogs", IsList).map(ReadDialog),

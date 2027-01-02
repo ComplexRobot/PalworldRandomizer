@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
 import Path from "node:path";
+import { AppStateSaver } from "../driver/AppStateSaver.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { Limits } from "../driver/Limits.ts";
@@ -10,6 +11,7 @@ import { EndFailedStart } from "./EndFailedStart.ts";
 import { HelperOrder } from "./HelperOrder.ts";
 import { WindowsApp } from "./WindowsApp.ts";
 import { WindowsHelper } from "./WindowsHelper.ts";
+import { WindowsStateSource } from "./WindowsStateSource.ts";
 
 /** The steps that let go of the left and the right button and of the keys Control and Shift. */
 const _release = "u1 u3 K17 K16";
@@ -34,6 +36,12 @@ export class WindowsMachine implements IMachine {
     /** IMachine. WebView2 opens on no other desktop than that of the user, so nothing can hide an app. */
     public readonly HidesApps = false;
 
+    /** IMachine. */
+    public readonly ScreenOutput = "";
+
+    /** IMachine. */
+    public readonly StateSaver: AppStateSaver;
+
     /** What Notes gives. */
     private readonly _notes: string[] = [];
 
@@ -47,6 +55,7 @@ export class WindowsMachine implements IMachine {
     public constructor(program: string, tools: string) {
         this._program = program;
         this._helper = Path.join(tools, "Helper.exe");
+        this.StateSaver = new AppStateSaver(new WindowsStateSource(program, this._helper));
         this.Source = new WindowsHelper(this._helper);
     }
 
@@ -79,7 +88,7 @@ export class WindowsMachine implements IMachine {
         try {
             await this.Uncover(app);
         } catch (error: unknown) {
-            throw await EndFailedStart(app, error);
+            throw await EndFailedStart(app, start, error);
         }
 
         return app;

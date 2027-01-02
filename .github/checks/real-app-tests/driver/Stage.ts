@@ -16,6 +16,19 @@ import { UserData } from "./UserData.ts";
 import { WaitForUse } from "./WaitForUse.ts";
 import { Within } from "./Waits.ts";
 
+/** Waits for the end of the app when it crashes now, and gives why that did not come, or null. */
+async function EndOfCrash(app: RunningApp): Promise<string | null> {
+    try {
+        if (!app.HasEnded && await app.IsCrashing()) {
+            await Within(Limits.Load, "the end of an app that crashed", app.Ended);
+        }
+
+        return null;
+    } catch (error: unknown) {
+        return InWords(error);
+    }
+}
+
 /** What a check gets: users with folders of their own and starts of the app. Everything that it starts ends with it. */
 export class Stage {
     /** The machine with the screen. */
@@ -42,6 +55,9 @@ export class Stage {
     /** What of the apps Problems looked at. */
     private readonly _seen = new Set<string>();
 
+    /** The entries of the error logs at the time at which the state of the apps was saved, or null before that. */
+    private _entriesAtSave: readonly string[] | null = null;
+
     /** Why the check sent input again that a window drag or a dialog of the system lost, once for each time. */
     private readonly _repeats: string[] = [];
 
@@ -66,6 +82,11 @@ export class Stage {
     /** How often the check started the app. */
     public get StartCount(): number {
         return this._apps.length;
+    }
+
+    /** Whether the state of the apps was saved, which stopped them for a while. Then no other check can use them. */
+    public get IsSaved(): boolean {
+        return this._entriesAtSave !== null;
     }
 
     /** What the apps of the check told and got last, for the text of a failure. */
@@ -127,7 +148,8 @@ export class Stage {
         { IsHidden: isHidden = false, MustOpenInFront: mustOpenInFront = false }: Partial<Pick<IAppStart,
             "IsHidden" | "MustOpenInFront">> = {}): Promise<RunningApp> {
         await this._shared?.Close();
-        const start = { User: user, Variables: variables, IsHidden: isHidden, MustOpenInFront: mustOpenInFront };
+        const start = { User: user, Variables: variables, IsHidden: isHidden, MustOpenInFront: mustOpenInFront,
+            SaveFailed: (app: RunningApp) => this.SaveState(app) };
         const app = await (this._isApart ? this._machine.StartApart(start) : this._machine.Start(start));
         this._apps.push(app);
         return app;
@@ -161,12 +183,23 @@ export class Stage {
         return this._shared.NewPage();
     }
 
+    /** Saves the state of the apps of the check and of those that start, unless an earlier failed try did so. */
+    public async SaveState(...starting: readonly RunningApp[]): Promise<void> {
+        const entries = this.LoggedEntries();
+        const apps = [...this._apps, ...starting];
+
+        if (await this._machine.StateSaver.Save(apps, this._users, this._machine.ScreenOutput)) {
+            this._entriesAtSave = entries;
+        }
+    }
+
     /**
      * What went wrong in the apps since the last call: each entry of an error log that holds none of the texts, and
-     * each app that ended by itself.
+     * each app that ended by itself. An entry that comes after the state of the apps was saved does not count. A
+     * debugger then stops their processes one by one, and the app can say that its page does not respond.
      */
     public Problems(loggedErrors: readonly string[] = []): readonly string[] {
-        const entries = this._users.flatMap(user => user.LoggedErrors);
+        const entries = this._entriesAtSave ?? this.LoggedEntries();
         const ends = this._apps.map(app => app.EndProblem).filter(problem => problem !== null);
         const [newEntries = [], newEnds = []] = [entries, ends].map(texts =>
             texts.filter(text => !this._seen.has(text)));
@@ -176,21 +209,38 @@ export class Stage {
     }
 
     /**
-     * Ends each app of the check, gives what Problems gives then with each app that nobody could end, and has the
-     * folder of the check removed.
+     * Ends each app of the check, gives what Problems gives before and after that with each app that nobody could end,
+     * and has the folder of the check removed. Saves the state of the apps before that when something went wrong. An
+     * app that crashes now ends by itself first, because a kill would hide the crash and cut its report off.
      */
     public async Close(loggedErrors: readonly string[] = []): Promise<readonly string[]> {
+        const stuckCrashes = await Promise.all(this._apps.map(EndOfCrash));
+        const early = [...stuckCrashes.filter(problem => problem !== null), ...this.Problems(loggedErrors)];
+
+        if (early.length > 0) {
+            await this.SaveState();
+        }
+
         this._apps.forEach(app => {
             app.Kill();
         });
         const stuck = await Promise.all(this._apps.map(app =>
             Within(Limits.Load, "the end of an app that the driver ends", app.Ended).then(() => null, InWords)));
-        const problems = [...this.Problems(loggedErrors), ...stuck.filter(problem => problem !== null)];
+        const problems = [...early, ...this.Problems(loggedErrors), ...stuck.filter(problem => problem !== null)];
+
+        if (problems.length > 0) {
+            await this.SaveState();
+        }
 
         // Windows can hold a file of an ended web view for seconds. No other check uses the folder or waits for this.
         rm(this._folder, { recursive: true, force: true, maxRetries: 10, retryDelay: 50 }).catch((error: unknown) => {
             console.log(`The folder ${this._folder} stays: ${String(error)}`);
         });
         return problems;
+    }
+
+    /** The entries of the error logs of the users. */
+    private LoggedEntries(): readonly string[] {
+        return this._users.flatMap(user => user.LoggedErrors);
     }
 }

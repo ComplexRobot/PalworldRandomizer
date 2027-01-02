@@ -5,10 +5,16 @@ use crate::Linux::DragSource;
 #[cfg(target_os = "macos")]
 use crate::Mac::{DragSource, SafariHelper, SystemAlert};
 #[cfg(target_os = "windows")]
-use crate::Windows::Helper;
-#[cfg(target_os = "macos")]
+use crate::Windows::{Dump, Helper, Picture};
+#[cfg(not(target_os = "linux"))]
 use std::env::args;
 use std::error::Error;
+#[cfg(target_os = "windows")]
+use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
+
+/// The word that adds the memory of the process to a dump, as WindowsStateSource.ts knows it.
+#[cfg(target_os = "windows")]
+const _withMemory: &str = "memory";
 
 /// Shows the window from which the driver drags, until the driver ends.
 #[cfg(target_os = "linux")]
@@ -32,8 +38,21 @@ pub fn Run() -> Result<(), Box<dyn Error>> {
     }
 }
 
-/// Tells the driver of the windows of the app and sends input, until the driver ends.
+/// Saves a picture of the screen when it gets the path of a file. Writes a dump of a process when the number of the
+/// process follows, with the memory of the process when the word _withMemory follows that. Tells the driver of the
+/// windows of the app and sends input until the driver ends without any argument.
 #[cfg(target_os = "windows")]
 pub fn Run() -> Result<(), Box<dyn Error>> {
-    Helper::Run()
+    // SAFETY: The program has no window yet, whose scale the call could change.
+    unsafe {
+        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
+    }
+
+    let values = args().skip(1).collect::<Vec<_>>();
+
+    match values.as_slice() {
+        [file, number, rest @ ..] => Dump::Save(number.parse()?, file, rest.iter().any(|word| word == _withMemory)),
+        [file] => Picture::Save(file),
+        [] => Helper::Run(),
+    }
 }

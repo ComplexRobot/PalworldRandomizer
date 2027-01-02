@@ -39,6 +39,9 @@ pub(super) enum HelperOrder {
     /// Gives the processes that the app started.
     #[serde(rename = "P")]
     ListProcesses,
+    /// Tells whether the app crashes now, with 1 or 0.
+    #[serde(rename = "J")]
+    TellCrash,
     /// Ends the app with the processes that it started.
     #[serde(rename = "K")]
     EndProcesses,

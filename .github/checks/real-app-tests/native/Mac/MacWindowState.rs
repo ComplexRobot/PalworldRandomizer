@@ -62,6 +62,7 @@ impl MacWindowState {
                 IsMinimized: window.isMiniaturized(),
                 IsMouseHeld: NSEvent::pressedMouseButtons() != 0,
                 IsDragged: None,
+                IsHung: None,
                 LeastSize: None,
                 IsPageInPlace: view.convertRect_toView(view.bounds(), Some(&content)) == content.bounds(),
                 PopUpCount: menuCount,

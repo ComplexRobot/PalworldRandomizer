@@ -1,6 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import Path from "node:path";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
+import type { ICommand } from "../driver/ICommand.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import type { IWindowState } from "../driver/IWindowState.ts";
@@ -14,6 +15,7 @@ import { MacKeyCode } from "./MacKeyCode.ts";
 import { CountScript, LeaveScript } from "./PageRequests.ts";
 import { ReadMacWindowState } from "./ReadMacWindowState.ts";
 import { RunTool } from "./RunTool.ts";
+import { ScreenCapture } from "./ScreenCapture.ts";
 
 /** What a start of the app on macOS takes. */
 interface IMacStart extends IConnectedStart {
@@ -171,6 +173,11 @@ export class MacApp extends ConnectedApp {
     /** RunningApp. */
     public WindowsAbove(): Promise<string> {
         return Promise.resolve(this.State.IsOnTop ? "" : "A window that the probe does not name covers the middle.\n");
+    }
+
+    /** RunningApp. */
+    public PictureCommand(file: string): ICommand {
+        return ScreenCapture(file);
     }
 
     /** RunningApp. */

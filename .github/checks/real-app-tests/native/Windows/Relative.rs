@@ -96,7 +96,7 @@ pub(super) fn FamilyOf(number: u32, app: &Process) -> Result<Vec<Relative>> {
 }
 
 /// The processes of the machine now.
-fn AllProcesses() -> Result<Vec<PROCESSENTRY32W>> {
+pub(super) fn AllProcesses() -> Result<Vec<PROCESSENTRY32W>> {
     let mut entry = PROCESSENTRY32W {
         dwSize: size_of::<PROCESSENTRY32W>() as u32,
         ..PROCESSENTRY32W::default()

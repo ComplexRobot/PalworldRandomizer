@@ -110,9 +110,9 @@ export class SharedApp implements ISharedApp {
     /** ISharedApp. */
     public async NewPage(): Promise<App> {
         const open = this._app;
-        this.TakeProblems(this._loggedErrors);
+        await this.TakeProblems(this._loggedErrors);
 
-        if (open === null || !await IsAsAtStart(open)) {
+        if (open === null || open.Stage.IsSaved || !await IsAsAtStart(open)) {
             await this.Close();
             return this.StartNew();
         }
@@ -133,13 +133,20 @@ export class SharedApp implements ISharedApp {
      * Looks what went wrong in the app since the last call, which is a failed try of each check that shared it. The log
      * may hold these texts because of the last check, and those of the check before, because the app can write late.
      */
-    public TakeProblems(loggedErrors: readonly string[] = []): void {
+    public async TakeProblems(loggedErrors: readonly string[] = []): Promise<void> {
         const expected = [...this._loggedErrors, ...loggedErrors];
         this._loggedErrors = loggedErrors;
+        const problems = this._app?.Stage.Problems(expected) ?? [];
 
-        if (this._app !== null) {
-            this.Add(this._app, this._app.Stage.Problems(expected));
+        if (this._app !== null && problems.length > 0) {
+            this.Add(this._app, problems);
+            await this.SaveState();
         }
+    }
+
+    /** Saves the state of the app, if one runs, unless an earlier failed try did so. */
+    public async SaveState(): Promise<void> {
+        await this._app?.Stage.SaveState();
     }
 
     /** ISharedApp. */
@@ -184,6 +191,7 @@ export class SharedApp implements ISharedApp {
             return app;
         } catch (error: unknown) {
             const history = stage.History;
+            await stage.SaveState();
             await stage.Close();
             throw new Error(`the start of the app that the checks share: ${history}`, { cause: error });
         }

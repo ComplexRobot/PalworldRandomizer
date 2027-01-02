@@ -11,6 +11,9 @@ const _dataPaths: ReadonlyMap<NodeJS.Platform, string> = new Map([["darwin", "Li
 /** The name of the folder with the data of the app. */
 const _appFolder = "Palworld-Randomizer";
 
+/** The name of the folder in it with the logs. */
+const _logFolder = "Logs";
+
 /** The start of each entry of the error log: a line with the time. */
 const _entryStart = /^(?=\d{4}-\d\d-\d\d \d\d:\d\d:\d\dZ\r?$)/mu;
 
@@ -46,9 +49,14 @@ export class UserData {
             Mappings: Path.join(this.GameFolder, DiskName("Mappings")) };
     }
 
+    /** The folder in which the app keeps its logs, if it wrote any. */
+    public get LogFolder(): string {
+        return Path.join(this.AppFolder, _logFolder);
+    }
+
     /** What the error log holds. */
     public get ErrorLog(): string {
-        return this.Read("Logs/errors.log");
+        return this.Read(Path.join(_logFolder, "errors.log"));
     }
 
     /** The entries of the error log. */

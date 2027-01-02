@@ -1,5 +1,6 @@
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
+import { AppStateSaver } from "../driver/AppStateSaver.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
@@ -7,6 +8,7 @@ import type { RunningApp } from "../driver/RunningApp.ts";
 import { LinuxApp } from "./LinuxApp.ts";
 import { LinuxDragSource } from "./LinuxDragSource.ts";
 import { LinuxScreen } from "./LinuxScreen.ts";
+import { LinuxStateSource } from "./LinuxStateSource.ts";
 import type { WindowManager } from "./WindowManager.ts";
 
 /** What the checks on Linux use, by its path. */
@@ -32,6 +34,9 @@ export class LinuxMachine implements IMachine {
     /** IMachine. */
     public readonly Notes: readonly string[] = [];
 
+    /** IMachine. */
+    public readonly StateSaver: AppStateSaver;
+
     /** The screen of the app with the input. */
     private _screen: LinuxScreen;
 
@@ -53,6 +58,7 @@ export class LinuxMachine implements IMachine {
     /** Takes the screens. */
     private constructor(paths: ILinuxPaths, screen: LinuxScreen, apart: LinuxScreen, manager: WindowManager) {
         this._paths = paths;
+        this.StateSaver = new AppStateSaver(new LinuxStateSource(paths.Program));
         this._screen = screen;
         this._apart = apart;
         this._manager = manager;
@@ -71,6 +77,12 @@ export class LinuxMachine implements IMachine {
             apart.Close();
             throw error;
         }
+    }
+
+    /** IMachine. */
+    public get ScreenOutput(): string {
+        return `The screen with ${this._manager}:\n${this._screen.Output}\nThe screen of the other apps:\n${
+            this._apart.Output}`;
     }
 
     /** IMachine. */
@@ -120,6 +132,7 @@ export class LinuxMachine implements IMachine {
             Socket: Path.join(this._paths.Sessions, `probe-${String(this._count)}`),
             Environment: { ...screen.Environment, HOME: user.Home, XDG_DATA_HOME: user.AllApps, ...variables },
             IsUnderMutter: isUnderMutter,
+            SaveFailed: start.SaveFailed,
         });
     }
 }

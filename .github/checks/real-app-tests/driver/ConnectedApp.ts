@@ -66,6 +66,7 @@ export abstract class ConnectedApp extends RunningApp {
             app.Attach(await Within(Limits.Load, "the page or a message of the app",
                 Promise.race([connected, app.EndBefore()])));
         } catch (error: unknown) {
+            await start.SaveFailed(app);
             app.Kill();
             throw error;
         } finally {

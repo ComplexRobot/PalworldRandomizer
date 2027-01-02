@@ -14,13 +14,12 @@ use crate::Windows::HelperOrder::HelperOrder;
 use crate::Windows::Process::Process;
 use crate::Windows::Relative::{FamilyOf, Relative};
 use crate::Windows::Window::{Ask, Describe, KindOf, WindowAt};
-use crate::Windows::{HeldFile, Input, Machine};
+use crate::Windows::{Crash, HeldFile, Input, Machine};
 use std::error::Error;
 use std::fs::File;
 use std::io::{Stdout, stdin, stdout};
 use std::sync::Arc;
 use std::thread;
-use windows::Win32::UI::HiDpi::{DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2, SetProcessDpiAwarenessContext};
 use windows::Win32::UI::WindowsAndMessaging::WM_NCHITTEST;
 
 /// The most milliseconds of the wait for a window that tells its part at a point.
@@ -63,11 +62,6 @@ struct Helper {
 
 /// Follows the orders of the driver until it ends.
 pub fn Run() -> Result<(), Box<dyn Error>> {
-    // SAFETY: The program has no window yet, whose scale the call could change.
-    unsafe {
-        SetProcessDpiAwarenessContext(DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2)?;
-    }
-
     Machine::ShowWindowsInDrags()?;
     let mut helper = Helper {
         _driver: Arc::new(Driver::New(stdout())),
@@ -114,6 +108,10 @@ impl Helper {
                     .map(Relative::Describe)
                     .collect::<Result<_, _>>()?);
             }
+            HelperOrder::TellCrash => {
+                let app = self.App()?;
+                return Ok(u8::from(Crash::IsUnderWay(app.Number, &app.Windows)?).to_string());
+            }
             // One of the processes can have ended by itself meanwhile.
             HelperOrder::EndProcesses => self.App()?.Family()?.iter().for_each(|relative| {
                 Process::End(relative.Number).unwrap_or_default();
@@ -137,8 +135,13 @@ impl Helper {
         Ok(self._app.as_ref().ok_or("The driver named no app.")?)
     }
 
-    /// Tells the driver of the windows of the process from now on.
+    /// Tells the driver of the windows of the process from now on, and has Windows write a dump when it crashes.
     fn Watch(&mut self, process: u32) -> Result<(), Box<dyn Error>> {
+        // The checks need no dump, and an app that has just ended takes no setting any more.
+        if let Err(failure) = Process::ReportCrashes(process) {
+            eprintln!("Windows will write no dump when the app crashes: {failure}");
+        }
+
         let windows = Arc::new(AppWindows::New(process, Arc::clone(&self._driver)));
         let looking = Arc::clone(&windows);
         self._app = Some(App {

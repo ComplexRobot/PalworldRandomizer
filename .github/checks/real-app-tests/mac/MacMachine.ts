@@ -1,10 +1,12 @@
 import { writeFileSync } from "node:fs";
 import Path from "node:path";
+import { AppStateSaver } from "../driver/AppStateSaver.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
 import type { IMachine } from "../driver/IMachine.ts";
 import { ReadPageScript } from "../driver/ReadPageScript.ts";
 import { MacApp } from "./MacApp.ts";
 import { MacDragSource } from "./MacDragSource.ts";
+import { MacStateSource } from "./MacStateSource.ts";
 import { RunTool } from "./RunTool.ts";
 
 /** Where the checks find the app and their tools. */
@@ -33,6 +35,12 @@ export class MacMachine implements IMachine {
     /** IMachine. */
     public readonly Source: MacDragSource;
 
+    /** IMachine. */
+    public readonly ScreenOutput = "";
+
+    /** IMachine. */
+    public readonly StateSaver: AppStateSaver;
+
     /** Where the checks find the app and their tools. */
     private readonly _paths: IMacPaths;
 
@@ -48,6 +56,7 @@ export class MacMachine implements IMachine {
     /** Writes the script of the probe, and starts the program with the window of the drags. */
     public constructor(paths: IMacPaths) {
         this._paths = paths;
+        this.StateSaver = new AppStateSaver(new MacStateSource(paths.Program));
         this._script = Path.join(paths.Sockets, "PageScript.js");
         writeFileSync(this._script, ReadPageScript());
         this.Source = new MacDragSource(Path.join(paths.Tools, "DragSource"), _sourcePlace);
@@ -108,6 +117,7 @@ export class MacMachine implements IMachine {
             Home: start.User.Home,
             Environment: { ...process.env, ...start.Variables },
             IsBehind: isBehind,
+            SaveFailed: start.SaveFailed,
         });
     }
 }

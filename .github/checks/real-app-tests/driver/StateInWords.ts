@@ -5,7 +5,7 @@ function FlagsOf(state: IWindowState): readonly string[] {
     const flags: readonly (readonly [boolean | null, string])[] = [
         [!state.IsVisible, "hidden"], [state.IsActive, "in front"], [state.IsMaximized, "maximized"],
         [state.IsMinimized, "minimized"], [state.IsMouseHeld, "mouse held"], [state.IsDragged, "dragged by the system"],
-        [!state.IsPageInPlace, "page beside the splash"],
+        [state.IsHung, "hung, as Windows says"], [!state.IsPageInPlace, "page beside the splash"],
     ];
     return flags.filter(([holds]) => holds === true).map(([, word]) => word);
 }

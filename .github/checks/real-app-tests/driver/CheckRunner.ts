@@ -87,6 +87,8 @@ export class CheckRunner {
         for (let failed = this._tries.ToRepeat; failed !== undefined && !this._isOver; failed = this._tries.ToRepeat) {
             await this.RunAlone(failed);
         }
+
+        await this._machine.StateSaver.Finish();
     }
 
     /** Runs the checks without input, as many at once as the count says. */
@@ -164,6 +166,14 @@ export class CheckRunner {
         }
     }
 
+    /** Saves the state of the apps when the try failed, unless an earlier one did. */
+    private async SaveFailed(attempt: CheckTry, stage: Stage, shared?: SharedApp): Promise<void> {
+        if (attempt.Outcome !== null) {
+            await stage.SaveState();
+            await shared?.SaveState();
+        }
+    }
+
     /**
      * Runs the check once on the stage, ends its apps, and gives what became of it. What the apps did wrong without a
      * failure of the check makes a failed try too, after which the check runs again.
@@ -177,21 +187,25 @@ export class CheckRunner {
         if (failure !== null) {
             const above = `${await shared?.WindowsAbove() ?? ""}${await stage.WindowsAbove()}`;
             const history = `${shared?.History ?? ""}${stage.History}`;
-            attempt.Fail(`${failure}\nThe windows above the app:\n${above}\nThe last states and inputs:\n${history}`);
+            const screen = this._machine.ScreenOutput;
+            attempt.Fail([failure, "The windows above the app:", above, "The last states and inputs:", history,
+                ...screen === "" ? [] : ["What the programs of the screen wrote:", screen]].join("\n"));
         }
 
         const time = Math.round(performance.now() - start);
+        await this.SaveFailed(attempt, stage, shared);
 
         if (GetsInput(check)) {
             await this._machine.Rest().catch((error: unknown) => {
                 this._late.Add([attempt], InWords(error));
             });
+            await this.SaveFailed(attempt, stage, shared);
         }
 
         (await stage.Close(check.LoggedErrors)).forEach(problem => {
             this._late.Add([attempt], problem);
         });
-        shared?.TakeProblems(check.LoggedErrors);
+        await shared?.TakeProblems(check.LoggedErrors);
         this._repeatedInputs.push(...stage.RepeatedInputs.map(reason =>
             `${check.Name}: sent an input again. ${reason}`));
         attempt.End();

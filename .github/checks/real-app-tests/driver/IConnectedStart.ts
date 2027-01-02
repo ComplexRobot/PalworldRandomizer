@@ -1,3 +1,5 @@
+import type { RunningApp } from "./RunningApp.ts";
+
 /** What each start of an app takes whose probe connects itself to the driver. */
 export interface IConnectedStart {
     /** The program of the app. */
@@ -14,4 +16,7 @@ export interface IConnectedStart {
 
     /** The variables of the app. */
     readonly Environment: Readonly<NodeJS.ProcessEnv>;
+
+    /** Saves the state of an app whose start failed, as IAppStart says. */
+    readonly SaveFailed: (app: RunningApp) => Promise<void>;
 }

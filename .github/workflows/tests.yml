@@ -449,6 +449,20 @@ jobs:
         timeout-minutes: 5
         shell: pwsh
         run: node ".github/checks/real-app-tests/Run$env:RUNNER_OS.ts" .build/app .build/real-app ${{ matrix.part }}
+      # Also after a job that passed, because a check can fail once and pass on its next try. Everybody can download the
+      # files, and the dumps in them hold the environment of the app. So the step above, which runs the app, gets no
+      # token.
+      # The default time of 90 days stays, because the cause of a rare failure can be looked for long after it.
+      - name: Upload the state of the desktop app at the first failed try of a check
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v7
+        with:
+          name: app-state-${{ runner.os }}-${{ matrix.part }}-${{ github.run_attempt }}
+          path: .build/app-state
+          if-no-files-found: ignore
+          include-hidden-files: true
   real-app-tests-linux:
     needs: [desktop-app-linux, native-part-linux]
     if: >-
@@ -607,6 +621,18 @@ jobs:
       - name: Tests in Safari
         timeout-minutes: 5
         run: node .github/checks/real-app-tests/RunSafari.ts .publish/Browser/wwwroot .build/real-app
+      # Also after a job that passed, because a check can fail once and pass on its next try.
+      - name: Upload the pictures of the failed tries in Safari
+        if: ${{ !cancelled() }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v7
+        with:
+          name: safari-state-${{ github.run_attempt }}
+          path: .build/safari-state
+          if-no-files-found: ignore
+          include-hidden-files: true
+          retention-days: 7
   browser-questions:
     needs: browser-app
     if: ${{ !cancelled() && needs.browser-app.outputs.publication == 'success' }}

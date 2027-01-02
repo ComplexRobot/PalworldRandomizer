@@ -24,6 +24,9 @@ export interface IWindowState extends IPagePlace {
     /** Whether the system moves or sizes the window with the pointer, or null where the system does not tell that. */
     readonly IsDragged: boolean | null;
 
+    /** Whether the system counts the window as hung, or null where the system does not tell that. */
+    readonly IsHung: boolean | null;
+
     /** The least width and height of the window, where the system tells other programs of it. */
     readonly LeastSize?: readonly [number, number];
 

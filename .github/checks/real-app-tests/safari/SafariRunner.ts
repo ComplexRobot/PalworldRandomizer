@@ -7,12 +7,14 @@ import { Within } from "../driver/Waits.ts";
 import type { ISafariCheck } from "./ISafariCheck.ts";
 import type { SafariMachine } from "./SafariMachine.ts";
 import { SafariStage } from "./SafariStage.ts";
+import { SaveFailedPage, SaveLimit } from "./SaveFailedPage.ts";
 
 /**
- * The most milliseconds that a try of a check may take. All tries of a check that stands still at each one then end
- * before the deadline of the report.
+ * The most milliseconds that a try of a check may take, together with what a failed one saves, and without that. All
+ * tries of a check that stands still at each one then end before the deadline of the report.
  */
-const _checkLimit = 60_000;
+const _tryLimit = 60_000;
+const _checkLimit = _tryLimit - SaveLimit;
 
 /** The start of Safari, which every other check needs. Each of its tries and each try after a failure opens Safari. */
 const _start: ISafariCheck = {
@@ -46,6 +48,9 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
 
     /** How often the first tries loaded the app. */
     private _loadCount = 0;
+
+    /** How many tries failed. */
+    private _failureCount = 0;
 
     /** The check of each input that a check sent again, with the reason. */
     private readonly _repeatedInputs: string[] = [];
@@ -137,6 +142,11 @@ export class SafariRunner implements IPartRunner<ISafariCheck> {
         link.Faults.slice(faultCount).forEach(fault => {
             attempt.Fail(`The page told an error: ${fault}`);
         });
+
+        if (attempt.Outcome !== null) {
+            await SaveFailedPage(stage, `Failure-${String(++this._failureCount)}`);
+        }
+
         stage.Close();
         this._hasFailed = attempt.Outcome !== null;
         this._repeatedInputs.push(...stage.RepeatedInputs.map(reason =>

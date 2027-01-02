@@ -7,6 +7,11 @@ const _deadline = 240_000;
 /** What a try shows that still ran at the deadline. */
 export const UnfinishedTry = "The time of the part was over before this try ended.";
 
+/** The milliseconds until the deadline, 0 after it. */
+export function TimeLeft(): number {
+    return Math.max(0, _deadline - performance.now());
+}
+
 /**
  * Settles as the work does, or with null at the deadline, so that the part can still report what it has. Start no try
  * after that, and give each try that still runs the text of UnfinishedTry. A check without a try fails by itself. A
@@ -14,7 +19,7 @@ export const UnfinishedTry = "The time of the part was over before this try ende
  */
 export async function BeforeDeadline<Value>(work: Promise<Value>, keepsProgram = true): Promise<Value | null> {
     const { promise: end, resolve } = Promise.withResolvers<null>();
-    const timer = setTimeout(resolve, _deadline - performance.now(), null);
+    const timer = setTimeout(resolve, TimeLeft(), null);
 
     if (!keepsProgram) {
         timer.unref();

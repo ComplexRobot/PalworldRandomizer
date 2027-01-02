@@ -1,3 +1,4 @@
+import type { RunningApp } from "./RunningApp.ts";
 import type { UserData } from "./UserData.ts";
 
 /** What the app gets at a start. */
@@ -16,4 +17,7 @@ export interface IAppStart {
      * Windows gives the front only to a program that the input of the user started, so the driver there always has to.
      */
     readonly MustOpenInFront: boolean;
+
+    /** Saves the state of an app whose start failed. The driver calls it before it ends the app. */
+    readonly SaveFailed: (app: RunningApp) => Promise<void>;
 }

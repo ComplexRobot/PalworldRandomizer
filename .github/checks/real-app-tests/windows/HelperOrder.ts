@@ -12,6 +12,9 @@ export const HelperOrder = {
     /** Gives the processes that the app started. */
     ListProcesses: "P",
 
+    /** Tells whether the app crashes now, with 1 or 0. */
+    TellCrash: "J",
+
     /** Ends the app with those processes. */
     EndProcesses: "K",
 

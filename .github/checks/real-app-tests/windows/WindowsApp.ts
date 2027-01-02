@@ -2,6 +2,7 @@ import { type ChildProcess, spawn } from "node:child_process";
 import { createInterface } from "node:readline";
 import { HasCode } from "../driver/HasCode.ts";
 import type { IAppStart } from "../driver/IAppStart.ts";
+import type { ICommand } from "../driver/ICommand.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
 import { OrderOfStep } from "../driver/OrderOfStep.ts";
@@ -82,8 +83,10 @@ export class WindowsApp extends RunningApp {
     public static async Start(program: string, helper: string, start: IAppStart): Promise<WindowsApp> {
         const startTime = Date.now();
         const { User: user, Variables: variables } = start;
-        // Windows finds the folder for the data of the app by the folder of the user.
-        const running = spawn(program, [], { windowsHide: start.IsHidden, stdio: ["ignore", "pipe", "pipe"],
+        // Windows finds the folder for the data of the app by the folder of the user. Node.js puts a program that is
+        // not detached into a job, in which Windows ends a program that crashes without a dump.
+        const running = spawn(program, [], { detached: true, windowsHide: start.IsHidden,
+            stdio: ["ignore", "pipe", "pipe"],
             env: { ...process.env, USERPROFILE: user.Home, LOCALAPPDATA: user.AllApps, ...variables } });
         const app = new WindowsApp(running, spawn(helper, [], { stdio: ["pipe", "pipe", "inherit"] }), start,
             startTime);
@@ -92,7 +95,7 @@ export class WindowsApp extends RunningApp {
             await app.Order(HelperOrder.Watch, `${String(running.pid)}\n`);
             await app.Settle();
         } catch (error: unknown) {
-            throw await EndFailedStart(app, error);
+            throw await EndFailedStart(app, start, error);
         }
 
         return app;
@@ -165,12 +168,22 @@ export class WindowsApp extends RunningApp {
         });
     }
 
+    /** RunningApp. */
+    public override async IsCrashing(): Promise<boolean> {
+        return await this.Order(HelperOrder.TellCrash, "\n") === "1";
+    }
+
     /** RunningApp. A message of Windows tells its text only through the interface for screen readers. */
     public MessageText(): Promise<string> {
         return LookFor("the text of the message", async () => {
             const text = await this.Order(HelperOrder.ReadMessage, "\n");
             return text === "" ? null : text;
         });
+    }
+
+    /** RunningApp. */
+    public PictureCommand(file: string): ICommand {
+        return { Program: this._helper.spawnfile, Arguments: [file] };
     }
 
     /** RunningApp. */

@@ -1,3 +1,4 @@
+import type { AppStateSaver } from "./AppStateSaver.ts";
 import type { IAppStart } from "./IAppStart.ts";
 import type { IDragSource } from "./IDragSource.ts";
 import type { RunningApp } from "./RunningApp.ts";
@@ -9,6 +10,12 @@ export interface IMachine {
 
     /** What the machine did beside its orders so that the checks could go on, for the summary. */
     readonly Notes: readonly string[];
+
+    /** What saves the state of the apps at the first failed try. */
+    readonly StateSaver: AppStateSaver;
+
+    /** What the programs wrote that the driver runs the screens with. Only Linux has such programs. */
+    readonly ScreenOutput: string;
 
     /** Whether an app that StartApart starts leaves the keys and the screen to the one of Start. */
     readonly HidesApps: boolean;

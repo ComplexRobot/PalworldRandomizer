@@ -1,6 +1,7 @@
 import type { ChildProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import type { Readable } from "node:stream";
+import type { ICommand } from "./ICommand.ts";
 import type { IDesktopSystem } from "./IDesktopSystem.ts";
 import type { InputStep } from "./InputStep.ts";
 import type { IWindowState } from "./IWindowState.ts";
@@ -17,8 +18,8 @@ import { Within } from "./Waits.ts";
 
 /** The state of an app whose probe told none yet. */
 const _noWindow: IWindowState = { Left: 0, Top: 0, Width: 0, Height: 0, Title: "", IsVisible: false, IsActive: false,
-    IsMaximized: false, IsMinimized: false, IsMouseHeld: false, IsDragged: null, IsPageInPlace: false, PopUpCount: 0,
-    Dialogs: [] };
+    IsMaximized: false, IsMinimized: false, IsMouseHeld: false, IsDragged: null, IsHung: null, IsPageInPlace: false,
+    PopUpCount: 0, Dialogs: [] };
 
 /** How many of the last characters that the app wrote the text of a failure shows. */
 const _outputLength = 1500;
@@ -136,6 +137,9 @@ export abstract class RunningApp implements IDesktopSystem {
     /** The windows of all programs that show above that of the app, for the text of a failure. */
     public abstract WindowsAbove(): Promise<string>;
 
+    /** What saves a picture of the screen of the app in the PNG file, also while the app hangs or after its end. */
+    public abstract PictureCommand(file: string): ICommand;
+
     /** Whether the process of the number runs. */
     public abstract IsRunning(id: number): boolean;
 
@@ -188,6 +192,14 @@ export abstract class RunningApp implements IDesktopSystem {
     /** The processes that the system started for the app, which Family leaves out. Only macOS has one. */
     public ProcessesOfSystem(): Promise<readonly Readonly<{ Id: number; Name: string }>[]> {
         return Promise.resolve([]);
+    }
+
+    /**
+     * Whether the app crashes now: the system still keeps its process, to write its memory down. On macOS, nothing asks
+     * for this.
+     */
+    public IsCrashing(): Promise<boolean> {
+        return Promise.resolve(false);
     }
 
     /** Counts the requests of the page to the app from now on, where EndRequests needs that. */

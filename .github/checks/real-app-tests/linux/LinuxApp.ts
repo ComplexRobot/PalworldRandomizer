@@ -1,7 +1,9 @@
 import { type ChildProcess, execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
+import Path from "node:path";
 import { ConnectedApp } from "../driver/ConnectedApp.ts";
 import { HasCode } from "../driver/HasCode.ts";
+import type { ICommand } from "../driver/ICommand.ts";
 import type { IConnectedStart } from "../driver/IConnectedStart.ts";
 import type { InputStep } from "../driver/InputStep.ts";
 import { Limits } from "../driver/Limits.ts";
@@ -22,6 +24,9 @@ const _keysyms: ReadonlyMap<string, number> = new Map([["Control", 0xFFE3], ["Sh
 
 /** The state of a process that ended and that nobody waited for yet. */
 const _ended = ") Z ";
+
+/** What the system tells of a process whose memory it writes down after a crash. */
+const _crashing = /^CoreDumping:\s*1$/mu;
 
 /** The file of the system about the process. */
 function ProcessFile(id: number, name: string): string {
@@ -112,6 +117,18 @@ export class LinuxApp extends ConnectedApp {
     /** RunningApp. The checks start each window on their own screens, and no other program opens one there. */
     public WindowsAbove(): Promise<string> {
         return Promise.resolve("");
+    }
+
+    /** RunningApp. */
+    public PictureCommand(file: string): ICommand {
+        return { Program: "/usr/bin/python3", Environment: this._environment,
+            Arguments: ["-B", Path.join(import.meta.dirname, "save_picture.py"), file] };
+    }
+
+    /** RunningApp. */
+    public override IsCrashing(): Promise<boolean> {
+        const { pid: id } = this.Process;
+        return Promise.resolve(id !== undefined && ReadProcess(() => _crashing.test(ProcessFile(id, "status")), false));
     }
 
     /** RunningApp. */

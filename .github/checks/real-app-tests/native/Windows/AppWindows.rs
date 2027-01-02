@@ -21,8 +21,8 @@ use windows::Win32::Foundation::{HWND, POINT, RECT};
 use windows::Win32::Graphics::Gdi::ClientToScreen;
 use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_LBUTTON};
 use windows::Win32::UI::WindowsAndMessaging::{
-    GUI_INMOVESIZE, GW_OWNER, GetClientRect, GetWindow, GetWindowTextW, IsIconic, IsZoomed, SC_RESTORE, SW_MINIMIZE,
-    SetForegroundWindow, ShowWindowAsync, WM_SYSCOMMAND,
+    GUI_INMOVESIZE, GW_OWNER, GetClientRect, GetWindow, GetWindowTextW, IsHungAppWindow, IsIconic, IsZoomed,
+    SC_RESTORE, SW_MINIMIZE, SetForegroundWindow, ShowWindowAsync, WM_NULL, WM_SYSCOMMAND,
 };
 
 /// The kind of the window in which Tao, the window library of the app, takes the messages of its threads. It counts as
@@ -46,6 +46,9 @@ const _titleLimit: usize = 256;
 
 /// The longest wait until Windows lets the window come to the front.
 const _frontLimit: Duration = Duration::from_secs(1);
+
+/// The most milliseconds of the wait for an answer of the window, which a healthy app gives in less than one.
+const _answerWait: u32 = 100;
 
 /// The most milliseconds of the wait until the window is back.
 const _restoreWait: u32 = 5000;
@@ -179,6 +182,12 @@ impl AppWindows {
         Ok(self.Find()?.Dialogs.first().copied())
     }
 
+    /// Whether the window with the page answers a message. An app without one counts as answering.
+    pub(super) fn IsAnswering(&self) -> windows::core::Result<bool> {
+        let window = self.Find()?.Window;
+        Ok(window.is_none_or(|window| Ask(window, WM_NULL, 0, 0, _answerWait).is_some()))
+    }
+
     /// The window with the page.
     fn Window(&self) -> io::Result<HWND> {
         let window = self.Find()?.Window;
@@ -245,11 +254,18 @@ fn StateOfWindow(window: HWND) -> WindowState {
     let mut title = [0; _titleLimit];
 
     // SAFETY: The functions write into the variables alone.
-    let (isKnown, length, isMaximized, isMinimized) = unsafe {
+    let (isKnown, length, isMaximized, isMinimized, isHung) = unsafe {
         let isKnown =
             GetClientRect(window, &raw mut inside).is_ok() && ClientToScreen(window, &raw mut corner).as_bool();
         let length = GetWindowTextW(window, &mut title);
-        (isKnown, length, IsZoomed(window).as_bool(), IsIconic(window).as_bool())
+        let isHung = IsHungAppWindow(window).as_bool();
+        (
+            isKnown,
+            length,
+            IsZoomed(window).as_bool(),
+            IsIconic(window).as_bool(),
+            isHung,
+        )
     };
 
     // A window that ended during these questions counts as none.
@@ -274,6 +290,7 @@ fn StateOfWindow(window: HWND) -> WindowState {
         IsMaximized: isMaximized,
         IsMinimized: isMinimized,
         IsDragged: Some(input.flags.contains(GUI_INMOVESIZE)),
+        IsHung: Some(isHung),
         IsPageInPlace: isPageInPlace,
         ..WindowState::default()
     }

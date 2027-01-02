@@ -25,6 +25,12 @@ const _xfwm4Settings = `<?xml version="1.0" encoding="UTF-8"?>
 /** The settings with which Mutter fills half of the screen with a window that is dragged to its edge, as GNOME does. */
 const _mutterSettings = "[org/gnome/mutter]\nedge-tiling=true\n";
 
+/** The session bus. The services of the desktop that it starts write many lines into its output. */
+const _bus = "dbus-daemon";
+
+/** The program of Mutter, which also writes the name of its display. */
+const _mutter = "mutter";
+
 /** A screen of its own with a session bus, on which apps run as clients of X11. */
 export class LinuxScreen {
     /** The variables that put a program on the screen. */
@@ -39,8 +45,8 @@ export class LinuxScreen {
     /** The programs of the session. */
     private readonly _programs: ChildProcess[] = [];
 
-    /** What the programs wrote. */
-    private _output = "";
+    /** What each of the programs wrote, and its end, by its name. */
+    private readonly _output = new Map<string, string>();
 
     /** Keeps the window manager and makes the folder of the session in the given one. */
     private constructor(manager: ScreenManager, folder: string) {
@@ -58,11 +64,17 @@ export class LinuxScreen {
             await screen.Start();
         } catch (error: unknown) {
             screen.Close();
-            throw new Error(`the session with ${manager} did not start. Its programs wrote ${screen._output}`,
+            const output = screen.OutputOf([...screen._output.keys()]);
+            throw new Error(`the session with ${manager} did not start. Its programs wrote:\n${output}`,
                 { cause: error });
         }
 
         return screen;
+    }
+
+    /** What the X server and the window manager wrote, and their ends. */
+    public get Output(): string {
+        return this.OutputOf([...this._output.keys()].filter(name => name !== _bus));
     }
 
     /** Ends the programs of the session. */
@@ -74,7 +86,7 @@ export class LinuxScreen {
 
     /** Starts the bus, the X server and the window manager. */
     private async Start(): Promise<void> {
-        const [, bus] = this.Run("dbus-daemon", ["--session", "--nofork", "--print-address=3"]);
+        const [, bus] = this.Run(_bus, ["--session", "--nofork", "--print-address=3"]);
         this.Environment.DBUS_SESSION_BUS_ADDRESS = await this.Read("the session bus", bus);
 
         if (this._manager === "Mutter") {
@@ -111,9 +123,9 @@ export class LinuxScreen {
         mkdirSync(settings, { recursive: true });
         writeFileSync(Path.join(settings, "keyfile"), _mutterSettings);
         this.Environment.GSETTINGS_BACKEND = "keyfile";
-        this.Run("mutter", ["--headless", "--wayland", "--virtual-monitor", _size]);
-        this.Environment.DISPLAY = await LookFor("the display of Xwayland",
-            () => /Using public X11 display (:\d+),/.exec(this._output)?.[1], () => "", Limits.Load);
+        this.Run(_mutter, ["--headless", "--wayland", "--virtual-monitor", _size]);
+        this.Environment.DISPLAY = await LookFor("the display of Xwayland", () =>
+            /Using public X11 display (:\d+),/.exec(this._output.get(_mutter) ?? "")?.[1], () => "", Limits.Load);
         this.Environment.XAUTHORITY = await LookFor("the key to the display", () => {
             const name = readdirSync(this._folder).find(file => file.startsWith(".mutter-Xwaylandauth."));
             return name === undefined ? null : Path.join(this._folder, name);
@@ -137,8 +149,12 @@ export class LinuxScreen {
         const program = spawn(name, values, { env: this.Environment, stdio: ["ignore", "pipe", "pipe", "pipe"] });
         const [, output, errors, extra] = program.stdio;
         this._programs.push(program);
+        this._output.set(name, "");
         program.on("error", error => {
-            this._output += `${String(error)}\n`;
+            this.Keep(name, `${String(error)}\n`);
+        });
+        program.on("exit", (code, signal) => {
+            this.Keep(name, `It ended with ${String(code ?? signal)}.\n`);
         });
 
         if (!(output instanceof Readable && errors instanceof Readable && extra instanceof Readable)) {
@@ -146,10 +162,20 @@ export class LinuxScreen {
         }
 
         [output, errors].forEach(stream => stream.on("data", (text: Buffer) => {
-            this._output += text.toString();
+            this.Keep(name, text.toString());
         }));
 
         return [program, extra];
+    }
+
+    /** Keeps what the program of the name wrote. */
+    private Keep(name: string, text: string): void {
+        this._output.set(name, `${this._output.get(name) ?? ""}${text}`);
+    }
+
+    /** What the programs of the names wrote, below the name of each. */
+    private OutputOf(names: readonly string[]): string {
+        return names.map(name => `${name} wrote:\n${this._output.get(name) ?? ""}`).join("\n");
     }
 
     /** The first line that the program writes to the stream. */

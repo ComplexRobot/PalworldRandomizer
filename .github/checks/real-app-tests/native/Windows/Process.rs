@@ -1,14 +1,19 @@
 //! A process of any program.
 
 use crate::Windows::Text::TextIn;
+use std::fs::File;
 use std::os::windows::io::{AsRawHandle as _, FromRawHandle as _, OwnedHandle};
 use windows::Win32::Foundation::{
     ERROR_ACCESS_DENIED, ERROR_INVALID_PARAMETER, FILETIME, HANDLE, NTSTATUS, STATUS_ACCESS_DENIED,
     STATUS_PARTIAL_COPY, STATUS_PROCESS_IS_TERMINATING, UNICODE_STRING,
 };
+use windows::Win32::System::Diagnostics::Debug::{
+    MiniDumpNormal, MiniDumpWithPrivateReadWriteMemory, MiniDumpWithThreadInfo, MiniDumpWriteDump,
+};
 use windows::Win32::System::Threading::{
-    GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
-    PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE, QueryFullProcessImageNameW, TerminateProcess,
+    GetProcessTimes, OpenProcess, PROCESS_ACCESS_RIGHTS, PROCESS_NAME_WIN32, PROCESS_QUERY_INFORMATION,
+    PROCESS_QUERY_LIMITED_INFORMATION, PROCESS_SET_INFORMATION, PROCESS_SUSPEND_RESUME, PROCESS_TERMINATE,
+    PROCESS_VM_READ, QueryFullProcessImageNameW, TerminateProcess,
 };
 use windows::core::{HRESULT, PWSTR, Result, link};
 
@@ -30,6 +35,12 @@ const _pathLimit: usize = 1024;
 /// The number of the question for the command line.
 const _commandLine: i32 = 60;
 
+/// The number of the setting for what a process does at a fault of its own.
+const _errorMode: i32 = 12;
+
+/// The value of that setting in a program that another one than Node.js starts.
+const _usualErrorMode: u32 = 1;
+
 /// The most parts of eight bytes that a command line takes.
 const _commandLineLimit: usize = 8192;
 
@@ -40,6 +51,12 @@ link!("ntdll.dll" "system" fn NtQueryInformationProcess(
     data: *mut u64,
     size: u32,
     used: *mut u32
+) -> NTSTATUS);
+link!("ntdll.dll" "system" fn NtSetInformationProcess(
+    process: HANDLE,
+    kind: i32,
+    data: *const u32,
+    size: u32
 ) -> NTSTATUS);
 link!("ntdll.dll" "system" fn NtSuspendProcess(process: HANDLE) -> NTSTATUS);
 link!("ntdll.dll" "system" fn NtResumeProcess(process: HANDLE) -> NTSTATUS);
@@ -86,6 +103,32 @@ impl Process {
 
         // SAFETY: The process is open for this.
         unsafe { TerminateProcess(process.Handle(), 1) }
+    }
+
+    /// Writes a dump of the process of the number into the file, with the memory that is its own when hasMemory is set.
+    /// The process runs on.
+    pub(super) fn Dump(number: u32, file: &File, hasMemory: bool) -> Result<()> {
+        let process = Self::OpenFor(number, PROCESS_QUERY_INFORMATION | PROCESS_VM_READ)?;
+        let target = HANDLE(file.as_raw_handle());
+        let memory = if hasMemory {
+            MiniDumpWithPrivateReadWriteMemory
+        } else {
+            MiniDumpNormal
+        };
+        let content = MiniDumpWithThreadInfo | memory;
+
+        // SAFETY: The process and the file stay open until the function returns.
+        unsafe { MiniDumpWriteDump(process.Handle(), number, target, content, None, None, None) }
+    }
+
+    /// Has Windows write a dump when the process of the number crashes, and each process that it starts from then on.
+    /// Node.js switches that off for itself, and its programs take the setting over.
+    pub(super) fn ReportCrashes(number: u32) -> Result<()> {
+        let process = Self::OpenFor(number, PROCESS_SET_INFORMATION)?;
+        let size = size_of::<u32>() as u32;
+
+        // SAFETY: The function reads the four bytes of the mode.
+        unsafe { NtSetInformationProcess(process.Handle(), _errorMode, &_usualErrorMode, size).ok() }
     }
 
     /// The time at which the process started.
