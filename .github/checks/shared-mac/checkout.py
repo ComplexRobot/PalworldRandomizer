@@ -42,13 +42,16 @@ def described(folder: Path) -> str:
 
 
 # Merges the head into the base, both of which the repo in the folder has, and checks the merge out. Commits of the head
-# that landed as new ones cause no conflict.
+# that landed as new ones cause no conflict. Looks for them only after a conflict, because the search can take minutes.
 def merge(head: str, base: str, folder: Path) -> None:
-    join_landed(head, base, folder)
-    merge_plainly(head, base, folder)
+    try:
+        merge_plainly(head, base, folder)
+    except Conflict:
+        join_landed(head, base, folder)
+        merge_plainly(head, base, folder)
 
 
-# Merges the head into the base as GitHub does, and checks the merge out.
+# Merges the head into the base as GitHub does, and checks the merge out. After a conflict the base stays checked out.
 def merge_plainly(head: str, base: str, folder: Path) -> None:
     git(folder, "checkout", "--quiet", "--detach", base)
 
@@ -56,6 +59,7 @@ def merge_plainly(head: str, base: str, folder: Path) -> None:
         git(folder, *AUTHOR, "merge", "--quiet", "--no-ff", "-m", f"Merge {head} into {base}", head)
     except subprocess.CalledProcessError as failure:
         if git(folder, "ls-files", "--unmerged"):
+            git(folder, "merge", "--abort")
             raise Conflict from failure
 
         raise
