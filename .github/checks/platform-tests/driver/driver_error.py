@@ -1,3 +1,3 @@
-# A platform call of a driver that failed. Every service of a driver raises it, or a subclass, for each failed call.
+# A call of the system that failed, or an app that ended or kept running against the expectation of a test.
 class DriverError(Exception):
     pass

@@ -9,6 +9,6 @@ from dataclasses import dataclass
 class Beside:
     needs: tuple[str, ...] = ()
     after: tuple[str, ...] = ()
-    early: tuple[str, ...] = ()
+    early_command: tuple[str, ...] = ()
     is_gentle: bool = True
     is_urgent: bool = False

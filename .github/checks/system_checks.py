@@ -108,7 +108,7 @@ def mac_publish_steps() -> list[Step]:
         Step(PUBLISH_AGAIN, [BASH, f"{CHECKS}/desktop_publish.sh", MACOS, "again", TESTED_APP], systems=(MACOS,),
             environment=NO_LINT, beside=Beside(needs=(PUBLISH,), is_gentle=False)),
         Step(COPY_CRATES, [BASH, f"{CHECKS}/copy_crates.sh", LINT_CRATES, ASKING_CRATES], systems=(MACOS,),
-            beside=Beside(needs=(PUBLISH,), early=HOST_COMPILES, is_gentle=False)),
+            beside=Beside(needs=(PUBLISH,), early_command=HOST_COMPILES, is_gentle=False)),
     ]
 
 
@@ -153,7 +153,9 @@ def base_step(system: str) -> Step:
         needs_all=True, environment=NO_LINT, beside=Beside(needs=(PUBLISH,), is_gentle=False))
 
 
-# The steps that get a Mac ready for the steps that start the app in the folder.
+# The steps that get a Mac ready for the steps that start the app in the folder. Cargo compiles the native part in a
+# folder of its own within RUST_TARGET. The step waits for COPY_CRATES all the same, because the downloaded crates of
+# that folder are there by then.
 def ready_mac_steps(app_folder: str, native_part: str) -> list[Step]:
     return [
         release_step(RELEASE, Beside()),
@@ -175,14 +177,14 @@ def mac_app_steps(app_folder: str, native_part: str, runtime: dict[str, str]) ->
     ]
 
 
-# The steps that ask the host of the app and the made-up host of the interface tests the same questions, after the step
-# with the name that published the app, with the folder of the crates and the variable of the folder of .NET. On macOS
-# they start once the page of the app is there, and the questions wait for the Mac to be ready.
-def question_steps(publish: str, crates: str, runtime: dict[str, str]) -> list[Step]:
+# The steps that ask the host of the app and the made-up host of the interface tests the same questions, with the folder
+# of the crates and the variable of the folder of .NET. On macOS they start once the page of the app is there, and the
+# questions wait for the Mac to be ready.
+def question_steps(crates: str, runtime: dict[str, str]) -> list[Step]:
     questions = f"{CHECKS}/host-questions"
     return [
-        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts", crates], needs=(publish,), minutes=10,
-            beside=Beside(needs=(COPY_CRATES,), is_urgent=True)),
+        Step(ASKING_APP, ["node", f"{questions}/BuildAskingApp.ts", crates], needs=(UNOPTIMIZED_PUBLISH,),
+            minutes=10, beside=Beside(needs=(COPY_CRATES,), is_urgent=True)),
         Step("Host questions", ["node", f"{questions}/RunQuestions.ts", DESKTOP, PYTHON], needs=(ASKING_APP,),
             session=XFWM4, environment=runtime, minutes=10,
             beside=Beside(needs=(ASKING_APP,), after=(READY_MAC,), is_gentle=False, is_urgent=True)),
@@ -247,7 +249,7 @@ def steps(system: str) -> list[Step]:
     return [
         # tests.yml installs them before the parts that need them.
         Step(PACKAGES,
-            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], systems=(MACOS,), needs_all=True, is_download=True,
+            [BASH, f"{CHECKS}/desktop_packages.sh", PYTHON], systems=(MACOS,), is_download=True,
             environment={"PIP_VENV": f"{BUILD}/pip", "PACKAGES": packages["PYTHONPATH"]},
             beside=Beside(after=(COPY_CRATES,))),
         *in_part(APP, system, [publish_step(system)]),
@@ -257,8 +259,7 @@ def steps(system: str) -> list[Step]:
         *in_part(HOST, system, rust_steps(LINT_CRATES if system == MACOS else RUST_TARGET, packages)),
         *in_part(APP_CHECKS, system, [base_step(system)]),
         *ready_mac_steps(app_folder, native_part),
-        *in_part(HOST, system, question_steps(*((PUBLISH, ASKING_CRATES) if system == MACOS
-            else (UNOPTIMIZED_PUBLISH, RUST_TARGET)), runtime)),
+        *in_part(HOST, system, question_steps(ASKING_CRATES if system == MACOS else RUST_TARGET, runtime)),
         *mac_app_steps(app_folder, native_part, runtime),
         # The part start gets the app of the base branch from the job that ran the part app-checks.
         *([] if system == MACOS else in_part(START, system, [base_step(system)])),

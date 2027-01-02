@@ -4,8 +4,6 @@ import sys
 import unittest
 from unittest import mock
 
-from driver.systems import WINDOWS
-
 
 # The error of psutil for a process that ended.
 class _ProcessEndedError(Exception):
@@ -40,7 +38,7 @@ class AppProcessesTests(unittest.TestCase):
     def test_the_running_page_is_found(self) -> None:
         page = running(app_processes.PAGE_PROCESS, app_processes.PAGE_ARGUMENT)
         app = mock.Mock()
-        app.children.return_value = [ending("name"), *([ending("cmdline")] if sys.platform == WINDOWS else []), page]
+        app.children.return_value = [ending("name"), ending("cmdline"), page]
         self.assertEqual([page], app_processes.page_processes(app))
 
     # The one .NET program that runs is found.

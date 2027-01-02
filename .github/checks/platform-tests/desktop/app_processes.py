@@ -1,13 +1,11 @@
-import sys
 from collections.abc import Callable
 
 import psutil
 
 from desktop.dotnet_program import PROGRAM
-from driver.systems import WINDOWS
 
-# The process that runs a page and, on Windows, its argument, which the other processes of WebView2 lack.
-PAGE_PROCESS = "msedgewebview2.exe" if sys.platform == WINDOWS else "WebKitWebProcess"
+# The process of WebView2 that runs a page, with its argument, which the other processes of WebView2 lack.
+PAGE_PROCESS = "msedgewebview2.exe"
 PAGE_ARGUMENT = "--type=renderer"
 
 
@@ -31,7 +29,7 @@ def dotnet_programs(process: psutil.Process) -> list[psutil.Process]:
 
 # Whether the process runs a page.
 def _runs_page(process: psutil.Process) -> bool:
-    return process.name() == PAGE_PROCESS and (sys.platform != WINDOWS or PAGE_ARGUMENT in process.cmdline())
+    return process.name() == PAGE_PROCESS and PAGE_ARGUMENT in process.cmdline()
 
 
 # The processes of the list that accept takes, without those that _read cannot read.

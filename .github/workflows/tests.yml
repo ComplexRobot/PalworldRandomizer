@@ -75,7 +75,7 @@ jobs:
         run: &pip python -m pip install --target "$PYTHONPATH" --constraint .github/checks/PythonPackages.txt $PACKAGES
         env:
           PACKAGES: psutil
-          PYTHONPATH: .build/python-packages
+          PYTHONPATH: &python-packages .build/python-packages
       - name: Build
         run: bash .github/checks/build.sh
       - name: Start the desktop app as Visual Studio does
@@ -188,7 +188,8 @@ jobs:
       - *checkout
       - *npm-packages
       # The limit leaves room for the 910 seconds that linux_packages.sh can take with the three mirrors of the image.
-      - name: "Prepare: install the packages that WebKit needs"
+      - &webkit-packages
+        name: "Prepare: install the packages that WebKit needs"
         timeout-minutes: &linux-packages-minutes 16
         if: matrix.engine == 'webkit'
         run: bash .github/checks/webkit_packages.sh
@@ -322,7 +323,7 @@ jobs:
         timeout-minutes: 5
         run: bash .github/checks/desktop_packages.sh "$DESKTOP_PYTHON"
         env:
-          PACKAGES: .build/python-packages
+          PACKAGES: *python-packages
           PIP_VENV: .build/pip
       - name: "Prepare: download the crates that an earlier run compiled"
         id: crates
@@ -576,10 +577,7 @@ jobs:
           name: browser-publication
           path: .publish/Browser
       - *npm-packages
-      - name: "Prepare: install the packages of WebKit"
-        timeout-minutes: *linux-packages-minutes
-        if: matrix.engine == 'webkit'
-        run: bash .github/checks/webkit_packages.sh
+      - *webkit-packages
       - name: "Prepare: install the browser of Playwright"
         timeout-minutes: 7
         run: bash .github/checks/install_browser.sh "$ENGINE"
@@ -643,28 +641,23 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {browser: chromium, name: Chromium}
-          - {browser: firefox, name: Firefox}
-          - {browser: webkit, name: WebKit}
+          - {engine: chromium, name: Chromium}
+          - {engine: firefox, name: Firefox}
+          - {engine: webkit, name: WebKit}
+    env:
+      ENGINE: ${{ matrix.engine }}
     steps:
       - *checkout
       - *browser-publication
       - *npm-packages
-      - name: "Prepare: install the packages of WebKit"
-        timeout-minutes: *linux-packages-minutes
-        if: matrix.browser == 'webkit'
-        run: bash .github/checks/webkit_packages.sh
+      - *webkit-packages
       # The small Chromium without a window gives a page each permission, so the whole one runs here.
       - name: "Prepare: install the browser of Playwright"
         timeout-minutes: 7
-        run: bash .github/checks/install_browser.sh "$BROWSER" --no-shell
-        env:
-          BROWSER: ${{ matrix.browser }}
+        run: bash .github/checks/install_browser.sh "$ENGINE" --no-shell
       - name: Host questions
         timeout-minutes: 15
-        run: node .github/checks/host-questions/RunQuestions.ts "$BROWSER" python3
-        env:
-          BROWSER: ${{ matrix.browser }}
+        run: node .github/checks/host-questions/RunQuestions.ts "$ENGINE" python3
   csharp-tests:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -897,6 +890,7 @@ jobs:
           PACKAGES: EditorConfig
           PYTHONPATH: &packages ${{ runner.temp }}/packages
       - *browser-packages
+      # The project of the C# tests names the desktop app and the core, so its restore gets their packages too.
       - name: "Prepare: download the NuGet packages of the other C# projects"
         timeout-minutes: 5
         run: bash .github/checks/download.sh dotnet restore .github/checks/csharp-tests

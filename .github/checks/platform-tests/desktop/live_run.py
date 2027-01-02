@@ -8,13 +8,11 @@ import warnings
 WARNING_ACTION = "error"
 
 
-# Runs the tests of the modules, by default those of the started file, and exits as unittest does. The result class
-# takes the result of each. Every warning of Python counts as an error, also one that it leaves out by default, such as
-# that about a connection or a process that nothing closed. This one comes up while Python cleans the object up, where
-# an error fails no test and Python only prints it, so the run fails after its last test. After as many seconds the run
-# counts as stuck: it ends as failed and prints the line on which it stands.
-def run_live_tests(limit_seconds: float, *modules: str,
-    result_class: type[unittest.TextTestResult] = unittest.TextTestResult) -> None:
+# Runs the tests of the started file, and exits as unittest does. Every warning of Python counts as an error, also one
+# that it leaves out by default, such as that about a connection or a process that nothing closed. This one comes up
+# while Python cleans the object up, where an error fails no test and Python only prints it, so the run fails after its
+# last test. After as many seconds the run counts as stuck: it ends as failed and prints the line on which it stands.
+def run_live_tests(limit_seconds: float) -> None:
     faulthandler.dump_traceback_later(limit_seconds, exit=True)
     warnings.simplefilter(WARNING_ACTION)
     printed: list[str] = []
@@ -27,8 +25,8 @@ def run_live_tests(limit_seconds: float, *modules: str,
     sys.unraisablehook = note
 
     try:
-        unittest.main("__main__" if not modules else None, argv=[sys.argv[0], *modules],
-            testRunner=unittest.TextTestRunner(verbosity=2, resultclass=result_class, warnings=WARNING_ACTION))
+        unittest.main(argv=[sys.argv[0]],
+            testRunner=unittest.TextTestRunner(verbosity=2, warnings=WARNING_ACTION))
     finally:
         gc.collect()
 

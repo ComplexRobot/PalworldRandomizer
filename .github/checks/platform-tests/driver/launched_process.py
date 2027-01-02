@@ -15,12 +15,12 @@ class LaunchedProcess:
         self._process: subprocess.Popen[bytes] | None = None
         self._output = Path(tempfile.mkdtemp(prefix="launched-"), "output.txt")
 
-    # Starts the executable, on Windows with how the system shows its window when startup says so.
-    def start(self, startup: "subprocess.STARTUPINFO | None" = None) -> None:
+    # Starts the executable.
+    def start(self) -> None:
         try:
             with self._output.open("wb") as output:
                 self._process = subprocess.Popen(self._command, stdin=subprocess.DEVNULL, stdout=output,
-                    stderr=subprocess.STDOUT, startupinfo=startup)
+                    stderr=subprocess.STDOUT)
         except OSError as error:
             raise DriverError(f"the system could not start {self._command[0]}: {error}") from error
 

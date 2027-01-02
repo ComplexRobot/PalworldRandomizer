@@ -46,4 +46,5 @@ class Downloads:
         else:
             end_group(self._process)
             subprocess.run(["rm", "-rf", str(folders.REGISTRY)], check=True)
-            print("The downloads were broken off, so nothing of them is kept.", flush=True)
+            print("The downloads were broken off, so their outputs are not set and the crates of Cargo are removed.",
+                flush=True)

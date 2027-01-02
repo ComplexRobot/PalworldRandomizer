@@ -40,18 +40,20 @@ class _RunningStep:
     output: Path
     started: float
 
-    # The exit code, or None while it runs. Ends it with the processes that it started when its time is over.
+    # The exit code, or None while it runs.
     def exit_code(self) -> int | None:
+        return self.process.poll()
+
+    # Ends it with the processes that it started when its time is over, and says so in its output.
+    def end_at_limit(self) -> None:
         minutes = self.step.minutes or BESIDE_MINUTES
 
-        if self.process.poll() is None and time.monotonic() - self.started > minutes * 60:
+        if self.exit_code() is None and time.monotonic() - self.started > minutes * 60:
             end_tree(self.process.pid)
             self.process.wait()
 
             with open(self.output, "a", encoding=ENCODING) as output:
                 output.write(limit_text(self.step, minutes))
-
-        return self.process.returncode
 
 
 # One run of steps on a system.
@@ -113,14 +115,17 @@ class StepRun:
 
             time.sleep(LOOK_SECONDS)
 
-    # Prints the output of each step that ended and notes its result.
+    # Ends each step whose time is over. Prints the output of each step that ended and notes its result.
     def _take_ended(self) -> None:
+        for each in self._running:
+            each.end_at_limit()
+
         for each in [each for each in self._running if each.exit_code() is not None]:
             self._running.remove(each)
             print(f"::group::{each.step.name}", flush=True)
             print(each.output.read_text(encoding=ENCODING, errors="replace"), flush=True)
             each.output.unlink()
-            self._end(each.step, each.process.returncode, each.started)
+            self._end(each.step, each.exit_code(), each.started)
 
     # Starts the step when it can start, or leaves it out when it never can. Returns whether it waits no longer.
     def _starts_or_falls_out(self, step: Step) -> bool:
@@ -137,12 +142,12 @@ class StepRun:
         self._start(step)
         return True
 
-    # Whether each step that the step needs passed, or runs and has come far enough for the command early.
+    # Whether each step that the step needs passed, or runs and has come far enough for its early command.
     def _has_needs(self, step: Step) -> bool:
         missing = {name for name in step.beside.needs if name not in self._passed}
-        early = step.beside.early
-        return not missing or bool(early) and missing <= {each.step.name for each in self._running} \
-            and subprocess.run(early, stdout=subprocess.DEVNULL).returncode == 0
+        command = step.beside.early_command
+        return not missing or bool(command) and missing <= {each.step.name for each in self._running} \
+            and subprocess.run(command, stdout=subprocess.DEVNULL).returncode == 0
 
     # Starts the step beside the others.
     def _start(self, step: Step) -> None:

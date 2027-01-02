@@ -1,1 +1,1 @@
-# What the tests of the desktop app as Visual Studio starts it need, and the texts of Setup.
+# What the test of the desktop app as Visual Studio starts it needs, and the game files with which an app starts.

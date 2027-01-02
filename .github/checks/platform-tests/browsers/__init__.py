@@ -1,2 +1,1 @@
-# What the tests of the browser app in headless Chromium share: the server of the published app, the game files that the
-# browser remembers, and what the page shows and stores.
+# What the check of the start speed of the browser app needs: the server of the published app and a time limit.

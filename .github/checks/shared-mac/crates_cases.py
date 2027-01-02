@@ -18,6 +18,10 @@ GH = """#!/bin/sh
 if [ "$1" = api ]; then echo "$RUN"; else mkdir -p "$9"; cp "$ARTIFACT" "$9/crates.tar.zst"; fi
 """
 
+# Runs the script of the arguments with Bash. GitHub reads no annotation from its output, so that the run shows no
+# planted fault as one of the project.
+RUN_QUIETLY = 'echo "::stop-commands::planted-case"; bash "$@"; echo "::planted-case::"'
+
 
 # The crates of several checkouts, one after the other.
 class CratesCases(unittest.TestCase):
@@ -52,8 +56,8 @@ class CratesCases(unittest.TestCase):
         outputs.touch()
         environment = {**os.environ, "HOME": str(self.folder), "PATH": f"{self.folder / 'bin'}:{os.environ['PATH']}",
             "GITHUB_OUTPUT": str(outputs), "GITHUB_REPOSITORY": "owner/repo", "RUN": "", **variables}
-        subprocess.run(["bash", str(CHECKS_FOLDER / "desktop_crates.sh"), command, str(self.folder / mac)],
-            cwd=checkout, env=environment)
+        subprocess.run(["bash", "-c", RUN_QUIETLY, "bash", str(CHECKS_FOLDER / "desktop_crates.sh"), command,
+            str(self.folder / mac)], cwd=checkout, env=environment)
         return outputs.read_text()
 
     # The next head on the same Mac finds the crate with its time, by which Cargo knows it, and must still hand it over

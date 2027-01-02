@@ -39,8 +39,7 @@ chmod +x "$cases_folder/bin/"*
 export PATH="$cases_folder/bin:$PATH"
 
 # The packages that the script adds itself.
-common="x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev"
-common+=" python3-dev"
+common="x11-utils xfwm4 xfconf python3-xlib at-spi2-core"
 
 # Runs the case named in the first argument, which must pass or fail as the second says and print each line after the
 # fifth argument once. The third names the command that is slow, the fourth the slow mirrors, one on each line, and the

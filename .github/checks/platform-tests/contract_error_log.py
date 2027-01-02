@@ -1,4 +1,4 @@
-# Contract tests of the error log that every driver of the desktop app reads.
+# Contract tests of how live_built_app.py reads the error log of the desktop app.
 import tempfile
 import unittest
 from pathlib import Path
@@ -30,7 +30,7 @@ class ErrorLogTests(unittest.TestCase):
         self.add("second", "third")
         self.assertEqual(("second", "third"), self.log.new_entries())
 
-    # A fault: the system does not let the driver read the file. The read fails as every call of a driver does.
+    # A fault: the system does not let the test read the file. The read fails with a DriverError.
     def test_a_file_that_cannot_be_read_fails_as_a_driver_does(self) -> None:
         self.add("first")
 

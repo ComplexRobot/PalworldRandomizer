@@ -1,4 +1,4 @@
-# Contract tests of how the desktop drivers start an app and end it: its arguments, its output, an executable that does
+# Contract tests of how live_built_app.py starts an app and ends it: its arguments, its output, an executable that does
 # not start and a process that keeps running.
 import sys
 import unittest
@@ -26,7 +26,7 @@ class LaunchedProcessTests(unittest.TestCase):
         self.assertEqual(0, process.wait(LIMIT_SECONDS))
         self.assertEqual(f"{list(ARGUMENTS)}", process.output().strip())
 
-    # A fault: the executable is missing or cannot be started. The start fails as every call of a driver does.
+    # A fault: the executable is missing or cannot be started. The start fails with a DriverError.
     def test_an_executable_that_does_not_start_fails_as_a_driver_does(self) -> None:
         with self.assertRaises(DriverError):
             LaunchedProcess(Path("missing")).start()

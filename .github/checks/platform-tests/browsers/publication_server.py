@@ -3,7 +3,6 @@ import http.server
 import socketserver
 import sys
 import threading
-from collections.abc import Callable
 from pathlib import Path
 
 from browsers.publication_handler import SUBPATH, PublicationHandler
@@ -34,12 +33,11 @@ class _PageServer(http.server.ThreadingHTTPServer):
 # A web server on 127.0.0.1 that serves the publication under SUBPATH, on a port the system picks, until it is stopped.
 # Keeps the path of every request.
 class PublicationServer:
-    # Serves the folder through the handler.
-    def __init__(self, publication: Path,
-        handler: Callable[..., PublicationHandler] = PublicationHandler) -> None:
+    # Serves the folder.
+    def __init__(self, publication: Path) -> None:
         self._paths: list[str] = []
         self._server = _PageServer((HOST, 0),
-            functools.partial(handler, self._paths, directory=publication))
+            functools.partial(PublicationHandler, self._paths, directory=publication))
         threading.Thread(target=self._server.serve_forever, args=(POLL_SECONDS,), daemon=True).start()
         self.address = f"http://{HOST}:{self._server.server_address[1]}{SUBPATH}"
 

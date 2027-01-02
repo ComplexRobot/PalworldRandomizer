@@ -6,11 +6,10 @@ locale = "en-us"
 # A German message of Windows in a test.
 extend-ignore-re = ["Es ist zu wenig Speicherplatz"]
 
-# Words that typos takes for misspellings. ue is the namespace of UAssetAPI for the Unreal Engine, gir the format of
-# GObject packages, wdth an axis of a font and matix a part of the company name iMatix.
+# Words that typos takes for misspellings. ue is the namespace of UAssetAPI for the Unreal Engine, wdth an axis of a
+# font and matix a part of the company name iMatix.
 [default.extend-words]
 enumerables = "enumerables"
-gir = "gir"
 matix = "matix"
 ue = "ue"
 wdth = "wdth"

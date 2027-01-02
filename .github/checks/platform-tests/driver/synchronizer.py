@@ -9,10 +9,9 @@ POLL_SECONDS = 0.03
 
 # Runs check, if any, then reads, until accept takes the value read, and returns that value. Fails the step once
 # limit_seconds of real time on the clock passed without it, naming the value last read. A read that fails its own step
-# or with a TransientError counts as a read of a state that is not there yet. Pauses after each read for pause_seconds.
+# or with a TransientError counts as a read of a state that is not there yet. Pauses after each read for POLL_SECONDS.
 def wait_until[Value](clock: Clock, step: str, expected: str, read: Callable[[], Value],
-    accept: Callable[[Value], bool], limit_seconds: float, check: Callable[[], None] = lambda: None,
-    pause_seconds: float = POLL_SECONDS) -> Value:
+    accept: Callable[[Value], bool], limit_seconds: float, check: Callable[[], None] = lambda: None) -> Value:
     deadline = clock.now() + limit_seconds
     observed = "nothing"
 
@@ -34,4 +33,4 @@ def wait_until[Value](clock: Clock, step: str, expected: str, read: Callable[[],
         if clock.now() >= deadline:
             raise StepFailure(step, f"{expected} within {limit_seconds} seconds", observed)
 
-        clock.sleep(pause_seconds)
+        clock.sleep(POLL_SECONDS)

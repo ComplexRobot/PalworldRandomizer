@@ -57,7 +57,7 @@ class HeadCases(unittest.TestCase):
         self.log = self.folder / "log.txt"
 
         for patch in (*(mock.patch.object(folders, name, self.folder / place) for name, place in (("FOLDER", "."),
-            ("CHECKOUT", "checkout"), ("TEMP", "temp"), ("RESULT", "result.json"))),
+            ("CHECKOUT", "checkout"), ("TEMP", "temp"), ("RESULT", "result.json"), ("REGISTRY", "registry"))),
             mock.patch.object(test_head, "copy"), mock.patch.object(test_head, "check_out"),
             mock.patch.object(downloads, "SCRIPT", self.folder / "downloads.sh")):
             patch.start()

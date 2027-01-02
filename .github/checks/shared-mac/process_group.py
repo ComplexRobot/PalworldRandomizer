@@ -4,12 +4,12 @@ import signal
 import subprocess
 import time
 
-# The seconds within which the killed processes must be gone, and those between two looks.
+# The seconds for which end_group waits at most for the killed processes, and those between two looks.
 END_SECONDS = 10
 POLL_SECONDS = 0.05
 
 
-# Kills every process in the group of the process, and waits for the end of all of them.
+# Kills every process in the group of the process, and waits up to END_SECONDS for the end of all of them.
 def end_group(process: subprocess.Popen) -> None:
     limit = time.monotonic() + END_SECONDS
 

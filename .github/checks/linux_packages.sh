@@ -1,6 +1,6 @@
 # Usage: bash .github/checks/linux_packages.sh <mirror list> [--only] <package>...
 # Installs the packages of Ubuntu on a GitHub runner, with those that every job with a desktop session needs: the tools
-# of the session with xfwm4, the libraries of the driver and the build tools of PyGObject. With --only, installs the
+# of the sessions, and the library with which save_picture.py saves a picture of the screen. With --only, installs the
 # given packages alone, without those that they recommend. The mirror list is the file from which apt takes its mirrors,
 # one on each line, the first choice first.
 # The Azure mirror sends the packages at under 100 kB/s at times, which takes up to 48 minutes for what takes 4 seconds
@@ -16,8 +16,7 @@ mirrors="$1"
 if [ "$2" = --only ]; then
     packages=(--no-install-recommends "${@:3}")
 else
-    packages=(x11-utils xfwm4 xfconf python3-xlib gir1.2-atspi-2.0 at-spi2-core libgirepository-2.0-dev libcairo2-dev
-        python3-dev "${@:2}")
+    packages=(x11-utils xfwm4 xfconf python3-xlib at-spi2-core "${@:2}")
 fi
 
 limit=90

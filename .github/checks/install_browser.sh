@@ -6,13 +6,13 @@
 set -euo pipefail
 source .github/checks/npm_folder.sh
 engine="$1"
-choice="${2:---only-shell}"
+shell_option="${2:---only-shell}"
 tries=3
 limit=120
 program="$renderer/node_modules/.bin/playwright-core"
 
 for ((try = 1; try <= tries; try++)); do
-    if timeout --kill-after=5 "$limit" "$program" install "$choice" "$engine"; then
+    if timeout --kill-after=5 "$limit" "$program" install "$shell_option" "$engine"; then
         exit 0
     fi
 
